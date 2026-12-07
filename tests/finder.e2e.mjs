@@ -141,8 +141,8 @@ async function test(name, fn) {
 
 const browser = await chromium.launch();
 let pages = 0;
-async function page({ width = 390, height = 844, dark = false, locale = "en-IN", env = {} } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, colorScheme: dark ? "dark" : "light", locale });
+async function page({ width = 390, height = 844, dark = false, locale = "en-IN", env = {}, userAgent } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, colorScheme: dark ? "dark" : "light", locale, ...(userAgent ? { userAgent } : {}) });
   const origin = new URL(SITE).origin;
   const ip = `10.1.${Math.floor(++pages / 250)}.${pages % 250}`;
   await ctx.route(`${API}/**`, async (route) => {
@@ -1577,6 +1577,44 @@ await test("explore and you: look up a plane, open the converter, see your trave
   await settle(p);
   assert.match(await p.locator(".home-jn.hero").textContent(), /Your next flight/);
   assert.match(await p.locator(".home-jn.hero .hj-count").textContent(), /^in \d+ days$/);
+  assert.deepEqual(p.errors, []);
+});
+
+await test("design: each device gets its own look and icons, and You can pick another", async () => {
+  const UA = {
+    ios: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1",
+    android: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36",
+    windows: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 Edg/141.0.0.0",
+  };
+  const looks = {};
+  for (const [want, userAgent] of Object.entries(UA)) {
+    const p = await page({ userAgent });
+    await p.goto(SITE);
+    await settle(p);
+    looks[want] = await p.evaluate(() => document.documentElement.dataset.platform);
+    // The tab icons are the platform's own: Material's and Fluent's are filled paths, Track's are strokes
+    looks[`${want}-icon`] = await p.locator('#tabbar [data-tab="home"] svg').first().getAttribute("fill");
+    assert.deepEqual(p.errors, []);
+  }
+  assert.deepEqual([looks.ios, looks.android, looks.windows], ["ios", "android", "windows"]);
+  assert.equal(looks["ios-icon"], "none");
+  assert.equal(looks["android-icon"], "currentColor");
+  assert.equal(looks["windows-icon"], "currentColor");
+  // The selected tab shows its filled icon
+  const p = await page({ userAgent: UA.ios });
+  await p.goto(`${SITE}?v=profile`);
+  await settle(p);
+  assert.equal(await p.locator('#tabbar [data-tab="profile"] svg.on').isVisible(), true);
+  assert.equal(await p.locator('#tabbar [data-tab="home"] svg.on').isVisible(), false);
+  assert.match(await p.locator("#look-auto-sub").textContent(), /Matches this device: iOS/);
+  // Pick Android on an iPhone: it sticks across a reload
+  await Promise.all([p.waitForEvent("load"), p.locator('#look-pick [data-look="android"]').click()]);
+  await settle(p);
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.platform), "android");
+  assert.equal(await p.locator('#look-pick [data-look="android"]').getAttribute("aria-checked"), "true");
+  await Promise.all([p.waitForEvent("load"), p.locator('#look-pick [data-look="auto"]').click()]);
+  await settle(p);
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.platform), "ios");
   assert.deepEqual(p.errors, []);
 });
 

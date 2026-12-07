@@ -40,6 +40,7 @@
   <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <script src="js/theme.js"></script>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="platforms.css">
   <script type="module" src="js/main.js"></script>
 </head>
 <body data-mode="home">
@@ -145,6 +146,15 @@
         <button type="button" role="radio" data-theme="light">Light</button>
         <button type="button" role="radio" data-theme="dark">Dark</button>
         <button type="button" role="radio" data-theme="auto">Device</button>
+      </div>
+      <p class="section-label" id="p-look-label">Design</p>
+      <div class="look-pick" id="look-pick" role="radiogroup" aria-labelledby="p-look-label">
+        <button type="button" role="radio" data-look="auto"><b>Automatic</b><small id="look-auto-sub">Matches this device</small></button>
+        <button type="button" role="radio" data-look="ios"><b>iOS</b><small>Liquid Glass</small></button>
+        <button type="button" role="radio" data-look="android"><b>Android</b><small>Material 3</small></button>
+        <button type="button" role="radio" data-look="windows"><b>Windows</b><small>Fluent</small></button>
+        <button type="button" role="radio" data-look="macos"><b>macOS</b><small>Liquid Glass</small></button>
+        <button type="button" role="radio" data-look="track"><b>Track</b><small>Our own</small></button>
       </div>
       <p class="section-label" id="p-clock-label">Clock</p>
       <div class="segmented two clock-seg" role="radiogroup" aria-labelledby="p-clock-label">
@@ -281,9 +291,11 @@
           <strong id="status-title" tabindex="-1" data-focus></strong>
           <span id="status-sub"></span>
         </div>
-        <button type="button" class="icon-btn pin-btn" id="status-pin" aria-pressed="false" aria-label="Pin to the top, even after closing the app" data-icon="pin"></button>
-        <button type="button" class="icon-btn" id="status-share" aria-label="Share this page" data-icon="share"></button>
-        <button type="button" class="icon-btn" id="status-refresh" aria-label="Refresh now" data-icon="refresh"></button>
+        <span class="tb-group">
+          <button type="button" class="icon-btn pin-btn" id="status-pin" aria-pressed="false" aria-label="Pin to the top, even after closing the app" data-icon="pin"></button>
+          <button type="button" class="icon-btn" id="status-share" aria-label="Share this page" data-icon="share"></button>
+          <button type="button" class="icon-btn" id="status-refresh" aria-label="Refresh now" data-icon="refresh"></button>
+        </span>
       </div>
       <div id="status-root" aria-live="polite" aria-busy="true"></div>
     </section>
@@ -369,6 +381,7 @@
       <div class="src-row"><span>Live aircraft positions</span><span>adsb.lol, adsb.fi</span></div>
       <div class="src-row"><span>Maps</span><span>OpenFreeMap, OpenMapTiles, OpenStreetMap</span></div>
       <div class="src-row"><span>Weather</span><span>Open-Meteo, CC BY 4.0</span></div>
+      <div class="src-row"><span>Icons on Android, and on Windows</span><span>Material Symbols (Google, Apache 2.0); Fluent UI System Icons (Microsoft, MIT)</span></div>
       <p>Flight data by <a href="https://www.flightaware.com" rel="noopener noreferrer" target="_blank">FlightAware</a> and <a href="https://aerodatabox.com" rel="noopener noreferrer" target="_blank">AeroDataBox</a>. Aircraft positions from <a href="https://adsb.lol" rel="noopener noreferrer" target="_blank">adsb.lol</a> (ODbL) and <a href="https://adsb.fi" rel="noopener noreferrer" target="_blank">adsb.fi</a>. Map data © <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap</a> contributors. Weather by <a href="https://open-meteo.com" rel="noopener noreferrer" target="_blank">Open-Meteo</a>.</p>
       <p class="sheet-label">How fresh is it?</p>
       <p>Live data costs us a little every time we check, so Track checks at a calm pace and speeds up when it matters: as a train nears your stop, and in the hours before a flight leaves. A plane in the air is followed live for free. Keeping it gentle is how Track stays free, with no ads, for everyone.</p>

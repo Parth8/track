@@ -8,6 +8,7 @@ import { renderTrain, trainCadence } from "./train.js";
 import { renderFlight } from "./flight.js";
 import { renderPlanePage } from "./aircraft.js";
 import { openConverter, deviceZone, zoneCity } from "./tz.js";
+import "./platform.js";
 import { installWay, installPlace, appleGuide, canOpenSafari, onInstallChange, promptInstall } from "./install.js";
 import { guideArt } from "./guide.js";
 import { createRoutePanel, createResults, routeRange } from "./finder.js";
@@ -137,6 +138,14 @@ const island = createIsland({
 $("#art-train").append(svg(art.train));
 $("#art-flight").append(svg(art.plane));
 for (const el of document.querySelectorAll("[data-icon]")) el.prepend(svg(icons[el.dataset.icon]));
+// The selected tab shows its filled icon, as each platform does
+for (const el of document.querySelectorAll(".tab-ic")) {
+  const on = icons[`${el.dataset.icon}Fill`];
+  if (!on) continue;
+  const node = svg(on);
+  node.classList.add("on");
+  el.append(node);
+}
 
 const hour = new Date().getHours();
 $("#greet").textContent = hour < 5 ? "Hello, night owl" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -231,6 +240,26 @@ $("#x-tz").addEventListener("click", () => {
   const tz = deviceZone();
   openConverter({ iso: new Date().toISOString(), from: { tz, city: zoneCity(tz) } });
 });
+
+// Design: follow the device, or pick one. A new look needs fresh icons, so the page reloads.
+const LOOK_NAMES = { ios: "iOS", macos: "macOS", android: "Android", windows: "Windows", track: "Track" };
+function syncLook() {
+  const look = document.documentElement.dataset.look || "auto";
+  for (const b of document.querySelectorAll("#look-pick button")) b.setAttribute("aria-checked", String(b.dataset.look === look));
+  if (look === "auto") $("#look-auto-sub").textContent = `Matches this device: ${LOOK_NAMES[document.documentElement.dataset.platform] || "Track"}`;
+}
+for (const b of document.querySelectorAll("#look-pick button")) {
+  b.addEventListener("click", () => {
+    if (b.dataset.look === (document.documentElement.dataset.look || "auto")) return;
+    try {
+      localStorage.setItem("look", b.dataset.look);
+    } catch {
+      /* private mode: the choice lasts until the page closes */
+    }
+    location.reload();
+  });
+}
+syncLook();
 
 /** You: what your saved trips add up to. */
 function paintProfile() {

@@ -1,4 +1,5 @@
 // Static, trusted markup only. Never interpolate data into these strings.
+import { platformIcons } from "./icons-platform.js";
 const s = (body, vb = "0 0 24 24") =>
   `<svg viewBox="${vb}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
@@ -122,3 +123,19 @@ export function bodyType(model) {
   if (/E1[79]\d|EMBRAER|CRJ|ERJ|SUPERJET|SSJ|E-JET/.test(m)) return { label: "Regional jet", icon: icons.jetNarrow };
   return { label: "Narrow-body jet", icon: icons.jetNarrow };
 }
+
+// Filled tab icons in Apple's style, for the selected tab on iPhone, iPad and Mac. Drawn for
+// Track: Apple's SF Symbols are licensed for apps on Apple platforms only, not the web.
+const fill = (body) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${body}</svg>`;
+const appleIcons = {
+  homeFill: fill('<path d="M11.1 3.4a1.4 1.4 0 0 1 1.8 0l7.6 6.3c.32.27.5.66.5 1.08V19.5A1.5 1.5 0 0 1 19.5 21H15v-5.5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1V21H4.5A1.5 1.5 0 0 1 3 19.5v-8.72c0-.42.18-.81.5-1.08z"/>'),
+  ticketFill: fill('<path d="M5.5 4.5h13A2.5 2.5 0 0 1 21 7v2.2a.6.6 0 0 1-.45.58 2.3 2.3 0 0 0 0 4.44.6.6 0 0 1 .45.58V17a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17v-2.2a.6.6 0 0 1 .45-.58 2.3 2.3 0 0 0 0-4.44A.6.6 0 0 1 3 9.2V7a2.5 2.5 0 0 1 2.5-2.5zm9 2.2v1.6a.75.75 0 0 0 1.5 0V6.7a.75.75 0 0 0-1.5 0zm0 4.5v1.6a.75.75 0 0 0 1.5 0v-1.6a.75.75 0 0 0-1.5 0zm0 4.5v1.6a.75.75 0 0 0 1.5 0v-1.6a.75.75 0 0 0-1.5 0z"/>'),
+  searchFill: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.8 15.8 4.2 4.2"/></svg>`,
+  compassFill: fill('<path fill-rule="evenodd" d="M12 2.75a9.25 9.25 0 1 1 0 18.5 9.25 9.25 0 0 1 0-18.5zm4.2 5.05-5.5 2.2a1.2 1.2 0 0 0-.67.67l-2.2 5.5a.4.4 0 0 0 .52.52l5.5-2.2a1.2 1.2 0 0 0 .67-.67l2.2-5.5a.4.4 0 0 0-.52-.52zM12 10.8a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4z"/>'),
+  userFill: fill('<circle cx="12" cy="8.2" r="4.3"/><path d="M4 19.6c1.3-3.9 4.3-5.8 8-5.8s6.7 1.9 8 5.8a1 1 0 0 1-.95 1.4H4.95A1 1 0 0 1 4 19.6z"/>'),
+};
+
+// The device's own icon set, chosen before anything is drawn (theme.js sets the platform).
+const platform = typeof document !== "undefined" ? document.documentElement.dataset.platform : "";
+if (platform === "android" || platform === "windows") Object.assign(icons, platformIcons[platform]);
+else Object.assign(icons, appleIcons);

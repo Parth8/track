@@ -1,0 +1,1170 @@
+/* ================================================================
+   Platform designs
+   Track keeps its own identity everywhere (Fraunces for the big times
+   and codes, signal yellow for what changed, status colours) and
+   wears each platform's design language around it:
+
+     ios, macos  Apple Liquid Glass (iOS 26, macOS 26): a floating
+                 glass layer for navigation, content beneath it.
+     android     Material 3 Expressive: tonal surfaces, the pill
+                 indicator, rounder shapes, ripples.
+     windows     Fluent 2 (Windows 11): Mica canvas, layered cards,
+                 4 and 8 px corners, the accent pill in navigation.
+     track       Track's own design (styles.css), everywhere else.
+
+   Following Apple's guidance, glass is used only for navigation and
+   controls that float above content, never for the content itself.
+   ================================================================ */
+
+/* ================================================================
+   Apple: iOS, iPadOS and macOS
+   ================================================================ */
+:root[data-platform="ios"],
+:root[data-platform="macos"] {
+  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", system-ui, sans-serif;
+  --font-ui-title: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro", system-ui, sans-serif;
+  --paper: #f2f2f7; /* systemGroupedBackground */
+  --card: #ffffff;
+  --hair: rgba(60, 60, 67, 0.14); /* separator */
+  --ink: #000000;
+  --ink-soft: rgba(60, 60, 67, 0.85);
+  --muted: rgba(60, 60, 67, 0.62); /* secondaryLabel */
+  --tint-apple: #0088ff; /* iOS 26 system blue */
+  --radius-xl: 28px;
+  --radius-lg: 24px;
+  --radius-md: 16px;
+  --radius-sm: 12px;
+  /* Liquid Glass, regular variant: blurs and brightens what's beneath, with a specular rim */
+  --glass-fill: rgba(255, 255, 255, 0.56);
+  --glass-rim: rgba(255, 255, 255, 0.9);
+  --glass-edge: rgba(0, 0, 0, 0.06);
+  --glass-filter: blur(14px) saturate(1.9) brightness(1.06);
+  --glass-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 46%),
+    radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, 0.35), transparent 60%);
+  --shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  --shadow-float: 0 12px 36px -14px rgba(0, 0, 0, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+}
+:root[data-platform="ios"][data-theme="dark"],
+:root[data-platform="macos"][data-theme="dark"] {
+  --paper: #000000;
+  --card: #1c1c1e;
+  --raised: #2c2c2e;
+  --hair: rgba(84, 84, 88, 0.55);
+  --ink: #ffffff;
+  --ink-soft: rgba(235, 235, 245, 0.82);
+  --muted: rgba(235, 235, 245, 0.6);
+  --tint-apple: #0091ff;
+  --glass-fill: rgba(40, 40, 44, 0.5);
+  --glass-rim: rgba(255, 255, 255, 0.22);
+  --glass-edge: rgba(255, 255, 255, 0.08);
+  --glass-filter: blur(14px) saturate(1.6) brightness(0.92);
+  --glass-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.6);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 46%);
+  --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-platform="ios"][data-theme="auto"],
+  :root[data-platform="macos"][data-theme="auto"] {
+    --paper: #000000;
+    --card: #1c1c1e;
+    --raised: #2c2c2e;
+    --hair: rgba(84, 84, 88, 0.55);
+    --ink: #ffffff;
+    --ink-soft: rgba(235, 235, 245, 0.82);
+    --muted: rgba(235, 235, 245, 0.6);
+    --tint-apple: #0091ff;
+    --glass-fill: rgba(40, 40, 44, 0.5);
+    --glass-rim: rgba(255, 255, 255, 0.22);
+    --glass-edge: rgba(255, 255, 255, 0.08);
+    --glass-filter: blur(14px) saturate(1.6) brightness(0.92);
+    --glass-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.6);
+    --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 46%);
+    --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  }
+}
+
+/* Large titles in the system face; Track's serif stays for times, codes and numbers */
+[data-platform="ios"] .home-head h1,
+[data-platform="ios"] .page-head h1,
+[data-platform="ios"] .search-form h1,
+[data-platform="macos"] .home-head h1,
+[data-platform="macos"] .page-head h1,
+[data-platform="macos"] .search-form h1 {
+  font-family: var(--font-ui-title);
+  font-weight: 700;
+  font-variation-settings: normal;
+  letter-spacing: -0.025em;
+  font-size: 34px;
+}
+[data-platform="ios"] .section-label,
+[data-platform="macos"] .section-label {
+  text-transform: none;
+  letter-spacing: -0.01em;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: -6px;
+}
+
+/* The glass material, for navigation and floating controls only */
+[data-platform="ios"] .tabbar,
+[data-platform="macos"] .tabbar,
+[data-platform="ios"] .topbar .icon-btn,
+[data-platform="ios"] .tb-group,
+[data-platform="macos"] .topbar .icon-btn,
+[data-platform="macos"] .tb-group,
+[data-platform="ios"] .omni-go,
+[data-platform="ios"] .jump,
+[data-platform="ios"] .toast,
+[data-platform="macos"] .toast {
+  background: var(--glass-sheen), var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: inset 0 1px 0.5px var(--glass-rim), inset 0 0 0 0.5px var(--glass-edge), var(--glass-shadow);
+  border: 0;
+}
+
+/* Tab bar: a capsule floating above content, inset from the screen's edges */
+[data-platform="ios"] .tabbar {
+  left: 16px;
+  right: 16px;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  padding: 4px;
+  border-radius: 999px;
+  gap: 0;
+  transition: transform var(--dur-slow) var(--spring-soft), padding var(--dur-base) var(--ease-out), left var(--dur-slow) var(--spring-soft),
+    right var(--dur-slow) var(--spring-soft);
+}
+[data-platform="ios"] .tab {
+  min-height: 54px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+[data-platform="ios"] .tab-ic {
+  width: auto;
+  height: 28px;
+  background: none !important;
+}
+[data-platform="ios"] .tab[aria-current="page"] {
+  color: var(--tint-apple);
+  /* the lens over the selected tab */
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+/* Scrolling down tucks the bar in, like iOS; scrolling up or tapping brings it back */
+[data-platform="ios"] body.bar-min .tabbar {
+  left: 64px;
+  right: 64px;
+  transform: translateY(6px) scale(0.94);
+}
+[data-platform="ios"] body.bar-min .tab > span:not(.tab-ic) {
+  opacity: 0;
+}
+[data-platform="ios"] .tab > span:not(.tab-ic) {
+  transition: opacity var(--dur-fast);
+}
+
+/* The filled icon for the selected tab (all platforms that have one) */
+.tab-ic svg.on {
+  display: none;
+}
+.tab[aria-current="page"] .tab-ic:has(svg.on) svg:not(.on) {
+  display: none;
+}
+.tab[aria-current="page"] .tab-ic svg.on {
+  display: block;
+}
+
+/* Navigation bar: no bar at all, just glass buttons over a soft scroll-edge fade */
+[data-platform="ios"] .topbar,
+[data-platform="macos"] .topbar {
+  background: linear-gradient(var(--world) 25%, color-mix(in srgb, var(--world) 70%, transparent) 70%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom: 0;
+  animation: none;
+  gap: 8px;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+[data-platform="ios"] .topbar .icon-btn,
+[data-platform="macos"] .topbar .icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--ink);
+}
+[data-platform="ios"] .topbar .icon-btn svg,
+[data-platform="macos"] .topbar .icon-btn svg {
+  width: 21px;
+  height: 21px;
+}
+.tb-group {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+/* Related actions share one capsule */
+[data-platform="ios"] .tb-group,
+[data-platform="macos"] .tb-group {
+  border-radius: 999px;
+  padding: 0 2px;
+}
+[data-platform="ios"] .tb-group .icon-btn,
+[data-platform="macos"] .tb-group .icon-btn {
+  background: none !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  width: 42px;
+}
+[data-platform="ios"] .topbar .icon-btn:active,
+[data-platform="macos"] .topbar .icon-btn:active {
+  transform: scale(1.12); /* glass swells under a finger */
+}
+[data-platform="ios"] .topbar .pin-btn[aria-pressed="true"],
+[data-platform="macos"] .topbar .pin-btn[aria-pressed="true"] {
+  color: var(--tint-apple);
+}
+
+/* Content stays solid: cards and grouped lists, corners concentric with the screen */
+[data-platform="ios"] .x-list,
+[data-platform="ios"] .home-up,
+[data-platform="ios"] .p-stat,
+[data-platform="ios"] .x-card,
+[data-platform="macos"] .x-list,
+[data-platform="macos"] .home-up,
+[data-platform="macos"] .p-stat,
+[data-platform="macos"] .x-card {
+  border-radius: 26px;
+  box-shadow: none;
+}
+[data-platform="ios"] .x-row + .x-row::before,
+[data-platform="ios"] .hu-row + .hu-row::before {
+  border-top-width: 0.5px;
+}
+[data-platform="ios"] .x-chev svg,
+[data-platform="macos"] .x-chev svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+
+/* The search field: Apple's rounded field, tinted fill */
+[data-platform="ios"] .omni,
+[data-platform="macos"] .omni {
+  border-radius: 999px;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--ink) 6%, var(--card));
+  min-height: 52px;
+  padding-left: 14px;
+}
+[data-platform="ios"] .omni:focus-within,
+[data-platform="macos"] .omni:focus-within {
+  box-shadow: 0 0 0 2px var(--tint-apple);
+}
+[data-platform="ios"] .omni-input,
+[data-platform="macos"] .omni-input {
+  font-size: 17px;
+  font-weight: 500;
+}
+[data-platform="ios"] .omni-go {
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  color: var(--ink);
+}
+[data-platform="ios"] .omni-hint span,
+[data-platform="macos"] .omni-hint span {
+  background: var(--card);
+  color: var(--tint-apple);
+}
+
+/* Buttons: capsules, tinted with the system blue for the main action */
+[data-platform="ios"] .cta,
+[data-platform="macos"] .cta {
+  border-radius: 999px;
+  min-height: 52px;
+}
+[data-platform="ios"] .cta:not(.secondary),
+[data-platform="macos"] .cta:not(.secondary),
+[data-platform="ios"] body[data-mode] .cta:not(.secondary),
+[data-platform="macos"] body[data-mode] .cta:not(.secondary) {
+  background: var(--tint-apple);
+  color: #fff;
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.35), 0 8px 20px -12px var(--tint-apple);
+}
+[data-platform="ios"] .x-go,
+[data-platform="macos"] .x-go {
+  border-radius: 50%;
+  background: var(--tint-apple);
+  color: #fff;
+}
+
+/* Segmented controls: a capsule track and a glass thumb */
+[data-platform="ios"] .segmented,
+[data-platform="ios"] .mode-switch,
+[data-platform="macos"] .segmented,
+[data-platform="macos"] .mode-switch {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+[data-platform="ios"] .mode-switch::before,
+[data-platform="macos"] .mode-switch::before,
+[data-platform="ios"] .segmented [aria-checked="true"],
+[data-platform="macos"] .segmented [aria-checked="true"] {
+  border-radius: 999px;
+}
+[data-platform="ios"] .ms-tab,
+[data-platform="macos"] .ms-tab {
+  border-radius: 999px;
+}
+
+/* Sheets float inset from the screen with deep, concentric corners */
+[data-platform="ios"] dialog.sheet {
+  margin: auto 8px max(8px, env(safe-area-inset-bottom, 0px));
+  width: calc(100% - 16px);
+  max-width: calc(100% - 16px);
+  border-radius: 38px;
+  overflow: hidden;
+}
+[data-platform="ios"] dialog.sheet .sheet-inner {
+  border-radius: 38px;
+}
+[data-platform="ios"] .sheet-head .icon-btn,
+[data-platform="macos"] .sheet-head .icon-btn {
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  box-shadow: none;
+}
+
+/* Toasts: a glass capsule */
+[data-platform="ios"] .toast,
+[data-platform="macos"] .toast {
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 10px 10px 10px 20px;
+  bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 74px);
+}
+
+/* Today's trip card: concentric with the screen */
+[data-platform="ios"] .home-jn.hero,
+[data-platform="macos"] .home-jn.hero {
+  border-radius: 30px !important;
+}
+[data-platform="ios"] .hj-count,
+[data-platform="macos"] .hj-count {
+  background: var(--tint-apple);
+  color: #fff;
+}
+
+/* Accessibility: Reduce Transparency and Increase Contrast make the glass solid */
+@media (prefers-reduced-transparency: reduce) {
+  [data-platform="ios"] .tabbar,
+  [data-platform="macos"] .tabbar,
+  [data-platform="ios"] .topbar .icon-btn,
+  [data-platform="ios"] .tb-group,
+  [data-platform="macos"] .topbar .icon-btn,
+  [data-platform="macos"] .tb-group,
+  [data-platform="ios"] .toast,
+  [data-platform="macos"] .toast,
+  [data-platform="ios"] .omni-go {
+    background: var(--card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  [data-platform="ios"] .tabbar,
+  [data-platform="macos"] .tabbar,
+  [data-platform="ios"] .topbar .icon-btn,
+  [data-platform="ios"] .tb-group,
+  [data-platform="macos"] .topbar .icon-btn,
+  [data-platform="macos"] .tb-group {
+    background: var(--card);
+    box-shadow: 0 0 0 1.5px var(--ink);
+  }
+}
+
+/* ================================================================
+   Wide screens: the tab bar becomes a sidebar
+   (macOS: a glass sidebar floating inside the window; Windows: a
+   navigation pane; elsewhere the floating pill stays)
+   ================================================================ */
+@media (min-width: 900px) {
+  [data-platform="macos"] .tabbar,
+  [data-platform="windows"] .tabbar,
+  [data-platform="ios"] .tabbar {
+    top: 12px;
+    bottom: 12px;
+    left: 12px;
+    right: auto;
+    width: 220px;
+    transform: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 2px;
+    padding: 56px 10px 10px;
+    border-radius: 22px;
+  }
+  [data-platform="macos"] .tabbar::before,
+  [data-platform="windows"] .tabbar::before,
+  [data-platform="ios"] .tabbar::before {
+    content: "Track";
+    position: absolute;
+    top: 18px;
+    left: 22px;
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  [data-platform="macos"] .tab,
+  [data-platform="windows"] .tab,
+  [data-platform="ios"] .tab {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 38px;
+    padding: 0 10px;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 10px;
+  }
+  [data-platform="macos"] .tab-ic,
+  [data-platform="windows"] .tab-ic,
+  [data-platform="ios"] .tab-ic {
+    width: 22px;
+    height: 22px;
+  }
+  [data-platform="macos"] .tab-ic svg,
+  [data-platform="windows"] .tab-ic svg,
+  [data-platform="ios"] .tab-ic svg {
+    width: 19px;
+    height: 19px;
+  }
+  [data-platform="macos"] .tab-badge,
+  [data-platform="windows"] .tab-badge,
+  [data-platform="ios"] .tab-badge {
+    position: static;
+    margin-left: auto;
+    box-shadow: none;
+  }
+  [data-platform="macos"] main,
+  [data-platform="windows"] main,
+  [data-platform="ios"] main {
+    padding-left: 244px;
+  }
+  [data-platform="macos"] .view,
+  [data-platform="windows"] .view,
+  [data-platform="ios"] .view {
+    padding-bottom: 48px;
+  }
+  [data-platform="macos"] .jump,
+  [data-platform="windows"] .jump,
+  [data-platform="ios"] .jump,
+  [data-platform="macos"] .toast,
+  [data-platform="windows"] .toast,
+  [data-platform="ios"] .toast {
+    bottom: 24px;
+    margin-left: 122px;
+  }
+  [data-platform="macos"] body:has(dialog[open]) .tabbar,
+  [data-platform="windows"] body:has(dialog[open]) .tabbar,
+  [data-platform="ios"] body:has(dialog[open]) .tabbar {
+    transform: none;
+  }
+  [data-platform="macos"] .tab[aria-current="page"],
+  [data-platform="ios"] .tab[aria-current="page"] {
+    background: color-mix(in srgb, var(--tint-apple) 16%, transparent);
+    color: var(--tint-apple);
+  }
+  [data-platform="macos"] .bubble-float.install,
+  [data-platform="windows"] .bubble-float.install,
+  [data-platform="ios"] .bubble-float.install {
+    left: 254px;
+  }
+}
+
+/* ================================================================
+   Android: Material 3 Expressive
+   ================================================================ */
+:root[data-platform="android"] {
+  --font-body: "Roboto Flex", Roboto, "Google Sans Text", system-ui, sans-serif;
+  --font-ui-title: "Roboto Flex", "Google Sans", Roboto, system-ui, sans-serif;
+  /* Tonal surfaces from Track's green seed */
+  --paper: #f5fbf5; /* surface */
+  --card: #ffffff; /* surface container lowest */
+  --m-container: #e9efe9; /* surface container */
+  --m-container-high: #e3eae3;
+  --m-container-highest: #dee4de;
+  --m-secondary-container: #cfe9da;
+  --m-on-secondary-container: #0b2016;
+  --m-primary: #1d6b4c;
+  --m-on-primary: #ffffff;
+  --m-outline: #717972;
+  --m-outline-variant: #c0c9c1;
+  --ink: #171d19; /* on surface */
+  --ink-soft: #404943;
+  --muted: #5b645d; /* on surface variant */
+  --hair: #c0c9c1;
+  --radius-xl: 28px; /* extra large */
+  --radius-lg: 20px; /* large increased */
+  --radius-md: 16px;
+  --radius-sm: 12px;
+  --shadow: none;
+  --shadow-float: 0 1px 3px rgba(0, 0, 0, 0.12), 0 4px 8px 3px rgba(0, 0, 0, 0.08);
+  /* Expressive motion: springy for space, smooth for effects */
+  --spring-soft: cubic-bezier(0.38, 1.21, 0.22, 1);
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
+:root[data-platform="android"] body[data-mode="flight"] {
+  --m-secondary-container: #d7e3ff;
+  --m-on-secondary-container: #001a40;
+  --m-primary: #3a5f94;
+}
+:root[data-platform="android"][data-theme="dark"] {
+  --paper: #0f1511;
+  --card: #1b211d;
+  --m-container: #1b211d;
+  --m-container-high: #252b27;
+  --m-container-highest: #303632;
+  --m-secondary-container: #344c3f;
+  --m-on-secondary-container: #cfe9da;
+  --m-primary: #8dd5b0;
+  --m-on-primary: #003824;
+  --m-outline: #8a938b;
+  --m-outline-variant: #404943;
+  --ink: #dee4de;
+  --ink-soft: #c0c9c1;
+  --muted: #a6afa7;
+  --hair: #404943;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-platform="android"][data-theme="auto"] {
+    --paper: #0f1511;
+    --card: #1b211d;
+    --m-container: #1b211d;
+    --m-container-high: #252b27;
+    --m-container-highest: #303632;
+    --m-secondary-container: #344c3f;
+    --m-on-secondary-container: #cfe9da;
+    --m-primary: #8dd5b0;
+    --m-on-primary: #003824;
+    --m-outline: #8a938b;
+    --m-outline-variant: #404943;
+    --ink: #dee4de;
+    --ink-soft: #c0c9c1;
+    --muted: #a6afa7;
+    --hair: #404943;
+  }
+}
+
+[data-platform="android"] .home-head h1,
+[data-platform="android"] .page-head h1,
+[data-platform="android"] .search-form h1 {
+  font-family: var(--font-ui-title);
+  font-variation-settings: "wdth" 110, "GRAD" 0;
+  font-weight: 500;
+  font-size: 36px;
+  letter-spacing: -0.01em;
+}
+[data-platform="android"] .section-label {
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--m-primary);
+}
+
+/* Navigation bar: tonal surface, the pill indicator behind the selected icon */
+[data-platform="android"] .tabbar {
+  background: var(--m-container);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-top: 0;
+  padding-top: 12px;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+}
+[data-platform="android"] .tab {
+  gap: 4px;
+  min-height: 56px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+[data-platform="android"] .tab-ic {
+  width: 56px;
+  height: 32px;
+  border-radius: 16px;
+  transition: background var(--dur-base) var(--ease-out), width var(--dur-slow) var(--spring-soft);
+}
+[data-platform="android"] .tab-ic svg {
+  width: 24px;
+  height: 24px;
+}
+[data-platform="android"] .tab[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 700;
+}
+[data-platform="android"] .tab[aria-current="page"] .tab-ic {
+  background: var(--m-secondary-container);
+  color: var(--m-on-secondary-container);
+  width: 64px;
+}
+[data-platform="android"] .tab-badge {
+  background: #b3261e;
+  color: #fff;
+  box-shadow: none;
+  left: calc(50% + 6px);
+  top: 8px;
+}
+
+/* Top app bar: flat, title leading */
+[data-platform="android"] .topbar {
+  background: var(--world);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom: 0;
+  animation: none;
+}
+[data-platform="android"] .topbar-title {
+  text-align: left;
+  padding-left: 4px;
+}
+[data-platform="android"] .topbar-title strong {
+  font-size: 20px;
+  font-weight: 500;
+  font-family: var(--font-ui-title);
+}
+[data-platform="android"] .topbar .icon-btn {
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+}
+
+/* Surfaces: filled tonal containers, no shadow, rounder */
+[data-platform="android"] .x-list,
+[data-platform="android"] .home-up,
+[data-platform="android"] .p-stat,
+[data-platform="android"] .x-card,
+[data-platform="android"] .mode-card,
+[data-platform="android"] .jn-entry-wrap {
+  background: var(--m-container) !important;
+  box-shadow: none !important;
+  border-radius: 24px;
+}
+[data-platform="android"] .x-list,
+[data-platform="android"] .home-up {
+  background: none !important;
+  display: grid;
+  gap: 2px;
+  overflow: visible;
+}
+[data-platform="android"] .x-row,
+[data-platform="android"] .hu-row {
+  background: var(--m-container);
+  border-radius: 6px;
+}
+[data-platform="android"] .x-row:first-child,
+[data-platform="android"] .hu-row:first-child {
+  border-radius: 24px 24px 6px 6px;
+}
+[data-platform="android"] .x-row:last-child,
+[data-platform="android"] .hu-row:last-child {
+  border-radius: 6px 6px 24px 24px;
+}
+[data-platform="android"] .x-row:only-child,
+[data-platform="android"] .hu-row:only-child {
+  border-radius: 24px;
+}
+[data-platform="android"] .x-row + .x-row::before,
+[data-platform="android"] .hu-row + .hu-row::before {
+  display: none;
+}
+[data-platform="android"] .home-jn.hero {
+  box-shadow: none !important;
+  background: var(--m-secondary-container);
+  color: var(--m-on-secondary-container);
+  border-radius: 28px !important;
+}
+[data-platform="android"] .home-jn.hero::before {
+  display: none;
+}
+[data-platform="android"] .home-jn.hero .hj-foot {
+  border-top-color: color-mix(in srgb, var(--m-on-secondary-container) 15%, transparent);
+}
+[data-platform="android"] .hj-count {
+  background: var(--m-primary);
+  color: var(--m-on-primary);
+}
+
+/* Search bar: a full pill on the container colour */
+[data-platform="android"] .omni {
+  border-radius: 999px;
+  background: var(--m-container-high);
+  box-shadow: none;
+  min-height: 56px;
+}
+[data-platform="android"] .omni:focus-within {
+  box-shadow: 0 0 0 2px var(--m-primary);
+}
+[data-platform="android"] .omni-go,
+[data-platform="android"] .x-go {
+  border-radius: 999px;
+  background: var(--m-primary);
+  color: var(--m-on-primary);
+  width: 48px;
+}
+[data-platform="android"] .omni-hint span {
+  background: none;
+  border: 1px solid var(--m-outline-variant);
+  border-radius: 8px; /* assist chips */
+}
+
+/* Buttons: full pills, filled with the primary colour */
+[data-platform="android"] .cta {
+  border-radius: 999px;
+  min-height: 56px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+[data-platform="android"] .cta:not(.secondary),
+[data-platform="android"] body[data-mode] .cta:not(.secondary) {
+  background: var(--m-primary);
+  color: var(--m-on-primary);
+  box-shadow: none;
+}
+[data-platform="android"] .cta.secondary {
+  background: var(--m-secondary-container);
+  color: var(--m-on-secondary-container);
+  box-shadow: none;
+}
+/* Pressed buttons change shape, the Expressive way */
+[data-platform="android"] .cta:active,
+[data-platform="android"] .omni-go:active,
+[data-platform="android"] .x-go:active {
+  border-radius: 16px;
+  transform: none;
+}
+
+/* Segmented buttons: connected, outlined, the selected one filled */
+[data-platform="android"] .mode-switch,
+[data-platform="android"] .segmented {
+  background: none;
+  border: 1px solid var(--m-outline);
+  border-radius: 999px;
+  padding: 0;
+  overflow: hidden;
+}
+[data-platform="android"] .mode-switch::before {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 50%;
+  border-radius: 0;
+  background: var(--m-secondary-container);
+  box-shadow: none;
+}
+[data-platform="android"] .ms-tab {
+  border-radius: 0;
+  min-height: 48px;
+}
+[data-platform="android"] .ms-tab + .ms-tab {
+  border-left: 1px solid var(--m-outline);
+}
+[data-platform="android"] .ms-tab[aria-selected="true"] {
+  color: var(--m-on-secondary-container);
+}
+
+/* Bottom sheets: 28 dp corners and a drag handle */
+[data-platform="android"] dialog.sheet .sheet-inner {
+  border-radius: 28px 28px 0 0;
+  background: var(--m-container-high);
+}
+[data-platform="android"] .sheet-grab {
+  width: 32px;
+  height: 4px;
+  background: var(--m-outline);
+  opacity: 0.6;
+}
+
+/* Trips: the add button becomes a floating action button above the navigation bar */
+[data-platform="android"] #journeys-add {
+  position: fixed;
+  right: 16px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+  z-index: 24;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--m-primary);
+  color: var(--m-on-primary);
+  box-shadow: var(--shadow-float);
+}
+[data-platform="android"] #journeys-add svg {
+  width: 24px;
+  height: 24px;
+}
+[data-platform="android"] body:not([data-view="journeys"]) #journeys-add {
+  display: none;
+}
+
+/* Snackbars */
+[data-platform="android"] .toast {
+  border-radius: 4px;
+  background: #313632;
+  color: #eff1ec;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+}
+
+/* Ripples: drawn by js/platform.js where a finger lands */
+[data-platform="android"] .rippled {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background: currentColor;
+  opacity: 0.12;
+  transform: scale(0);
+  animation: ripple 0.55s var(--ease-out) forwards;
+  z-index: -1;
+}
+@keyframes ripple {
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* ================================================================
+   Windows: Fluent 2
+   ================================================================ */
+:root[data-platform="windows"] {
+  --font-body: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-ui-title: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --paper: #f3f3f3; /* Mica, as it reads over a light desktop */
+  --card: #ffffff; /* layer */
+  --raised: #fbfbfb;
+  --ink: #1a1a1a;
+  --ink-soft: #3b3b3b;
+  --muted: #616161;
+  --hair: rgba(0, 0, 0, 0.0803);
+  --w-accent: #005fb8;
+  --w-accent-text: #ffffff;
+  --w-stroke: rgba(0, 0, 0, 0.0578);
+  --radius-xl: 8px;
+  --radius-lg: 8px;
+  --radius-md: 4px;
+  --radius-sm: 4px;
+  --shadow: 0 0 0 1px var(--w-stroke), 0 2px 4px rgba(0, 0, 0, 0.04);
+  --shadow-float: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 8px 16px rgba(0, 0, 0, 0.14);
+  --ease-out: cubic-bezier(0, 0, 0, 1); /* Fluent's fast-out */
+}
+:root[data-platform="windows"][data-theme="dark"] {
+  --paper: #202020;
+  --card: #2b2b2b;
+  --raised: #323232;
+  --ink: #ffffff;
+  --ink-soft: #d6d6d6;
+  --muted: #ababab;
+  --hair: rgba(255, 255, 255, 0.0837);
+  --w-accent: #60cdff;
+  --w-accent-text: #000000;
+  --w-stroke: rgba(255, 255, 255, 0.0605);
+  --shadow: 0 0 0 1px var(--w-stroke), 0 2px 4px rgba(0, 0, 0, 0.26);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-platform="windows"][data-theme="auto"] {
+    --paper: #202020;
+    --card: #2b2b2b;
+    --raised: #323232;
+    --ink: #ffffff;
+    --ink-soft: #d6d6d6;
+    --muted: #ababab;
+    --hair: rgba(255, 255, 255, 0.0837);
+    --w-accent: #60cdff;
+    --w-accent-text: #000000;
+    --w-stroke: rgba(255, 255, 255, 0.0605);
+    --shadow: 0 0 0 1px var(--w-stroke), 0 2px 4px rgba(0, 0, 0, 0.26);
+  }
+}
+[data-platform="windows"] .home-head h1,
+[data-platform="windows"] .page-head h1,
+[data-platform="windows"] .search-form h1 {
+  font-family: var(--font-ui-title);
+  font-variation-settings: normal;
+  font-weight: 600;
+  font-size: 32px;
+  letter-spacing: 0;
+}
+[data-platform="windows"] .section-label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+/* Navigation: acrylic, the selected item marked by the accent pill */
+[data-platform="windows"] .tabbar {
+  background: color-mix(in srgb, var(--paper) 86%, transparent);
+  -webkit-backdrop-filter: blur(30px) saturate(1.25);
+  backdrop-filter: blur(30px) saturate(1.25);
+  border-top: 1px solid var(--w-stroke);
+}
+[data-platform="windows"] .tab {
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+[data-platform="windows"] .tab-ic {
+  background: none !important;
+  height: 26px;
+}
+[data-platform="windows"] .tab-ic svg {
+  width: 22px;
+  height: 22px;
+}
+[data-platform="windows"] .tab[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+[data-platform="windows"] .tab[aria-current="page"] .tab-ic svg {
+  color: var(--w-accent);
+}
+[data-platform="windows"] .tab[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 16px;
+  height: 3px;
+  margin-left: -8px;
+  border-radius: 2px;
+  background: var(--w-accent);
+}
+@media (hover: hover) {
+  [data-platform="windows"] .tab:hover {
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
+  }
+}
+@media (min-width: 900px) {
+  [data-platform="windows"] .tabbar {
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  [data-platform="windows"] .tab[aria-current="page"]::after {
+    bottom: auto;
+    top: 50%;
+    left: 0;
+    width: 3px;
+    height: 16px;
+    margin: -8px 0 0;
+  }
+}
+/* Command bar */
+[data-platform="windows"] .topbar {
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  border-bottom-color: var(--w-stroke);
+}
+[data-platform="windows"] .topbar .icon-btn {
+  border-radius: 4px;
+  width: 40px;
+  height: 40px;
+}
+[data-platform="windows"] .topbar .icon-btn svg {
+  width: 20px;
+  height: 20px;
+}
+/* Cards: layers with a hairline stroke */
+[data-platform="windows"] .home-jn.hero {
+  border-radius: 8px !important;
+  box-shadow: var(--shadow) !important;
+}
+[data-platform="windows"] .home-jn.hero::before {
+  opacity: 0.6;
+}
+[data-platform="windows"] .hj-count {
+  background: var(--w-accent);
+  color: var(--w-accent-text);
+  border-radius: 4px;
+}
+[data-platform="windows"] .x-icon,
+[data-platform="windows"] .mode-art,
+[data-platform="windows"] .home-jn.hero .home-jn-icon {
+  border-radius: 4px;
+}
+/* Text boxes: the accent underline when focused */
+[data-platform="windows"] .omni,
+[data-platform="windows"] .x-input,
+[data-platform="windows"] .q-input {
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--w-stroke), inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+  background: var(--card);
+}
+[data-platform="windows"] .omni:focus-within,
+[data-platform="windows"] .x-input:focus,
+[data-platform="windows"] .q-input:focus {
+  box-shadow: inset 0 0 0 1px var(--w-stroke), inset 0 -2px 0 var(--w-accent);
+}
+[data-platform="windows"] .omni-go,
+[data-platform="windows"] .x-go {
+  border-radius: 4px;
+  background: var(--w-accent);
+  color: var(--w-accent-text);
+}
+[data-platform="windows"] .omni-hint span {
+  border-radius: 4px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--w-stroke);
+}
+/* Buttons: accent buttons with 4 px corners */
+[data-platform="windows"] .cta {
+  border-radius: 4px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+}
+[data-platform="windows"] .cta:not(.secondary),
+[data-platform="windows"] body[data-mode] .cta:not(.secondary) {
+  background: var(--w-accent);
+  color: var(--w-accent-text);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2);
+}
+[data-platform="windows"] .cta:active {
+  transform: none;
+  opacity: 0.85;
+}
+/* Selector bar: text tabs over an accent pill */
+[data-platform="windows"] .mode-switch {
+  background: none;
+  border-radius: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--w-stroke);
+}
+[data-platform="windows"] .mode-switch::before {
+  top: auto;
+  bottom: -1px;
+  left: calc(25% - 8px);
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--w-accent);
+  box-shadow: none;
+}
+[data-platform="windows"] .mode-switch::before {
+  transition: left var(--dur-base) var(--ease-out);
+}
+[data-platform="windows"] .mode-switch[data-on="flight"]::before {
+  left: calc(75% - 8px);
+  transform: none;
+}
+[data-platform="windows"] .segmented,
+[data-platform="windows"] .look-pick {
+  border-radius: 4px;
+}
+/* Dialogs: centred on a wide screen, as Windows does */
+@media (min-width: 720px) {
+  [data-platform="windows"] dialog.sheet {
+    margin: auto;
+    border-radius: 8px;
+    max-width: 520px;
+  }
+  [data-platform="windows"] dialog.sheet .sheet-inner {
+    border-radius: 8px;
+  }
+  [data-platform="windows"] .sheet-grab {
+    display: none;
+  }
+}
+[data-platform="windows"] .toast {
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+}
+/* Windows focus: the double ring */
+[data-platform="windows"] :focus-visible:not([data-focus]) {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px var(--paper);
+}
+
+/* ================================================================
+   The design picker, in You
+   ================================================================ */
+.look-pick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.look-pick button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-height: 60px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast);
+}
+.look-pick button:active {
+  transform: scale(0.96);
+}
+.look-pick b {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.look-pick small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.look-pick button[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+[data-platform="ios"] .look-pick button[aria-checked="true"],
+[data-platform="macos"] .look-pick button[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--tint-apple);
+}
+[data-platform="android"] .look-pick button {
+  background: var(--m-container);
+  box-shadow: none;
+}
+[data-platform="android"] .look-pick button[aria-checked="true"] {
+  background: var(--m-secondary-container);
+  box-shadow: none;
+}
+[data-platform="windows"] .look-pick button[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--w-accent);
+}
+.look-pick button[data-look="auto"] {
+  grid-column: 1 / -1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ripple {
+    display: none;
+  }
+}
