@@ -737,13 +737,15 @@ let homeTick = null;
 // Today's passes are a deck: swipe the front one sideways and it flips, like a split-flap
 // board, to the next trip. homeFront is which trip is in front.
 let homeFront = null;
-function paintHomeJourney() {
-  const slot = $("#home-journey");
-  clearInterval(homeTick);
+/** Today's passes, front first. With { into, front }: a copy for the flip to borrow, nothing live. */
+function paintHomeJourney(opts = {}) {
+  const preview = !!opts.into;
+  const slot = opts.into || $("#home-journey");
+  if (!preview) clearInterval(homeTick);
   const first = nextJourney(7);
   if (!first) return slot.replaceChildren();
   const deck = [first, ...sortedJourneys("upcoming").filter((x) => x.id !== first.id && Date.parse(x.dep) - Date.now() < 30 * 86400000)].slice(0, 6);
-  const at = Math.max(0, deck.findIndex((x) => x.id === homeFront));
+  const at = Math.max(0, deck.findIndex((x) => x.id === (opts.front ?? homeFront)));
   const j = deck[at];
   const live = isLiveNow(j);
   const fl = isFlight(j);
@@ -837,36 +839,10 @@ function paintHomeJourney() {
     deck.length > 1 ? h("div", { class: "deck-dots", "aria-hidden": "true" }, deck.map((x) => h("i", { class: x.id === j.id ? "on" : "" }))) : null,
     h("a", { class: "home-jn-all", href: `?m=${fl ? "flight" : "train"}&v=journeys`, on: { click: (e) => plainClick(e) && (e.preventDefault(), navigate({ m: fl ? "flight" : "train", v: "journeys" })) } }, "All my trips")
   );
-  // Swipe the front pass sideways, or use the arrow keys, to flip through the deck
+  if (preview) return;
+  // Swipe the front pass up (or down), or use the arrow keys, to flip through the deck
   const hero = slot.querySelector(".home-jn.hero");
-  if (deck.length > 1 && hero) {
-    let x0 = null;
-    let y0 = null;
-    hero.addEventListener("touchstart", (e) => ((x0 = e.touches[0].clientX), (y0 = e.touches[0].clientY)), { passive: true });
-    hero.addEventListener(
-      "touchend",
-      (e) => {
-        if (x0 == null) return;
-        const dx = e.changedTouches[0].clientX - x0;
-        const dy = e.changedTouches[0].clientY - y0;
-        x0 = null;
-        if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
-        hero.dataset.swiped = "1";
-        const step = dx < 0 ? 1 : -1;
-        flipHomeTo(deck[(at + step + deck.length) % deck.length].id, step);
-      },
-      { passive: true }
-    );
-    hero.addEventListener("click", (e) => hero.dataset.swiped && (e.preventDefault(), e.stopImmediatePropagation(), delete hero.dataset.swiped), { capture: true });
-    hero.addEventListener("keydown", (e) => {
-      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-      e.preventDefault();
-      const step = e.key === "ArrowRight" ? 1 : -1;
-      flipHomeTo(deck[(at + step + deck.length) % deck.length].id, step);
-    });
-    hero.setAttribute("aria-roledescription", "trip pass, one of several");
-    hero.setAttribute("aria-description", `${at + 1} of ${deck.length}. Swipe or use the arrow keys for the others.`);
-  }
+  if (deck.length > 1 && hero) bindFlap(hero, deck, at);
   // Within a day: live status, real gate or platform, and when to leave
   if (Date.parse(j.dep) - Date.now() < 24 * 3600000) {
     (async () => {
@@ -944,30 +920,194 @@ async function fillUpcoming() {
   }
 }
 
-/** Flip the front pass over, top edge first like a split-flap board, to show another trip. */
-function flipHomeTo(id, dir = 1) {
-  const old = $("#home-journey .home-jn.hero");
-  const swap = () => {
-    homeFront = id;
-    paintHomeJourney();
-    const now = $("#home-journey .home-jn.hero");
-    if (now && !prefersReducedMotion())
-      now.animate(
-        [
-          { transform: `perspective(1200px) rotateX(${dir > 0 ? -80 : 80}deg)`, opacity: 0.4 },
-          { transform: `perspective(1200px) rotateX(${dir > 0 ? 7 : -7}deg)`, opacity: 1, offset: 0.72 },
-          { transform: "perspective(1200px) rotateX(0deg)", opacity: 1 },
-        ],
-        { duration: 360, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" }
-      );
-    now?.focus({ preventScroll: true });
+/* ------------------------------------------------------------------ */
+/* The split-flap: Today's pass flips at its perforation               */
+/* ------------------------------------------------------------------ */
+//
+// Swipe up on the pass and its stub lifts, hinged at the perforation, and folds up over it;
+// past halfway the next trip's upper half comes down onto the top and lands with a little
+// bounce, the way a split-flap board turns. Swipe down for the trip before, the other way:
+// the top falls over the perforation and the earlier trip's stub lands. The flap follows your
+// finger; let go early and it falls back.
+
+const FLIP_PX = 240; // finger travel for a whole flip
+const tween = (from, to, ms, ease, step) =>
+  new Promise((done) => {
+    const t0 = performance.now();
+    const tick = (t) => {
+      const k = Math.min(1, (t - t0) / ms);
+      step(from + (to - from) * ease(k));
+      k < 1 ? requestAnimationFrame(tick) : done();
+    };
+    requestAnimationFrame(tick);
+  });
+const easeIn = (k) => k * k;
+const easeOut = (k) => 1 - (1 - k) * (1 - k);
+const smooth = (k) => k * k * (3 - 2 * k);
+
+/** One side of a pass's perforation, as a window, lined up on the perforation at `hinge`. */
+function flapHalf(src, part, hinge, srcHinge, srcH) {
+  const pad = 28; // room for the pass's shadow at the sides
+  const win = h("div", { class: `flap-half ${part}` });
+  const copy = src.cloneNode(true);
+  copy.classList.add("flap-copy");
+  copy.removeAttribute("href");
+  copy.style.left = `${pad}px`;
+  copy.style.width = `${src.offsetWidth}px`;
+  if (part === "top") {
+    win.style.cssText = `top:${-pad}px;height:${hinge + pad}px;transform-origin:50% 100%`;
+    copy.style.top = `${hinge - srcHinge + pad}px`;
+  } else {
+    win.style.cssText = `top:${hinge}px;height:${srcH - srcHinge + pad}px;transform-origin:50% 0`;
+    copy.style.top = `${-srcHinge}px`;
+  }
+  win.style.left = `${-pad}px`;
+  win.style.right = `${-pad}px`;
+  win.append(copy);
+  return win;
+}
+
+/** Build the flip from the pass in front to trip `id`; dir 1 is up (next), -1 down (previous). */
+function makeFlap(hero, id, dir) {
+  const slot = hero.parentElement;
+  const W = hero.offsetWidth;
+  const H = hero.offsetHeight;
+  const hingeOf = (el) => el.querySelector(".hj-foot").getBoundingClientRect().top - el.getBoundingClientRect().top;
+  const hingeA = hingeOf(hero);
+  // The other trip's pass, drawn out of sight at the same width, to borrow its halves
+  const box = h("div", { class: "flap-measure", "aria-hidden": "true" });
+  box.style.width = `${slot.clientWidth}px`;
+  slot.append(box);
+  paintHomeJourney({ into: box, front: id });
+  const other = box.querySelector(".home-jn.hero");
+  const hingeB = hingeOf(other);
+  const HB = other.offsetHeight;
+  const stage = h("div", { class: "flap-stage", "aria-hidden": "true" });
+  stage.style.cssText = `top:${hero.offsetTop}px;left:${hero.offsetLeft}px;width:${W}px;height:${Math.max(H, HB)}px;perspective-origin:50% ${hingeA}px`;
+  const up = dir > 0;
+  const baseTop = up ? flapHalf(hero, "top", hingeA, hingeA, H) : flapHalf(other, "top", hingeA, hingeB, HB);
+  const baseBottom = up ? flapHalf(other, "bottom", hingeA, hingeB, HB) : flapHalf(hero, "bottom", hingeA, hingeA, H);
+  const front = up ? flapHalf(hero, "bottom", hingeA, hingeA, H) : flapHalf(hero, "top", hingeA, hingeA, H);
+  const back = up ? flapHalf(other, "top", hingeA, hingeB, HB) : flapHalf(other, "bottom", hingeA, hingeB, HB);
+  front.classList.add("flap");
+  back.classList.add("flap");
+  stage.append(baseTop, baseBottom, front, back);
+  box.remove();
+  slot.append(stage);
+  hero.style.visibility = "hidden";
+  const dim = (el, k) => (el.firstChild.style.filter = k > 0.01 ? `brightness(${(1 - k).toFixed(3)})` : "");
+  const sgn = up ? 1 : -1;
+  let p = 0;
+  const set = (v) => {
+    p = v;
+    const a = Math.min(1, Math.max(0, v * 2)); // the first half of the turn: the front flap rises
+    const b = Math.min(1.2, Math.max(0, v * 2 - 1)); // the second: the other trip's half comes down
+    front.style.transform = `rotateX(${sgn * a * 90}deg)`;
+    back.style.transform = `rotateX(${-sgn * (1 - b) * 90}deg)`;
+    front.style.visibility = a >= 1 ? "hidden" : "";
+    back.style.visibility = b <= 0 ? "hidden" : "";
+    // light: the flap darkens as it turns away, the half it uncovers starts in its shadow
+    dim(front, a * 0.32);
+    dim(back, Math.max(0, 1 - b) * 0.4);
+    dim(up ? baseBottom : baseTop, (1 - a) * 0.3);
+    dim(up ? baseTop : baseBottom, Math.min(1, b) * 0.12);
   };
-  if (!old || prefersReducedMotion()) return swap();
-  const a = old.animate(
-    [{ transform: "perspective(1200px) rotateX(0deg)", opacity: 1 }, { transform: `perspective(1200px) rotateX(${dir > 0 ? 80 : -80}deg)`, opacity: 0.4 }],
-    { duration: 170, easing: "cubic-bezier(0.5, 0, 1, 0.6)", fill: "forwards" }
+  set(0);
+  return {
+    set,
+    get p() {
+      return p;
+    },
+    async finish(commit) {
+      if (commit) {
+        await tween(p, 1, 150 + (1 - p) * 360, p < 0.5 ? smooth : easeIn, set);
+        // the flap lands and settles: a small bounce off the board
+        await tween(1, 0.955, 90, easeOut, set);
+        await tween(0.955, 1, 140, easeIn, set);
+        navigator.vibrate?.(8);
+        homeFront = id;
+        paintHomeJourney(); // the real pass, where the picture already is
+      } else {
+        await tween(p, 0, 160 + p * 260, easeOut, set);
+        stage.remove();
+        hero.style.visibility = "";
+      }
+    },
+  };
+}
+
+/** The pass follows the finger: up for the next trip, down for the one before. */
+function bindFlap(hero, deck, at) {
+  hero.classList.add("deck");
+  const idAt = (step) => deck[(at + step + deck.length) % deck.length].id;
+  let g = null;
+  hero.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches.length !== 1 || hero.dataset.flipping) return (g = null);
+      g = { x0: e.touches[0].clientX, y0: e.touches[0].clientY, flap: null, dir: 0, hist: [] };
+    },
+    { passive: true }
   );
-  a.onfinish = swap;
+  hero.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!g) return;
+      const dx = e.touches[0].clientX - g.x0;
+      const dy = e.touches[0].clientY - g.y0;
+      if (!g.flap) {
+        if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) return (g = null);
+        if (Math.abs(dy) < 6) return;
+        if (prefersReducedMotion()) {
+          g = null;
+          homeFront = idAt(dy < 0 ? 1 : -1);
+          return paintHomeJourney();
+        }
+        g.dir = dy < 0 ? 1 : -1;
+        hero.dataset.flipping = "1";
+        g.flap = makeFlap(hero, idAt(g.dir), g.dir);
+      }
+      e.preventDefault();
+      const v = Math.max(0, Math.min(1, (-dy * g.dir) / FLIP_PX));
+      g.hist.push([performance.now(), v]);
+      if (g.hist.length > 5) g.hist.shift();
+      g.flap.set(v);
+    },
+    { passive: false }
+  );
+  const end = () => {
+    if (!g?.flap) return (g = null);
+    const { flap, hist } = g;
+    g = null;
+    hero.dataset.swiped = "1";
+    const [t1, p1] = hist[0] || [0, 0];
+    const [t2, p2] = hist.at(-1) || [1, flap.p];
+    const speed = ((p2 - p1) / Math.max(1, t2 - t1)) * 1000; // flips per second
+    flap.finish(flap.p > 0.42 || speed > 1.8).then(() => delete hero.dataset.flipping);
+  };
+  hero.addEventListener("touchend", end, { passive: true });
+  hero.addEventListener("touchcancel", end, { passive: true });
+  hero.addEventListener("click", (e) => hero.dataset.swiped && (e.preventDefault(), e.stopImmediatePropagation(), delete hero.dataset.swiped), { capture: true });
+  hero.addEventListener("keydown", (e) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    // keyboard: focus follows the pass that comes to the front
+    Promise.resolve(flipHomeTo(idAt(step), step)).then(() => $("#home-journey .home-jn.hero")?.focus({ preventScroll: true }));
+  });
+  hero.setAttribute("aria-roledescription", "trip pass, one of several");
+  hero.setAttribute("aria-description", `${at + 1} of ${deck.length}. Swipe up for the next trip, or use the arrow keys.`);
+}
+
+/** Flip to a trip without a finger: a tapped stub, or the arrow keys. */
+function flipHomeTo(id, dir = 1) {
+  const hero = $("#home-journey .home-jn.hero");
+  if (!hero || prefersReducedMotion() || hero.dataset.flipping) {
+    homeFront = id;
+    return paintHomeJourney();
+  }
+  hero.dataset.flipping = "1";
+  return makeFlap(hero, id, dir).finish(true);
 }
 
 /**
