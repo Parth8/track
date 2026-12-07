@@ -519,34 +519,51 @@ body {
   background: var(--card);
   box-shadow: 0 0 0 1px var(--hair);
 }
-.buddy svg {
-  display: none !important;
-}
+/* Ask Track's mark is drawn in icons.js (buddy); the circle just frames it */
 .ask-spark.buddy,
 .ask-avatar.buddy,
 .x-icon.ask.buddy {
-  display: grid !important;
-  place-items: center;
-  background: var(--signal) !important;
-  box-shadow: none;
+  display: block !important;
+  padding: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  border-radius: 50% !important;
+  overflow: hidden;
 }
 .ask-spark.buddy::before,
 .ask-avatar.buddy::before,
-.x-icon.ask.buddy::before {
-  content: "T";
-  position: static;
-  font-family: var(--font-display);
-  font-stretch: 75%;
-  font-weight: 900;
-  font-size: 18px;
-  line-height: 1;
-  color: #302e2d;
-  background: none;
-}
+.x-icon.ask.buddy::before,
 .ask-spark.buddy::after,
 .ask-avatar.buddy::after,
 .x-icon.ask.buddy::after {
-  display: none;
+  display: none !important;
+}
+.buddy svg {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+/* Today's Ask card: Lunar Green, the mark, a question to try */
+:root[data-platform] .ask-entry {
+  background: #3c4d3a !important;
+  box-shadow: 0 14px 28px -20px rgba(48, 46, 45, 0.6) !important;
+  border-radius: 20px;
+  padding: 14px 16px;
+}
+:root[data-platform] .ask-entry .ask-spark {
+  width: 44px;
+  height: 44px;
+  box-shadow: 0 0 0 2px rgba(227, 189, 144, 0.35) !important;
+}
+:root[data-platform] .ask-entry strong {
+  color: #e3bd90 !important;
+  font-size: 17px;
+}
+:root[data-platform] .ask-entry small {
+  color: rgba(248, 247, 243, 0.82) !important;
+}
+:root[data-platform] .ask-entry .x-chev svg {
+  color: #e3bd90 !important;
 }
 .ask-msg.you p {
   background: var(--ink);
@@ -886,4 +903,411 @@ dialog::backdrop {
 .jn-cn-text small {
   font-size: 12px;
   color: var(--muted);
+}
+
+/* ---------- The date field: one picker everywhere ---------- */
+.df {
+  display: grid;
+  gap: 10px;
+}
+.df-row {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  gap: 8px;
+  align-items: stretch;
+}
+.df-step {
+  border: 0;
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--hair);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast);
+}
+.df-step svg {
+  width: 20px;
+  height: 20px;
+}
+.df-step:active {
+  transform: scale(0.92);
+}
+.df-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.df-face {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--hair);
+  cursor: pointer;
+}
+.df-face > svg {
+  width: 22px;
+  height: 22px;
+  color: var(--brand, var(--accent));
+  flex: none;
+}
+.df-text {
+  display: grid;
+  line-height: 1.2;
+}
+.df-date {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.df-rel {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.df-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: 0;
+  cursor: pointer;
+  font-size: 16px; /* no zoom on iPhone */
+}
+.df-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.df-chip {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--hair);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.df-chip.on {
+  background: var(--fill);
+  color: var(--on-fill);
+  box-shadow: none;
+}
+/* the old flip picker's readout line isn't needed: the field says the date */
+.date-readout {
+  display: none !important;
+}
+.flips {
+  display: block !important;
+  grid-template-columns: none !important;
+  margin-top: 4px !important;
+}
+.banner.planned {
+  background: color-mix(in srgb, var(--signal) 28%, var(--card));
+  color: var(--ink);
+}
+/* Search is a tab: no bar above its title (its back button and menu are gone) */
+#view-search > .topbar {
+  display: none;
+}
+#view-search .search-form h1 {
+  margin-top: calc(env(safe-area-inset-top, 0px) + 28px);
+}
+/* Quick date picks scroll in one row */
+.df-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 2px var(--gutter);
+}
+.df-chips::-webkit-scrollbar {
+  display: none;
+}
+.df-chip {
+  flex: none;
+}
+/* The My trips ticket in Lunar Green, as intended */
+:root[data-platform] .jn-entry-wrap {
+  background: #3c4d3a !important;
+}
+
+/* ---------- Alignment fixes from the audit ---------- */
+/* Train page: "Arrives in 12h 19m" on one line */
+.hero-when strong {
+  white-space: nowrap;
+  font-size: 15px;
+}
+/* Trip facts: a number never splits from its unit */
+.kn-tile b {
+  font-size: 17px;
+  white-space: nowrap;
+}
+/* You: the five travel times in one row */
+.travel-seg {
+  grid-template-columns: repeat(5, 1fr) !important;
+}
+.travel-seg button {
+  padding: 0 4px;
+  font-size: 13.5px;
+}
+/* Leaving after: the time field matches the date field */
+.time-input {
+  min-height: 48px;
+  border: 0;
+  border-radius: 14px;
+  padding: 0 14px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--hair);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+}
+
+/* ---------- The pass stack: the next trips tucked under today's pass ---------- */
+:root[data-platform] .home-up.pass-stack {
+  display: grid;
+  gap: 0;
+  margin-top: -14px;
+  padding: 0 10px;
+  position: relative;
+  z-index: 0;
+}
+:root[data-platform] .pass-mini {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 22px 16px 10px !important;
+  margin-top: -12px;
+  border-radius: 0 0 20px 20px !important;
+  color: #f8f7f3;
+  text-decoration: none;
+  box-shadow: 0 10px 18px -14px rgba(48, 46, 45, 0.7) !important;
+  position: relative;
+  z-index: calc(10 - var(--k, 0));
+  transform: scale(calc(1 - var(--k, 0) * 0.04));
+  transform-origin: top center;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+:root[data-platform] .pass-mini:first-child {
+  margin-top: 0;
+}
+:root[data-platform] .pass-mini::after,
+:root[data-platform] .pass-mini::before {
+  display: none !important;
+}
+:root[data-platform] .pass-mini.train {
+  background: #4b5e48 !important; /* Lunar Green, a step lighter so the stack reads as layers */
+}
+:root[data-platform] .pass-mini.flight {
+  background: #7a6757 !important; /* Brown, a step lighter */
+}
+:root[data-platform] .pass-mini:nth-child(2) {
+  filter: brightness(1.08);
+}
+:root[data-platform] .pass-mini:active {
+  transform: scale(calc(0.98 - var(--k, 0) * 0.04));
+}
+.pm-ic {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: rgba(248, 247, 243, 0.14);
+}
+.pm-ic svg {
+  width: 16px;
+  height: 16px;
+}
+.pm-route {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.pm-route b {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: #e3bd90;
+}
+.pm-route i {
+  flex: 1;
+  max-width: 48px;
+  border-top: 1.5px dashed rgba(248, 247, 243, 0.5);
+}
+.pm-when {
+  text-align: right;
+  flex: none;
+}
+.pm-when strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  color: #f8f7f3 !important;
+}
+.pm-when > small {
+  display: block;
+  font-size: 12.5px;
+  color: rgba(248, 247, 243, 0.8) !important;
+}
+.pm-when .tm,
+.pm-when .tm .ampm {
+  display: inline;
+  white-space: nowrap;
+}
+
+/* ---------- You ---------- */
+.me-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 22px;
+  background: #3c4d3a;
+  color: #f8f7f3;
+  box-shadow: 0 14px 28px -20px rgba(48, 46, 45, 0.6);
+}
+.me-avatar {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #e3bd90;
+  color: #302e2d;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.me-avatar svg {
+  width: 26px;
+  height: 26px;
+}
+.me-avatar.small {
+  width: 40px;
+  height: 40px;
+  font-size: 16px;
+  background: color-mix(in srgb, #e3bd90 55%, var(--card));
+}
+.me-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.me-input {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: #f8f7f3;
+  font: inherit;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  padding: 2px 0;
+  outline: none;
+  border-bottom: 1.5px dashed rgba(248, 247, 243, 0.35);
+}
+.me-input::placeholder {
+  color: rgba(248, 247, 243, 0.6);
+}
+.me-input:focus {
+  border-bottom-color: #e3bd90;
+}
+.me-text small {
+  font-size: 13px;
+  color: rgba(248, 247, 243, 0.78);
+}
+.x-row.danger strong {
+  color: var(--rose-ink);
+}
+.x-row.danger .x-icon {
+  background: var(--rose-tint);
+  color: var(--rose-ink);
+}
+label.x-row {
+  cursor: pointer;
+}
+
+/* ---------- Whose trip ---------- */
+.jc-for,
+.jn-for-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--late);
+}
+.jc-for svg,
+.jn-for-line svg {
+  width: 14px;
+  height: 14px;
+}
+.jn-for-line {
+  margin: -4px 0 4px;
+}
+.jn-who {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 4px;
+}
+.jn-who .segmented {
+  margin: 0;
+}
+.jn-manage {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--signal) 22%, var(--card));
+  color: var(--ink);
+  text-decoration: none;
+}
+.jn-manage > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.jn-manage span {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+}
+.jn-manage b {
+  font-size: 14.5px;
+  font-weight: 800;
+}
+.jn-manage small {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+/* The big time and "Arrives in" share a row; on narrow phones the second wraps under, never past the card. */
+.hero-time-row {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.hero-when {
+  margin-left: auto;
+  min-width: 0;
 }

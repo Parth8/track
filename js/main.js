@@ -1,7 +1,7 @@
 import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock } from "./util.js";
 import { icons, art, buddy } from "./icons.js";
-import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
-import { createFlipDate } from "./flip.js";
+import { api, weatherAt, airportWeather, planeInfo, ApiError, shareLink, warmShare } from "./api.js";
+import { createDateField } from "./datefield.js";
 import { createLoader } from "./loader.js";
 import { renderShareImage } from "./share-card.js";
 import { renderTrain, trainCadence } from "./train.js";
@@ -20,7 +20,7 @@ import { createRoutePanel, createResults, routeRange } from "./finder.js";
 import { createFlightResults, flightRouteRange } from "./flight-finder.js";
 import { createIsland } from "./island.js";
 import { createJourneysView, createJourneySheets, checkDueBookings } from "./journeys-ui.js";
-import { sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight } from "./journeys.js";
+import { sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight } from "./journeys.js";
 
 const today = () => todayIn(IST);
 const THEME_ICON = { light: "themeLight", dark: "themeDark", auto: "themeAuto" };
@@ -46,7 +46,7 @@ const MODES = {
     dateQ: "When did it leave its first station?",
     dateHelp: "Pick the day it started its run, even if you board later. Not sure? Use From and to above, and we'll work it out.",
     cta: "Check live status",
-    range: () => [addDays(today(), -3), today()],
+    range: () => [addDays(today(), -3), addDays(today(), 120)], // ahead: the timetable until the run starts
     // Calm checks, quicker as the train nears your stop (see trainCadence).
     refreshMs: (data, stop) => trainCadence(data, stop).ms,
     // Finding a train by its stations instead of its number
@@ -83,7 +83,7 @@ const MODES = {
     dateQ: "Departure date",
     dateHelp: "Local date at the airport the flight leaves from. Don't know the number? Use From and to above.",
     cta: "Track flight",
-    range: () => [addDays(today(), -2), addDays(today(), 7)],
+    range: () => [addDays(today(), -2), addDays(today(), 330)], // far ahead: the current schedule
     // Before take-off every 2 min (every minute in the last hour); in the air every 5 min; after
     // landing every 5 min for half an hour, for the belt; then it's done.
     refreshMs: (data) => {
@@ -443,8 +443,104 @@ for (const b of document.querySelectorAll("#travel-seg button")) {
 }
 syncTravel();
 
+/* You: your name, the people you follow, and your data */
+const myName = () => {
+  try {
+    return (localStorage.getItem("myName") || "").slice(0, 24);
+  } catch {
+    return "";
+  }
+};
+function paintMe() {
+  const all = sortedJourneys("all");
+  const name = myName();
+  const since = all.map((j) => j.createdAt || j.dep).filter(Boolean).sort()[0];
+  const initials = name ? name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : null;
+  const field = h("input", { class: "me-input", maxLength: 24, value: name, placeholder: "Your name", "aria-label": "Your name", autocomplete: "given-name" });
+  const saveName = () => {
+    try {
+      localStorage.setItem("myName", field.value.trim());
+    } catch {
+      /* private mode */
+    }
+    paintMe();
+  };
+  field.addEventListener("change", saveName);
+  field.addEventListener("keydown", (e) => e.key === "Enter" && field.blur());
+  put(
+    $("#me-card"),
+    h("span", { class: "me-avatar", "aria-hidden": "true" }, initials || svg(icons.user)),
+    h("span", { class: "me-text" }, field, h("small", { text: since ? `Tracking since ${new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(new Date(since))} · ${all.length} trip${all.length === 1 ? "" : "s"} saved` : "Add a trip and it'll count here" }))
+  );
+  // People you follow: their next trip, one tap away
+  const people = new Map();
+  for (const j of all) if (j.for) (people.get(j.for) || people.set(j.for, []).get(j.for)).push(j);
+  put(
+    $("#profile-people"),
+    people.size
+      ? [
+          h("p", { class: "section-label", text: "People you follow" }),
+          h(
+            "div",
+            { class: "x-list" },
+            [...people].map(([who, trips]) => {
+              const next = trips.filter((j) => !isPast(j)).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep))[0];
+              const fl = next && isFlight(next);
+              return h(
+                "button",
+                { type: "button", class: "x-row", on: { click: () => (next ? openTrip(next) : navigate({ m: "train", v: "journeys" })) } },
+                h("span", { class: "me-avatar small", "aria-hidden": "true" }, who.slice(0, 1).toUpperCase()),
+                h("span", { class: "x-text" }, h("strong", { text: who }), h("small", { text: next ? `Next: ${fl ? "flight" : "train"} ${next.no}, ${next.from.code} to ${next.to.code}, ${new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: next.depTz || IST }).format(new Date(next.dep))}` : `${trips.length} past trip${trips.length === 1 ? "" : "s"}` })),
+                h("span", { class: "x-chev" }, svg(icons.next))
+              );
+            })
+          ),
+        ]
+      : null
+  );
+}
+
+$("#data-export").addEventListener("click", async () => {
+  const text = exportJourneys();
+  const name = `track-trips-${today()}.json`;
+  const file = new File([text], name, { type: "application/json" });
+  try {
+    if (navigator.canShare?.({ files: [file] })) return void (await navigator.share({ files: [file], title: "Track trips" }));
+  } catch {
+    /* fall back to a download */
+  }
+  const url = URL.createObjectURL(file);
+  const a = h("a", { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast("Exported your trips");
+});
+$("#data-import-file").addEventListener("change", async (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = "";
+  if (!f) return;
+  if (f.size > 2_000_000) return toast("That file is too big to be a Track export.");
+  try {
+    const r = importJourneys(await f.text());
+    toast(r.added ? `Imported ${r.added} trip${r.added === 1 ? "" : "s"}${r.skipped ? `, skipped ${r.skipped}` : ""}` : "No trips found in that file");
+  } catch (err) {
+    toast(err.message);
+  }
+});
+$("#data-clear").addEventListener("click", () => {
+  const n = sortedJourneys("all").length;
+  if (!n) return toast("No trips to delete");
+  if (!confirm(`Delete all ${n} trip${n === 1 ? "" : "s"} from this phone?`)) return;
+  const backup = exportJourneys();
+  clearJourneys();
+  toast(`Deleted ${n} trip${n === 1 ? "" : "s"}`, { label: "Undo", run: () => importJourneys(backup) });
+});
+
 /** You: what your saved trips add up to. */
 function paintProfile() {
+  paintMe();
   const st = pastStats();
   const up = sortedJourneys("upcoming").length;
   const fmt = (n) => new Intl.NumberFormat("en-IN").format(n);
@@ -604,7 +700,7 @@ function paintHomeJourney() {
   const live = isLiveNow(j);
   const fl = isFlight(j);
   // The countdown pill says how long; the label says which day, so they don't repeat each other
-  const when = live ? "On its way" : new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: j.depTz || IST }).format(new Date(j.dep));
+  const when = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: j.depTz || IST }).format(new Date(j.dep));
   const bk = bookingChip(j.booking);
   const seat = fl ? (j.seat ? `Seat ${j.seat}` : null) : [j.cls, j.coach && j.seat ? `${j.coach} ${j.seat}` : j.coach, bk && bk.cls !== "ok" ? bk.text : null].filter(Boolean).join(" · ");
   const to = fl ? j.to : stopOf(j);
@@ -647,7 +743,7 @@ function paintHomeJourney() {
         "span",
         { class: "hj-top" },
         h("span", { class: "home-jn-icon" }, svg(fl ? icons.plane : icons.trainFront), live ? h("i", { class: "live-dot", "aria-hidden": "true" }) : null),
-        h("small", { class: "hj-label", text: `Your next ${fl ? "flight" : "train"} · ${when}` }),
+        h("small", { class: "hj-label", text: `${j.for ? `${j.for}'s` : "Your next"} ${fl ? "flight" : "train"} · ${when}` }),
         count
       ),
       h(
@@ -676,14 +772,16 @@ function paintHomeJourney() {
     later.length
       ? h(
           "div",
-          { class: "home-up" },
-          later.map((x) =>
+          { class: "home-up pass-stack", "aria-label": "Coming up next" },
+          // The trips after it, tucked under the pass like a wallet: each one's stub
+          later.map((x, k) =>
             h(
               "a",
-              { class: "hu-row", href: tripHref(x), on: { click: click(x) } },
-              dayBox(x),
-              h("span", { class: "hu-text" }, h("strong", {}, `${x.from.name} to ${x.to.name}`), h("small", {}, timeNode(x.dep, x.depTz || IST), ` · ${isFlight(x) ? "Flight" : "Train"} ${x.no}`)),
-              h("span", { class: `hu-kind ${isFlight(x) ? "flight" : "train"}` }, svg(isFlight(x) ? icons.plane : icons.trainFront))
+              { class: `hu-row pass-mini ${isFlight(x) ? "flight" : "train"}`, href: tripHref(x), vars: { "--k": String(k) }, on: { click: click(x) } },
+              h("span", { class: "pm-ic" }, svg(isFlight(x) ? icons.plane : icons.trainFront)),
+              h("span", { class: "pm-route" }, h("b", { text: x.from.code }), h("i", { "aria-hidden": "true" }), h("b", { text: (isFlight(x) ? x.to : stopOf(x)).code })),
+              h("span", { class: "hu-text pm-when" }, h("strong", {}, x.for ? `${x.for} · ` : "", dayBox(x).textContent.replace(/^(\w{3})(\d+)$/, "$1 $2")), h("small", {}, timeNode(x.dep, x.depTz || IST))),
+              h("span", { class: "sr-only", text: `${place(x.from.name)} to ${place(x.to.name)}, ${isFlight(x) ? "flight" : "train"} ${x.no}` })
             )
           )
         )
@@ -1054,6 +1152,7 @@ route();
 // Once the page has settled: record how any saved trip went, pin today's trip, and look at any
 // booking that's due (a waitlist moving, a chart coming out).
 (window.requestIdleCallback || ((fn) => setTimeout(fn, 1500)))(() => {
+  warmShare();
   recordFinished();
   autoPinToday();
   checkDueBookings((m) => toast(m)).then((n) => n && (paintHomeJourney(), !views.journeys.hidden && journeysView.paint()));
@@ -1317,7 +1416,7 @@ function setupSearch(r) {
     $("#date-rel").textContent = relativeDay(v, today());
     if (byRoute) routePanel.onDate(v);
   };
-  flip = createFlipDate($("#flip"), { value: start, min, max, onChange: readout });
+  flip = createDateField($("#flip"), { value: start, min, max, onChange: readout, id: "search-date", label: cfg.dateQ });
   readout(start);
 }
 
@@ -1420,7 +1519,7 @@ async function load({ silent = false, manual = false } = {}) {
     if (!navigator.onLine) throw new ApiError("offline", "You're offline.");
     // A tap on Refresh asks the source again (trains and flights), not just our shared copy
     const params = { no: s.no, date: s.date || today(), fresh: manual ? "1" : null };
-    const data = await api(`/api/${s.mode}`, params, { timeout: s.mode === "train" ? 25000 : 20000, retries: 1 });
+    const data = await fetchStatus(s, params);
     if (session !== s) return;
     if (s.loader) {
       await s.loader.finish();
@@ -1447,9 +1546,48 @@ async function load({ silent = false, manual = false } = {}) {
       const phase = s.data?.status?.phase;
       const finished = (s.mode === "train" && phase === "arrived") || (s.mode === "flight" && ["landed", "cancelled"].includes(phase));
       const every = s.data ? MODES[s.mode].refreshMs(s.data, s.stop) : 0;
-      if (s.data && !finished && every) s.timer = setTimeout(() => load({ silent: true }), every);
+      if (s.data && !finished && every && !s.data.status?.planned) s.timer = setTimeout(() => load({ silent: true }), every);
     }
   }
+}
+
+/**
+ * Live status, or for a day the live source doesn't cover yet (a train before its run starts, a
+ * flight more than two days off) the timetable from the latest run or a nearby day, moved to
+ * that date and marked planned. Far flight dates never reach the paid source this way.
+ */
+async function fetchStatus(s, params) {
+  const want = s.date || today();
+  const opts = { timeout: s.mode === "train" ? 25000 : 20000, retries: 1 };
+  const ahead = s.mode === "train" ? want > today() : want > addDays(today(), 2);
+  if (!ahead) return api(`/api/${s.mode}`, params, opts);
+  const tries = s.mode === "train" ? [today(), addDays(today(), -1), addDays(today(), -2)] : [today(), addDays(today(), 1), addDays(today(), -1), addDays(today(), 2)];
+  for (const d of tries) {
+    const x = await api(`/api/${s.mode}`, { no: s.no, date: d }, { ...opts, retries: 0 }).catch((e) => (e instanceof ApiError && (e.code === "not_found" || e.status === 404) ? null : Promise.reject(e)));
+    if (x?.stops?.length || x?.departure) return planAhead(x, d, want, s.mode);
+  }
+  throw new ApiError("not_found", s.mode === "train" ? `Train ${s.no} wasn't found running recently, so its timetable isn't available.` : `Flight ${fmtFlight(s.no)} wasn't found around today, so its schedule isn't available.`, 404);
+}
+
+/** A run or flight from one day, moved to another, with no live parts: what the timetable says. */
+function planAhead(data, fromDate, toDate, mode) {
+  const shift = Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`);
+  const json = JSON.stringify(data).replace(/"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2}))"/g, (_, t) => JSON.stringify(new Date(Date.parse(t) + shift).toISOString()));
+  const x = JSON.parse(json);
+  x.date = toDate;
+  if (mode === "train") {
+    x.status = { phase: "not_started", delayMin: null, planned: true, lastUpdated: null };
+    x.position = { kmDone: 0, kmTotal: x.position?.kmTotal ?? x.stops.at(-1)?.km ?? 0, stationCode: null, state: "planned" };
+    x.stops = x.stops.map((st) => ({ ...st, passed: false, actual: { arr: null, dep: null }, expected: { ...st.sched }, delay: { arr: null, dep: null } }));
+  } else {
+    x.status = { ...x.status, phase: "pre", delayDep: null, delayArr: null, planned: true, leftGate: false, reported: false, raw: "" };
+    x.departure = { ...x.departure, revised: x.departure.sched, actual: null, gate: null };
+    x.arrival = { ...x.arrival, revised: x.arrival.sched, actual: null, gate: null, belt: null };
+    x.inbound = null;
+    x.position = null;
+    x.track = null;
+  }
+  return x;
 }
 
 function retryNow() {
@@ -1528,6 +1666,11 @@ function paint() {
     credit()
   );
   statusRoot.replaceChildren(view.node, footer);
+  // A day the live source doesn't cover yet: say this is the timetable, and when live starts
+  if (s.data.status?.planned) {
+    const when = s.mode === "train" ? "when the run starts" : "two days before the flight";
+    view.node.prepend(h("div", { class: "banner info planned", role: "note" }, svg(icons.calendar), h("span", {}, h("strong", { text: `Planned for ${longDate(s.date)}. ` }), `This is the current timetable; live status, delays and ${s.mode === "train" ? "platforms" : "gates"} start ${when}.`)));
+  }
   statusRoot.setAttribute("aria-busy", "false");
 
   for (const el of statusRoot.querySelectorAll("[data-k]")) {
@@ -1590,6 +1733,8 @@ function tripGuideLink(j) {
 function freshNote(s) {
   const d = s.data;
   let line = null;
+  // A planned day doesn't refresh on its own; the banner above already says when live data starts.
+  if (d.status?.planned) return document.createDocumentFragment();
   if (s.mode === "train") {
     const c = trainCadence(d, s.stop);
     line = c.ms ? `Checking ${c.text}` : null;
@@ -2191,7 +2336,8 @@ function credit() {
 
 async function share() {
   const s = session;
-  const url = location.href;
+  const r = current();
+  const url = r.no && !r.reg ? await shareLink({ mode: r.mode, no: r.no, date: r.date || today(), stop: r.stop || null, fallback: location.href }) : location.href;
   const title = document.title;
   const text = s?.share?.text ? `${s.share.text} ${url}` : url;
   const blob = s?.share ? await (s.shareImage || (s.shareImage = renderShareImage(s.share).catch(() => null))) : null;

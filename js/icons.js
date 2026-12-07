@@ -48,13 +48,13 @@ export const icons = {
   plane: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c.9 0 1.4 1.8 1.4 3.2v4.3l7.6 4.5v2.2l-7.6-2.5v4.6l2.5 2v1.7l-3.9-1.2-3.9 1.2v-1.7l2.5-2v-4.6L3 16.2V14l7.6-4.5V5.2C10.6 3.8 11.1 2 12 2z"/></svg>',
   plane2: s('<path d="M3 20h18M5 16l3.5-1 3-7 2 .5-1 5.5 5-1.5 1.5-3 1.5.5-1 4.5-13.5 4z"/>'),
 
-  sun: '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="#FFE2A8" stroke="#D9922E" stroke-width="1.8"/><path d="M12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" stroke="#D9922E" stroke-width="1.8"/></svg>',
-  moon: '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="#FFF3C9" stroke="#8B7FD0" stroke-width="1.8"/><path d="M17 4.5v2M16 5.5h2" stroke="#8B7FD0" stroke-width="1.6"/></svg>',
-  cloud: '<svg viewBox="0 0 24 24" fill="none" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z" fill="#EEF2F8" stroke="#7F8FA8" stroke-width="1.8"/></svg>',
-  rain: '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 8a3.5 3.5 0 0 0 1 7z" fill="#E6EEF8" stroke="#5F80A8" stroke-width="1.8"/><path d="M9 18l-1 2.5M13 18l-1 2.5M17 18l-1 2.5" stroke="#5F80A8" stroke-width="1.8"/></svg>',
-  storm: '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 14h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 7a3.5 3.5 0 0 0 1 7z" fill="#E4E3F3" stroke="#6A64A8" stroke-width="1.8"/><path d="M12 15l-2 4h3l-2 3.5" stroke="#D9922E" stroke-width="1.8"/></svg>',
-  snow: '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" stroke="#6F9CC9" stroke-width="1.8"/></svg>',
-  sunset: '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17a7 7 0 0 1 14 0z" fill="#FFD9A8" stroke="#C0773A" stroke-width="1.8"/><path d="M3 20h18M12 4v3M4.9 8.9l1.4 1.4M19.1 8.9l-1.4 1.4" stroke="#C0773A" stroke-width="1.8"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="#e3bd90" stroke="#a57956" stroke-width="1.8"/><path d="M12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" stroke="#a57956" stroke-width="1.8"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="#ded3b5" stroke="#84785f" stroke-width="1.8"/><path d="M17 4.5v2M16 5.5h2" stroke="#84785f" stroke-width="1.6"/></svg>',
+  cloud: '<svg viewBox="0 0 24 24" fill="none" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z" fill="#eee8dc" stroke="#84785f" stroke-width="1.8"/></svg>',
+  rain: '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 8a3.5 3.5 0 0 0 1 7z" fill="#eee8dc" stroke="#5b5545" stroke-width="1.8"/><path d="M9 18l-1 2.5M13 18l-1 2.5M17 18l-1 2.5" stroke="#5b5545" stroke-width="1.8"/></svg>',
+  storm: '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 14h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 7a3.5 3.5 0 0 0 1 7z" fill="#ded3b5" stroke="#743b30" stroke-width="1.8"/><path d="M12 15l-2 4h3l-2 3.5" stroke="#a57956" stroke-width="1.8"/></svg>',
+  snow: '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" stroke="#84785f" stroke-width="1.8"/></svg>',
+  sunset: '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17a7 7 0 0 1 14 0z" fill="#e3bd90" stroke="#a57956" stroke-width="1.8"/><path d="M3 20h18M12 4v3M4.9 8.9l1.4 1.4M19.1 8.9l-1.4 1.4" stroke="#a57956" stroke-width="1.8"/></svg>',
 };
 
 export const art = {
@@ -125,12 +125,9 @@ export function bodyType(model) {
 }
 
 // Track's own mark (the app icon): the rail line rising into a flight path. Ask Track's face.
-let buddies = 0;
-// Each copy gets its own ids: gradients referenced across copies vanish when the first copy is hidden.
-export const buddy = () => {
-  const n = ++buddies;
-  return `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bdg${n}" x1="0" y1="64" x2="64" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#173a2d"/><stop offset="1" stop-color="#1c2e4c"/></linearGradient><linearGradient id="bdd${n}" x1="37.1" y1="30.8" x2="57" y2="8" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b3d4f7"/><stop offset="1" stop-color="#b3d4f7" stop-opacity="0.3"/></linearGradient><clipPath id="bdc${n}"><rect width="64" height="64" rx="32"/></clipPath></defs><rect width="64" height="64" rx="32" fill="url(#bdg${n})"/><g clip-path="url(#bdc${n})"><path d="M37.14 30.76 C 41.78 24.05, 47.94 15.93, 58 8" fill="none" stroke="url(#bdd${n})" stroke-width="5.4" stroke-linecap="round" stroke-dasharray="9 7"/><path d="M-16 51 C 10 51.5, 22 50, 29.5 41.5" fill="none" stroke="#8fd3ad" stroke-width="8.5" stroke-linecap="round"/><circle cx="29.5" cy="41.5" r="11" fill="#8fd3ad" fill-opacity="0.28"/><circle cx="29.5" cy="41.5" r="7.4" fill="#faf7f2"/></g></svg>`;
-};
+// Ask Track's mark: a sand speech bubble on Lunar Green, a dotted route between two stops inside.
+export const buddy = () =>
+  `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="32" fill="#3c4d3a"/><path d="M19 15h26a8 8 0 0 1 8 8v12a8 8 0 0 1-8 8H30l-9 7.5V43h-2a8 8 0 0 1-8-8V23a8 8 0 0 1 8-8z" fill="#e3bd90"/><path d="M22 34c5-9 10 3 14-4s5-6 6-6" fill="none" stroke="#302e2d" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="0.1 4.2"/><circle cx="21.5" cy="34.5" r="3.4" fill="#302e2d"/><circle cx="43" cy="23.5" r="3.4" fill="none" stroke="#302e2d" stroke-width="2.4"/></svg>`;
 
 // Filled tab icons in Apple's style, for the selected tab on iPhone, iPad and Mac. Drawn for
 // Track: Apple's SF Symbols are licensed for apps on Apple platforms only, not the web.

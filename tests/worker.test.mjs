@@ -4,7 +4,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import worker, { extractPnr, trackOf, airportDelaysOf, faPageData, faPageFlight, faPageInbound, boardRow, icaoFromSearch, cleanReg, regGuesses, tailFlights } from "../worker/worker.js";
+import worker, { shareWords, extractPnr, trackOf, airportDelaysOf, faPageData, faPageFlight, faPageInbound, boardRow, icaoFromSearch, cleanReg, regGuesses, tailFlights } from "../worker/worker.js";
 import { fidsAnswer, flightAnswer, MemoryKV } from "./fids.mjs";
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
@@ -1307,4 +1307,32 @@ test("pnr extraction: a station name with its city in brackets, \"YESVANTPUR JN 
     if (code) assert.equal(r.data?.to.code, code, t);
     else assert.ok(!r.data || r.data.to.code !== "BENGALURU", t);
   }
+});
+
+
+/* ---------- /s/ share links ---------- */
+
+test("share links: live words for previews, escaped, and a redirect only into Track", async () => {
+  // The words, from live status, in each phase
+  const f = { number: "6E 6254", status: { phase: "pre", delayDep: 25 }, departure: { city: "Chandigarh", code: "IXC", sched: "2026-12-07T17:00:00Z", revised: "2026-12-07T17:25:00Z", gate: "14", tz: "Asia/Kolkata" }, arrival: { city: "Hyderabad", code: "HYD", sched: "2026-12-07T19:30:00Z", revised: "2026-12-07T19:50:00Z", tz: "Asia/Kolkata" } };
+  assert.deepEqual(shareWords("f", f), { title: "6E 6254 Chandigarh → Hyderabad", line: "Departs Chandigarh 10:55 PM, 25 min late, gate 14. Lands 1:20 AM." });
+  assert.match(shareWords("f", { ...f, status: { phase: "landed" }, arrival: { ...f.arrival, actual: "2026-12-07T19:45:00Z", belt: "8" } }).line, /^Landed in Hyderabad at 1:15 AM\. Bags on belt 8\.$/);
+  const run = { number: "12723", name: "Telangana Express", status: { phase: "running", delayMin: 33 }, position: { stationName: "Manikgarh" }, stops: [{ code: "HYB", name: "Hyderabad Deccan", halts: true, passed: true }, { code: "NDLS", name: "New Delhi", halts: true, passed: false, platform: "5", expected: { arr: "2026-12-08T02:30:00Z" } }] };
+  assert.equal(shareWords("t", run, "NDLS").line, "Running 33 min late, near Manikgarh. Reaches New Delhi about 8:00 AM, platform 5.");
+  // A bad link is a 404, not a redirect anywhere
+  for (const bad of ["/s/x/12723/2026-12-07", "/s/t/abc/2026-12-07", "/s/f/6E6254/not-a-date", "/s/t/12723/2026-12-07/<script>"]) {
+    const res = await worker.fetch(new Request(`https://journey-api.example${bad}`, { headers: { "CF-Connecting-IP": "10.9.9.9" } }), env, ctx);
+    if (bad.endsWith("<script>")) {
+      // An odd stop is dropped, the page still opens the train
+      const html = await res.text();
+      assert.doesNotMatch(html, /<script>[^l]/, "no injected markup");
+    } else assert.equal(res.status, 404, bad);
+  }
+  // A good link, out of the live window: plain words, a page that opens the app on its own site
+  const res = await worker.fetch(new Request("https://journey-api.example/s/f/6E6254/2027-03-01", { headers: { "CF-Connecting-IP": "10.9.9.8" } }), env, ctx);
+  const html = await res.text();
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("Content-Type"), /text\/html/);
+  assert.match(html, /<meta property="og:title" content="Flight 6E 6254">/);
+  assert.match(html, /url=https:\/\/parth8\.github\.io\/track\/\?m=flight&amp;no=6E6254&amp;d=2027-03-01/);
 });

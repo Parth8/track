@@ -55,7 +55,6 @@
           <p class="greet" id="greet">Hello</p>
           <h1 class="display" id="home-title" tabindex="-1" data-focus>What are we <em>tracking</em>?</h1>
         </header>
-        <button type="button" class="icon-btn menu-btn" aria-label="Settings" aria-haspopup="dialog" aria-controls="menu" aria-expanded="false" data-icon="menu"></button>
       </div>
 
       <div id="home-journey"></div>
@@ -157,6 +156,8 @@
         <h1 class="display" id="profile-title" tabindex="-1" data-focus>You</h1>
       </header>
 
+      <div class="me-card" id="me-card"></div>
+
       <div id="profile-stats"></div>
       <div id="profile-year"></div>
 
@@ -166,6 +167,8 @@
         <button type="button" role="radio" data-theme="dark">Dark</button>
         <button type="button" role="radio" data-theme="auto">Device</button>
       </div>
+      <div id="profile-people"></div>
+
       <p class="section-label" id="p-look-label">Design</p>
       <div class="look-pick" id="look-pick" role="radiogroup" aria-labelledby="p-look-label">
         <button type="button" role="radio" data-look="auto"><b>Automatic</b><small id="look-auto-sub">Matches this device</small></button>
@@ -191,6 +194,13 @@
       </div>
       <p class="p-note">Used for "Leave by" on your next trip: this, plus the time airlines or stations suggest you arrive early.</p>
 
+      <p class="section-label">Your data</p>
+      <div class="x-list">
+        <button type="button" class="x-row" id="data-export"><span class="x-icon" data-icon="share"></span><span class="x-text"><strong>Export your trips</strong><small>A file with every trip and its record, to keep or move to another phone</small></span><span class="x-chev" data-icon="next"></span></button>
+        <label class="x-row" for="data-import-file"><span class="x-icon" data-icon="plus"></span><span class="x-text"><strong>Import trips</strong><small>From a file you exported. Trips you already have are kept.</small></span><span class="x-chev" data-icon="next"></span><input type="file" id="data-import-file" accept="application/json,.json" class="sr-only"></label>
+        <button type="button" class="x-row danger" id="data-clear"><span class="x-icon" data-icon="trash"></span><span class="x-text"><strong>Delete all trips</strong><small>From this phone. There's no copy anywhere else.</small></span></button>
+      </div>
+
       <p class="section-label">About Track</p>
       <div class="x-list">
         <button type="button" class="x-row" data-open="sources"><span class="x-icon" data-icon="info"></span><span class="x-text"><strong>Sources and credits</strong><small>Where every number comes from, and how fresh it is</small></span><span class="x-chev" data-icon="next"></span></button>
@@ -203,7 +213,6 @@
     <section id="view-search" class="view" hidden aria-labelledby="search-title">
       <div class="topbar">
         <a class="icon-btn" id="search-back" href="./" aria-label="Back" data-icon="back"></a>
-        <button type="button" class="icon-btn menu-btn" aria-label="Settings" aria-haspopup="dialog" aria-controls="menu" aria-expanded="false" data-icon="menu"></button>
       </div>
       <form id="search-form" class="search-form" novalidate>
         <h1 class="display" id="search-title" tabindex="-1" data-focus>Which train?</h1>

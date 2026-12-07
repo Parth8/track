@@ -108,3 +108,12 @@ test("typos, the weather where you arrive, how long, and the platform", async ()
   const p = await answer("which platfrom?", deps());
   assert.match(p.text, /I don't have a platform for train 20703 yet/);
 });
+
+test("following: a name picks that person's trips; 'my' picks yours", async () => {
+  const mums = { id: "m", kind: "flight", no: "AI101", name: "Air India", for: "Mum", startDate: "2026-12-07", from: { code: "DEL", name: "Delhi" }, to: { code: "JFK", name: "New York" }, dep: "2026-12-07T10:00:00Z", arr: "2026-12-07T20:00:00Z", depTz: "Asia/Kolkata" };
+  const d = { ...deps(), journeys: [mums, ...journeys] };
+  const a = await answer("when is mum's flight?", d);
+  assert.match(a.text, /^Mum's next flight is AI 101 Air India, Delhi to New York/);
+  const b = await answer("my next flight", d);
+  assert.match(b.text, /^Your next flight is 6E 6254/);
+});

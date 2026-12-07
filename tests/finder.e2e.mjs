@@ -664,7 +664,7 @@ await test("pinning keeps the island on every screen, after a reload, and it ope
   assert.equal(await island.getAttribute("aria-hidden"), "false");
   assert.match(await island.locator(".isl-top").textContent(), /AI 2803/);
   assert.equal(await p.evaluate(() => document.body.classList.contains("island-pinned")), true);
-  const gap = await p.evaluate(() => document.querySelector(".island").getBoundingClientRect().bottom <= document.querySelector("#view-search .topbar").getBoundingClientRect().top);
+  const gap = await p.evaluate(() => document.querySelector(".island").getBoundingClientRect().bottom <= document.querySelector("#search-form").getBoundingClientRect().top);
   assert.ok(gap, "the island doesn't cover the page");
   // Closing and reopening: still there, straight away
   await p.goto(`${SITE}`);
@@ -1201,8 +1201,9 @@ await test("journeys: share a trip as a link to live status at your stop", async
   const text = await p.evaluate(() => window.__copied);
   assert.match(text, /train 12786 Ashokapuram - Kacheguda SF Express from KSR Bengaluru/);
   assert.match(text, /due at Kacheguda at 5:40 AM the next day/);
+  // The Worker serves a short link with a rich preview: /s/t/<train>/<date>/<stop>
   const link = new URL(text.split(" ").pop());
-  assert.deepEqual([link.searchParams.get("m"), link.searchParams.get("no"), link.searchParams.get("d"), link.searchParams.get("s")], ["train", "12786", start, "KCG"]);
+  assert.equal(link.pathname.replace(/^.*\/s\//, "/s/"), `/s/t/12786/${start}/KCG`);
   assert.match(await p.locator("#toast").textContent(), /Trip link copied/);
   assert.deepEqual(p.errors, []);
 });
@@ -1250,19 +1251,15 @@ await test("the clock setting switches every time between 12- and 24-hour, and i
   assert.match(await first.locator(".tc-t").first().textContent(), /^\d{1,2}:\d{2} (AM|PM)$/);
   assert.ok((await first.locator(".tc-t .plus").count()) === 1, "overnight arrival shows +1");
   assert.match(await p.locator(".rc-when span").textContent(), /Leaving after 4:00 PM/);
-  // Settings live in the menu at the top right of home and search
-  await p.goto(`${SITE}?m=train`);
-  await p.locator("#view-search .menu-btn").click();
+  // Settings live in You (there's no separate menu any more)
+  assert.equal(await p.locator(".menu-btn").count(), 0, "no hamburger menu");
+  await p.goto(`${SITE}?v=profile`);
   await settle(p, 400);
-  assert.equal(await p.locator("#view-search .menu-btn").getAttribute("aria-expanded"), "true");
-  assert.equal(await p.locator("#sources #clock-seg").count(), 0, "not in Sources and credits");
-  await p.locator('#clock-seg [data-clock="24"]').click();
-  await p.keyboard.press("Escape");
-  await settle(p, 300);
-  assert.equal(await p.evaluate(() => document.activeElement?.classList.contains("menu-btn")), true, "focus returns to the menu button");
+  assert.equal(await p.locator("#sources .clock-seg").count(), 0, "not in Sources and credits");
+  await p.locator('#view-profile .clock-seg [data-clock="24"]').click();
   await p.goBack();
   await settle(p, 900);
-  assert.equal(await p.locator('#clock-seg [data-clock="24"]').getAttribute("aria-checked"), "true");
+  assert.equal(await p.locator('#view-profile .clock-seg [data-clock="24"]').getAttribute("aria-checked"), "true");
   assert.match(await first.locator(".tc-t").first().textContent(), /^\d{2}:\d{2}$/);
   assert.match(await p.locator(".rc-when span").textContent(), /Leaving after 16:00/);
   await p.reload();

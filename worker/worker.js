@@ -95,7 +95,15 @@ export default {
 
     try {
       if (request.method !== "GET") throw new ApiError(405, "method_not_allowed", "Only GET is supported.");
-      if (url.pathname === "/api/health") return reply({ ok: true, time: new Date().toISOString() }, 200, cors, 0, env);
+      if (url.pathname === "/api/health") return reply({ ok: true, time: new Date().toISOString(), share: true }, 200, cors, 0, env);
+
+      // Share links: a page link previews read (WhatsApp, iMessage, Slack), with the trip's live
+      // status in its title and description, that opens the trip in the app. Public: previews
+      // send no Origin. Rate-limited like everything else.
+      if (url.pathname.startsWith("/s/")) {
+        await rateLimit(request, env);
+        return await sharePage(url, env, ctx, request);
+      }
 
       // Only our own site may call the data routes from a browser.
       const originOk = allowed.includes(origin) || (!origin && env.REQUIRE_ORIGIN === "false");
@@ -3409,3 +3417,80 @@ function pnrPassenger(n, booking, current, seatText) {
 }
 export { extractPnr };
 export { parseErailOrder, parseConfirmTktOrder, parseEtrainOrder, confirmTktData, coachConsensus, mergeStops };
+
+
+/* ------------------------------------------------------------------ */
+/* /s/t/12723/2026-12-07/NDLS  and  /s/f/6E6254/2026-12-07              */
+/* A share link: live status for link previews, then the app            */
+/* ------------------------------------------------------------------ */
+
+const SITE_DEFAULT = "https://parth8.github.io/track/";
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const shareTime = (iso, tz) => (iso ? new Intl.DateTimeFormat("en-GB", { timeZone: tz || "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso)).replace(/\s?am$/i, " AM").replace(/\s?pm$/i, " PM") : "");
+const lateWords = (m) => (m == null || m <= 5 ? "on time" : `${m} min late`);
+
+/** The words a preview shows for a trip, from its live status (never a paid lookup). */
+export function shareWords(kind, data, stop) {
+  if (kind === "f") {
+    const d = data.departure || {};
+    const a = data.arrival || {};
+    const from = d.city || d.name || d.code;
+    const to = a.city || a.name || a.code;
+    const title = `${data.number} ${from} → ${to}`;
+    const ph = data.status?.phase;
+    let line;
+    if (ph === "cancelled") line = "Cancelled.";
+    else if (ph === "air") line = `In the air, landing in ${to} about ${shareTime(a.revised || a.sched, a.tz)}${data.status?.delayArr > 5 ? `, ${data.status.delayArr} min late` : ""}.`;
+    else if (ph === "landed") line = `Landed in ${to} at ${shareTime(a.actual || a.revised || a.sched, a.tz)}${a.belt ? `. Bags on belt ${a.belt}` : ""}.`;
+    else line = `Departs ${from} ${shareTime(d.revised || d.sched, d.tz)}, ${lateWords(data.status?.delayDep)}${d.gate ? `, gate ${d.gate}` : ""}. Lands ${shareTime(a.revised || a.sched, a.tz)}.`;
+    return { title, line };
+  }
+  const halts = (data.stops || []).filter((x) => x.halts);
+  const mine = halts.find((x) => x.code === stop) || halts.at(-1);
+  const title = `${data.number} ${data.name || ""}`.trim();
+  const ph = data.status?.phase;
+  let line;
+  if (ph === "not_started") line = `Leaves ${halts[0]?.name} at ${shareTime(halts[0]?.sched?.dep)}${halts[0]?.platform ? `, platform ${halts[0].platform}` : ""}.`;
+  else if (ph === "arrived") line = `Reached ${halts.at(-1)?.name}, ${lateWords(data.status?.delayMin)}.`;
+  else {
+    const at = data.position?.stationName;
+    const eta = mine && !mine.passed ? mine.expected?.arr || mine.sched?.arr : null;
+    line = `Running ${lateWords(data.status?.delayMin)}${at ? `, near ${at}` : ""}.${eta ? ` Reaches ${mine.name} about ${shareTime(eta)}${mine.platform ? `, platform ${mine.platform}` : ""}.` : ""}`;
+  }
+  return { title, line };
+}
+
+async function sharePage(url, env, ctx, request) {
+  const [, , kind, rawNo, date, rawStop] = url.pathname.split("/");
+  const no = String(rawNo || "").toUpperCase();
+  const stop = rawStop && /^[A-Z]{1,5}$/i.test(rawStop) ? rawStop.toUpperCase() : null;
+  const okKind = kind === "t" ? /^\d{5}$/.test(no) : kind === "f" ? /^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(no) : false;
+  if (!okKind || !/^\d{4}-\d{2}-\d{2}$/.test(date || "")) throw new ApiError(404, "not_found", "Unknown share link.");
+  const site = (env.SITE_URL || SITE_DEFAULT).replace(/\/?$/, "/");
+  const app = `${site}?${new URLSearchParams({ m: kind === "t" ? "train" : "flight", no, d: date, ...(stop ? { s: stop } : {}) })}`;
+  // Live words where the free sources cover the date; else just the trip
+  let words = { title: kind === "t" ? `Train ${no}` : `Flight ${no.replace(/^([A-Z0-9]{2})/, "$1 ")}`, line: "Follow it live on Track." };
+  const today = istToday();
+  const inWindow = kind === "t" ? date >= addDays(today, -3) && date <= today : date >= addDays(today, -2) && date <= addDays(today, 2);
+  if (inWindow) {
+    try {
+      const q = new URL(`https://share.local/api/${kind === "t" ? "train" : "flight"}?no=${no}&date=${date}`);
+      const data = kind === "t" ? await trainRoute(q, ctx) : await flightRoute(q, env, ctx, request);
+      words = shareWords(kind, data, stop);
+    } catch {
+      /* the plain words stand */
+    }
+  }
+  const image = `${site}share-${kind === "t" ? "train" : "flight"}.png`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(words.title)} · Track</title>
+<meta name="description" content="${esc(words.line)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Track">
+<meta property="og:title" content="${esc(words.title)}"><meta property="og:description" content="${esc(words.line)} Live on Track.">
+<meta property="og:url" content="${esc(app)}"><meta property="og:image" content="${esc(image)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(words.title)}"><meta name="twitter:description" content="${esc(words.line)}"><meta name="twitter:image" content="${esc(image)}">
+<meta http-equiv="refresh" content="0; url=${esc(app)}">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eee8dc;font:16px system-ui,sans-serif;color:#302e2d}a{display:block;max-width:340px;margin:24px;padding:22px;border-radius:22px;background:#3c4d3a;color:#f8f7f3;text-decoration:none}b{display:block;font-size:22px;color:#e3bd90;margin-bottom:6px}</style>
+</head><body><a href="${esc(app)}"><b>${esc(words.title)}</b>${esc(words.line)}<br><br>Open on Track →</a><script>location.replace(${JSON.stringify(app).replace(/</g, "\\u003c")})</script></body></html>`;
+  return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=60", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
+}

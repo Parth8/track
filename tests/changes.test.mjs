@@ -60,3 +60,22 @@ test("connections: same place, the right minimum for the kinds of trip, and a ve
   assert.equal(connection(train, { ...flight("2026-12-14T12:00:00Z"), from: { code: "BOM", name: "Mumbai" } }), null);
   assert.equal(connection(train, flight("2026-12-15T12:00:00Z")), null);
 });
+
+test("your data: export, import (merged, validated), and delete", async () => {
+  const { addJourney, exportJourneys, importJourneys, clearJourneys, loadJourneys } = await import("../js/journeys.js");
+  store.clear();
+  addJourney({ ...base });
+  const file = exportJourneys();
+  clearJourneys();
+  assert.equal(loadJourneys().length, 0);
+  const r = importJourneys(file);
+  assert.deepEqual(r, { added: 1, skipped: 0 });
+  // Importing the same file again updates, doesn't double
+  importJourneys(file);
+  assert.equal(loadJourneys().length, 1);
+  // Junk is skipped; a non-export is refused
+  const junk = JSON.stringify({ journeys: [{ no: "<img onerror=x>", from: {}, to: {} }, { ...base, no: "AI101", evil: "<script>" }] });
+  assert.deepEqual(importJourneys(junk), { added: 1, skipped: 1 });
+  assert.equal(loadJourneys().find((j) => j.no === "AI101").evil, undefined, "unknown fields are dropped");
+  assert.throws(() => importJourneys("not json"), /isn't a Track export/);
+});

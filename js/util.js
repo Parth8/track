@@ -117,6 +117,8 @@ export function duration(ms) {
   const hrs = Math.floor(mins / 60);
   const rest = mins % 60;
   if (hrs === 0) return `${rest} min`;
+  // Days away reads better as days: "20d 2h", not "482h 19m".
+  if (hrs >= 48) return `${Math.floor(hrs / 24)}d ${hrs % 24}h`;
   return `${hrs}h ${String(rest).padStart(2, "0")}m`;
 }
 

@@ -96,7 +96,11 @@ export async function answer(question, deps) {
   const journeys = deps.journeys || [];
   const upcoming = journeys.filter((j) => Date.parse(j.arr || j.dep) > now).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep));
   const past = journeys.filter((j) => Date.parse(j.arr || j.dep) <= now).sort((a, b) => Date.parse(b.dep) - Date.parse(a.dep));
-  const ofKind = (list) => (r.kind ? list.filter((j) => (j.kind === "flight") === (r.kind === "flight")) : list);
+  // Whose trips: a name you follow ("Mum's flight") picks theirs; "my" picks yours; else any
+  const people = [...new Set(journeys.map((j) => j.for).filter(Boolean))];
+  const who = people.find((n) => new RegExp(`\\b${n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:'s)?\\b`).test(w)) || null;
+  const ofWho = (list) => (who ? list.filter((j) => j.for === who) : has(w, /\b(my|me|i)\b/) ? list.filter((j) => !j.for) : list);
+  const ofKind = (list) => ofWho(r.kind ? list.filter((j) => (j.kind === "flight") === (r.kind === "flight")) : list);
 
   // Hello and help
   if (!w.trim() || has(w, /^\s*(hi|hello|hey|namaste|help|what can you|how does this work|who are you)\b/)) {
@@ -145,7 +149,9 @@ export async function answer(question, deps) {
   const kindNamed = r.kind && mem.about?.kind && r.kind !== mem.about.kind;
   const refersBack = !kindNamed && has(w, /\b(it|its|that|this (?:one|train|flight)|the flight|the train|same)\b/);
   const seatQuestion = !named && has(w, /\b(seat|coach|berth|booking|pnr|ticket|confirmed|waitlist|rac|chart)\b/);
-  const subject = seatQuestion ? null : named || (refersBack && (mem.about?.kind === "flight" || mem.about?.kind === "train") ? mem.about : null) || (has(w, /\bmy\b/) && mine && has(w, /\b(late|delay|delays|on time|where|status|gate|platform|running|left|landed|reach|usual|usually|history|historical|record)\b/) ? { kind: mine.kind === "flight" ? "flight" : "train", no: mine.no, date: mine.startDate, journey: mine } : null);
+  const theirs = who ? ofKind(upcoming)[0] || null : null;
+  const aboutTheirs = theirs && has(w, /\b(where|late|delay|delays|on time|status|gate|platform|running|left|landed|reach|usual|usually|history|historical)\b/) ? { kind: theirs.kind === "flight" ? "flight" : "train", no: theirs.no, date: theirs.startDate, journey: theirs } : null;
+  const subject = seatQuestion ? null : named || aboutTheirs || (refersBack && (mem.about?.kind === "flight" || mem.about?.kind === "train") ? mem.about : null) || (has(w, /\bmy\b/) && mine && has(w, /\b(late|delay|delays|on time|where|status|gate|platform|running|left|landed|reach|usual|usually|history|historical|record)\b/) ? { kind: mine.kind === "flight" ? "flight" : "train", no: mine.no, date: mine.startDate, journey: mine } : null);
 
   const aboutHistory = has(w, /\b(usual|usually|normally|often|reliable|history|historical|historic|track record|past|average|typical|typically|on time|punctual|always|record|trend)\b/) && !has(w, /\b(now|today|right now|currently)\b/);
 
@@ -305,14 +311,14 @@ export async function answer(question, deps) {
   }
 
   // My next trip
-  if (has(w, /\b(next|upcoming|coming up|when do i|when am i|when's my|whens my|my trip|leave|leaving|travel(l)?ing)\b/)) {
+  if (has(w, /\b(next|upcoming|coming up|when do i|when am i|when's my|whens my|my trip|leave|leaving|travel(l)?ing)\b/) || (who && has(w, /\b(when|trip|flight|train)\b/))) {
     const j = ofKind(upcoming)[0];
     if (!j) return { text: `You don't have ${r.kind ? `a ${r.kind}` : "a trip"} coming up. Add one in Trips and I'll keep an eye on it.` };
     const fl = j.kind === "flight";
     const tz = j.depTz || IST;
     const others = ofKind(upcoming).length - 1;
     return {
-      text: `Your next ${fl ? "flight" : "train"} is ${fl ? fmtFlight(j.no) : j.no}${j.name ? ` ${j.name}` : ""}, ${j.from.name} to ${j.to.name}, on ${dayIn(j.dep, tz)} at ${clockIn(j.dep, tz)}: ${untilWords(j.dep, now)}.${others > 0 ? ` After that you have ${others} more.` : ""}`,
+      text: `${j.for ? `${j.for}'s` : "Your"} next ${fl ? "flight" : "train"} is ${fl ? fmtFlight(j.no) : j.no}${j.name ? ` ${j.name}` : ""}, ${j.from.name} to ${j.to.name}, on ${dayIn(j.dep, tz)} at ${clockIn(j.dep, tz)}: ${untilWords(j.dep, now)}.${others > 0 ? ` After that you have ${others} more.` : ""}`,
       action: { label: "Open live status", params: fl ? { m: "flight", no: j.no, d: j.startDate } : { m: "train", no: j.no, d: j.startDate, s: j.to.code } },
       chips: ["What's my seat?", `Is my ${fl ? "flight" : "train"} late?`],
       about: { kind: fl ? "flight" : "train", no: j.no, date: j.startDate, journey: j },

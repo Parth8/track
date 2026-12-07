@@ -104,3 +104,24 @@ export function planeInfo(reg) {
   planeMemo.set(reg, { at: Date.now(), promise });
   return promise;
 }
+
+
+/**
+ * A link that previews well (WhatsApp, iMessage): the Worker's share page, with the trip's live
+ * status in the preview, opening the trip in Track. Falls back to the app's own link until the
+ * Worker has the share page (it says so in /api/health).
+ */
+let shareReady = null;
+/** Ask once, early, so a tap on Share opens the share sheet straight away. */
+export function warmShare() {
+  shareReady ||= api("/api/health", {}, { timeout: 4000, retries: 0 })
+    .then((x) => !!x?.share)
+    .catch(() => false);
+}
+export async function shareLink({ mode, no, date, stop = null, fallback }) {
+  shareReady ||= api("/api/health", {}, { timeout: 4000, retries: 0 })
+    .then((x) => !!x?.share)
+    .catch(() => false);
+  if (!(await shareReady)) return fallback;
+  return `${BASE}/s/${mode === "train" ? "t" : "f"}/${encodeURIComponent(no)}/${date}${stop ? `/${encodeURIComponent(stop)}` : ""}`;
+}

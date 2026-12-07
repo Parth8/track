@@ -548,3 +548,55 @@ export function connection(a, b) {
   const need = NEED_MIN[kinds];
   return { minutes: gap, need, place: String(end.name).replace(/\s*\(.*\)$/, ""), kinds, verdict: gap >= need + 30 ? "ok" : gap >= need ? "tight" : "short" };
 }
+
+/* ---------------- your data: export, import, delete ---------------- */
+
+/** Every saved trip, as a file's contents. */
+export function exportJourneys() {
+  return JSON.stringify({ app: "Track", version: 1, exportedAt: new Date().toISOString(), journeys: loadJourneys() }, null, 2);
+}
+
+/**
+ * Trips from an exported file, merged: a trip you already have (same train or flight, day and
+ * stations) is updated, not doubled. Anything that isn't a trip is skipped.
+ * → { added, skipped }
+ */
+export function importJourneys(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error("That file isn't a Track export.");
+  }
+  const list = Array.isArray(data) ? data : data?.journeys;
+  if (!Array.isArray(list)) throw new Error("That file isn't a Track export.");
+  const code = (x) => x && typeof x.code === "string" && typeof x.name === "string";
+  const iso = (x) => typeof x === "string" && !Number.isNaN(Date.parse(x));
+  let added = 0;
+  let skipped = 0;
+  for (const j of list.slice(0, 500)) {
+    const ok = j && typeof j.no === "string" && /^[A-Z0-9]{2,8}$/.test(j.no) && code(j.from) && code(j.to) && iso(j.dep) && /^\d{4}-\d{2}-\d{2}$/.test(j.startDate || "");
+    if (!ok) {
+      skipped++;
+      continue;
+    }
+    // Only fields Track uses, as plain values: nothing from the file runs or renders as markup
+    const keep = ["kind", "no", "name", "startDate", "dep", "arr", "depTz", "arrTz", "fromArr", "schedMin", "km", "cls", "coach", "seat", "pnr", "pnrLinked", "bookingCode", "notes", "for", "aircraft", "stopOverride", "booking", "result", "changes", "lastSeen", "createdAt"];
+    const clean = Object.fromEntries(keep.filter((k) => j[k] !== undefined).map((k) => [k, j[k]]));
+    clean.from = { code: j.from.code, name: j.from.name };
+    clean.to = { code: j.to.code, name: j.to.name };
+    if (addJourney(clean)) added++;
+    else skipped++;
+  }
+  return { added, skipped };
+}
+
+/** Delete every saved trip from this device. */
+export function clearJourneys() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* nothing to clear */
+  }
+  changed();
+}

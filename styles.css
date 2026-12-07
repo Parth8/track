@@ -1047,7 +1047,7 @@ sup.plus {
   animation: breathe 2s ease-in-out infinite;
 }
 .map-badge.estimated i {
-  background: #b3a9e6;
+  background: var(--signal, #e3bd90);
   animation: none;
 }
 .map-note {

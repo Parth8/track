@@ -3,12 +3,13 @@
 
 import { h, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion } from "./util.js";
 import { icons } from "./icons.js";
-import { api, ApiError } from "./api.js";
+import { api, ApiError, shareLink } from "./api.js";
 import { stationField, shortDay } from "./finder.js";
 import { stationSource } from "./stations.js";
 import { endBadge, tripFacts } from "./marks.js";
 import { zoneChip } from "./tz.js";
 import { knowBefore, describeChange } from "./know.js";
+import { createDateField } from "./datefield.js";
 import {
   isFlight,
   flightJourney,
@@ -43,6 +44,64 @@ import {
 
 const today = () => todayIn(IST);
 /** replaceChildren without the empty slots, which it would otherwise print as "null". */
+/**
+ * Whose trip is it? Yours, or someone you're following (Mum, Riya): their name shows on the
+ * pass, the cards and in Ask Track. Names used before are offered again.
+ */
+function whoField(current = null) {
+  const known = [...new Set(loadJourneys().map((x) => x.for).filter(Boolean))].slice(0, 8);
+  let other = !!current;
+  const name = h("input", { class: "jn-input", id: "jn-for", autocomplete: "off", autocapitalize: "words", maxLength: 24, placeholder: "Their name, like Mum or Riya", value: current || "", hidden: !other });
+  name.setAttribute("list", "jn-for-names"); // input.list is read-only as a property
+  const list = h("datalist", { id: "jn-for-names" }, known.map((n) => h("option", { value: n })));
+  const btn = (label, on) => h("button", { type: "button", role: "radio", "aria-checked": String(on === other), text: label, on: { click: () => set(on) } });
+  const mine = btn("Mine", false);
+  const theirs = btn("Someone else's", true);
+  function set(v) {
+    other = v;
+    mine.setAttribute("aria-checked", String(!v));
+    theirs.setAttribute("aria-checked", String(v));
+    name.hidden = !v;
+    if (v) name.focus();
+  }
+  return {
+    node: h("div", { class: "jn-who" }, h("p", { class: "field-label", id: "jn-who-label", text: "Whose trip?" }), h("div", { class: "segmented two", role: "radiogroup", "aria-labelledby": "jn-who-label" }, mine, theirs), name, list),
+    value: () => (other ? name.value.trim().replace(/\s+/g, " ") || null : null),
+  };
+}
+
+/**
+ * Airlines don't publish booking status anywhere free: each shows it on its own site, behind
+ * your booking code and surname. So this copies your code and opens that page: directly for
+ * the airlines whose page we've checked, else a search that lands on it.
+ */
+const MANAGE_BOOKING = {
+  QP: "https://www.akasaair.com/manage-booking",
+  IX: "https://www.airindiaexpress.com/manage-booking",
+  BA: "https://www.britishairways.com/travel/managebooking/public/en_gb",
+};
+function manageBooking(j) {
+  const iata = j.no.slice(0, 2);
+  const airline = j.name || iata;
+  const href = MANAGE_BOOKING[iata] || `https://www.google.com/search?q=${encodeURIComponent(`${airline} manage booking`)}`;
+  return h(
+    "a",
+    {
+      class: "jn-manage",
+      href,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      on: { click: () => j.bookingCode && navigator.clipboard?.writeText(j.bookingCode).catch(() => {}) },
+    },
+    svg(icons.ticket),
+    h("span", {}, h("b", { text: `Your booking on ${airline}'s site` }), h("small", { text: j.bookingCode ? `Copies ${j.bookingCode} to paste in. Seats, bags and check-in are there; airlines don't share booking status anywhere else.` : "Check-in, seats and bags. Add your booking code above to have it ready to paste." })),
+    svg(icons.next)
+  );
+}
+
+/** "Yesvantpur Jn (Bengaluru)" reads as "Yesvantpur Jn" where space is short. */
+const shortPlace = (name) => String(name || "").replace(/\s*\([^)]*\)\s*$/, "");
+
 /** The time between two legs, and whether it's enough. */
 function connectRow(c) {
   const hm = `${Math.floor(c.minutes / 60)}h ${String(c.minutes % 60).padStart(2, "0")}m`;
@@ -224,7 +283,7 @@ export async function checkDueBookings(toast, { max = 3 } = {}) {
 export async function shareTrip(j, toast) {
   if (isFlight(j)) return shareFlightTrip(j, toast);
   const stop = stopOf(j);
-  const url = new URL(`?m=train&no=${j.no}&d=${j.startDate}&s=${stop.code}`, location.href.split("?")[0]).href;
+  const url = await shareLink({ mode: "train", no: j.no, date: j.startDate, stop: stop.code, fallback: new URL(`?m=train&no=${j.no}&d=${j.startDate}&s=${stop.code}`, location.href.split("?")[0]).href });
   const bd = boardDate(j);
   const due = stop === j.to ? `due at ${j.to.name} at ${clock(j.arr)}${dayShift(j.arr, bd) > 0 ? " the next day" : ""}` : `getting off at ${stop.name}`;
   const text = `I'm taking train ${j.no} ${j.name || ""} from ${j.from.name} on ${longDate(bd)}, ${due}. Follow it live:`.replace(/\s+/g, " ");
@@ -242,7 +301,7 @@ export async function shareTrip(j, toast) {
 }
 
 async function shareFlightTrip(j, toast) {
-  const url = new URL(`?m=flight&no=${j.no}&d=${j.startDate}`, location.href.split("?")[0]).href;
+  const url = await shareLink({ mode: "flight", no: j.no, date: j.startDate, fallback: new URL(`?m=flight&no=${j.no}&d=${j.startDate}`, location.href.split("?")[0]).href });
   const text = `I'm on flight ${flightNo(j.no)} from ${j.from.name} on ${longDate(boardDate(j))}, due in ${j.to.name} at ${clock(j.arr, tzTo(j))}. Follow it live:`;
   try {
     if (navigator.share) return void (await navigator.share({ title: `Flight ${flightNo(j.no)} to ${j.to.name}`, text, url }));
@@ -336,7 +395,8 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
           h("span", { class: "jc-times" }, timeNode(dep, tzFrom(j)), h("i", { text: "→" }), timeNode(arr, tzTo(j), { shift: Math.max(0, dayShift(arr, bd, tzTo(j))) })),
           chip ? h("span", { class: `chip ${chip.cls}`, text: chip.text }) : null
         ),
-        h("span", { class: "jc-route" }, h("b", { text: j.from.name }), h("span", { class: "jc-arrow", text: " to " }), h("b", { text: j.to.name })),
+        j.for ? h("span", { class: "jc-for" }, svg(icons.heart), `${j.for}'s trip`) : null,
+        h("span", { class: "jc-route" }, h("b", { text: shortPlace(j.from.name) }), h("span", { class: "jc-arrow", text: " to " }), h("b", { text: shortPlace(j.to.name) })),
         h("span", { class: "jc-train" }, fl ? svg(icons.plane) : svg(icons.trainFront), h("span", { class: "tn", text: fl ? flightNo(j.no) : j.no }), ` ${j.name}`),
         tripFacts({ ms: tripMin(j) > 0 ? tripMin(j) * 60000 : null, overnight: dayShift(arr, bd, tzTo(j)) > 0 }),
         seatLine || bkChip || j.notes
@@ -619,6 +679,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
 
     const nodes = [
       h("p", { class: "jn-sub" }, h("b", { text: `${j.no} ${j.name}` }), h("span", { text: longDate(bd) })),
+      j.for ? h("p", { class: "jn-for-line" }, svg(icons.heart), `You're following ${j.for}'s trip`) : null,
       h(
         "div",
         { class: "jn-legs" },
@@ -824,6 +885,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     const overnight = dayShift(j.arr, bd, tzTo(j)) > 0;
     const nodes = [
       h("p", { class: "jn-sub" }, h("b", {}, svg(icons.plane), ` ${flightNo(j.no)} ${j.name}`), h("span", { text: longDate(bd) })),
+      j.for ? h("p", { class: "jn-for-line" }, svg(icons.heart), `You're following ${j.for}'s trip`) : null,
       h(
         "div",
         { class: "jn-legs" },
@@ -880,7 +942,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         row("Seat", j.seat || none()),
         j.aircraft ? row("Aircraft", j.aircraft) : null,
         j.notes ? row("Notes", j.notes) : null
-      )
+      ),
+      !past ? manageBooking(j) : null
     );
     if (j.changes?.length) nodes.push(changesSection(j));
     if (!past) nodes.push(knowBefore(j));
@@ -922,7 +985,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     const editingJ = editing ? journeyById(editing) : null;
     add.title.textContent = editingJ ? "Edit flight" : "Add a flight";
     const noIn = h("input", { class: "jn-input", id: "jn-fno", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", maxLength: 8, placeholder: "e.g. 6E 6254", value: pre.no ? flightNo(pre.no) : "" });
-    const date = h("input", { type: "date", class: "jn-input", id: "jn-fdate", value: pre.date || today(), min: addDays(today(), -2), max: addDays(today(), 7) });
+    const dateBox = h("div", { class: "jn-datefield" });
+    const date = createDateField(dateBox, { value: pre.date || today(), min: addDays(today(), -2), max: addDays(today(), 330), id: "jn-fdate", label: "Day you fly" });
     const err = h("p", { class: "field-error", role: "alert", hidden: true });
     const out = h("div", { class: "jn-flight-found", "aria-live": "polite" });
     const find = h("button", { type: "button", class: "cta", on: { click: () => look() } }, "Find my flight", svg(icons.next));
@@ -932,6 +996,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       const code = h("input", { class: "jn-input", id: "jn-fcode", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", maxLength: 8, placeholder: "e.g. X7KQ2P", value: base.bookingCode || "" });
       const seat = h("input", { class: "jn-input", id: "jn-fseat", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", maxLength: 4, placeholder: "e.g. 14C", value: base.seat || "" });
       const notes = h("textarea", { class: "jn-input", id: "jn-fnotes", rows: 2, maxLength: 200, placeholder: "Anything to remember", value: base.notes || "" });
+      const who = whoField(editingJ?.for || base.for || null);
       const ferr = h("p", { class: "field-error", role: "alert", hidden: true });
       code.addEventListener("input", () => (code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, "")));
       seat.addEventListener("input", () => (seat.value = seat.value.toUpperCase().replace(/[^A-Z0-9]/g, "")));
@@ -946,7 +1011,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
               ferr.hidden = true;
               if (code.value && !/^[A-Z0-9]{5,8}$/.test(code.value)) return void ((ferr.textContent = "Booking codes have 5 to 8 letters and numbers."), (ferr.hidden = false));
               if (seat.value && !/^\d{1,2}[A-K]$/.test(seat.value)) return void ((ferr.textContent = "Seats look like 14C."), (ferr.hidden = false));
-              const fields = { bookingCode: code.value || null, seat: seat.value || null, notes: notes.value.trim() || null };
+              const fields = { bookingCode: code.value || null, seat: seat.value || null, notes: notes.value.trim() || null, for: who.value() };
               const saved = editingJ ? (updateJourney(editingJ.id, fields), journeyById(editingJ.id)) : addJourney({ ...base, ...fields });
               if (!saved) return void ((ferr.textContent = "Couldn't save on this device. Storage may be full or blocked."), (ferr.hidden = false));
               add.d.close();
@@ -974,6 +1039,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           h("p", { class: "jn-summary-n" }, svg(icons.plane), h("b", { class: "tn", text: ` ${flightNo(base.no)}` }), ` ${base.name}`)
         ),
         h("div", { class: "jn-two" }, h("div", {}, h("label", { class: "field-label", for: "jn-fcode", text: "Booking code" }), code), h("div", {}, h("label", { class: "field-label", for: "jn-fseat", text: "Seat" }), seat)),
+        who.node,
         h("label", { class: "field-label", for: "jn-fnotes", text: "Notes" }),
         notes,
         ferr,
@@ -989,8 +1055,24 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       find.disabled = true;
       out.replaceChildren(h("div", { class: "seat-loading" }, h("span", { class: "skel", vars: { width: "80%", height: "18px" } }), h("span", { class: "skel", vars: { width: "60%", height: "18px" } })));
       try {
-        const f = await api("/api/flight", { no: raw, date: date.value }, { timeout: 25000, retries: 1 });
-        out.replaceChildren(...details(flightJourney(f)));
+        // Within two days: the flight itself. Further ahead, read the same number from the free
+        // page around today and move its times to your day (never the paid source for far dates).
+        const far = date.value > addDays(today(), 2);
+        let f = null;
+        if (!far) f = await api("/api/flight", { no: raw, date: date.value }, { timeout: 25000, retries: 1 });
+        else
+          for (const d of [today(), addDays(today(), 1), addDays(today(), -1), addDays(today(), 2)]) {
+            f = await api("/api/flight", { no: raw, date: d }, { timeout: 25000, retries: 0 }).catch((e) => (e instanceof ApiError && e.code === "not_found" ? null : Promise.reject(e)));
+            if (f) break;
+          }
+        if (!f) throw new ApiError("not_found", "not found", 404);
+        let base = flightJourney(f);
+        if (far) {
+          const shift = Date.parse(`${date.value}T00:00:00Z`) - Date.parse(`${f.date}T00:00:00Z`);
+          const move = (iso) => (iso ? new Date(Date.parse(iso) + shift).toISOString() : iso);
+          base = { ...base, startDate: date.value, dep: move(base.dep), arr: move(base.arr), planned: true };
+        }
+        out.replaceChildren(...(far ? [h("p", { class: "jn-fine", text: `Times are from ${flightNo(raw)}'s current schedule. Track checks the real flight from two days before.` })] : []), ...details(base));
       } catch (e) {
         out.replaceChildren();
         err.textContent = e instanceof ApiError && e.code === "not_found" ? `No flight ${flightNo(raw)} on that day. Check the number and the date.` : e instanceof ApiError && e.message ? e.message : "Couldn't look the flight up just now. Try again in a moment.";
@@ -1007,7 +1089,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       h("label", { class: "field-label", for: "jn-fno", text: "Flight number" }),
       noIn,
       h("label", { class: "field-label", for: "jn-fdate", text: "Day it leaves" }),
-      date,
+      dateBox,
       err,
       find,
       out
@@ -1458,7 +1540,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     const toF = stationField({ ...t, status, source: () => stationSource, onPick: (p) => p && toF.input.blur() });
     if (pre.from) fromF.setCode(pre.from);
     if (pre.to) toF.setCode(pre.to);
-    const date = h("input", { type: "date", class: "jn-input", id: "jn-date", value: pre.date || today(), min: addDays(today(), -3), max: addDays(today(), 120) });
+    const dateBox = h("div", { class: "jn-datefield" });
+    const date = createDateField(dateBox, { value: pre.date || today(), min: addDays(today(), -3), max: addDays(today(), 120), id: "jn-date", label: "Day you board" });
     const err = h("p", { class: "field-error", role: "alert", hidden: true });
     const results = h("div", { class: "jn-trains", "aria-live": "polite" });
     const find = h("button", { type: "button", class: "cta", on: { click: () => search() } }, "Find my train", svg(icons.next));
@@ -1567,7 +1650,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       h("p", { class: "jn-fine", text: "No PNR yet? Find your train by where you board, where you get off and the day." }),
       h("div", { class: "journey jn-journey" }, f.wrap, t.wrap),
       h("label", { class: "field-label", for: "jn-date", text: "Day you board" }),
-      date,
+      dateBox,
       err,
       find,
       status,
@@ -1661,6 +1744,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     const [pnrL, pnr] = input("jn-pnr", "PNR (optional)", { placeholder: "10 digits", inputMode: "numeric", maxLength: 12 }, j.pnr);
     const notes = h("textarea", { class: "jn-input", id: "jn-notes", rows: 2, maxLength: 200, placeholder: "Who's picking you up, a food order, anything to remember" });
     notes.value = j.notes || "";
+    const who = whoField(j.for || null);
     const err = h("p", { class: "field-error", role: "alert", hidden: true });
     pnr.addEventListener("input", () => (pnr.value = pnr.value.replace(/\D/g, "").slice(0, 10)));
 
@@ -1673,7 +1757,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           click: () => {
             const p = pnr.value.replace(/\D/g, "");
             if (p && p.length !== 10) return void ((err.textContent = "A PNR has 10 digits. Leave it empty if you don't have it yet."), (err.hidden = false), pnr.focus());
-            const details = { cls, coach: coach.value.trim().toUpperCase(), seat: seat.value.trim().toUpperCase(), pnr: p, notes: notes.value.trim() };
+            const details = { cls, coach: coach.value.trim().toUpperCase(), seat: seat.value.trim().toUpperCase(), pnr: p, notes: notes.value.trim(), for: who.value() };
             // A different PNR is a different booking: the old status no longer applies.
             if (p !== (j.pnr || "")) Object.assign(details, { booking: null, pnrLinked: false });
             const ok = editing ? updateJourney(editing, details) : addJourney({ ...chosen, ...details });
@@ -1710,6 +1794,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       h("div", { class: "jn-two" }, h("div", {}, coachL, coach), h("div", {}, seatL, seat)),
       pnrL,
       pnr,
+      who.node,
       h("label", { class: "field-label", for: "jn-notes", text: "Notes" }),
       notes,
       err,
