@@ -10,6 +10,7 @@ import { endBadge, tripFacts } from "./marks.js";
 import { zoneChip } from "./tz.js";
 import { knowBefore, describeChange } from "./know.js";
 import { createDateField } from "./datefield.js";
+import { avatar, peopleBook, setPerson, personPhoto, canPickContact, pickContact, photoInput } from "./people.js";
 import {
   isFlight,
   flightJourney,
@@ -49,11 +50,42 @@ const today = () => todayIn(IST);
  * pass, the cards and in Ask Track. Names used before are offered again.
  */
 function whoField(current = null) {
-  const known = [...new Set(loadJourneys().map((x) => x.for).filter(Boolean))].slice(0, 8);
+  // Everyone you've followed before, and anyone you've added a photo for
+  const known = [...new Map([...loadJourneys().map((x) => x.for).filter(Boolean), ...Object.values(peopleBook()).map((p) => p.name)].map((n) => [n.toLowerCase(), n])).values()].slice(0, 10);
   let other = !!current;
-  const name = h("input", { class: "jn-input", id: "jn-for", autocomplete: "off", autocapitalize: "words", maxLength: 24, placeholder: "Their name, like Mum or Riya", value: current || "", hidden: !other });
-  name.setAttribute("list", "jn-for-names"); // input.list is read-only as a property
-  const list = h("datalist", { id: "jn-for-names" }, known.map((n) => h("option", { value: n })));
+  const name = h("input", { class: "jn-input", id: "jn-for", autocomplete: "off", autocapitalize: "words", maxLength: 24, placeholder: "Their name, like Mum or Riya", value: current || "" });
+  const chips = h("div", { class: "who-chips in-form" });
+  const paintChips = () =>
+    chips.replaceChildren(
+      ...known.map((n) => {
+        const on = name.value.trim().toLowerCase() === n.toLowerCase();
+        return h("button", { type: "button", class: `who-chip${on ? " on" : ""}`, "aria-pressed": String(on), on: { click: () => ((name.value = n), paintChips()) } }, avatar(n, { size: "xs", label: false }), h("span", { text: n }));
+      }),
+      canPickContact()
+        ? h(
+            "button",
+            {
+              type: "button",
+              class: "who-chip add",
+              on: {
+                click: async () => {
+                  const c = await pickContact().catch(() => null);
+                  if (!c) return;
+                  setPerson(c.name, c.photo ? { photo: c.photo } : {});
+                  if (!known.some((n) => n.toLowerCase() === c.name.toLowerCase())) known.unshift(c.name);
+                  name.value = c.name;
+                  paintChips();
+                },
+              },
+            },
+            svg(icons.user),
+            h("span", { text: "From contacts" })
+          )
+        : null
+    );
+  name.addEventListener("input", paintChips);
+  paintChips();
+  const theirsBox = h("div", { class: "who-theirs", hidden: !other }, chips, name);
   const btn = (label, on) => h("button", { type: "button", role: "radio", "aria-checked": String(on === other), text: label, on: { click: () => set(on) } });
   const mine = btn("Mine", false);
   const theirs = btn("Someone else's", true);
@@ -61,11 +93,11 @@ function whoField(current = null) {
     other = v;
     mine.setAttribute("aria-checked", String(!v));
     theirs.setAttribute("aria-checked", String(v));
-    name.hidden = !v;
-    if (v) name.focus();
+    theirsBox.hidden = !v;
+    if (v && !known.length) name.focus();
   }
   return {
-    node: h("div", { class: "jn-who" }, h("p", { class: "field-label", id: "jn-who-label", text: "Whose trip?" }), h("div", { class: "segmented two", role: "radiogroup", "aria-labelledby": "jn-who-label" }, mine, theirs), name, list),
+    node: h("div", { class: "jn-who" }, h("p", { class: "field-label", id: "jn-who-label", text: "Whose trip?" }), h("div", { class: "segmented two", role: "radiogroup", "aria-labelledby": "jn-who-label" }, mine, theirs), theirsBox),
     value: () => (other ? name.value.trim().replace(/\s+/g, " ") || null : null),
   };
 }
@@ -362,6 +394,7 @@ const tzTo = (j) => (isFlight(j) && j.arrTz) || IST;
 
 export function createJourneysView({ root, navigate, toast, sheets }) {
   let filter = "upcoming";
+  let whose = null; // null everyone, "" yours, or a name
 
   function card(j, i) {
     const past = isPast(j);
@@ -395,7 +428,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
           h("span", { class: "jc-times" }, timeNode(dep, tzFrom(j)), h("i", { text: "→" }), timeNode(arr, tzTo(j), { shift: Math.max(0, dayShift(arr, bd, tzTo(j))) })),
           chip ? h("span", { class: `chip ${chip.cls}`, text: chip.text }) : null
         ),
-        j.for ? h("span", { class: "jc-for" }, svg(icons.heart), `${j.for}'s trip`) : null,
+        j.for ? h("span", { class: "jc-for" }, avatar(j.for, { size: "xs", label: false }), `${j.for}'s trip`) : null,
         h("span", { class: "jc-route" }, h("b", { text: shortPlace(j.from.name) }), h("span", { class: "jc-arrow", text: " to " }), h("b", { text: shortPlace(j.to.name) })),
         h("span", { class: "jc-train" }, fl ? svg(icons.plane) : svg(icons.trainFront), h("span", { class: "tn", text: fl ? flightNo(j.no) : j.no }), ` ${j.name}`),
         tripFacts({ ms: tripMin(j) > 0 ? tripMin(j) * 60000 : null, overnight: dayShift(arr, bd, tzTo(j)) > 0 }),
@@ -445,7 +478,10 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
   function paint() {
     const all = loadJourneys();
     const counts = { upcoming: sortedJourneys("upcoming").length, past: sortedJourneys("past").length, all: all.length };
-    const list = sortedJourneys(filter);
+    const names = [...new Map(all.filter((j) => j.for).map((j) => [j.for.toLowerCase(), j.for])).values()];
+    if (whose && !names.some((n) => n.toLowerCase() === whose.toLowerCase())) whose = null;
+    const mineOrTheirs = (j) => whose === null || (whose === "" ? !j.for : (j.for || "").toLowerCase() === whose.toLowerCase());
+    const list = sortedJourneys(filter).filter(mineOrTheirs);
     const tabs = h(
       "div",
       { class: "segmented three jn-tabs", role: "radiogroup", "aria-label": "Show trips" },
@@ -463,7 +499,13 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
       )
     );
 
-    const nodes = [tabs];
+    // Whose trips: yours, or one person's. Only when you follow someone.
+    const whoChip = (value, label, face) =>
+      h("button", { type: "button", class: `who-chip${whose === value ? " on" : ""}`, "aria-pressed": String(whose === value), on: { click: () => ((whose = whose === value ? null : value), paint()) } }, face, h("span", { text: label }));
+    const whoRow = names.length
+      ? h("div", { class: "who-chips", role: "group", "aria-label": "Whose trips" }, whoChip(null, "Everyone", null), whoChip("", "Mine", avatar(null, { size: "xs", label: false })), names.map((n) => whoChip(n, n, avatar(n, { size: "xs", label: false }))))
+      : null;
+    const nodes = [tabs, whoRow];
     if (filter === "past" && counts.past) {
       const st = pastStats();
       const bits = [
@@ -611,6 +653,109 @@ function swipeToDelete(li, face, onDelete) {
   });
 }
 
+
+
+/** In a trip someone else is taking: their face, and a way to add or change their photo. */
+function forLine(j, repaint) {
+  const has = !!personPhoto(j.for);
+  const input = photoInput((url) => (setPerson(j.for, { photo: url }), repaint()), () => {});
+  return h(
+    "div",
+    { class: "jn-for-line" },
+    avatar(j.for, { size: "s", label: false }),
+    h("span", { text: `${j.for}'s trip` }),
+    h("label", { class: "pill-btn jn-for-photo" }, input, has ? "Change photo" : "Add photo")
+  );
+}
+
+/* ---------------- a past trip, station by station ---------------- */
+
+const lateCls = (d) => (!Number.isFinite(d) ? "" : d >= 30 ? "bad" : d >= 5 ? "late" : "ok");
+const lateText = (d) => (!Number.isFinite(d) ? "No report" : Math.abs(d) < 5 ? "On time" : `${fmtMin(Math.abs(d))} ${d > 0 ? "late" : "early"}`);
+
+/** How the delay grew or shrank along the way: one small line, a dot per halt. */
+function delayLine(st) {
+  const pts = st.map((x, i) => [i, Number.isFinite(x.d) ? x.d : null]).filter(([, d]) => d != null);
+  if (pts.length < 2) return null;
+  const W = 300, H = 64, P = 6;
+  const max = Math.max(15, ...pts.map(([, d]) => d));
+  const min = Math.min(0, ...pts.map(([, d]) => d));
+  const x = (i) => P + (i / Math.max(1, st.length - 1)) * (W - 2 * P);
+  const y = (d) => P + (1 - (d - min) / (max - min || 1)) * (H - 2 * P);
+  const line = pts.map(([i, d], n) => `${n ? "L" : "M"}${x(i).toFixed(1)} ${y(d).toFixed(1)}`).join("");
+  const dots = pts.map(([i, d]) => `<circle class="${lateCls(d)}" cx="${x(i).toFixed(1)}" cy="${y(d).toFixed(1)}" r="3.2"/>`).join("");
+  const zero = `<line x1="${P}" x2="${W - P}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>`;
+  const worst = pts.reduce((a, b) => (b[1] > a[1] ? b : a));
+  return h(
+    "figure",
+    { class: "run-chart" },
+    svg(`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Delay at each halt, at most ${worst[1]} minutes">${zero}<path d="${line}"/>${dots}</svg>`),
+    h("figcaption", {}, h("span", { text: "Delay at each halt" }), h("span", { text: worst[1] >= 5 ? `Most late: ${fmtMin(worst[1])} at ${st[worst[0]].n}` : "On time all the way" }))
+  );
+}
+
+/** Every halt you passed, with when it was due, when it came, and the platform. */
+function runTimeline(r) {
+  const st = r?.stations;
+  if (!Array.isArray(st) || st.length < 2) return h("p", { class: "jn-fine", text: "Station-by-station times are kept for trips recorded from now on." });
+  const rows = st.map((x, i) => {
+    const sched = x.sa || x.sd;
+    const actual = x.aa || x.ad;
+    const end = i === 0 ? "Boarded" : i === st.length - 1 ? "Got off" : null;
+    return h(
+      "li",
+      { class: `run-stop ${lateCls(x.d)}${end ? " end" : ""}` },
+      h("i", { "aria-hidden": "true" }),
+      h(
+        "span",
+        { class: "run-name" },
+        h("b", { text: x.n }),
+        h("small", { text: [x.c, end, x.pf ? `PF ${x.pf}` : null, x.sa && x.sd && i > 0 && i < st.length - 1 ? `${Math.round((Date.parse(x.sd) - Date.parse(x.sa)) / 60000)} min halt` : null].filter(Boolean).join(" · ") })
+      ),
+      h(
+        "span",
+        { class: "run-time" },
+        actual ? timeNode(actual) : sched ? timeNode(sched) : "--:--",
+        h("small", { class: `run-late ${lateCls(x.d)}`, text: actual && sched && Math.abs((Date.parse(actual) - Date.parse(sched)) / 60000) >= 5 ? `${lateText(x.d)} · due ${clock(sched)}` : lateText(x.d) })
+      )
+    );
+  });
+  return h(
+    "details",
+    { class: "run-detail" },
+    h("summary", {}, h("span", {}, h("b", { text: "Station by station" }), h("small", { text: `${st.length} halts, as they were reported` })), svg(icons.next)),
+    delayLine(st),
+    h("ol", { class: "run-stops" }, rows)
+  );
+}
+
+const STEP_NAMES = { out: "Left the gate", off: "Took off", on: "Landed", in: "At the gate" };
+/** A past flight, minute by minute: gate out, take-off, landing, gate in. */
+function flightSteps(r, j, tzOf) {
+  const steps = (r?.steps || []).filter((x) => x.a || x.s);
+  if (steps.length < 2) return null;
+  return h(
+    "details",
+    { class: "run-detail" },
+    h("summary", {}, h("span", {}, h("b", { text: "Minute by minute" }), h("small", { text: "Gate, take-off, landing, gate" })), svg(icons.next)),
+    h(
+      "ol",
+      { class: "run-stops" },
+      steps.map((x) => {
+        const d = x.a && x.s ? Math.round((Date.parse(x.a) - Date.parse(x.s)) / 60000) : null;
+        const tz = tzOf(x.k);
+        return h(
+          "li",
+          { class: `run-stop ${lateCls(d)}` },
+          h("i", { "aria-hidden": "true" }),
+          h("span", { class: "run-name" }, h("b", { text: STEP_NAMES[x.k] }), h("small", { text: x.k === "out" || x.k === "off" ? j.from.code : j.to.code })),
+          h("span", { class: "run-time" }, timeNode(x.a || x.s, tz), h("small", { class: `run-late ${lateCls(d)}`, text: x.a ? (d != null && Math.abs(d) >= 5 ? `${lateText(d)} · planned ${clock(x.s, tz)}` : d != null ? "On time" : "Reported") : "Planned" }))
+        );
+      })
+    )
+  );
+}
+
 /* ================================================================== */
 /* Sheets: details, and add or edit                                    */
 /* ================================================================== */
@@ -679,7 +824,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
 
     const nodes = [
       h("p", { class: "jn-sub" }, h("b", { text: `${j.no} ${j.name}` }), h("span", { text: longDate(bd) })),
-      j.for ? h("p", { class: "jn-for-line" }, svg(icons.heart), `You're following ${j.for}'s trip`) : null,
+      j.for ? forLine(j, () => openDetail(j.id)) : null,
       h(
         "div",
         { class: "jn-legs" },
@@ -703,7 +848,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         nodes.push(
           h("p", { class: "sheet-label", text: "How it ran" }),
           h("div", { class: "jn-tiles" }, tiles.map(([l, v, s, cls]) => h("div", { class: `jn-tile${cls ? ` ${cls}` : ""}` }, h("span", { text: l }), h("strong", { text: v }), s ? h("small", { text: s }) : null))),
-          !r.complete ? h("p", { class: "jn-fine", text: "Recorded while the trip was on. The final arrival wasn't reported in time." }) : null
+          !r.complete ? h("p", { class: "jn-fine", text: "Recorded while the trip was on. The final arrival wasn't reported in time." }) : null,
+          runTimeline(r)
         );
       } else {
         nodes.push(h("p", { class: "jn-fine", text: "We couldn't record how this trip ran. Track keeps a record when it can still see the run, up to 3 days after it starts. Open it in the app during or soon after your trip next time." }));
@@ -885,7 +1031,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     const overnight = dayShift(j.arr, bd, tzTo(j)) > 0;
     const nodes = [
       h("p", { class: "jn-sub" }, h("b", {}, svg(icons.plane), ` ${flightNo(j.no)} ${j.name}`), h("span", { text: longDate(bd) })),
-      j.for ? h("p", { class: "jn-for-line" }, svg(icons.heart), `You're following ${j.for}'s trip`) : null,
+      j.for ? forLine(j, () => openDetail(j.id)) : null,
       h(
         "div",
         { class: "jn-legs" },
@@ -905,12 +1051,13 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         ].filter(Boolean);
         nodes.push(
           h("p", { class: "sheet-label", text: "How it went" }),
-          h("div", { class: "jn-tiles" }, tiles.map(([l, v, sub, cls]) => h("div", { class: `jn-tile${cls ? ` ${cls}` : ""}` }, h("span", { text: l }), h("strong", { text: v }), sub ? h("small", { text: sub }) : null)))
+          h("div", { class: "jn-tiles" }, tiles.map(([l, v, sub, cls]) => h("div", { class: `jn-tile${cls ? ` ${cls}` : ""}` }, h("span", { text: l }), h("strong", { text: v }), sub ? h("small", { text: sub }) : null))),
+          flightSteps(r, j, (k) => (k === "out" || k === "off" ? tzFrom(j) : tzTo(j)))
         );
       } else nodes.push(h("p", { class: "jn-fine", text: "We couldn't record how this flight went. Open it in the app during or soon after the flight next time." }));
     } else {
       const d = daysUntil(bd);
-      nodes.push(h("p", { class: "jn-when" }, svg(icons.clock), isLiveNow(j) ? "On its way now." : isTrackable(j) ? "Live status is ready." : "Live status opens a week before.", d > 0 ? ` That's ${d === 1 ? "tomorrow" : `in ${d} days`}.` : ""));
+      nodes.push(h("p", { class: "jn-when" }, svg(icons.clock), isLiveNow(j) ? "On its way now." : d > 2 ? "Times are the schedule for now. Gates and delays show from two days before." : isTrackable(j) ? "Live status is ready." : "Live status opens a week before.", d > 0 ? ` That's ${d === 1 ? "tomorrow" : `in ${d} days`}.` : ""));
     }
     const copy = (text, what) =>
       h(

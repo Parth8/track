@@ -3460,6 +3460,16 @@ export function shareWords(kind, data, stop) {
   return { title, line };
 }
 
+/**
+ * Link previews (WhatsApp, iMessage, Slack, Telegram...) fetch a link themselves, with their
+ * own user agent. They get the page with the trip's live words. A person tapping the link
+ * gets a plain redirect to the app's own address instead: on Android, a link into an installed
+ * web app's address opens the app, and a server redirect from a tap counts; a page that
+ * redirects with script doesn't. Anything that isn't a browser is treated as a preview.
+ */
+const PREVIEW_BOTS = /facebookexternalhit|facebot|twitterbot|whatsapp|telegrambot|slackbot|slack-imgproxy|discordbot|linkedinbot|skypeuripreview|pinterest|redditbot|applebot|iframely|embedly|google-pagerenderer|googlebot|bingbot|duckduckbot|yandex|vkshare|mastodon|bluesky|cardyb|snapchat|line\/|kakaotalk|viber|bot\b|crawler|spider|preview/i;
+export const isPreviewBot = (ua) => !/Mozilla\//.test(ua || "") || PREVIEW_BOTS.test(ua || "");
+
 async function sharePage(url, env, ctx, request) {
   const [, , kind, rawNo, date, rawStop] = url.pathname.split("/");
   const no = String(rawNo || "").toUpperCase();
@@ -3468,6 +3478,9 @@ async function sharePage(url, env, ctx, request) {
   if (!okKind || !/^\d{4}-\d{2}-\d{2}$/.test(date || "")) throw new ApiError(404, "not_found", "Unknown share link.");
   const site = (env.SITE_URL || SITE_DEFAULT).replace(/\/?$/, "/");
   const app = `${site}?${new URLSearchParams({ m: kind === "t" ? "train" : "flight", no, d: date, ...(stop ? { s: stop } : {}) })}`;
+  if (!isPreviewBot(request.headers.get("User-Agent"))) {
+    return new Response(null, { status: 302, headers: { Location: app, "Cache-Control": "private, no-store", Vary: "User-Agent", "Referrer-Policy": "no-referrer" } });
+  }
   // Live words where the free sources cover the date; else just the trip
   let words = { title: kind === "t" ? `Train ${no}` : `Flight ${no.replace(/^([A-Z0-9]{2})/, "$1 ")}`, line: "Follow it live on Track." };
   const today = istToday();
@@ -3492,5 +3505,5 @@ async function sharePage(url, env, ctx, request) {
 <meta http-equiv="refresh" content="0; url=${esc(app)}">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eee8dc;font:16px system-ui,sans-serif;color:#302e2d}a{display:block;max-width:340px;margin:24px;padding:22px;border-radius:22px;background:#3c4d3a;color:#f8f7f3;text-decoration:none}b{display:block;font-size:22px;color:#e3bd90;margin-bottom:6px}</style>
 </head><body><a href="${esc(app)}"><b>${esc(words.title)}</b>${esc(words.line)}<br><br>Open on Track →</a><script>location.replace(${JSON.stringify(app).replace(/</g, "\\u003c")})</script></body></html>`;
-  return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=60", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
+  return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=60", Vary: "User-Agent", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
 }

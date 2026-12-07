@@ -1302,12 +1302,693 @@ label.x-row {
   line-height: 1.35;
 }
 
-/* The big time and "Arrives in" share a row; on narrow phones the second wraps under, never past the card. */
+/* The big time, then one line under it: platform, day, and when it arrives. Never past the card. */
 .hero-time-row {
-  flex-wrap: wrap;
-  row-gap: 6px;
+  flex-direction: column;
+  align-items: flex-start !important;
+  gap: 10px !important;
 }
 .hero-when {
-  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  text-align: left !important;
+  padding-bottom: 0 !important;
   min-width: 0;
+}
+.hero-when > span:not(.signal),
+.hero-when > strong {
+  display: inline !important;
+}
+.hero-when > span:not(.signal)::after {
+  content: " ·";
+}
+
+/* ==========================================================================
+   Boarding passes: the notches are holes, not painted circles.
+   Each half masks its own corners at the tear line, and the shadow is a
+   drop-shadow on the whole pass, so it follows the cut shape.
+   ========================================================================== */
+:root[data-platform] .home-jn.hero,
+:root[data-platform] .home-jn.hero.train,
+:root[data-platform] .home-jn.hero.flight {
+  background: none !important;
+  box-shadow: none !important;
+  /* a crisp edge and a short, faint shadow: nothing pools inside the notches */
+  filter: drop-shadow(0 0 0.5px rgba(48, 46, 45, 0.35)) drop-shadow(0 8px 6px rgba(48, 46, 45, 0.07));
+}
+:root[data-platform] .home-jn.hero .hj-pass {
+  -webkit-mask: radial-gradient(circle 10px at 0 100%, #0000 9.5px, #000 10px) left / 51% 100% no-repeat,
+    radial-gradient(circle 10px at 100% 100%, #0000 9.5px, #000 10px) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 10px at 0 100%, #0000 9.5px, #000 10px) left / 51% 100% no-repeat,
+    radial-gradient(circle 10px at 100% 100%, #0000 9.5px, #000 10px) right / 51% 100% no-repeat;
+}
+:root[data-platform] .home-jn.hero .hj-foot {
+  background: var(--card);
+  border-radius: 0 0 26px 26px;
+  border-top: 0;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--ink) 16%, transparent) 50%, transparent 0);
+  background-size: 10px 2px;
+  background-repeat: repeat-x;
+  background-position: 0 0;
+  background-origin: border-box;
+  -webkit-mask: radial-gradient(circle 10px at 0 0, #0000 9.5px, #000 10px) left / 51% 100% no-repeat,
+    radial-gradient(circle 10px at 100% 0, #0000 9.5px, #000 10px) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 10px at 0 0, #0000 9.5px, #000 10px) left / 51% 100% no-repeat,
+    radial-gradient(circle 10px at 100% 0, #0000 9.5px, #000 10px) right / 51% 100% no-repeat;
+}
+:root[data-platform] .home-jn.hero .hj-foot {
+  background-color: var(--card);
+}
+:root[data-platform] .home-jn.hero .hj-foot::before,
+:root[data-platform] .home-jn.hero .hj-foot::after,
+:root[data-platform] .jn-entry-wrap::before,
+:root[data-platform] .jn-entry-wrap::after {
+  display: none !important;
+}
+/* Search's My trips ticket: the same holes, at its perforation */
+:root[data-platform] .jn-entry-wrap {
+  -webkit-mask: radial-gradient(circle 9px at 0 calc(100% - 52px), #0000 8.5px, #000 9px) left / 51% 100% no-repeat,
+    radial-gradient(circle 9px at 100% calc(100% - 52px), #0000 8.5px, #000 9px) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 9px at 0 calc(100% - 52px), #0000 8.5px, #000 9px) left / 51% 100% no-repeat,
+    radial-gradient(circle 9px at 100% calc(100% - 52px), #0000 8.5px, #000 9px) right / 51% 100% no-repeat;
+}
+
+/* ==========================================================================
+   Chips are pills, everywhere
+   ========================================================================== */
+:root[data-platform] :is(.chip, .isl-chip, .gate-chip, .ask-chip, .tz-chip, .df-chip, .time-chip, .omni-hint span, .pill-btn, .signal, .hj-count, .jc-when, .jn-src-chips > *, .coach-strip i) {
+  border-radius: 999px !important;
+}
+:root[data-platform] .omni-hint span {
+  padding: 7px 14px !important;
+}
+
+/* ==========================================================================
+   Know before you go: two even columns; a lone last tile takes the row,
+   and words wrap rather than spill out of the tile
+   ========================================================================== */
+.kn-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.kn-tiles > .kn-tile:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.kn-tile b {
+  white-space: normal !important;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  font-size: 18px !important;
+}
+
+/* ==========================================================================
+   A trip's two stops in a sheet: the dashed line runs dot to dot, exactly
+   ========================================================================== */
+.jn-legs {
+  --legs-bg: color-mix(in srgb, var(--tint) 40%, var(--card));
+  background: var(--legs-bg);
+}
+.jn-legs::before {
+  left: 22px !important;
+  top: 24px !important;
+  bottom: 14px !important;
+}
+.jn-leg {
+  align-items: start !important;
+}
+.jn-leg-dot {
+  position: relative;
+  z-index: 1;
+  margin-top: 3px;
+}
+/* below the last dot, the line is covered: it stops at the dot */
+.jn-legs > .jn-leg:last-child::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 14px;
+  top: 10px;
+  bottom: -15px;
+  background: var(--legs-bg);
+}
+
+/* ==========================================================================
+   Spacing: one rhythm. 8 between related things, 16 inside cards,
+   24 between sections, 32 above a section heading.
+   ========================================================================== */
+.view > .section-label,
+.view .section-label {
+  margin: 32px 0 12px !important;
+}
+.view > :is(.x-list, .x-card, .segmented, .ask-entry, #profile-people) {
+  margin-bottom: 0;
+}
+.view > .p-note {
+  margin: 12px 4px 0 !important;
+}
+.jn-month,
+.jn-group-label {
+  margin: 24px 4px 12px !important;
+}
+.jn-list {
+  gap: 12px !important;
+}
+.home-jn-all {
+  margin: 12px 4px 0 !important;
+}
+.x-more {
+  margin-top: 12px;
+}
+/* Trips footer: one quiet block, aligned with the cards, icon beside the first line */
+#journeys-root > .jn-hint,
+#journeys-root > .jn-device {
+  text-align: left;
+  font-size: 13px !important;
+  line-height: 1.45;
+  margin: 16px 6px 0 !important;
+  color: var(--muted);
+}
+#journeys-root > .jn-device {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: start;
+  justify-content: start;
+  gap: 8px;
+  margin-top: 8px !important;
+}
+#journeys-root > .jn-device svg {
+  margin-top: 2px;
+}
+#journeys-root > .jn-hint {
+  padding-left: 24px;
+}
+
+/* Sheets on a phone: swipe down to close (sheet-drag.js), so no cross on show.
+   It stays for screen readers and keyboards; on a computer it shows. */
+@media (pointer: coarse) {
+  .sheet .sheet-head .icon-btn[aria-label="Close"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    padding: 0;
+    border: 0;
+  }
+  .sheet .sheet-grab {
+    width: 44px;
+    height: 5px;
+    margin: 0 auto 14px;
+    background: color-mix(in srgb, var(--ink) 22%, transparent);
+  }
+  .sheet .sheet-inner {
+    padding-top: 10px;
+  }
+}
+
+/* ==========================================================================
+   A past trip, station by station
+   ========================================================================== */
+.run-detail {
+  margin-top: 12px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--tint) 40%, var(--card));
+  box-shadow: 0 0 0 1px var(--hair);
+  overflow: hidden;
+}
+.run-detail > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+.run-detail > summary::-webkit-details-marker {
+  display: none;
+}
+.run-detail > summary > span {
+  display: grid;
+  gap: 2px;
+}
+.run-detail > summary b {
+  font-size: 15px;
+  font-weight: 800;
+}
+.run-detail > summary small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.run-detail > summary svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  transform: rotate(90deg);
+  transition: transform 0.25s var(--ease-out, ease);
+  color: var(--muted);
+}
+.run-detail[open] > summary svg {
+  transform: rotate(-90deg);
+}
+.run-chart {
+  margin: 0 16px 6px;
+}
+.run-chart svg {
+  display: block;
+  width: 100%;
+  height: 64px;
+  overflow: visible;
+}
+.run-chart path {
+  fill: none;
+  stroke: var(--ink-soft, #5b5545);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.run-chart line {
+  stroke: var(--hair);
+  stroke-dasharray: 3 4;
+  vector-effect: non-scaling-stroke;
+}
+.run-chart circle {
+  fill: var(--card);
+  stroke-width: 2.4;
+  vector-effect: non-scaling-stroke;
+  stroke: var(--c-good);
+}
+.run-chart circle.late { stroke: var(--c-fair); }
+.run-chart circle.bad { stroke: var(--c-bad); }
+.run-chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.run-stops {
+  list-style: none;
+  margin: 0;
+  padding: 6px 16px 14px;
+  display: grid;
+  position: relative;
+}
+.run-stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding: 9px 0;
+}
+/* the line between halts, behind the dots */
+.run-stop::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid var(--hair);
+}
+.run-stop:first-child::before { top: 15px; }
+.run-stop:last-child::before { bottom: calc(100% - 15px); }
+.run-stop > i {
+  position: relative;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--card);
+  border: 3px solid var(--hair);
+}
+.run-stop.ok > i { border-color: var(--c-good); }
+.run-stop.late > i { border-color: var(--c-fair); }
+.run-stop.bad > i { border-color: var(--c-bad); }
+.run-stop.end > i { background: currentColor; }
+.run-stop.end.ok > i { background: var(--c-good); }
+.run-stop.end.late > i { background: var(--c-fair); }
+.run-stop.end.bad > i { background: var(--c-bad); }
+.run-name {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.run-name b {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.run-stop.end .run-name b {
+  font-weight: 800;
+}
+.run-name small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.run-time {
+  display: grid;
+  justify-items: end;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.run-late {
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.run-late.ok { color: var(--c-good); }
+.run-late.late { color: var(--c-fair); }
+.run-late.bad { color: var(--c-bad); }
+
+/* ==========================================================================
+   Faces: yours in sand, theirs in neutral; a photo when there is one
+   ========================================================================== */
+.face {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  background: #e3bd90;
+  color: #302e2d;
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.face.theirs {
+  background: #ded3b5;
+  color: #5b5545;
+}
+.face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.face svg {
+  width: 55%;
+  height: 55%;
+}
+.face.xs { width: 20px; height: 20px; font-size: 8.5px; }
+.face.s { width: 28px; height: 28px; font-size: 11px; }
+.face.m { width: 40px; height: 40px; font-size: 15px; }
+.face.l { width: 64px; height: 64px; font-size: 22px; }
+/* on a pass: a ring in the pass's colour keeps it crisp */
+/* whose trip: a small face on the corner of the mode icon, so the label keeps its line */
+.home-jn.hero .home-jn-icon {
+  position: relative;
+  overflow: visible !important;
+}
+.home-jn.hero .hj-top {
+  position: relative;
+}
+.home-jn.hero .hj-top > .face {
+  position: absolute;
+  left: 22px;
+  top: 22px;
+  width: 22px;
+  height: 22px;
+  font-size: 9px;
+  box-shadow: 0 0 0 2px var(--pass-solid, #3c4d3a);
+  z-index: 1;
+}
+.home-jn.hero.flight .hj-top > .face {
+  --pass-solid: #675547;
+}
+.pass-mini .face {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);
+  width: 32px;
+  height: 32px;
+}
+
+/* You: your photo, tap to change */
+.me-photo {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  flex: none;
+}
+.me-avatar-btn {
+  position: relative;
+  display: block;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.me-avatar-btn .face {
+  box-shadow: 0 0 0 3px rgba(248, 247, 243, 0.25);
+}
+.me-cam {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #f8f7f3;
+  color: #302e2d;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.me-cam svg {
+  width: 14px;
+  height: 14px;
+}
+.me-photo-x {
+  border: 0;
+  background: none;
+  color: rgba(248, 247, 243, 0.75);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+.me-avatar-btn:focus-within {
+  outline: 3px solid #e3bd90;
+  outline-offset: 3px;
+}
+
+/* People you follow: the face adds a photo; the rest opens their trip */
+.person-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 !important;
+}
+.person-face {
+  flex: none;
+  padding: 10px 0 10px 14px;
+  cursor: pointer;
+  border-radius: 50%;
+}
+.person-face:focus-within .face {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.person-go {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px 12px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Whose trip: chips with faces, in Trips and in the add form */
+.who-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 2px 4px;
+  margin: 12px -2px 0;
+}
+.who-chips::-webkit-scrollbar {
+  display: none;
+}
+.who-chips.in-form {
+  margin: 0 -2px 8px;
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.who-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px 0 8px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--hair);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.who-chip:not(:has(.face, svg)) {
+  padding-left: 14px;
+}
+.who-chip.on {
+  background: #3c4d3a;
+  color: #f8f7f3;
+  box-shadow: none;
+}
+.who-chip.add svg {
+  width: 16px;
+  height: 16px;
+  margin-left: 4px;
+}
+.who-theirs {
+  display: grid;
+  gap: 0;
+}
+.who-theirs[hidden] {
+  display: none;
+}
+
+/* A trip someone else is taking */
+.jc-for .face {
+  margin-right: 1px;
+}
+.jn-for-line {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 10px !important;
+  font-size: 13.5px !important;
+}
+.jn-for-line > span:not(.face) {
+  flex: 1;
+}
+.jn-for-photo {
+  cursor: pointer;
+  min-height: 32px;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Trains move too: the train rides its line, the station it's at pulses,
+   and on the pass a train (or plane) glides along the route
+   ========================================================================== */
+.ribbon-train {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--p, 0) * 100%);
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--fill, #3c4d3a);
+  color: var(--on-fill, #f8f7f3);
+  box-shadow: 0 0 0 3px var(--card), 0 4px 10px -4px rgba(48, 46, 45, 0.5);
+}
+.ribbon-train svg {
+  width: 16px;
+  height: 16px;
+}
+.ribbon-dots i.c::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  opacity: 0;
+}
+.hj-mid i {
+  overflow: visible;
+}
+.hj-runner {
+  position: absolute;
+  top: -9px;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  display: grid;
+  place-items: center;
+  color: #f8f7f3;
+  opacity: 0;
+}
+.hj-runner svg {
+  width: 15px;
+  height: 15px;
+}
+.home-jn.hero.flight .hj-runner svg {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ribbon-train {
+    animation: trainRideIn 1.2s var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
+  }
+  .ribbon-train svg {
+    animation: chug 0.45s ease-in-out infinite alternate;
+  }
+  .ribbon-dots i.c::after {
+    animation: dotPing 1.8s ease-out infinite;
+  }
+  .hj-runner {
+    animation: passGlide 5.5s cubic-bezier(0.45, 0, 0.35, 1) 0.6s infinite;
+  }
+  .home-jn.hero.train .hj-runner svg {
+    animation: chug 0.4s ease-in-out infinite alternate;
+  }
+}
+@keyframes trainRideIn {
+  from {
+    left: 0;
+  }
+}
+@keyframes dotPing {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+@keyframes passGlide {
+  0% {
+    left: 0;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+.jn-for-photo {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px !important;
+  line-height: 1;
 }

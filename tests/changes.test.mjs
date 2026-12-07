@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
 globalThis.document = { createElement: () => ({}) };
-const { addJourney, journeyById, noteChanges, flightSnapshot, runSnapshot, recordFlight } = await import("../js/journeys.js");
+const { addJourney, journeyById, noteChanges, flightSnapshot, runSnapshot, recordFlight, recordRun, stationsBetween } = await import("../js/journeys.js");
+const { readFileSync } = await import("node:fs");
 
 const base = { kind: "flight", no: "6E6254", name: "IndiGo", startDate: "2026-12-14", from: { code: "IXC", name: "Chandigarh" }, to: { code: "HYD", name: "Hyderabad" }, dep: "2026-12-14T17:00:00Z", arr: "2026-12-14T19:30:00Z" };
 const flight = (o = {}) => ({
@@ -78,4 +79,27 @@ test("your data: export, import (merged, validated), and delete", async () => {
   assert.deepEqual(importJourneys(junk), { added: 1, skipped: 1 });
   assert.equal(loadJourneys().find((j) => j.no === "AI101").evil, undefined, "unknown fields are dropped");
   assert.throws(() => importJourneys("not json"), /isn't a Track export/);
+});
+
+test("a past train trip keeps every halt between your stations, as it ran", () => {
+  store.clear();
+  const run = JSON.parse(readFileSync(new URL("./fixtures/run-12786.json", import.meta.url)));
+  const st = stationsBetween(run.stops, "SBC", "KCG");
+  assert.equal(st[0].c, "SBC");
+  assert.equal(st.at(-1).c, "KCG");
+  // Only halts, from your station to the one you get off at
+  assert.deepEqual(st.map((x) => x.c), ["SBC", "BNC", "YNK", "DBU", "GBD", "HUP", "PKD", "DMM", "ATP", "GY", "DHNE", "KRNT", "GWD", "MBNR", "JCL", "KCG"]);
+  // You board at the first: no arrival there; you get off at the last: no departure
+  assert.equal(st[0].sa, null);
+  assert.equal(st.at(-1).sd, null);
+  assert.ok(st.every((x) => typeof x.n === "string" && x.n.length));
+  assert.equal(stationsBetween(run.stops, "KCG", "SBC"), null, "the wrong way round isn't a trip");
+  // Recording the run keeps them with the trip, small enough for the phone
+  const sbc = run.stops.find((x) => x.code === "SBC");
+  const kcg = run.stops.find((x) => x.code === "KCG");
+  const j = addJourney({ no: "12786", name: "Kacheguda Express", startDate: run.date, from: { code: "SBC", name: "KSR Bengaluru" }, to: { code: "KCG", name: "Kacheguda" }, dep: sbc.sched.dep, arr: kcg.sched.arr });
+  recordRun("12786", run.date, run);
+  const kept = journeyById(j.id).result;
+  assert.equal(kept.stations.length, 16);
+  assert.ok(JSON.stringify(kept.stations).length < 4000);
 });

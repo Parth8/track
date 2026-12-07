@@ -165,9 +165,34 @@ export function resultFrom(j, data) {
     km: b.km != null && a.km != null ? Math.round(b.km - a.km) : j.km ?? null,
     fromPf: a.platform || null,
     toPf: b.platform || null,
+    stations: stationsBetween(stops, j.from.code, j.to.code),
     complete: !!(depActual && arrActual),
     recordedAt: new Date().toISOString(),
   };
+}
+
+/**
+ * Every halt from your station to the one you got off at, as it ran: kept with the trip so
+ * a past journey can be opened station by station long after the tracker has forgotten it.
+ * Short keys keep a trip to a few KB: c code, n name, sa/aa sched and actual arrival,
+ * sd/ad departure, d delay in minutes, pf platform, km.
+ */
+export function stationsBetween(stops, fromCode, toCode) {
+  const i = stops.findIndex((x) => x.code === fromCode);
+  const k = stops.findIndex((x, n) => n > i && x.code === toCode);
+  if (i < 0 || k < 0) return null;
+  const run = stops.slice(i, k + 1).filter((x, n, all) => x.halts || n === 0 || n === all.length - 1);
+  return run.map((x, n) => ({
+    c: x.code,
+    n: x.name,
+    sa: n === 0 ? null : x.sched?.arr || null,
+    aa: n === 0 ? null : x.actual?.arr || null,
+    sd: n === run.length - 1 ? null : x.sched?.dep || null,
+    ad: n === run.length - 1 ? null : x.actual?.dep || null,
+    d: n === 0 ? (x.delay?.dep ?? null) : (x.delay?.arr ?? x.delay?.dep ?? null),
+    pf: x.platform || null,
+    km: Number.isFinite(x.km) ? Math.round(x.km) : null,
+  }));
 }
 
 /** Saved journeys this answer from the tracker belongs to (same train and run). */
@@ -177,7 +202,7 @@ export const journeysForRun = (no, startDate) => loadJourneys().filter((j) => j.
 export function recordRun(no, startDate, data) {
   for (const j of journeysForRun(no, startDate)) noteChanges(j, runSnapshot(j, data));
   for (const j of journeysForRun(no, startDate)) {
-    if (j.result?.complete) continue;
+    if (j.result?.complete && j.result.stations) continue;
     const r = resultFrom(j, data);
     if (r && (r.depActual || r.arrActual)) updateJourney(j.id, { result: r });
   }
@@ -234,6 +259,8 @@ export function recordFlight(f) {
         schedMin: mins(f.departure.sched, f.arrival.sched),
         km: f.distanceKm ?? j.km ?? null,
         belt: f.arrival.belt || null,
+        // Gate out, take-off, landing, gate in: planned and as it happened, where reported
+        steps: ["out", "off", "on", "in"].map((k) => ({ k, s: f.times?.[k]?.sched || null, a: f.times?.[k]?.actual || null })).filter((x) => x.s || x.a),
         complete: !!(out && inn),
         recordedAt: new Date().toISOString(),
       },

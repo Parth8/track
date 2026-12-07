@@ -105,7 +105,9 @@ export function renderTrain(run, ctx) {
         "div",
         { class: "ribbon-dots" },
         halts.map((s, i) => h("i", { class: s === mine ? "m" : i === lastPassedIdx && phase === "running" ? "c" : s.passed ? "p" : "" }))
-      )
+      ),
+      // The train itself, riding the line to where it is now
+      phase === "running" ? h("span", { class: "ribbon-train", "aria-hidden": "true", vars: { "--p": String(Math.min(1, Math.max(0, kmDone / (kmTotal || 1)))) } }, svg(icons.trainFront)) : null
     ),
     h(
       "div",

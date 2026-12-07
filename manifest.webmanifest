@@ -6,8 +6,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f3f4f6",
-  "theme_color": "#f3f4f6",
+  "background_color": "#eee8dc",
+  "theme_color": "#eee8dc",
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -116,5 +116,12 @@
         }
       ]
     }
-  ]
+  ],
+  "launch_handler": {
+    "client_mode": [
+      "navigate-existing",
+      "auto"
+    ]
+  },
+  "handle_links": "preferred"
 }

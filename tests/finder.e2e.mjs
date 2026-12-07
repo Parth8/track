@@ -141,6 +141,26 @@ async function test(name, fn) {
 
 const browser = await chromium.launch();
 let pages = 0;
+/** A finger pulling a sheet down by its handle: touch events, as a phone sends them. */
+async function swipeDown(p, sel, dy = 220) {
+  await p.evaluate(
+    async ([sel, dy]) => {
+      const el = document.querySelector(sel);
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const t = (yy) => new Touch({ identifier: 1, target: el, clientX: x, clientY: yy });
+      el.dispatchEvent(new TouchEvent("touchstart", { touches: [t(y)], bubbles: true, cancelable: true }));
+      for (let i = 1; i <= 8; i++) {
+        el.dispatchEvent(new TouchEvent("touchmove", { touches: [t(y + (dy * i) / 8)], bubbles: true, cancelable: true }));
+        await new Promise((ok) => setTimeout(ok, 16));
+      }
+      el.dispatchEvent(new TouchEvent("touchend", { touches: [], bubbles: true, cancelable: true }));
+    },
+    [sel, dy]
+  );
+}
+
 async function page({ width = 390, height = 844, dark = false, locale = "en-IN", env = {}, userAgent } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, colorScheme: dark ? "dark" : "light", locale, ...(userAgent ? { userAgent } : {}) });
   const origin = new URL(SITE).origin;
@@ -1319,7 +1339,13 @@ await test("flights: the airline's estimate, the plane flying in, and how this f
   await p.locator(".tz-pick button").first().click();
   assert.ok((await p.locator(".tz-row .tz-where strong").allTextContents()).includes("London"), "an added city appears");
   assert.match(await p.locator(".tz-row", { hasText: "London" }).locator(".tz-when strong").textContent(), /5:15 PM/, "London is 5½ hours behind in November");
-  await p.locator(".tz-sheet .sheet-head .icon-btn").click();
+  // On a phone a sheet closes with a pull down; a short pull springs back
+  await swipeDown(p, ".tz-sheet .sheet-grab", 40);
+  await p.waitForTimeout(450);
+  assert.equal(await p.locator(".tz-sheet").evaluate((d) => d.open), true, "a short pull springs back");
+  await swipeDown(p, ".tz-sheet .sheet-grab");
+  await p.waitForTimeout(450);
+  assert.equal(await p.locator(".tz-sheet").evaluate((d) => d.open), false, "a long pull closes it");
   // Booking code and seat: typed in, checked, kept on this phone
   await p.locator(".fm-slot").nth(1).dispatchEvent("click");
   await p.locator(".fm-input").nth(1).fill("14c");
@@ -1503,13 +1529,13 @@ await test("today: one box opens a train, a flight, a plane or a PNR, and explai
   assert.deepEqual(p.errors, []);
 });
 
-await test("tabs: Today, Trips, Search, Explore and You, each with its own screen and the right tab lit", async () => {
+await test("tabs: Today, Trips, Search and You, each with its own screen and the right tab lit", async () => {
   const p = await page();
   await p.goto(SITE);
   await settle(p);
   const lit = () => p.locator('#tabbar [aria-current="page"]').getAttribute("data-tab");
   assert.equal(await lit(), "home");
-  for (const [tab, view] of [["journeys", "#view-journeys"], ["search", "#view-search"], ["explore", "#view-explore"], ["profile", "#view-profile"], ["home", "#view-home"]]) {
+  for (const [tab, view] of [["journeys", "#view-journeys"], ["search", "#view-search"], ["profile", "#view-profile"], ["home", "#view-home"]]) {
     await p.locator(`#tabbar [data-tab="${tab}"]`).click();
     await settle(p, 500);
     assert.equal(await p.locator(view).isVisible(), true, tab);
@@ -1522,9 +1548,15 @@ await test("tabs: Today, Trips, Search, Explore and You, each with its own scree
   await settle(p, 500);
   assert.equal(params(p).m, "flight");
   assert.equal(await p.locator("#search-title").textContent(), "Which flight?");
-  await p.locator('#tabbar [data-tab="explore"]').click();
+  await p.locator('#tabbar [data-tab="profile"]').click();
   await settle(p, 400);
   assert.equal(await p.locator('#tabbar [data-tab="search"]').getAttribute("href"), "?m=flight");
+  // Explore is part of Search now: an old link lands there, with its tools under More
+  await p.goto(`${SITE}?v=explore`);
+  await settle(p, 500);
+  assert.equal(await p.locator("#view-search").isVisible(), true);
+  assert.equal(await p.locator("#x-plane").isVisible(), true);
+  assert.equal(await p.locator("#tabbar [data-tab]").count(), 4);
   // A train opened from Today keeps Today lit; Back returns there
   await p.goto(SITE);
   await settle(p);
@@ -1580,7 +1612,7 @@ await test("explore and you: look up a plane, open the converter, see your trave
   assert.deepEqual(p.errors, []);
 });
 
-await test("design: each device gets its own look and icons, and You can pick another", async () => {
+await test("design: each device gets its own look and icons", async () => {
   const UA = {
     ios: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1",
     android: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36",
@@ -1606,15 +1638,9 @@ await test("design: each device gets its own look and icons, and You can pick an
   await settle(p);
   assert.equal(await p.locator('#tabbar [data-tab="profile"] svg.on').isVisible(), true);
   assert.equal(await p.locator('#tabbar [data-tab="home"] svg.on').isVisible(), false);
-  assert.match(await p.locator("#look-auto-sub").textContent(), /Matches this device: iOS/);
-  // Pick Android on an iPhone: it sticks across a reload
-  await Promise.all([p.waitForEvent("load"), p.locator('#look-pick [data-look="android"]').click()]);
-  await settle(p);
-  assert.equal(await p.evaluate(() => document.documentElement.dataset.platform), "android");
-  assert.equal(await p.locator('#look-pick [data-look="android"]').getAttribute("aria-checked"), "true");
-  await Promise.all([p.waitForEvent("load"), p.locator('#look-pick [data-look="auto"]').click()]);
-  await settle(p);
+  // The device decides; You has no picker for it
   assert.equal(await p.evaluate(() => document.documentElement.dataset.platform), "ios");
+  assert.equal(await p.locator("#look-pick").count(), 0);
   assert.deepEqual(p.errors, []);
 });
 

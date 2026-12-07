@@ -1,6 +1,8 @@
 import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock } from "./util.js";
 import { icons, art, buddy } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError, shareLink, warmShare } from "./api.js";
+import { installSheetDrag } from "./sheet-drag.js";
+import { avatar, myPhoto, setMyPhoto, setPerson, personPhoto, photoInput, canPickContact, pickContact } from "./people.js";
 import { createDateField } from "./datefield.js";
 import { createLoader } from "./loader.js";
 import { renderShareImage } from "./share-card.js";
@@ -108,7 +110,7 @@ const BY_LABEL = { train: ["Train number", "Find your train by"], flight: ["Flig
 /* Elements                                                            */
 /* ------------------------------------------------------------------ */
 
-const views = { ask: $("#view-ask"), home: $("#view-home"), search: $("#view-search"), status: $("#view-status"), results: $("#view-results"), journeys: $("#view-journeys"), explore: $("#view-explore"), profile: $("#view-profile") };
+const views = { ask: $("#view-ask"), home: $("#view-home"), search: $("#view-search"), status: $("#view-status"), results: $("#view-results"), journeys: $("#view-journeys"), profile: $("#view-profile") };
 const form = $("#search-form");
 const qInput = $("#q");
 const qError = $("#q-error");
@@ -117,8 +119,8 @@ const toastEl = $("#toast");
 const jumpBtn = $("#jump");
 const sources = $("#sources");
 // Tabs are the top level; a train, flight or list of results opens on top of one.
-const TABS = ["home", "journeys", "search", "explore", "profile"];
-const DEPTH = { home: 0, journeys: 0, search: 0, explore: 0, profile: 0, ask: 1, results: 1, status: 2 };
+const TABS = ["home", "journeys", "search", "profile"];
+const DEPTH = { home: 0, journeys: 0, search: 0, profile: 0, ask: 1, results: 1, status: 2 };
 let lastTarget = null;
 let activeTab = "home";
 let lastMode = "train";
@@ -140,8 +142,9 @@ const island = createIsland({
 /* Boot                                                                */
 /* ------------------------------------------------------------------ */
 
-$("#art-train").append(svg(art.train));
-$("#art-flight").append(svg(art.plane));
+installSheetDrag();
+// Explore was folded into Search: old links and shortcuts land there
+if (new URLSearchParams(location.search).get("v") === "explore") history.replaceState(history.state, "", "?m=train");
 for (const el of document.querySelectorAll("[data-icon]")) el.prepend(svg(icons[el.dataset.icon]));
 for (const el of document.querySelectorAll(".buddy")) el.append(svg(buddy()));
 // The selected tab shows its filled icon, as each platform does
@@ -162,14 +165,6 @@ setSky();
 setInterval(setSky, 10 * 60000);
 const hour = new Date().getHours();
 $("#greet").textContent = hour < 5 ? "Hello, night owl" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-
-for (const card of document.querySelectorAll(".mode-card")) {
-  card.addEventListener("click", (e) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-    e.preventDefault();
-    navigate({ m: card.dataset.mode }, { from: card });
-  });
-}
 
 /* ------------------------------------------------------------------ */
 /* Tabs, the box on Today, Explore and You                             */
@@ -241,7 +236,7 @@ for (const ex of document.querySelectorAll("#omni-hint span")) {
   ex.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), fill()));
 }
 
-// Explore
+// Search > More: look up a plane, and the time zone converter
 const xReg = $("#x-reg");
 const xErr = $("#x-reg-error");
 xReg.addEventListener("input", () => (xErr.hidden = true));
@@ -260,25 +255,6 @@ $("#x-tz").addEventListener("click", () => {
   openConverter({ iso: new Date().toISOString(), from: { tz, city: zoneCity(tz) } });
 });
 
-// Design: follow the device, or pick one. A new look needs fresh icons, so the page reloads.
-const LOOK_NAMES = { ios: "iOS", macos: "macOS", android: "Android", windows: "Windows", track: "Track" };
-function syncLook() {
-  const look = document.documentElement.dataset.look || "auto";
-  for (const b of document.querySelectorAll("#look-pick button")) b.setAttribute("aria-checked", String(b.dataset.look === look));
-  if (look === "auto") $("#look-auto-sub").textContent = `Matches this device: ${LOOK_NAMES[document.documentElement.dataset.platform] || "Track"}`;
-}
-for (const b of document.querySelectorAll("#look-pick button")) {
-  b.addEventListener("click", () => {
-    if (b.dataset.look === (document.documentElement.dataset.look || "auto")) return;
-    try {
-      localStorage.setItem("look", b.dataset.look);
-    } catch {
-      /* private mode: the choice lasts until the page closes */
-    }
-    location.reload();
-  });
-}
-syncLook();
 
 /* Ask Track: a conversation, kept on this phone */
 const askView = (() => {
@@ -426,23 +402,6 @@ const askView = (() => {
   };
 })();
 
-// You: how long it takes to get to the station or airport, for "Leave by"
-const syncTravel = () => {
-  for (const b of document.querySelectorAll("#travel-seg button")) b.setAttribute("aria-checked", String(Number(b.dataset.min) === travelMin()));
-};
-for (const b of document.querySelectorAll("#travel-seg button")) {
-  b.addEventListener("click", () => {
-    try {
-      localStorage.setItem("travelMin", b.dataset.min);
-    } catch {
-      /* private mode */
-    }
-    syncTravel();
-    paintHomeJourney();
-  });
-}
-syncTravel();
-
 /* You: your name, the people you follow, and your data */
 const myName = () => {
   try {
@@ -455,7 +414,6 @@ function paintMe() {
   const all = sortedJourneys("all");
   const name = myName();
   const since = all.map((j) => j.createdAt || j.dep).filter(Boolean).sort()[0];
-  const initials = name ? name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : null;
   const field = h("input", { class: "me-input", maxLength: 24, value: name, placeholder: "Your name", "aria-label": "Your name", autocomplete: "given-name" });
   const saveName = () => {
     try {
@@ -467,9 +425,20 @@ function paintMe() {
   };
   field.addEventListener("change", saveName);
   field.addEventListener("keydown", (e) => e.key === "Enter" && field.blur());
+  // Your photo: on your passes and trips. Shrunk and kept on this phone only.
+  const has = !!myPhoto();
+  const pick = photoInput(
+    (url) => (setMyPhoto(url) ? (toast("Photo added. It shows on your passes."), paintMe(), paintHomeJourney()) : toast("Couldn't save the photo on this phone.")),
+    () => toast("That file isn't a photo we can read.")
+  );
   put(
     $("#me-card"),
-    h("span", { class: "me-avatar", "aria-hidden": "true" }, initials || svg(icons.user)),
+    h(
+      "span",
+      { class: "me-photo" },
+      h("label", { class: "me-avatar-btn", "aria-label": has ? "Change your photo" : "Add your photo" }, pick, avatar(null, { size: "l", label: false }), h("span", { class: "me-cam", "aria-hidden": "true" }, svg(icons.plus))),
+      has ? h("button", { type: "button", class: "me-photo-x", text: "Remove", on: { click: () => (setMyPhoto(null), paintMe(), paintHomeJourney()) } }) : null
+    ),
     h("span", { class: "me-text" }, field, h("small", { text: since ? `Tracking since ${new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(new Date(since))} · ${all.length} trip${all.length === 1 ? "" : "s"} saved` : "Add a trip and it'll count here" }))
   );
   // People you follow: their next trip, one tap away
@@ -486,15 +455,24 @@ function paintMe() {
             [...people].map(([who, trips]) => {
               const next = trips.filter((j) => !isPast(j)).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep))[0];
               const fl = next && isFlight(next);
+              const pickTheirs = photoInput(
+                (url) => (setPerson(who, { photo: url }), paintMe(), paintHomeJourney()),
+                () => toast("That file isn't a photo we can read.")
+              );
               return h(
-                "button",
-                { type: "button", class: "x-row", on: { click: () => (next ? openTrip(next) : navigate({ m: "train", v: "journeys" })) } },
-                h("span", { class: "me-avatar small", "aria-hidden": "true" }, who.slice(0, 1).toUpperCase()),
-                h("span", { class: "x-text" }, h("strong", { text: who }), h("small", { text: next ? `Next: ${fl ? "flight" : "train"} ${next.no}, ${next.from.code} to ${next.to.code}, ${new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: next.depTz || IST }).format(new Date(next.dep))}` : `${trips.length} past trip${trips.length === 1 ? "" : "s"}` })),
-                h("span", { class: "x-chev" }, svg(icons.next))
+                "div",
+                { class: "x-row person-row" },
+                h("label", { class: "person-face", "aria-label": personPhoto(who) ? `Change ${who}'s photo` : `Add a photo of ${who}` }, pickTheirs, avatar(who, { size: "m", label: false })),
+                h(
+                  "button",
+                  { type: "button", class: "person-go", on: { click: () => (next ? openTrip(next) : navigate({ m: "train", v: "journeys" })) } },
+                  h("span", { class: "x-text" }, h("strong", { text: who }), h("small", { text: next ? `Next: ${fl ? "flight" : "train"} ${next.no}, ${next.from.code} to ${next.to.code}, ${new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: next.depTz || IST }).format(new Date(next.dep))}` : `${trips.length} past trip${trips.length === 1 ? "" : "s"}` })),
+                  h("span", { class: "x-chev" }, svg(icons.next))
+                )
               );
             })
           ),
+          h("p", { class: "p-note", text: canPickContact() ? "Tap a face to add their photo, or pick them from your contacts when you add a trip. Photos stay on this phone." : "Tap a face to add their photo. It stays on this phone and shows on their trips." }),
         ]
       : null
   );
@@ -743,6 +721,7 @@ function paintHomeJourney() {
         "span",
         { class: "hj-top" },
         h("span", { class: "home-jn-icon" }, svg(fl ? icons.plane : icons.trainFront), live ? h("i", { class: "live-dot", "aria-hidden": "true" }) : null),
+        j.for || myPhoto() ? avatar(j.for || null, { size: "s" }) : null,
         h("small", { class: "hj-label", text: `${j.for ? `${j.for}'s` : "Your next"} ${fl ? "flight" : "train"} · ${when}` }),
         count
       ),
@@ -750,7 +729,7 @@ function paintHomeJourney() {
         "span",
         { class: "hj-route" },
         end(j.from.code, j.from.name, j.dep, j.depTz),
-        h("span", { class: "hj-mid", "aria-hidden": "true" }, h("i"), mins ? h("small", { class: "tn", text: `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m` }) : null),
+        h("span", { class: "hj-mid", "aria-hidden": "true" }, h("i", {}, h("b", { class: "hj-runner" }, svg(fl ? icons.plane : icons.trainFront))), mins ? h("small", { class: "tn", text: `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m` }) : null),
         end(to.code, to.name, fl || to.code === j.to.code ? j.arr : null, j.arrTz)
       )
       ),
@@ -778,7 +757,7 @@ function paintHomeJourney() {
             h(
               "a",
               { class: `hu-row pass-mini ${isFlight(x) ? "flight" : "train"}`, href: tripHref(x), vars: { "--k": String(k) }, on: { click: click(x) } },
-              h("span", { class: "pm-ic" }, svg(isFlight(x) ? icons.plane : icons.trainFront)),
+              x.for || myPhoto() ? avatar(x.for || null, { size: "s", label: false }) : h("span", { class: "pm-ic" }, svg(isFlight(x) ? icons.plane : icons.trainFront)),
               h("span", { class: "pm-route" }, h("b", { text: x.from.code }), h("i", { "aria-hidden": "true" }), h("b", { text: (isFlight(x) ? x.to : stopOf(x)).code })),
               h("span", { class: "hu-text pm-when" }, h("strong", {}, x.for ? `${x.for} · ` : "", dayBox(x).textContent.replace(/^(\w{3})(\d+)$/, "$1 $2")), h("small", {}, timeNode(x.dep, x.depTz || IST))),
               h("span", { class: "sr-only", text: `${place(x.from.name)} to ${place(x.to.name)}, ${isFlight(x) ? "flight" : "train"} ${x.no}` })
@@ -812,7 +791,7 @@ function paintHomeJourney() {
         const go = travelMin();
         const at = new Date(Date.parse(dep) - (early + go) * 60000).toISOString();
         const late = Date.parse(at) < Date.now();
-        leave.replaceChildren(svg(icons.clock), h("b", {}, late ? "Leave now" : ["Leave by ", timeNode(at, j.depTz || IST)]), h("small", { text: `${go} min to get there + ${early >= 60 ? `${early / 60} h` : `${early} min`} early${fl ? `, as airlines suggest for ${early === 180 ? "international" : "domestic"} flights` : ""}. Change it in You.` }));
+        leave.replaceChildren(svg(icons.clock), h("b", {}, late ? "Leave now" : ["Leave by ", timeNode(at, j.depTz || IST)]), h("small", { text: `${go} min to get there + ${early >= 60 ? `${early / 60} h` : `${early} min`} early${fl ? `, as airlines suggest for ${early === 180 ? "international" : "domestic"} flights` : ""}.` }));
         leave.classList.toggle("now", late);
         leave.hidden = false;
       }
@@ -1220,7 +1199,7 @@ function themeChanged() {
 function syncThemeUI() {
   const c = document.documentElement.dataset.theme || "light";
   for (const b of document.querySelectorAll(".theme-seg button")) b.setAttribute("aria-checked", String(b.dataset.theme === c));
-  $('meta[name="theme-color"]').setAttribute("content", isDarkTheme() ? "#0a0a0b" : "#f3f4f6");
+  $('meta[name="theme-color"]').setAttribute("content", isDarkTheme() ? "#302e2d" : "#eee8dc");
 }
 
 /* ------------------------------------------------------------------ */
@@ -1249,7 +1228,7 @@ function current() {
     time: /^\d{2}:\d{2}$/.test(p.get("t") || "") ? p.get("t") : "",
     view: (m === "train" || m === "flight") && p.get("v") === "journeys" ? "journeys" : null,
     reg: m === "flight" && isReg(p.get("reg") || "") ? (p.get("reg") || "").toUpperCase() : "",
-    page: !m && ["explore", "profile", "ask"].includes(p.get("v")) ? p.get("v") : null,
+    page: !m && ["profile", "ask"].includes(p.get("v")) ? p.get("v") : null,
     q: p.get("q") || "",
   };
 }
@@ -1302,7 +1281,6 @@ function route(opts = {}) {
       journeysView.open();
       recordFinished();
     }
-    if (target === "explore") document.title = "Explore · Track";
     if (target === "ask") {
       document.title = "Ask Track";
       askView.open(r.q);

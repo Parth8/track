@@ -26,7 +26,7 @@
 <meta name="twitter:title" content="Track: is my train late? Probably. Ads? Never.">
 <meta name="twitter:description" content="Live train + flight status. No ads, no cookies, no sign-ups, and no tracking. Built out of pure spite for pop-ups.">
 <meta name="twitter:image" content="https://parth8.github.io/track/Track.png">
-  <meta name="theme-color" content="#f3f4f6">
+  <meta name="theme-color" content="#eee8dc">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
 
   <!-- Add to home screen: opens full-screen, like an app -->
@@ -71,67 +71,10 @@
       <p class="omni-error" id="omni-error" role="alert" hidden></p>
       <a class="ask-entry" href="?v=ask" id="ask-entry"><span class="ask-spark buddy"></span><span><strong>Ask Track</strong><small>"When's my next trip?" "Is 6E 6254 usually late?"</small></span><span class="x-chev" data-icon="next"></span></a>
 
-      <p class="section-label" id="modes-label">Or start with</p>
-      <nav class="mode-cards" aria-labelledby="modes-label">
-        <a class="mode-card train" href="?m=train" data-mode="train">
-          <span class="mode-art" id="art-train"></span>
-          <span class="mode-foot">
-            <span>
-              <span class="mode-name display">Train</span>
-              <span class="mode-hint"><i>Indian Railways</i><br>Live position, platforms and delays by train number</span>
-            </span>
-            <span class="mode-go" data-icon="next"></span>
-          </span>
-        </a>
-        <a class="mode-card flight" href="?m=flight" data-mode="flight">
-          <span class="mode-art" id="art-flight"></span>
-          <span class="mode-foot">
-            <span>
-              <span class="mode-name display">Flight</span>
-              <span class="mode-hint"><i>Worldwide</i><br>Gates, delays, live map and your baggage belt</span>
-            </span>
-            <span class="mode-go" data-icon="next"></span>
-          </span>
-        </a>
-      </nav>
-
       <footer class="home-foot">
         <button type="button" class="link-quiet" data-open="sources">Sources and credits</button>
         <div id="home-credit"></div>
       </footer>
-    </section>
-
-    <!-- ============ Explore ============ -->
-    <section id="view-explore" class="view" hidden aria-labelledby="explore-title">
-      <header class="page-head">
-        <p class="greet">Planes, routes and time zones</p>
-        <h1 class="display" id="explore-title" tabindex="-1" data-focus>Explore</h1>
-      </header>
-
-      <form class="x-card x-plane" id="x-plane" novalidate>
-        <span class="x-icon flight" data-icon="plane"></span>
-        <div class="x-body">
-          <label class="x-title" for="x-reg">Look up a plane</label>
-          <p class="x-sub">What it is, who flies it, a photo and its day, by its registration</p>
-          <div class="x-field">
-            <input class="x-input" id="x-reg" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="VT-IIK" enterkeyhint="go" aria-describedby="x-reg-error">
-            <button type="submit" class="x-go" aria-label="Look up this plane" data-icon="next"></button>
-          </div>
-          <p class="omni-error" id="x-reg-error" role="alert" hidden></p>
-        </div>
-      </form>
-
-      <p class="section-label">Find a way there</p>
-      <div class="x-list">
-        <a class="x-row" href="?m=train&amp;by=route" data-go="train-route"><span class="x-icon train" data-icon="route"></span><span class="x-text"><strong>Trains between two stations</strong><small>Every train, its seats and how often it runs late</small></span><span class="x-chev" data-icon="next"></span></a>
-        <a class="x-row" href="?m=flight&amp;by=route" data-go="flight-route"><span class="x-icon flight" data-icon="route"></span><span class="x-text"><strong>Flights between two airports</strong><small>Every flight that day, with its plane</small></span><span class="x-chev" data-icon="next"></span></a>
-      </div>
-
-      <p class="section-label">Tools</p>
-      <div class="x-list">
-        <a class="x-row" href="?v=ask"><span class="x-icon ask buddy"></span><span class="x-text"><strong>Ask Track</strong><small>Questions about your trips, any train, flight, PNR or plane</small></span><span class="x-chev" data-icon="next"></span></a>
-        <button type="button" class="x-row" id="x-tz"><span class="x-icon" data-icon="globe"></span><span class="x-text"><strong>Time zone converter</strong><small>Any time, in your zone and the cities you add. Daylight saving included.</small></span><span class="x-chev" data-icon="next"></span></button>
-      </div>
     </section>
 
     <!-- ============ Ask Track ============ -->
@@ -169,30 +112,11 @@
       </div>
       <div id="profile-people"></div>
 
-      <p class="section-label" id="p-look-label">Design</p>
-      <div class="look-pick" id="look-pick" role="radiogroup" aria-labelledby="p-look-label">
-        <button type="button" role="radio" data-look="auto"><b>Automatic</b><small id="look-auto-sub">Matches this device</small></button>
-        <button type="button" role="radio" data-look="ios"><b>iOS</b><small>Liquid Glass</small></button>
-        <button type="button" role="radio" data-look="android"><b>Android</b><small>Material 3</small></button>
-        <button type="button" role="radio" data-look="windows"><b>Windows</b><small>Fluent</small></button>
-        <button type="button" role="radio" data-look="macos"><b>macOS</b><small>Liquid Glass</small></button>
-        <button type="button" role="radio" data-look="track"><b>Track</b><small>Our own</small></button>
-      </div>
       <p class="section-label" id="p-clock-label">Clock</p>
       <div class="segmented two clock-seg" role="radiogroup" aria-labelledby="p-clock-label">
         <button type="button" role="radio" data-clock="12" aria-label="12-hour, like 4:30 PM"><span>4:30</span><small>PM</small></button>
         <button type="button" role="radio" data-clock="24" aria-label="24-hour, like 16:30"><span>16:30</span></button>
       </div>
-
-      <p class="section-label" id="p-travel-label">Getting to the station or airport</p>
-      <div class="segmented travel-seg" id="travel-seg" role="radiogroup" aria-labelledby="p-travel-label">
-        <button type="button" role="radio" data-min="15">15 min</button>
-        <button type="button" role="radio" data-min="30">30</button>
-        <button type="button" role="radio" data-min="45">45</button>
-        <button type="button" role="radio" data-min="60">1 h</button>
-        <button type="button" role="radio" data-min="90">1.5 h</button>
-      </div>
-      <p class="p-note">Used for "Leave by" on your next trip: this, plus the time airlines or stations suggest you arrive early.</p>
 
       <p class="section-label">Your data</p>
       <div class="x-list">
@@ -296,6 +220,25 @@
 
         <button class="cta" type="submit"><span id="cta-text">Check live status</span><span data-icon="next"></span></button>
       </form>
+
+      <!-- More than live status: what Explore used to hold -->
+      <p class="section-label" id="more-label">More</p>
+      <form class="x-card x-plane" id="x-plane" novalidate>
+        <span class="x-icon flight" data-icon="plane"></span>
+        <div class="x-body">
+          <label class="x-title" for="x-reg">Look up a plane</label>
+          <p class="x-sub">What it is, who flies it, a photo and its day, by its registration</p>
+          <div class="x-field">
+            <input class="x-input" id="x-reg" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="VT-IIK" enterkeyhint="go" aria-describedby="x-reg-error">
+            <button type="submit" class="x-go" aria-label="Look up this plane" data-icon="next"></button>
+          </div>
+          <p class="omni-error" id="x-reg-error" role="alert" hidden></p>
+        </div>
+      </form>
+      <div class="x-list x-more">
+        <a class="x-row" href="?v=ask"><span class="x-icon ask buddy"></span><span class="x-text"><strong>Ask Track</strong><small>Questions about your trips, any train, flight, PNR or plane</small></span><span class="x-chev" data-icon="next"></span></a>
+        <button type="button" class="x-row" id="x-tz"><span class="x-icon" data-icon="globe"></span><span class="x-text"><strong>Time zone converter</strong><small>Any time, in your zone and the cities you add. Daylight saving included.</small></span><span class="x-chev" data-icon="next"></span></button>
+      </div>
     </section>
 
     <!-- ============ Route results ============ -->
@@ -344,7 +287,6 @@
     <a class="tab" href="./" data-tab="home"><span class="tab-ic" data-icon="home"></span><span>Today</span></a>
     <a class="tab" href="?m=train&amp;v=journeys" data-tab="journeys"><span class="tab-ic" data-icon="ticket"></span><span>Trips</span><i class="tab-badge" id="tab-trips-badge" hidden></i></a>
     <a class="tab" href="?m=train" data-tab="search"><span class="tab-ic" data-icon="search"></span><span>Search</span></a>
-    <a class="tab" href="?v=explore" data-tab="explore"><span class="tab-ic" data-icon="compass"></span><span>Explore</span></a>
     <a class="tab" href="?v=profile" data-tab="profile"><span class="tab-ic" data-icon="user"></span><span>You</span></a>
   </nav>
 

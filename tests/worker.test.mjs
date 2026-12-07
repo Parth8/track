@@ -4,7 +4,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import worker, { shareWords, extractPnr, trackOf, airportDelaysOf, faPageData, faPageFlight, faPageInbound, boardRow, icaoFromSearch, cleanReg, regGuesses, tailFlights } from "../worker/worker.js";
+import worker, { shareWords, isPreviewBot, extractPnr, trackOf, airportDelaysOf, faPageData, faPageFlight, faPageInbound, boardRow, icaoFromSearch, cleanReg, regGuesses, tailFlights } from "../worker/worker.js";
 import { fidsAnswer, flightAnswer, MemoryKV } from "./fids.mjs";
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
@@ -1328,8 +1328,19 @@ test("share links: live words for previews, escaped, and a redirect only into Tr
       assert.doesNotMatch(html, /<script>[^l]/, "no injected markup");
     } else assert.equal(res.status, 404, bad);
   }
+  // A person tapping it goes straight to the app's own address (so an installed app can open it)
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+  const android = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+  for (const ua of [iphone, android]) {
+    const go = await worker.fetch(new Request("https://journey-api.example/s/t/12723/2027-03-01/NDLS", { headers: { "CF-Connecting-IP": "10.9.9.7", "User-Agent": ua } }), env, ctx);
+    assert.equal(go.status, 302);
+    assert.equal(go.headers.get("Location"), "https://parth8.github.io/track/?m=train&no=12723&d=2027-03-01&s=NDLS");
+  }
+  // Previews get the page: iMessage, WhatsApp, Slack, and anything that isn't a browser
+  for (const ua of ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0", "WhatsApp/2.23.20.0", "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)", "curl/8.4.0", ""]) assert.ok(isPreviewBot(ua), ua);
+  assert.ok(!isPreviewBot(iphone) && !isPreviewBot(android));
   // A good link, out of the live window: plain words, a page that opens the app on its own site
-  const res = await worker.fetch(new Request("https://journey-api.example/s/f/6E6254/2027-03-01", { headers: { "CF-Connecting-IP": "10.9.9.8" } }), env, ctx);
+  const res = await worker.fetch(new Request("https://journey-api.example/s/f/6E6254/2027-03-01", { headers: { "CF-Connecting-IP": "10.9.9.8", "User-Agent": "WhatsApp/2.23.20.0" } }), env, ctx);
   const html = await res.text();
   assert.equal(res.status, 200);
   assert.match(res.headers.get("Content-Type"), /text\/html/);
