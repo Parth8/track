@@ -1653,6 +1653,39 @@ await test("ask track: a question typed on Today opens the chat, answers from yo
   assert.deepEqual(p.errors, []);
 });
 
+await test("every look: pop-ups fit the screen, scroll inside, and leave the page behind still", async () => {
+  for (const look of ["track", "ios", "android", "windows", "macos"]) {
+    const p = await page({ height: 700 });
+    await p.addInitScript((l) => localStorage.setItem("look", l), look);
+    for (const [where, open] of [
+      ["?v=profile", (q) => q.locator('#view-profile [data-open="sources"]').click()],
+      ["?m=train&v=journeys", (q) => q.locator("#journeys-add").click()],
+    ]) {
+      await p.goto(`${SITE}${where}`);
+      await settle(p);
+      await open(p);
+      await p.waitForTimeout(700);
+      const before = await p.evaluate(() => {
+        const d = document.querySelector("dialog[open]");
+        const r = d.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, tall: d.scrollHeight > d.clientHeight + 4, y: scrollY };
+      });
+      assert.ok(before.top >= 0 && before.bottom <= 700, `${look} ${where}: on screen ${JSON.stringify(before)}`);
+      if (before.tall) {
+        await p.mouse.move(195, 560);
+        await p.mouse.wheel(0, 400);
+        // Wheel scrolling settles on its own schedule: wait for it rather than for a fixed time
+        await p.waitForFunction(() => document.querySelector("dialog[open]").scrollTop > 0, null, { timeout: 3000 }).catch(() => {});
+        const after = await p.evaluate(() => ({ inner: document.querySelector("dialog[open]").scrollTop, y: scrollY, at: document.elementFromPoint(195, 560)?.className, id: document.querySelector("dialog[open]").id }));
+        assert.ok(after.inner > 0, `${look} ${where}: the pop-up scrolls ${JSON.stringify(after)}`);
+        assert.equal(after.y, before.y, `${look} ${where}: the page behind stays put`);
+      }
+      await p.keyboard.press("Escape");
+    }
+    assert.deepEqual(p.errors, [], look);
+  }
+});
+
 await browser.close();
 const failed = results.filter(([s]) => s !== "ok").length;
 console.log(`\n# pass ${results.length - failed}\n# fail ${failed}`);

@@ -41,6 +41,7 @@
   <script src="js/theme.js"></script>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="platforms.css">
+  <link rel="stylesheet" href="flavour.css">
   <script type="module" src="js/main.js"></script>
 </head>
 <body data-mode="home">
@@ -52,7 +53,7 @@
       <div class="home-top">
         <header class="home-head">
           <p class="greet" id="greet">Hello</p>
-          <h1 class="display" id="home-title" tabindex="-1" data-focus>What are we tracking?</h1>
+          <h1 class="display" id="home-title" tabindex="-1" data-focus>What are we <em>tracking</em>?</h1>
         </header>
         <button type="button" class="icon-btn menu-btn" aria-label="Settings" aria-haspopup="dialog" aria-controls="menu" aria-expanded="false" data-icon="menu"></button>
       </div>
@@ -69,7 +70,7 @@
       </form>
       <p class="omni-hint" id="omni-hint"><span>12786</span><span>6E 6254</span><span>PNR</span><span>VT-IIK</span></p>
       <p class="omni-error" id="omni-error" role="alert" hidden></p>
-      <a class="ask-entry" href="?v=ask" id="ask-entry"><span class="ask-spark" data-icon="spark"></span><span><strong>Ask Track</strong><small>"When's my next trip?" "Is 6E 6254 usually late?"</small></span><span class="x-chev" data-icon="next"></span></a>
+      <a class="ask-entry" href="?v=ask" id="ask-entry"><span class="ask-spark buddy"></span><span><strong>Ask Track</strong><small>"When's my next trip?" "Is 6E 6254 usually late?"</small></span><span class="x-chev" data-icon="next"></span></a>
 
       <p class="section-label" id="modes-label">Or start with</p>
       <nav class="mode-cards" aria-labelledby="modes-label">
@@ -129,7 +130,7 @@
 
       <p class="section-label">Tools</p>
       <div class="x-list">
-        <a class="x-row" href="?v=ask"><span class="x-icon ask" data-icon="spark"></span><span class="x-text"><strong>Ask Track</strong><small>Questions about your trips, any train, flight, PNR or plane</small></span><span class="x-chev" data-icon="next"></span></a>
+        <a class="x-row" href="?v=ask"><span class="x-icon ask buddy"></span><span class="x-text"><strong>Ask Track</strong><small>Questions about your trips, any train, flight, PNR or plane</small></span><span class="x-chev" data-icon="next"></span></a>
         <button type="button" class="x-row" id="x-tz"><span class="x-icon" data-icon="globe"></span><span class="x-text"><strong>Time zone converter</strong><small>Any time, in your zone and the cities you add. Daylight saving included.</small></span><span class="x-chev" data-icon="next"></span></button>
       </div>
     </section>

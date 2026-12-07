@@ -124,6 +124,14 @@ export function bodyType(model) {
   return { label: "Narrow-body jet", icon: icons.jetNarrow };
 }
 
+// Track's own mark (the app icon): the rail line rising into a flight path. Ask Track's face.
+let buddies = 0;
+// Each copy gets its own ids: gradients referenced across copies vanish when the first copy is hidden.
+export const buddy = () => {
+  const n = ++buddies;
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bdg${n}" x1="0" y1="64" x2="64" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#173a2d"/><stop offset="1" stop-color="#1c2e4c"/></linearGradient><linearGradient id="bdd${n}" x1="37.1" y1="30.8" x2="57" y2="8" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b3d4f7"/><stop offset="1" stop-color="#b3d4f7" stop-opacity="0.3"/></linearGradient><clipPath id="bdc${n}"><rect width="64" height="64" rx="32"/></clipPath></defs><rect width="64" height="64" rx="32" fill="url(#bdg${n})"/><g clip-path="url(#bdc${n})"><path d="M37.14 30.76 C 41.78 24.05, 47.94 15.93, 58 8" fill="none" stroke="url(#bdd${n})" stroke-width="5.4" stroke-linecap="round" stroke-dasharray="9 7"/><path d="M-16 51 C 10 51.5, 22 50, 29.5 41.5" fill="none" stroke="#8fd3ad" stroke-width="8.5" stroke-linecap="round"/><circle cx="29.5" cy="41.5" r="11" fill="#8fd3ad" fill-opacity="0.28"/><circle cx="29.5" cy="41.5" r="7.4" fill="#faf7f2"/></g></svg>`;
+};
+
 // Filled tab icons in Apple's style, for the selected tab on iPhone, iPad and Mac. Drawn for
 // Track: Apple's SF Symbols are licensed for apps on Apple platforms only, not the web.
 const fill = (body) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${body}</svg>`;

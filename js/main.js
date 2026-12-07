@@ -1,5 +1,5 @@
 import { h, svg, $, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock } from "./util.js";
-import { icons, art } from "./icons.js";
+import { icons, art, buddy } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
 import { createFlipDate } from "./flip.js";
 import { createLoader } from "./loader.js";
@@ -142,6 +142,7 @@ const island = createIsland({
 $("#art-train").append(svg(art.train));
 $("#art-flight").append(svg(art.plane));
 for (const el of document.querySelectorAll("[data-icon]")) el.prepend(svg(icons[el.dataset.icon]));
+for (const el of document.querySelectorAll(".buddy")) el.append(svg(buddy()));
 // The selected tab shows its filled icon, as each platform does
 for (const el of document.querySelectorAll(".tab-ic")) {
   const on = icons[`${el.dataset.icon}Fill`];
@@ -318,7 +319,7 @@ const askView = (() => {
     return h(
       "li",
       { class: "ask-msg bot" },
-      h("span", { class: "ask-avatar", "aria-hidden": "true" }, svg(icons.spark)),
+      h("span", { class: "ask-avatar buddy", "aria-hidden": "true" }, svg(buddy())),
       h(
         "div",
         { class: "ask-body" },
@@ -341,7 +342,7 @@ const askView = (() => {
       log.append(
         bubble({
           who: "bot",
-          text: "Hi. Ask me about your trips, or about any train, flight, PNR or plane. I work it out on this phone from your saved trips and the same live data Track shows.",
+          text: "Hey, I'm Track. Ask me about your trips, or about any train, flight, PNR or plane, the way you'd ask a friend. I'm not an AI: I read your saved trips and the same live data Track shows, with simple rules, right here on your phone.",
           chips: ["When's my next trip?", "What's my seat?", "How much have I travelled?", "Is 6E 6254 usually late?"],
         })
       );
@@ -356,7 +357,7 @@ const askView = (() => {
     list.push({ who: "you", text: q });
     save(list);
     paint(list);
-    const typing = h("li", { class: "ask-msg bot typing", "aria-label": "Working it out" }, h("span", { class: "ask-avatar", "aria-hidden": "true" }, svg(icons.spark)), h("div", { class: "ask-body" }, h("span", { class: "dots" }, h("i"), h("i"), h("i"))));
+    const typing = h("li", { class: "ask-msg bot typing", "aria-label": "Working it out" }, h("span", { class: "ask-avatar buddy", "aria-hidden": "true" }, svg(buddy())), h("div", { class: "ask-body" }, h("span", { class: "dots" }, h("i"), h("i"), h("i"))));
     log.append(typing);
     toEnd();
     const started = Date.now();
@@ -589,6 +590,9 @@ function paintHomeJourney() {
       { class: `home-jn hero ${fl ? "flight" : "train"}${live ? " live" : ""}`, href: tripHref(j), on: { click: click(j) } },
       h(
         "span",
+        { class: "hj-pass" },
+      h(
+        "span",
         { class: "hj-top" },
         h("span", { class: "home-jn-icon" }, svg(fl ? icons.plane : icons.trainFront), live ? h("i", { class: "live-dot", "aria-hidden": "true" }) : null),
         h("small", { class: "hj-label", text: `Your next ${fl ? "flight" : "train"} · ${when}` }),
@@ -600,6 +604,7 @@ function paintHomeJourney() {
         end(j.from.code, j.from.name, j.dep, j.depTz),
         h("span", { class: "hj-mid", "aria-hidden": "true" }, h("i"), mins ? h("small", { class: "tn", text: `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m` }) : null),
         end(to.code, to.name, fl || to.code === j.to.code ? j.arr : null, j.arrTz)
+      )
       ),
       h("span", { class: "hj-foot" }, h("span", { text: [`${fl ? j.no.replace(/^([A-Z0-9]{2})/, "$1 ") : j.no} ${j.name}`.trim(), seat].filter(Boolean).join(" · ") }), h("span", { class: "hj-go" }, "Live status", svg(icons.next)))
     ),
@@ -1117,7 +1122,9 @@ function route(opts = {}) {
     refreshPinned();
   };
 
-  if (!document.startViewTransition || prefersReducedMotion() || opts.instant || !from || from === target) return apply();
+  // No page animation while a pop-up is open (it sits in the top layer and would be caught
+  // half-way), or when the screen doesn't change.
+  if (!document.startViewTransition || prefersReducedMotion() || opts.instant || !from || from === target || document.querySelector("dialog[open]")) return apply();
 
   // Which way the screen moves: deeper slides in from the right, back slides away to the right,
   // and tabs slide toward the tab you picked.
@@ -1127,7 +1134,10 @@ function route(opts = {}) {
   else if (TABS.includes(from) && TABS.includes(target)) nav = TABS.indexOf(target) > TABS.indexOf(from) ? "tab-right" : "tab-left";
   document.documentElement.dataset.nav = nav;
   const t = document.startViewTransition(apply);
-  t.finished.finally(() => delete document.documentElement.dataset.nav);
+  // A transition can be cancelled (the keyboard opening resizes the screen): the page has
+  // already changed by then, so there's nothing to do but tidy up.
+  t.ready.catch(() => {});
+  t.finished.catch(() => {}).finally(() => delete document.documentElement.dataset.nav);
 }
 
 /** The tab bar: which tab you're in, and where Search and Trips take you. */

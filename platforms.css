@@ -323,16 +323,22 @@
   border-radius: 999px;
 }
 
-/* Sheets float inset from the screen with deep, concentric corners */
+/* Sheets float inset from the screen with deep, concentric corners. The dialog itself scrolls,
+   so it keeps overflow: auto and its height stays inside the inset. */
 [data-platform="ios"] dialog.sheet {
   margin: auto 8px max(8px, env(safe-area-inset-bottom, 0px));
   width: calc(100% - 16px);
   max-width: calc(100% - 16px);
-  border-radius: 38px;
-  overflow: hidden;
+  max-height: calc(100dvh - max(8px, env(safe-area-inset-bottom, 0px)) - 56px);
+  border-radius: 34px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
-[data-platform="ios"] dialog.sheet .sheet-inner {
-  border-radius: 38px;
+@media (min-width: 720px) {
+  [data-platform="ios"] dialog.sheet {
+    margin: auto;
+    max-width: 460px;
+  }
 }
 [data-platform="ios"] .sheet-head .icon-btn,
 [data-platform="macos"] .sheet-head .icon-btn {
@@ -784,9 +790,15 @@
 }
 
 /* Bottom sheets: 28 dp corners and a drag handle */
-[data-platform="android"] dialog.sheet .sheet-inner {
+[data-platform="android"] dialog.sheet {
   border-radius: 28px 28px 0 0;
   background: var(--m-container-high);
+  overscroll-behavior: contain;
+}
+@media (min-width: 720px) {
+  [data-platform="android"] dialog.sheet {
+    border-radius: 28px;
+  }
 }
 [data-platform="android"] .sheet-grab {
   width: 32px;
@@ -1086,9 +1098,7 @@
     border-radius: 8px;
     max-width: 520px;
   }
-  [data-platform="windows"] dialog.sheet .sheet-inner {
-    border-radius: 8px;
-  }
+
   [data-platform="windows"] .sheet-grab {
     display: none;
   }

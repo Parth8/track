@@ -8286,8 +8286,9 @@ body:has(dialog[open]) .tabbar {
   to { transform: translateX(10px); opacity: 0; }
 }
 
-/* Each screen's parts arrive one after another, quickly */
-.view:not([hidden]) > * {
+/* Each screen's parts arrive one after another, quickly. Only plain content blocks: never the
+   bars, the chat composer, or the roots that live data is drawn into. */
+.view:not([hidden]) > :is(.home-head, .page-head, .omni, .omni-hint, #home-journey, .section-label, .mode-cards, .x-card, .x-list, .look-pick, .segmented, #profile-stats, #profile-year, .ask-entry, .p-note) {
   animation: riseIn var(--dur-slow) var(--ease-out) both;
 }
 .view:not([hidden]) > :nth-child(2) { animation-delay: 30ms; }
@@ -8295,9 +8296,6 @@ body:has(dialog[open]) .tabbar {
 .view:not([hidden]) > :nth-child(4) { animation-delay: 90ms; }
 .view:not([hidden]) > :nth-child(5) { animation-delay: 120ms; }
 .view:not([hidden]) > :nth-child(n + 6) { animation-delay: 150ms; }
-.view:not([hidden]) > .topbar {
-  animation: none;
-}
 @keyframes riseIn {
   from {
     opacity: 0;
@@ -8316,10 +8314,7 @@ body:has(dialog[open]) .tabbar {
 .p-stats > :nth-child(3) { animation-delay: 80ms; }
 .p-stats > :nth-child(n + 4) { animation-delay: 120ms; }
 
-/* Sheets rise on a soft spring and the page behind dims */
-dialog.sheet[open] .sheet-inner {
-  animation: sheetRise var(--dur-slow) var(--spring-soft) both;
-}
+/* Sheets rise on the dialog's own spring (sheetIn); the page behind dims */
 @keyframes sheetRise {
   from {
     transform: translateY(40px);
@@ -8336,7 +8331,6 @@ dialog::backdrop {
   .view:not([hidden]) > *,
   .x-list > *,
   .p-stats > *,
-  dialog.sheet[open] .sheet-inner,
   .omni.shake {
     animation: none !important;
   }
@@ -9396,4 +9390,15 @@ body:not([data-view="ask"]) .ask-bar {
   .dots i {
     animation: none;
   }
+}
+/* The live capsule and toasts stay put while the page underneath changes */
+.island {
+  view-transition-name: island;
+}
+::view-transition-group(island) {
+  animation: none;
+}
+.hj-pass {
+  display: grid;
+  gap: 16px;
 }

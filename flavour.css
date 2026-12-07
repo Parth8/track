@@ -1,0 +1,590 @@
+/* ================================================================
+   Track's flavour
+   Loaded last. Each platform's design kit (platforms.css) sets the
+   base: bars, controls, sheets, type for text, icons. This sets
+   Track's character on top, on every platform:
+     - a world per mode: mint for trains, sky for flights, warm
+       paper with a little grain for Today
+     - Fraunces for titles and the big numbers, in the mode's colour
+     - a boarding pass for your next trip, tickets for the rest
+     - the illustrated Train and Flight cards
+     - handwritten notes for the friendly asides
+     - warm, complementary colour: jade, sky, apricot, coral, sun
+   ================================================================ */
+
+:root {
+  /* Worlds: tinted, never grey */
+  --paper-warm: #faf6ee;
+  --mint-bg: #ecf6ef;
+  --blue-bg: #ebf2fb;
+  --mint-tint: #d5eedf;
+  --blue-tint: #d8e7f8;
+  --mint: #23855d;
+  --mint-deep: #14513a;
+  --blue: #2f68b8;
+  --blue-deep: #1b3d6c;
+  /* The warm side */
+  --apricot: #f2a65a;
+  --apricot-soft: #fde9d4;
+  --coral: #e8705d;
+  --sun: #f4c430;
+  --lilac: #8d7fe6;
+  --hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
+  --home-deep: #1f3a2d;
+}
+:root[data-theme="dark"] {
+  --paper-warm: #131412;
+  --mint-bg: #0f1713;
+  --blue-bg: #0e141e;
+  --mint-tint: #183327;
+  --blue-tint: #182a44;
+  --mint: #6fd0a2;
+  --mint-deep: #b9ead2;
+  --blue: #8ab6f5;
+  --blue-deep: #cde0fb;
+  --apricot: #f6b679;
+  --apricot-soft: #3a2a1b;
+  --coral: #f08f7f;
+  --home-deep: #d9eadf;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] {
+    --paper-warm: #131412;
+    --mint-bg: #0f1713;
+    --blue-bg: #0e141e;
+    --mint-tint: #183327;
+    --blue-tint: #182a44;
+    --mint: #6fd0a2;
+    --mint-deep: #b9ead2;
+    --blue: #8ab6f5;
+    --blue-deep: #cde0fb;
+    --apricot: #f6b679;
+    --apricot-soft: #3a2a1b;
+    --coral: #f08f7f;
+    --home-deep: #d9eadf;
+  }
+}
+
+/* ---------- Worlds ---------- */
+:root body {
+  --world: var(--paper-warm);
+  --deep: var(--home-deep);
+  --accent: var(--mint);
+  --tint: var(--mint-tint);
+}
+:root body[data-mode="train"] {
+  --world: var(--mint-bg);
+  --deep: var(--mint-deep);
+  --accent: var(--mint);
+  --tint: var(--mint-tint);
+}
+:root body[data-mode="flight"] {
+  --world: var(--blue-bg);
+  --deep: var(--blue-deep);
+  --accent: var(--blue);
+  --tint: var(--blue-tint);
+}
+/* A little paper grain again: Track is a notebook, not a spreadsheet */
+body::before {
+  opacity: 0.32 !important;
+}
+
+/* ---------- Titles: Fraunces, in the mode's colour, on every platform ---------- */
+:root[data-platform] .home-head h1,
+:root[data-platform] .page-head h1,
+:root[data-platform] .search-form h1 {
+  font-family: var(--font-display);
+  font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 96;
+  font-weight: 460;
+  font-size: clamp(36px, 10vw, 44px);
+  letter-spacing: -0.02em;
+  line-height: 1.04;
+  color: var(--deep);
+}
+:root[data-platform] .home-head h1 em {
+  font-style: italic;
+  color: var(--accent);
+}
+.greet {
+  color: var(--muted);
+}
+
+/* Section labels: a handwritten note in the margin */
+:root[data-platform] .section-label {
+  font-family: var(--hand);
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: color-mix(in srgb, var(--apricot) 55%, var(--ink));
+  margin: 14px 4px -10px;
+  transform: rotate(-1.2deg);
+  transform-origin: left;
+}
+
+/* ---------- Tab bar: tinted with where you are ---------- */
+:root[data-platform] .tab[aria-current="page"] {
+  color: var(--deep);
+}
+:root[data-platform] .tab[aria-current="page"] .tab-ic {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--deep);
+}
+:root[data-platform="ios"] .tab[aria-current="page"] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+:root[data-platform="windows"] .tab[aria-current="page"] .tab-ic svg,
+:root[data-platform="windows"] .tab[aria-current="page"]::after {
+  color: var(--accent);
+  background-color: transparent;
+}
+:root[data-platform="windows"] .tab[aria-current="page"]::after {
+  background: var(--accent);
+}
+.tab-badge {
+  background: var(--sun) !important;
+  color: #2b2306 !important;
+}
+
+/* ---------- Main buttons: the mode's deep colour with a soft sheen ---------- */
+:root[data-platform] .cta:not(.secondary),
+:root[data-platform] body[data-mode] .cta:not(.secondary) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 60%), var(--deep);
+  color: var(--world);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 24px -12px color-mix(in srgb, var(--deep) 75%, transparent);
+}
+:root[data-platform] .omni-go,
+:root[data-platform] .x-go {
+  background: var(--deep);
+  color: var(--world);
+}
+
+/* ---------- Today ---------- */
+:root[data-platform] .omni {
+  background: var(--card);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--deep) 12%, transparent), 0 10px 26px -18px color-mix(in srgb, var(--deep) 60%, transparent);
+}
+:root[data-platform] .omni:focus-within {
+  box-shadow: 0 0 0 2px var(--deep), 0 14px 30px -18px color-mix(in srgb, var(--deep) 60%, transparent);
+}
+/* Example chips, like luggage tags */
+:root[data-platform] .omni-hint span {
+  position: relative;
+  padding-left: 22px;
+  background: var(--card);
+  color: var(--deep);
+  border: 0;
+  border-radius: 8px 999px 999px 8px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--deep) 10%, transparent);
+}
+:root[data-platform] .omni-hint span::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--deep) 45%, transparent);
+}
+
+/* Train and Flight: the illustrated cards are back, in their own colours */
+:root[data-platform] .mode-card {
+  min-height: 188px;
+  padding: 16px 16px 14px;
+  border-radius: 26px;
+  box-shadow: none !important;
+  overflow: hidden;
+  justify-content: space-between;
+}
+:root[data-platform] .mode-card.train {
+  background: linear-gradient(165deg, var(--mint-tint), color-mix(in srgb, var(--mint-tint) 55%, var(--card))) !important;
+  color: var(--mint-deep) !important;
+}
+:root[data-platform] .mode-card.flight {
+  background: linear-gradient(165deg, var(--blue-tint), color-mix(in srgb, var(--blue-tint) 55%, var(--card))) !important;
+  color: var(--blue-deep) !important;
+}
+:root[data-platform] .mode-art {
+  width: auto;
+  height: 74px;
+  padding: 0;
+  background: none !important;
+  justify-items: start;
+  place-items: center start;
+}
+:root[data-platform] .mode-art svg {
+  width: auto;
+  height: 100%;
+}
+:root[data-platform] .mode-art .art-cloud {
+  display: inline;
+}
+:root[data-platform] .mode-name {
+  font-size: 26px;
+  color: inherit;
+}
+:root[data-platform] .mode-hint {
+  color: inherit;
+  opacity: 0.78;
+}
+:root[data-platform] .mode-hint i {
+  color: inherit;
+}
+:root[data-platform] .mode-go {
+  display: grid;
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 36px;
+  height: 36px;
+  background: color-mix(in srgb, var(--card) 80%, transparent);
+}
+:root[data-platform] .mode-go svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Your next trip: a boarding pass */
+:root[data-platform] .home-jn.hero {
+  padding: 0;
+  gap: 0;
+  border-radius: 26px !important;
+  overflow: visible;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--mint-deep) 70%, transparent), 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent) !important;
+}
+:root[data-platform] .home-jn.hero.flight {
+  box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--blue-deep) 70%, transparent), 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent) !important;
+}
+:root[data-platform] .home-jn.hero::before {
+  display: none;
+}
+/* the coloured upper part: top line and the route, one block */
+:root[data-platform] .home-jn.hero .hj-pass {
+  display: grid;
+  gap: 14px;
+  padding: 14px 18px 18px;
+  border-radius: 26px 26px 0 0;
+  background: var(--pass);
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+}
+:root[data-platform] .home-jn.hero .hj-pass::after {
+  /* a dashed flight path or a rail line, drawn faintly across */
+  content: "";
+  position: absolute;
+  right: -30px;
+  top: -40px;
+  width: 180px;
+  height: 120px;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+}
+:root[data-platform] .home-jn.hero.train {
+  --pass: linear-gradient(135deg, #14513a, #23855d 70%, #3a9d70);
+}
+:root[data-platform] .home-jn.hero.flight {
+  --pass: linear-gradient(135deg, #1b3d6c, #2f68b8 70%, #4a83d0);
+}
+
+:root[data-platform] .home-jn.hero .home-jn-icon {
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #fff !important;
+}
+:root[data-platform] .home-jn.hero .hj-label {
+  color: rgba(255, 255, 255, 0.86);
+}
+:root[data-platform] .home-jn.hero .hj-count {
+  background: var(--sun);
+  color: #2b2306;
+  border-radius: 999px;
+}
+:root[data-platform] .home-jn.hero .hj-code {
+  font-size: 46px;
+  color: #fff;
+}
+:root[data-platform] .home-jn.hero .hj-city {
+  color: rgba(255, 255, 255, 0.78);
+}
+:root[data-platform] .home-jn.hero .hj-time {
+  color: #fff;
+}
+:root[data-platform] .home-jn.hero .hj-mid small {
+  color: rgba(255, 255, 255, 0.8);
+}
+:root[data-platform] .home-jn.hero .hj-mid i {
+  border-top-color: rgba(255, 255, 255, 0.55);
+}
+:root[data-platform] .home-jn.hero .hj-mid i::after {
+  background: #fff;
+}
+/* the tear line, with a notch on each side */
+:root[data-platform] .home-jn.hero .hj-foot {
+  position: relative;
+  padding: 12px 18px 14px;
+  border-top: 2px dashed color-mix(in srgb, var(--ink) 14%, transparent);
+  color: var(--ink-soft);
+}
+:root[data-platform] .home-jn.hero .hj-foot::before,
+:root[data-platform] .home-jn.hero .hj-foot::after {
+  content: "";
+  position: absolute;
+  top: -11px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--world);
+}
+:root[data-platform] .home-jn.hero .hj-foot::before {
+  left: -10px;
+}
+:root[data-platform] .home-jn.hero .hj-foot::after {
+  right: -10px;
+}
+:root[data-platform] .home-jn.hero .hj-go {
+  color: var(--accent);
+}
+/* the trips after it: small tickets with a coloured stub */
+:root[data-platform] .home-up {
+  background: none !important;
+  box-shadow: none !important;
+  gap: 8px;
+  overflow: visible;
+}
+:root[data-platform] .hu-row {
+  background: var(--card);
+  border-radius: 16px !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent), 0 6px 16px -12px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  padding-left: 18px;
+}
+:root[data-platform] .hu-row::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: var(--mint);
+}
+:root[data-platform] .hu-row:has(.hu-kind.flight)::after {
+  background: var(--blue);
+}
+:root[data-platform] .hu-row + .hu-row::before {
+  display: none;
+}
+:root[data-platform] .home-jn-all {
+  color: var(--deep);
+}
+
+/* Ask Track, on Today: a postcard from your travel buddy */
+:root[data-platform] .ask-entry {
+  background: linear-gradient(120deg, var(--apricot-soft), color-mix(in srgb, var(--mint-tint) 70%, var(--card)));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--apricot) 25%, transparent);
+  border-radius: 20px;
+}
+:root[data-platform] .ask-entry strong {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 19px;
+  color: var(--deep);
+}
+
+/* ---------- Track's mark as the buddy's face ---------- */
+.ask-spark.buddy,
+.ask-avatar.buddy,
+.x-icon.ask.buddy {
+  background: none !important;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 4px 10px -4px rgba(23, 58, 45, 0.5);
+}
+.buddy svg {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* ---------- Ask Track: a warm conversation ---------- */
+#view-ask .ask-log {
+  gap: 16px;
+}
+.ask-msg.you p {
+  background: var(--deep);
+  color: var(--world);
+  border-radius: 22px 22px 6px 22px;
+  box-shadow: 0 8px 18px -14px color-mix(in srgb, var(--deep) 80%, transparent);
+}
+.ask-body {
+  border-radius: 22px 22px 22px 6px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent), 0 10px 24px -20px rgba(0, 0, 0, 0.4);
+}
+.ask-body > p:first-child {
+  font-size: 16px;
+}
+.ask-act {
+  background: var(--deep);
+  color: var(--world);
+}
+/* Follow-ups, like luggage tags */
+.ask-chip {
+  position: relative;
+  padding-left: 22px;
+  border: 0;
+  border-radius: 8px 999px 999px 8px;
+  background: var(--apricot-soft);
+  color: color-mix(in srgb, var(--apricot) 35%, var(--ink));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--apricot) 30%, transparent);
+}
+.ask-chip::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  opacity: 0.6;
+}
+/* Thinking: a little train along a dotted track */
+.dots {
+  position: relative;
+  width: 74px;
+  height: 18px;
+  padding: 0;
+}
+.dots::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 13px;
+  border-top: 2px dotted color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.dots i {
+  display: none;
+}
+.dots::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 22px;
+  height: 12px;
+  border-radius: 5px 9px 3px 3px;
+  background: var(--accent);
+  box-shadow: inset -5px 2px 0 -2px rgba(255, 255, 255, 0.7);
+  animation: chugAlong 1.4s var(--ease-in-out) infinite alternate;
+}
+@keyframes chugAlong {
+  to {
+    left: 52px;
+  }
+}
+.ask-send {
+  background: var(--deep) !important;
+  color: var(--world) !important;
+}
+
+/* ---------- Insights: a note from Track, not a dashboard ---------- */
+.insight {
+  position: relative;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 27px, color-mix(in srgb, var(--accent) 7%, transparent) 27px 28px),
+    var(--card);
+  border-radius: 26px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent), 0 14px 32px -24px rgba(0, 0, 0, 0.45);
+}
+
+
+.in-kicker {
+  font-family: var(--hand);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: color-mix(in srgb, var(--apricot) 55%, var(--ink));
+  gap: 4px;
+}
+.in-kicker svg {
+  display: none;
+}
+.in-title {
+  font-family: var(--font-display);
+  font-variation-settings: "SOFT" 100, "opsz" 48;
+  font-weight: 500;
+  font-size: 20px;
+  line-height: 1.22;
+  color: var(--deep);
+}
+.in-chart {
+  background: color-mix(in srgb, var(--world) 70%, var(--card));
+  border-radius: 18px;
+}
+.in-mark {
+  border-radius: 50%;
+}
+:root[data-platform="android"] .insight {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 27px, color-mix(in srgb, var(--accent) 7%, transparent) 27px 28px),
+    var(--m-container);
+}
+
+/* ---------- Search: the My trips ticket, as before ---------- */
+:root[data-platform] .jn-entry-wrap {
+  background: linear-gradient(135deg, var(--deep), color-mix(in srgb, var(--deep) 78%, var(--accent))) !important;
+  color: var(--world);
+  box-shadow: 0 12px 28px -14px color-mix(in srgb, var(--deep) 70%, transparent) !important;
+  border-radius: 22px;
+}
+:root[data-platform] .jn-entry-wrap::before,
+:root[data-platform] .jn-entry-wrap::after {
+  display: block;
+}
+:root[data-platform] .jn-entry-icon {
+  background: color-mix(in srgb, var(--card) 16%, transparent);
+  color: inherit;
+}
+:root[data-platform] .jn-entry small,
+:root[data-platform] .jn-entry-go svg {
+  color: inherit;
+  opacity: 0.82;
+}
+:root[data-platform] .jn-entry-add {
+  color: inherit;
+  border-top: 1.5px dashed color-mix(in srgb, var(--card) 30%, transparent);
+}
+
+/* ---------- Explore and You: tinted icons, warm cards ---------- */
+:root[data-platform] .x-card.x-plane {
+  background: linear-gradient(160deg, var(--blue-tint), var(--card) 60%);
+}
+:root[data-platform] .p-stat strong {
+  color: var(--deep);
+}
+:root[data-platform] .p-stat.train strong {
+  color: var(--mint);
+}
+:root[data-platform] .p-stat.flight strong {
+  color: var(--blue);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dots::after {
+    animation: none;
+  }
+}
+:root[data-platform] .home-jn.hero.flight .hj-go {
+  color: var(--blue);
+}
+:root[data-platform] .home-jn.hero.train .hj-go {
+  color: var(--mint);
+}
