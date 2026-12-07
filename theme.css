@@ -1,0 +1,689 @@
+/* ================================================================
+   Track's theme: earth. The only place colours and type are set.
+   Colours taken from the three reference palettes you sent (each
+   measured from the image, not guessed):
+
+     Mercury      #eee8dc  page                      (ref 3)
+     card         #fbfbf9  surfaces                  (ref 1 page)
+     #302e2d               headings                  (ref 2)
+     #3b3b3b               reading text              (ref 1 "Text")
+     #5b5545               secondary text            (ref 2; labelled
+                           #A3BFB3 there, but the swatch is #5b5545)
+     Lunar Green  #3c4d3a  buttons, selected tab, train pass (ref 3)
+     Brown        #675547  flight pass               (ref 1)
+     Sand         #e3bd90  countdowns, codes, highlights (ref 1)
+     Neutral      #ded3b5  tints, chips              (ref 1)
+     Greige       #bcb3a6  lines                     (ref 2)
+   Status
+     on time      Olive   #6d6e35                    (ref 1 accent)
+     a bit late   Coffee  #a57956                    (ref 3)
+     late/cancel  Nutmeg  #743b30                    (ref 3)
+   Dark: page #302e2d, cards #3b3b3b (both from the refs), Sand as the
+   accent; the three status colours lightened to read on dark.
+   Type: Manrope, one variable family, for everything.
+   ================================================================ */
+
+@font-face {
+  font-family: "Manrope";
+  src: url("fonts/manrope.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root,
+:root[data-platform] {
+  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Manrope", system-ui, sans-serif;
+  --font-ui-title: "Manrope", system-ui, sans-serif;
+  --hand: "Manrope", system-ui, sans-serif;
+
+  --paper: #eee8dc;
+  --paper-warm: #eee8dc;
+  --card: #fbfbf9;
+  --raised: #fbfbf9;
+  --ink: #302e2d;
+  --ink-soft: #3b3b3b;
+  --muted: #5b5545;
+  --hair: #ddd6c8;
+  --signal: #e3bd90;
+  --sun: #e3bd90;
+  --on-signal: #302e2d;
+  --brand: #3c4d3a;
+  --flight-pass: #675547;
+  --tint-sand: #ded3b5;
+
+  /* Status. (The old token names stay so every component picks these up.) */
+  --mint-bg: #eee8dc;
+  --mint-tint: #e4e3cf;
+  --mint: #6d6e35;
+  --mint-deep: #4b4c22;
+  --mint-line: #b5b58a;
+  --early: #6d6e35;
+  --apricot-tint: #efe2d6;
+  --apricot-ink: #6e4a30;
+  --late: #a57956;
+  --rose-tint: #ecd9d3;
+  --rose-ink: #743b30;
+  --lav-tint: #ded3b5;
+  --lav-ink: #3b3b3b;
+  /* No flight hue: "blue" tokens are neutral ink and greys now */
+  --blue-bg: #eee8dc;
+  --blue-tint: #ded3b5;
+  --blue: #675547;
+  --blue-deep: #302e2d;
+  --blue-line: #bcb3a6;
+  --violet: #3c4d3a;
+  --violet-tint: #ded3b5;
+  --apricot: #3c4d3a;
+  --apricot-soft: #ded3b5;
+  --coral: #3c4d3a;
+  --tint-apple: #3c4d3a;
+
+  --c-good: #6d6e35;
+  --c-fair: #a57956;
+  --c-late: #743b30;
+  --c-bad: #743b30;
+  --c-none: #ddd6c8;
+  --c-info: #3c4d3a;
+  --c-train: #3c4d3a;
+  --c-flight: #675547;
+  --c-grid: rgba(48, 46, 45, 0.09);
+  --c-text: #5b5545;
+
+  --shadow: 0 0 0 1px rgba(48, 46, 45, 0.07), 0 1px 2px rgba(48, 46, 45, 0.04);
+  --shadow-float: 0 0 0 1px rgba(48, 46, 45, 0.07), 0 16px 36px -18px rgba(48, 46, 45, 0.35);
+  --glass: rgba(251, 251, 249, 0.88);
+  --glass-fill: rgba(251, 251, 249, 0.74);
+
+  /* Android and Windows kits read these */
+  --m-container: #fbfbf9;
+  --m-container-high: #f3eee4;
+  --m-container-highest: #ded3b5;
+  --m-secondary-container: #e3bd90;
+  --m-on-secondary-container: #302e2d;
+  --m-primary: #3c4d3a;
+  --m-on-primary: #f8f7f3;
+  --m-outline: #5b5545;
+  --m-outline-variant: #ddd6c8;
+  --w-accent: #3c4d3a;
+  --w-accent-text: #f8f7f3;
+}
+
+:root[data-theme="dark"],
+:root[data-platform][data-theme="dark"] {
+  --paper: #302e2d;
+  --paper-warm: #302e2d;
+  --card: #3b3b3b;
+  --raised: #45423e;
+  --ink: #f8f7f3;
+  --ink-soft: #eee8dc;
+  --muted: #bcb3a6;
+  --hair: #4f4b45;
+  --signal: #e3bd90;
+  --sun: #e3bd90;
+  --on-signal: #302e2d;
+  --mint-bg: #302e2d;
+  --mint-tint: #46472c;
+  --mint: #b6b77a;
+  --mint-deep: #dadbb0;
+  --mint-line: #6d6e35;
+  --early: #b6b77a;
+  --apricot-tint: #4d3c2e;
+  --apricot-ink: #e8cbb2;
+  --late: #d2a581;
+  --rose-tint: #4e2e27;
+  --rose-ink: #e6b3a6;
+  --lav-tint: #45423e;
+  --lav-ink: #eee8dc;
+  --blue-bg: #302e2d;
+  --blue-tint: #45423e;
+  --blue: #e3bd90;
+  --blue-deep: #f8f7f3;
+  --blue-line: #5b5545;
+  --violet: #e3bd90;
+  --violet-tint: #45423e;
+  --apricot: #e3bd90;
+  --apricot-soft: #45423e;
+  --coral: #e3bd90;
+  --tint-apple: #e3bd90;
+  --c-good: #b6b77a;
+  --c-fair: #d2a581;
+  --c-late: #d98a77;
+  --c-bad: #d98a77;
+  --c-none: #4f4b45;
+  --c-info: #e3bd90;
+  --c-train: #9fb59a;
+  --c-flight: #e3bd90;
+  --c-grid: rgba(248, 247, 243, 0.09);
+  --c-text: #bcb3a6;
+  --shadow: 0 0 0 1px rgba(248, 247, 243, 0.07);
+  --shadow-float: 0 0 0 1px rgba(248, 247, 243, 0.08), 0 16px 36px -16px rgba(0, 0, 0, 0.7);
+  --glass: rgba(59, 59, 59, 0.88);
+  --glass-fill: rgba(69, 66, 62, 0.74);
+  --m-container: #3b3b3b;
+  --m-container-high: #45423e;
+  --m-container-highest: #4f4b45;
+  --m-primary: #e3bd90;
+  --m-on-primary: #302e2d;
+  --m-outline: #bcb3a6;
+  --m-outline-variant: #4f4b45;
+  --w-accent: #e3bd90;
+  --w-accent-text: #302e2d;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"],
+  :root[data-platform][data-theme="auto"] {
+    --paper: #302e2d;
+    --paper-warm: #302e2d;
+    --card: #3b3b3b;
+    --raised: #45423e;
+    --ink: #f8f7f3;
+    --ink-soft: #eee8dc;
+    --muted: #bcb3a6;
+    --hair: #4f4b45;
+    --signal: #e3bd90;
+    --sun: #e3bd90;
+    --on-signal: #302e2d;
+    --mint-bg: #302e2d;
+    --mint-tint: #46472c;
+    --mint: #b6b77a;
+    --mint-deep: #dadbb0;
+    --mint-line: #6d6e35;
+    --early: #b6b77a;
+    --apricot-tint: #4d3c2e;
+    --apricot-ink: #e8cbb2;
+    --late: #d2a581;
+    --rose-tint: #4e2e27;
+    --rose-ink: #e6b3a6;
+    --lav-tint: #45423e;
+    --lav-ink: #eee8dc;
+    --blue-bg: #302e2d;
+    --blue-tint: #45423e;
+    --blue: #e3bd90;
+    --blue-deep: #f8f7f3;
+    --blue-line: #5b5545;
+    --violet: #e3bd90;
+    --violet-tint: #45423e;
+    --apricot: #e3bd90;
+    --apricot-soft: #45423e;
+    --coral: #e3bd90;
+    --tint-apple: #e3bd90;
+    --c-good: #b6b77a;
+    --c-fair: #d2a581;
+    --c-late: #d98a77;
+    --c-bad: #d98a77;
+    --c-none: #4f4b45;
+    --c-info: #e3bd90;
+    --c-train: #9fb59a;
+    --c-flight: #e3bd90;
+    --c-grid: rgba(248, 247, 243, 0.09);
+    --c-text: #bcb3a6;
+    --shadow: 0 0 0 1px rgba(248, 247, 243, 0.07);
+    --shadow-float: 0 0 0 1px rgba(248, 247, 243, 0.08), 0 16px 36px -16px rgba(0, 0, 0, 0.7);
+    --glass: rgba(59, 59, 59, 0.88);
+    --glass-fill: rgba(69, 66, 62, 0.74);
+    --m-container: #3b3b3b;
+    --m-container-high: #45423e;
+    --m-container-highest: #4f4b45;
+    --m-primary: #e3bd90;
+    --m-on-primary: #302e2d;
+    --m-outline: #bcb3a6;
+    --m-outline-variant: #4f4b45;
+    --w-accent: #e3bd90;
+    --w-accent-text: #302e2d;
+  }
+}
+
+/* One canvas for every screen and mode. Primary = ink by day, signal yellow by night. */
+:root body,
+:root body[data-mode="train"],
+:root body[data-mode="flight"],
+:root body[data-mode="home"] {
+  --world: var(--paper);
+  --tint: color-mix(in srgb, var(--ink) 7%, var(--card));
+  --accent: #3c4d3a;
+  --deep: var(--ink);
+  --line: color-mix(in srgb, var(--ink) 25%, transparent);
+  --fill: #3c4d3a;
+  --fill-2: #3c4d3a;
+  --on-fill: #f8f7f3;
+  background: var(--paper);
+}
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] body[data-mode] {
+  --accent: #e3bd90;
+  --fill: #e3bd90;
+  --fill-2: #e3bd90;
+  --on-fill: #302e2d;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] body,
+  :root[data-theme="auto"] body[data-mode] {
+    --accent: #e3bd90;
+    --fill: #e3bd90;
+    --fill-2: #e3bd90;
+    --on-fill: #302e2d;
+  }
+}
+body[data-view="home"] {
+  background: var(--paper);
+}
+body::before {
+  display: none !important; /* no paper grain */
+}
+
+/* ---------- Type ---------- */
+body,
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-body);
+  font-stretch: 100%;
+}
+body {
+  letter-spacing: -0.005em;
+}
+/* Titles: wide and heavy */
+:root[data-platform] .home-head h1,
+:root[data-platform] .page-head h1,
+:root[data-platform] .search-form h1,
+.display {
+  font-family: var(--font-display) !important;
+  font-variation-settings: normal !important;
+  
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+  color: var(--ink);
+}
+:root[data-platform] .home-head h1,
+:root[data-platform] .page-head h1,
+:root[data-platform] .search-form h1 {
+  font-size: clamp(34px, 9.5vw, 42px);
+  line-height: 1.02;
+}
+:root[data-platform] .home-head h1 em {
+  font-style: normal;
+  color: inherit;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  box-shadow: inset 0 -0.32em 0 var(--signal);
+}
+:root[data-theme="dark"] .home-head h1 em {
+  box-shadow: none;
+  color: var(--signal);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] .home-head h1 em {
+    box-shadow: none;
+    color: var(--signal);
+  }
+}
+/* Board numerals: condensed and heavy, for times, codes and big numbers */
+.hj-code,
+.hj-field b,
+.hj-time,
+.tm,
+.p-stat strong,
+.kn-tile b,
+.hu-day b,
+.flip-half span,
+.flip-flap span,
+.ring-val,
+.hero-time,
+.big-time,
+.leg-time,
+.phase-banner .big {
+  font-family: var(--font-display) !important;
+  font-variation-settings: normal !important;
+  
+  font-weight: 800 !important;
+  letter-spacing: -0.01em !important;
+  font-feature-settings: "tnum" 1;
+}
+.hj-code {
+  font-size: 50px !important;
+  letter-spacing: 0 !important;
+}
+/* Smaller headings */
+.in-title,
+.kn-card > b,
+.mode-name,
+.x-title,
+.ask-entry strong,
+.p-empty strong,
+.topbar-title strong {
+  font-family: var(--font-display) !important;
+  font-variation-settings: normal !important;
+  font-stretch: 100%;
+  font-weight: 750 !important;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+/* Section labels: a board header, a yellow block and capitals */
+:root[data-platform] .section-label,
+.in-kicker,
+.know .in-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-body);
+  font-size: 12px !important;
+  font-weight: 800;
+  
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+  transform: none;
+  margin-top: 16px;
+  margin-bottom: -4px;
+}
+:root[data-platform] .section-label::before,
+.in-kicker::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--signal);
+  flex: none;
+}
+.in-kicker svg {
+  display: none;
+}
+
+/* ---------- Buttons: ink by day, signal yellow by night ---------- */
+:root[data-platform] .cta:not(.secondary),
+:root[data-platform] body[data-mode] .cta:not(.secondary),
+:root[data-platform] .omni-go,
+:root[data-platform] .x-go,
+.ask-send,
+.ask-act {
+  background: var(--fill) !important;
+  color: var(--on-fill) !important;
+  box-shadow: none !important;
+}
+:root[data-platform] .cta.secondary {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--hair);
+}
+
+/* ---------- Tab bar: the selected tab sits on a yellow plate ---------- */
+:root[data-platform] .tab {
+  color: var(--muted);
+}
+:root[data-platform] .tab[aria-current="page"] {
+  color: var(--ink);
+  background: none;
+}
+:root[data-platform] .tab[aria-current="page"] .tab-ic {
+  background: var(--signal) !important;
+  color: #302e2d !important;
+}
+:root[data-platform="ios"] .tab[aria-current="page"],
+:root[data-platform="windows"] .tab[aria-current="page"] {
+  background: none;
+}
+:root[data-platform="windows"] .tab[aria-current="page"]::after {
+  background: var(--signal);
+}
+.tab-badge {
+  background: var(--ink) !important;
+  color: var(--paper) !important;
+}
+
+/* ---------- Today ---------- */
+:root[data-platform] .omni {
+  background: var(--card);
+  box-shadow: 0 0 0 1.5px var(--hair);
+}
+:root[data-platform] .omni:focus-within {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+:root[data-platform] .omni-hint span {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--hair);
+  border-radius: 6px;
+  padding-left: 11px;
+}
+:root[data-platform] .omni-hint span::before {
+  display: none;
+}
+
+/* The boarding pass: a black board, white numerals, a yellow countdown */
+:root[data-platform] .home-jn.hero.train {
+  --pass: #3c4d3a;
+}
+:root[data-platform] .home-jn.hero.flight {
+  --pass: #675547;
+}
+:root[data-platform] .home-jn.hero.train,
+:root[data-platform] .home-jn.hero.flight {
+  box-shadow: 0 0 0 1px var(--hair), 0 18px 40px -26px rgba(0, 0, 0, 0.55) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+
+}
+:root[data-platform] .home-jn.hero .hj-pass::after {
+  display: none;
+}
+:root[data-platform] .home-jn.hero .hj-pass {
+  border-bottom: 3px solid var(--signal);
+}
+:root[data-platform] .home-jn.hero .hj-code {
+  color: var(--signal);
+}
+:root[data-platform] .home-jn.hero .home-jn-icon {
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+:root[data-platform] .home-jn.hero .hj-count {
+  background: var(--signal) !important;
+  color: #302e2d !important;
+  border-radius: 4px;
+  font-weight: 800;
+}
+:root[data-platform] .home-jn.hero .hj-go,
+:root[data-platform] .home-jn.hero.train .hj-go,
+:root[data-platform] .home-jn.hero.flight .hj-go {
+  color: var(--ink);
+}
+:root[data-platform] .home-jn.hero .hj-foot::before,
+:root[data-platform] .home-jn.hero .hj-foot::after {
+  background: var(--paper);
+}
+:root[data-platform] .hu-row::after,
+:root[data-platform] .hu-row:has(.hu-kind.flight)::after {
+  background: var(--signal);
+}
+.hu-kind.train,
+.hu-kind.flight {
+  color: var(--ink);
+}
+
+/* Train and Flight cards: white, ink drawings */
+:root[data-platform] .mode-card.train,
+:root[data-platform] .mode-card.flight {
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  box-shadow: 0 0 0 1px var(--hair) !important;
+}
+:root[data-platform] .mode-card .mode-go {
+  background: var(--signal);
+  color: #302e2d;
+}
+
+/* Ask Track */
+:root[data-platform] .ask-entry {
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--hair);
+}
+.buddy svg {
+  display: none !important;
+}
+.ask-spark.buddy,
+.ask-avatar.buddy,
+.x-icon.ask.buddy {
+  display: grid !important;
+  place-items: center;
+  background: var(--signal) !important;
+  box-shadow: none;
+}
+.ask-spark.buddy::before,
+.ask-avatar.buddy::before,
+.x-icon.ask.buddy::before {
+  content: "T";
+  position: static;
+  font-family: var(--font-display);
+  font-stretch: 75%;
+  font-weight: 900;
+  font-size: 18px;
+  line-height: 1;
+  color: #302e2d;
+  background: none;
+}
+.ask-spark.buddy::after,
+.ask-avatar.buddy::after,
+.x-icon.ask.buddy::after {
+  display: none;
+}
+.ask-msg.you p {
+  background: var(--ink);
+  color: var(--paper);
+}
+.ask-body {
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--hair);
+}
+.ask-chip {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--hair);
+  border-radius: 6px;
+  padding-left: 12px;
+}
+.ask-chip::before {
+  display: none;
+}
+.dots::after {
+  background: var(--signal);
+  box-shadow: none;
+}
+
+/* Insights and Know before you go: plain cards; colour only in the data */
+.insight {
+  background: var(--card) !important;
+  box-shadow: 0 0 0 1px var(--hair) !important;
+}
+.in-chart {
+  background: color-mix(in srgb, var(--ink) 3%, var(--card));
+}
+.kn-tile,
+.kn-card {
+  box-shadow: 0 0 0 1px var(--hair);
+}
+.kn-ic,
+.know .kn-tile .kn-ic,
+.know.flight .kn-tile:nth-child(3n + 2) .kn-ic,
+.know.train .kn-tile:nth-child(3n + 2) .kn-ic,
+.know .kn-tile:nth-child(3n) .kn-ic,
+.kn-route-ic {
+  background: var(--signal) !important;
+  color: #302e2d !important;
+}
+.kn-wx.day,
+.kn-wx.night {
+  background: var(--card);
+}
+.kn-line svg {
+  color: var(--ink);
+}
+
+/* Search: the My trips ticket is a black board too */
+:root[data-platform] .jn-entry-wrap {
+  background: #302e2d !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+:root[data-theme="dark"] .jn-entry-wrap {
+  background: #3c4d3a !important;
+}
+:root[data-platform] .jn-entry-wrap::before,
+:root[data-platform] .jn-entry-wrap::after {
+  background: var(--paper);
+}
+:root[data-platform] .jn-entry-icon {
+  background: var(--signal) !important;
+  color: #302e2d !important;
+}
+:root[data-platform] .jn-entry-count {
+  background: var(--signal);
+  color: #302e2d;
+}
+:root[data-platform] .mode-switch::before {
+  background: var(--card);
+}
+.ms-tab[data-mode="train"][aria-selected="true"] svg,
+.ms-tab[data-mode="flight"][aria-selected="true"] svg {
+  color: var(--ink);
+}
+
+/* Explore and You */
+.x-icon,
+.x-icon.train,
+.x-icon.flight,
+.mode-card.train .mode-art,
+.mode-card.flight .mode-art {
+  background: color-mix(in srgb, var(--ink) 7%, var(--card));
+  color: var(--ink);
+}
+:root[data-platform] .x-card.x-plane {
+  background: var(--card);
+}
+:root[data-platform] .p-stat strong,
+:root[data-platform] .p-stat.train strong,
+:root[data-platform] .p-stat.flight strong {
+  color: var(--ink);
+}
+.k-train {
+  fill: var(--c-train);
+  background: var(--c-train);
+}
+.k-flight {
+  fill: var(--c-flight);
+  background: var(--c-flight);
+}
+
+/* The page's own focus ring */
+:focus-visible {
+  outline-color: var(--ink);
+}
+
+/* The chai and install notes: board capitals, not handwriting */
+.bubble-note {
+  font-family: var(--font-body) !important;
+  font-size: 11px !important;
+  font-weight: 800;
+  
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted) !important;
+  line-height: 1.2 !important;
+}
+.chai,
+.install {
+  --note: var(--muted);
+}
+
+/* The pinned-trip capsule and toasts: the palette's darkest charcoal, not pure black */
+.island {
+  --isl-bg: #302e2d;
+}
+.toast {
+  background: rgba(48, 46, 45, 0.94) !important;
+  color: #f8f7f3 !important;
+}
+dialog::backdrop {
+  background: rgba(48, 46, 45, 0.4);
+}

@@ -1067,7 +1067,7 @@ function themeChanged() {
 function syncThemeUI() {
   const c = document.documentElement.dataset.theme || "light";
   for (const b of document.querySelectorAll(".theme-seg button")) b.setAttribute("aria-checked", String(b.dataset.theme === c));
-  $('meta[name="theme-color"]').setAttribute("content", isDarkTheme() ? "#0a0d1a" : "#f3f5fa");
+  $('meta[name="theme-color"]').setAttribute("content", isDarkTheme() ? "#0a0a0b" : "#f3f4f6");
 }
 
 /* ------------------------------------------------------------------ */

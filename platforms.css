@@ -20,15 +20,7 @@
    Apple: iOS, iPadOS and macOS
    ================================================================ */
 :root[data-platform="ios"],
-:root[data-platform="macos"] {
-  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", system-ui, sans-serif;
-  --font-ui-title: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro", system-ui, sans-serif;
-  --paper: #f2f2f7; /* systemGroupedBackground */
-  --card: #ffffff;
-  --hair: rgba(60, 60, 67, 0.14); /* separator */
-  --ink: #000000;
-  --ink-soft: rgba(60, 60, 67, 0.85);
-  --muted: rgba(60, 60, 67, 0.62); /* secondaryLabel */
+:root[data-platform="macos"] { /* systemGroupedBackground */ /* separator */ /* secondaryLabel */
   --tint-apple: #0088ff; /* iOS 26 system blue */
   --radius-xl: 28px;
   --radius-lg: 24px;
@@ -47,13 +39,6 @@
 }
 :root[data-platform="ios"][data-theme="dark"],
 :root[data-platform="macos"][data-theme="dark"] {
-  --paper: #000000;
-  --card: #1c1c1e;
-  --raised: #2c2c2e;
-  --hair: rgba(84, 84, 88, 0.55);
-  --ink: #ffffff;
-  --ink-soft: rgba(235, 235, 245, 0.82);
-  --muted: rgba(235, 235, 245, 0.6);
   --tint-apple: #0091ff;
   --glass-fill: rgba(40, 40, 44, 0.5);
   --glass-rim: rgba(255, 255, 255, 0.22);
@@ -501,11 +486,7 @@
    Android: Material 3 Expressive
    ================================================================ */
 :root[data-platform="android"] {
-  --font-body: "Roboto Flex", Roboto, "Google Sans Text", system-ui, sans-serif;
-  --font-ui-title: "Roboto Flex", "Google Sans", Roboto, system-ui, sans-serif;
-  /* Tonal surfaces from Track's green seed */
-  --paper: #f5fbf5; /* surface */
-  --card: #ffffff; /* surface container lowest */
+  /* Tonal surfaces from Track's green seed */ /* surface */ /* surface container lowest */
   --m-container: #e9efe9; /* surface container */
   --m-container-high: #e3eae3;
   --m-container-highest: #dee4de;
@@ -514,11 +495,7 @@
   --m-primary: #1d6b4c;
   --m-on-primary: #ffffff;
   --m-outline: #717972;
-  --m-outline-variant: #c0c9c1;
-  --ink: #171d19; /* on surface */
-  --ink-soft: #404943;
-  --muted: #5b645d; /* on surface variant */
-  --hair: #c0c9c1;
+  --m-outline-variant: #c0c9c1; /* on surface */ /* on surface variant */
   --radius-xl: 28px; /* extra large */
   --radius-lg: 20px; /* large increased */
   --radius-md: 16px;
@@ -535,8 +512,6 @@
   --m-primary: #3a5f94;
 }
 :root[data-platform="android"][data-theme="dark"] {
-  --paper: #0f1511;
-  --card: #1b211d;
   --m-container: #1b211d;
   --m-container-high: #252b27;
   --m-container-highest: #303632;
@@ -546,10 +521,6 @@
   --m-on-primary: #003824;
   --m-outline: #8a938b;
   --m-outline-variant: #404943;
-  --ink: #dee4de;
-  --ink-soft: #c0c9c1;
-  --muted: #a6afa7;
-  --hair: #404943;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-platform="android"][data-theme="auto"] {
@@ -862,16 +833,7 @@
 /* ================================================================
    Windows: Fluent 2
    ================================================================ */
-:root[data-platform="windows"] {
-  --font-body: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --font-ui-title: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --paper: #f3f3f3; /* Mica, as it reads over a light desktop */
-  --card: #ffffff; /* layer */
-  --raised: #fbfbfb;
-  --ink: #1a1a1a;
-  --ink-soft: #3b3b3b;
-  --muted: #616161;
-  --hair: rgba(0, 0, 0, 0.0803);
+:root[data-platform="windows"] { /* Mica, as it reads over a light desktop */ /* layer */
   --w-accent: #005fb8;
   --w-accent-text: #ffffff;
   --w-stroke: rgba(0, 0, 0, 0.0578);
@@ -884,13 +846,6 @@
   --ease-out: cubic-bezier(0, 0, 0, 1); /* Fluent's fast-out */
 }
 :root[data-platform="windows"][data-theme="dark"] {
-  --paper: #202020;
-  --card: #2b2b2b;
-  --raised: #323232;
-  --ink: #ffffff;
-  --ink-soft: #d6d6d6;
-  --muted: #ababab;
-  --hair: rgba(255, 255, 255, 0.0837);
   --w-accent: #60cdff;
   --w-accent-text: #000000;
   --w-stroke: rgba(255, 255, 255, 0.0605);
