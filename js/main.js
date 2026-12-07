@@ -3,6 +3,7 @@ import { icons, art, buddy } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError, shareLink, warmShare } from "./api.js";
 import { installSheetDrag } from "./sheet-drag.js";
 import { avatar, myPhoto, setMyPhoto, setPerson, personPhoto, photoInput, canPickContact, pickContacts, peopleBook, removePerson, importContactFiles } from "./people.js";
+import { pickRange, dayHint, dayKind } from "./dates.js";
 import { createDateField } from "./datefield.js";
 import { createLoader } from "./loader.js";
 import { renderShareImage } from "./share-card.js";
@@ -48,7 +49,7 @@ const MODES = {
     dateQ: "When did it leave its first station?",
     dateHelp: "Pick the day it started its run, even if you board later. Not sure? Use From and to above, and we'll work it out.",
     cta: "Check live status",
-    range: () => [addDays(today(), -3), addDays(today(), 120)], // ahead: the timetable until the run starts
+    range: () => pickRange(today()), // any day; dates.js says what each one can show
     // Calm checks, quicker as the train nears your stop (see trainCadence).
     refreshMs: (data, stop) => trainCadence(data, stop).ms,
     // Finding a train by its stations instead of its number
@@ -85,7 +86,7 @@ const MODES = {
     dateQ: "Departure date",
     dateHelp: "Local date at the airport the flight leaves from. Don't know the number? Use From and to above.",
     cta: "Track flight",
-    range: () => [addDays(today(), -2), addDays(today(), 330)], // far ahead: the current schedule
+    range: () => pickRange(today()), // any day; dates.js says what each one can show
     // Before take-off every 2 min (every minute in the last hour); in the air every 5 min; after
     // landing every 5 min for half an hour, for the belt; then it's done.
     refreshMs: (data) => {
@@ -864,6 +865,46 @@ function paintHomeJourney() {
 }
 
 /**
+ * A trip saved ahead of time starts from the schedule (or the timetable). As its day comes into
+ * the live window, its real details replace that: the flight's times, time zones, plane and
+ * terminal from two days before. Quietly, when the app opens, a few at a time, at most every
+ * six hours per trip. Trains keep their timetable until the run starts; then the live tracker
+ * and the trip's record take over.
+ */
+let filling = false;
+async function fillUpcoming() {
+  if (filling) return;
+  filling = true;
+  try {
+    const now = Date.now();
+    const due = sortedJourneys("upcoming")
+      .filter((j) => isFlight(j) && j.startDate <= addDays(today(), 2) && !isPast(j))
+      .filter((j) => !j.filledAt || now - Date.parse(j.filledAt) > 6 * 3600e3)
+      .slice(0, 3);
+    for (const j of due) {
+      const f = await api("/api/flight", { no: j.no, date: j.startDate }, { timeout: 20000, retries: 0 }).catch(() => null);
+      if (f?.departure?.sched) {
+        recordFlight(f);
+        updateJourney(j.id, {
+          dep: f.departure.sched,
+          arr: f.arrival.sched || j.arr,
+          depTz: f.departure.tz || j.depTz || null,
+          arrTz: f.arrival.tz || j.arrTz || null,
+          schedMin: f.departure.sched && f.arrival.sched ? Math.round((Date.parse(f.arrival.sched) - Date.parse(f.departure.sched)) / 60000) : j.schedMin,
+          // the plane you saved stays, so a swap still shows as a change
+          aircraft: j.aircraft || f.aircraft?.model || null,
+          planned: false,
+          filledAt: new Date().toISOString(),
+        });
+      } else updateJourney(j.id, { filledAt: new Date().toISOString() });
+      await new Promise((ok) => setTimeout(ok, 1500)); // gentle on the free sources
+    }
+  } finally {
+    filling = false;
+  }
+}
+
+/**
  * A saved trip's record (when you really left and arrived) comes from the live tracker, which only
  * sees runs from the last 4 days. So when the app opens, quietly read any trip that has ended or is
  * under way and isn't recorded yet. Train data is free; this is a handful of requests at most.
@@ -1192,6 +1233,7 @@ route();
 (window.requestIdleCallback || ((fn) => setTimeout(fn, 1500)))(() => {
   warmShare();
   recordFinished();
+  fillUpcoming();
   autoPinToday();
   checkDueBookings((m) => toast(m)).then((n) => n && (paintHomeJourney(), !views.journeys.hidden && journeysView.paint()));
 });
@@ -1453,7 +1495,11 @@ function setupSearch(r) {
     $("#date-rel").textContent = relativeDay(v, today());
     if (byRoute) routePanel.onDate(v);
   };
-  flip = createDateField($("#flip"), { value: start, min, max, onChange: readout, id: "search-date", label: cfg.dateQ });
+  // One line under the date says what Track can show for it
+  const hint = byRoute
+    ? () => ({ tone: "live", text: r.mode === "flight" ? "Flights between airports: from yesterday to a week ahead, from the airports' boards." : "Trains between stations: from 3 days ago to 4 months ahead, from the timetable." })
+    : (v) => dayHint(r.mode, v, today());
+  flip = createDateField($("#flip"), { value: start, min, max, onChange: readout, id: "search-date", label: cfg.dateQ, hint });
   readout(start);
 }
 
@@ -1583,7 +1629,7 @@ async function load({ silent = false, manual = false } = {}) {
       const phase = s.data?.status?.phase;
       const finished = (s.mode === "train" && phase === "arrived") || (s.mode === "flight" && ["landed", "cancelled"].includes(phase));
       const every = s.data ? MODES[s.mode].refreshMs(s.data, s.stop) : 0;
-      if (s.data && !finished && every && !s.data.status?.planned) s.timer = setTimeout(() => load({ silent: true }), every);
+      if (s.data && !finished && every && !s.data.status?.planned && !s.data.status?.past) s.timer = setTimeout(() => load({ silent: true }), every);
     }
   }
 }
@@ -1597,13 +1643,48 @@ async function fetchStatus(s, params) {
   const want = s.date || today();
   const opts = { timeout: s.mode === "train" ? 25000 : 20000, retries: 1 };
   const ahead = s.mode === "train" ? want > today() : want > addDays(today(), 2);
-  if (!ahead) return api(`/api/${s.mode}`, params, opts);
+  const before = s.mode === "train" ? want < addDays(today(), -3) : want < addDays(today(), -2);
+  if (!ahead && !before) return api(`/api/${s.mode}`, params, opts);
+  if (before) return pastDay(s, want, opts);
   const tries = s.mode === "train" ? [today(), addDays(today(), -1), addDays(today(), -2)] : [today(), addDays(today(), 1), addDays(today(), -1), addDays(today(), 2)];
   for (const d of tries) {
     const x = await api(`/api/${s.mode}`, { no: s.no, date: d }, { ...opts, retries: 0 }).catch((e) => (e instanceof ApiError && (e.code === "not_found" || e.status === 404) ? null : Promise.reject(e)));
     if (x?.stops?.length || x?.departure) return planAhead(x, d, want, s.mode);
   }
   throw new ApiError("not_found", s.mode === "train" ? `Train ${s.no} wasn't found running recently, so its timetable isn't available.` : `Flight ${fmtFlight(s.no)} wasn't found around today, so its schedule isn't available.`, 404);
+}
+
+/**
+ * A day older than the live sources keep. Flights: today's flight carries about two weeks of
+ * records (when it really left and arrived), so a day in there shows its real times. Older, and
+ * for trains past 3 days, the timetable for that day, marked as such.
+ */
+async function pastDay(s, want, opts) {
+  // Too old to fetch: say so plainly (the error screen offers the usual timetable instead)
+  if (dayKind(s.mode, want, today()) === "old" && !s.timetableOk) throw new ApiError("too_old", "too old", 400);
+  const tries = s.mode === "train" ? [today(), addDays(today(), -1), addDays(today(), -2)] : [today(), addDays(today(), -1), addDays(today(), 1)];
+  for (const d of tries) {
+    const x = await api(`/api/${s.mode}`, { no: s.no, date: d }, { ...opts, retries: 0 }).catch((e) => (e instanceof ApiError && (e.code === "not_found" || e.status === 404) ? null : Promise.reject(e)));
+    if (!(x?.stops?.length || x?.departure)) continue;
+    const p = planAhead(x, d, want, s.mode);
+    p.status.past = true;
+    const rec = s.mode === "flight" ? (x.history || []).find((r) => r.date === want) : null;
+    if (rec) Object.assign(p, flightFromRecord(p, rec));
+    return p;
+  }
+  throw new ApiError("not_found", s.mode === "train" ? `Train ${s.no} wasn't found running recently, so its timetable isn't available.` : `Flight ${fmtFlight(s.no)} wasn't found around today, so its record isn't available.`, 404);
+}
+
+/** A past flight from its record: the day's real schedule and when it really left and arrived. */
+export function flightFromRecord(p, rec) {
+  if (rec.cancelled) return { status: { ...p.status, phase: "cancelled", planned: false, past: true, reported: true } };
+  const dep = { ...p.departure, sched: rec.out?.sched || p.departure.sched, revised: rec.out?.actual || null, actual: rec.out?.actual || null };
+  const arr = { ...p.arrival, sched: rec.in?.sched || p.arrival.sched, revised: rec.in?.actual || null, actual: rec.in?.actual || null };
+  return {
+    departure: dep,
+    arrival: arr,
+    status: { ...p.status, phase: rec.diverted ? "diverted" : arr.actual ? "landed" : "air", planned: false, past: true, record: true, reported: true, leftGate: !!dep.actual, delayDep: rec.depDelay, delayArr: rec.arrDelay },
+  };
 }
 
 /** A run or flight from one day, moved to another, with no live parts: what the timetable says. */
@@ -1704,7 +1785,14 @@ function paint() {
   );
   statusRoot.replaceChildren(view.node, footer);
   // A day the live source doesn't cover yet: say this is the timetable, and when live starts
-  if (s.data.status?.planned) {
+  if (s.data.status?.past) {
+    const words = s.data.status.record
+      ? "From the flight's record: when it really left the gate and arrived. Gates and belts aren't kept."
+      : s.mode === "train"
+        ? "Live records go back 3 days, so this is the timetable for that day, not how it ran."
+        : "Flight records go back about two weeks, so this is the schedule for that day, not how it went.";
+    view.node.prepend(h("div", { class: "banner info planned", role: "note" }, svg(icons.calendar), h("span", {}, h("strong", { text: `${longDate(s.date)}. ` }), words)));
+  } else if (s.data.status?.planned) {
     const when = s.mode === "train" ? "when the run starts" : "two days before the flight";
     view.node.prepend(h("div", { class: "banner info planned", role: "note" }, svg(icons.calendar), h("span", {}, h("strong", { text: `Planned for ${longDate(s.date)}. ` }), `This is the current timetable; live status, delays and ${s.mode === "train" ? "platforms" : "gates"} start ${when}.`)));
   }
@@ -1729,7 +1817,7 @@ function paint() {
   const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
   idle(() => {
     if (session !== s || s.share !== view.share) return;
-    s.shareImage = renderShareImage(view.share).catch(() => null);
+    s.shareImage = renderShareImage(withTrip(view.share, s)).catch(() => null);
   });
 
   s.island = view.island;
@@ -1771,7 +1859,7 @@ function freshNote(s) {
   const d = s.data;
   let line = null;
   // A planned day doesn't refresh on its own; the banner above already says when live data starts.
-  if (d.status?.planned) return document.createDocumentFragment();
+  if (d.status?.planned || d.status?.past) return document.createDocumentFragment();
   if (s.mode === "train") {
     const c = trainCadence(d, s.stop);
     line = c.ms ? `Checking ${c.text}` : null;
@@ -2040,6 +2128,15 @@ function describe(err, s) {
   const isTrain = s.mode === "train";
 
   switch (err.code) {
+    case "too_old":
+      return {
+        icon: icons.calendar,
+        title: `${when} is too old to fetch`,
+        body: isTrain
+          ? "Trains are kept for 3 days after they run, so how this one ran isn't available any more."
+          : "Flights are kept for about two weeks, so how this one went isn't available any more.",
+        actions: [{ label: isTrain ? "Show its usual timetable" : "Show its usual schedule", run: () => ((s.timetableOk = true), load()) }, edit],
+      };
     case "offline":
       return {
         icon: icons.offline,
@@ -2371,13 +2468,32 @@ function credit() {
   );
 }
 
+/**
+ * The share picture, with what your saved trip knows: whose trip it is and their photo, your
+ * coach and seat, where you board. Nothing leaves the phone that isn't already on the picture.
+ */
+function withTrip(sh, s) {
+  if (!sh) return sh;
+  const no = String(s.no || "").replace(/\s+/g, "");
+  const j = sortedJourneys("all").find((x) => x.no === no && x.startDate === (s.date || today()) && isFlight(x) === (s.mode === "flight"));
+  if (!j) return sh;
+  const extra = { who: j.for || null, mine: !j.for, photo: j.for ? personPhoto(j.for) : myPhoto() };
+  if (s.mode === "train") {
+    const fields = [j.coach ? { label: "Coach", value: j.coach } : null, j.seat ? { label: j.cls === "CC" || j.cls === "2S" || j.cls === "EC" ? "Seat" : "Berth", value: j.seat } : null, ...(sh.fields || [])].filter((x) => x?.value);
+    const board = j.from?.code && j.from.code !== sh.fromCode ? { fromCode: j.from.code, fromName: j.from.name.replace(/\s*\(.*\)$/, ""), fromTime: clock(j.dep) } : {};
+    return { ...sh, ...extra, ...board, fields };
+  }
+  const fields = [...(sh.fields || []).filter((x) => x?.value), j.seat ? { label: "Seat", value: j.seat } : null].filter(Boolean);
+  return { ...sh, ...extra, fields };
+}
+
 async function share() {
   const s = session;
   const r = current();
   const url = r.no && !r.reg ? await shareLink({ mode: r.mode, no: r.no, date: r.date || today(), stop: r.stop || null, fallback: location.href }) : location.href;
   const title = document.title;
   const text = s?.share?.text ? `${s.share.text} ${url}` : url;
-  const blob = s?.share ? await (s.shareImage || (s.shareImage = renderShareImage(s.share).catch(() => null))) : null;
+  const blob = s?.share ? await (s.shareImage || (s.shareImage = renderShareImage(withTrip(s.share, s)).catch(() => null))) : null;
   const file = blob ? new File([blob], `${s.mode}-${s.no}.png`, { type: "image/png" }) : null;
 
   // Phones: native share sheet with the picture and the link together.

@@ -1,333 +1,309 @@
-// Draws a share card (1080 x 1350) from a small summary each screen provides.
-// Always uses the light palette so it looks right in any chat app.
+// The picture that goes with a shared trip: a boarding pass (1080 x 1350, a phone-shaped
+// portrait that chat apps show large). Drawn from the live screen's summary plus your saved
+// trip, if there is one: whose trip it is and their photo, coach and seat, the stop you get off at.
+//
+// Colours are the app's palette, the font is Manrope, and it's always the light look so it
+// reads the same in any chat.
 
 const W = 1080;
 const H = 1350;
-const THEME = {
-  train: { bg: "#EDF7F1", tint: "#D8EFE2", accent: "#3E8A66", deep: "#1F5A40", line: "#86C9A6" },
-  flight: { bg: "#EDF3FB", tint: "#DCEAF8", accent: "#3F6FA8", deep: "#1F3F66", line: "#9DBBE0" },
+const C = {
+  paper: "#eee8dc",
+  card: "#fbfbf9",
+  ink: "#302e2d",
+  soft: "#5b5545",
+  hair: "#ded3b5",
+  sand: "#e3bd90",
+  train: "#3c4d3a",
+  flight: "#675547",
+  good: "#3c4d3a",
+  fair: "#a57956",
+  bad: "#743b30",
 };
-const INK = "#2A2D3A";
-const MUTED = "#6C6F7E";
-const HAIR = "#ECEAE4";
-const TONES = {
-  ok: ["#D8EFE2", "#1F5A40"],
-  early: ["#D8EFE2", "#1F5A40"],
-  good: ["#D8EFE2", "#1F5A40"],
-  late: ["#FCE7D6", "#8A4A1C"],
-  warn: ["#FCE7D6", "#8A4A1C"],
-  bad: ["#F8DFE3", "#8C2F42"],
-  info: ["#ECE8F7", "#4A3F7A"],
-  accent: ["#1F5A40", "#FFFFFF"],
-};
-const PLANE_D =
+const TONE = { ok: C.good, early: C.good, good: C.good, info: C.soft, accent: C.good, late: C.fair, warn: C.fair, bad: C.bad };
+const F = (size, weight = 700) => `${weight} ${size}px Manrope, system-ui, sans-serif`;
+const PLANE =
   "M12 2c.9 0 1.4 1.8 1.4 3.2v4.3l7.6 4.5v2.2l-7.6-2.5v4.6l2.5 2v1.7l-3.9-1.2-3.9 1.2v-1.7l2.5-2v-4.6L3 16.2V14l7.6-4.5V5.2C10.6 3.8 11.1 2 12 2z";
-let planePath = null;
-const PLANE_PATH = () => (planePath ??= new Path2D(PLANE_D));
-const DISPLAY = (size, weight = 400) => `${weight} ${size}px Fraunces, Georgia, serif`;
-const BODY = (size, weight = 600) => `${weight} ${size}px "Plus Jakarta Sans", system-ui, sans-serif`;
+const TRAIN = "M8 3h8a4 4 0 0 1 4 4v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a4 4 0 0 1 4-4zm-1 5v3h10V8zm1.5 6.2a1.3 1.3 0 1 0 0 .1zm7 0a1.3 1.3 0 1 0 0 .1zM8 18l-2 3h2.4l1.4-2zm8 0l2 3h-2.4l-1.4-2z";
 
-export async function renderShareImage(summary) {
+/**
+ * summary (from train.js or flight.js, enriched in main.js):
+ *   mode, kicker, subtitle, fromCode, fromName, fromTime, toCode, toName, toTime,
+ *   fraction (0..1), status { text, cls }, fields [{ label, value }], now, updated,
+ *   who ("Mum" or null), photo (data URL or null), day
+ */
+export async function renderShareImage(s) {
   try {
-    await Promise.all([
-      document.fonts.load(DISPLAY(100)),
-      document.fonts.load(BODY(40, 500)),
-      document.fonts.load(BODY(40, 700)),
-      document.fonts.load(BODY(40, 800)),
-    ]);
+    await Promise.all([document.fonts.load(F(100, 800)), document.fonts.load(F(40, 600))]);
   } catch {
-    /* system fonts still look fine */
+    /* system fonts still work */
   }
+  const photo = s.photo ? await loadImage(s.photo).catch(() => null) : null;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d");
-  const t = THEME[summary.mode];
+  const pass = s.mode === "flight" ? C.flight : C.train;
 
-  // background with a soft glow
-  ctx.fillStyle = t.bg;
-  ctx.fillRect(0, 0, W, H);
-  const glow = ctx.createRadialGradient(W * 0.85, 80, 20, W * 0.85, 80, 700);
-  glow.addColorStop(0, t.tint);
-  glow.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = glow;
+  ctx.fillStyle = C.paper;
   ctx.fillRect(0, 0, W, H);
 
-  // heading
+  // Header: which train or flight
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = t.deep;
-  ctx.font = BODY(42, 800);
-  ctx.fillText(summary.kicker, 72, 128);
-  ctx.fillStyle = MUTED;
-  ctx.font = BODY(34, 500);
-  ctx.fillText(fit(ctx, summary.subtitle || "", W - 144), 72, 178);
+  ctx.fillStyle = C.ink;
+  ctx.font = F(44, 800);
+  ctx.fillText(fit(ctx, s.kicker || "", W - 120), 60, 118);
+  ctx.fillStyle = C.soft;
+  ctx.font = F(32, 600);
+  ctx.fillText(fit(ctx, s.subtitle || "", W - 120), 60, 168);
 
-  // card
-  const card = { x: 56, y: 226, w: W - 112, h: 980 };
+  // The pass, drawn on its own layer so the notches are real holes
+  const px = 60;
+  const py = 220;
+  const pw = W - 120;
+  const topH = 560;
+  const stubH = 330;
+  const layer = document.createElement("canvas");
+  layer.width = W;
+  layer.height = H;
+  const l = layer.getContext("2d");
+  l.fillStyle = pass;
+  round(l, px, py, pw, topH + stubH, 56);
+  l.fill();
+  l.save();
+  round(l, px, py, pw, topH + stubH, 56);
+  l.clip();
+  l.fillStyle = C.card;
+  l.fillRect(px, py + topH, pw, stubH);
+  l.restore();
+  // a sand rule at the tear, then the perforation
+  l.fillStyle = C.sand;
+  l.fillRect(px, py + topH - 6, pw, 6);
+  l.fillStyle = C.hair;
+  for (let x = px + 44; x < px + pw - 44; x += 28) l.fillRect(x, py + topH + 8, 14, 4);
+  l.globalCompositeOperation = "destination-out";
+  for (const cx of [px, px + pw]) {
+    l.beginPath();
+    l.arc(cx, py + topH, 30, 0, Math.PI * 2);
+    l.fill();
+  }
+  l.globalCompositeOperation = "source-over";
   ctx.save();
-  ctx.shadowColor = "rgba(42,45,58,0.10)";
-  ctx.shadowBlur = 40;
-  ctx.shadowOffsetY = 12;
-  ctx.fillStyle = "#FFFFFF";
-  round(ctx, card.x, card.y, card.w, card.h, 56);
-  ctx.fill();
+  ctx.shadowColor = "rgba(48, 46, 45, 0.16)";
+  ctx.shadowBlur = 36;
+  ctx.shadowOffsetY = 14;
+  ctx.drawImage(layer, 0, 0);
   ctx.restore();
 
-  if (summary.mode === "train") drawTrain(ctx, summary, t, card);
-  else drawFlight(ctx, summary, t, card);
+  // Top of the pass: their face (or the mark), whose trip, the day, and how it's going
+  const fx = px + 56;
+  const fy = py + 84;
+  if (photo) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(fx + 34, fy, 34, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(photo, fx, fy - 34, 68, 68);
+    ctx.restore();
+    ring(ctx, fx + 34, fy, 34, "rgba(255,255,255,0.9)", 4);
+  } else {
+    ctx.fillStyle = "rgba(255,255,255,0.14)";
+    round(ctx, fx, fy - 34, 68, 68, 20);
+    ctx.fill();
+    glyph(ctx, s.mode, fx + 14, fy - 20, 40, "#ffffff", s.mode === "flight");
+  }
+  ctx.fillStyle = "rgba(255,255,255,0.78)";
+  ctx.font = F(26, 800);
+  spaced(ctx, (s.who ? `${s.who}'s ${s.mode}` : `${s.mine ? "Your" : "Live"} ${s.mode}`).toUpperCase(), fx + 92, fy - 4, 2.5);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = F(30, 700);
+  ctx.fillText(fit(ctx, s.day || "", 400), fx + 92, fy + 34);
+  if (s.status?.text) {
+    ctx.font = F(32, 800);
+    const tw = Math.min(360, ctx.measureText(s.status.text).width);
+    const cw = tw + 56;
+    const cx = px + pw - 56 - cw;
+    ctx.fillStyle = "#f8f7f3";
+    round(ctx, cx, fy - 32, cw, 64, 32);
+    ctx.fill();
+    ctx.fillStyle = TONE[s.status.cls] || C.ink;
+    ctx.fillText(fit(ctx, s.status.text, 360), cx + 28, fy + 12);
+  }
 
-  // footer
-  const fy = 1286;
-  ctx.fillStyle = t.deep;
-  round(ctx, 72, fy - 50, 72, 72, 22);
+  // Codes, big, in sand
+  const codeY = py + 300;
+  const half = pw / 2 - 80;
+  const size = Math.min(shrink(ctx, s.fromCode || "", half, (n) => F(n, 800), 168, 80), shrink(ctx, s.toCode || "", half, (n) => F(n, 800), 168, 80));
+  ctx.fillStyle = C.sand;
+  ctx.font = F(size, 800);
+  ctx.fillText(s.fromCode || "", px + 52, codeY);
+  ctx.textAlign = "right";
+  ctx.fillText(s.toCode || "", px + pw - 52, codeY);
+  ctx.textAlign = "left";
+
+  // The route: dashed, filled to where it is now, the train or plane on it
+  const ry = codeY + 62;
+  const rx0 = px + 60;
+  const rx1 = px + pw - 60;
+  ctx.strokeStyle = "rgba(255,255,255,0.35)";
+  ctx.lineWidth = 5;
+  ctx.setLineDash([16, 14]);
+  line(ctx, rx0, ry, rx1, ry);
+  ctx.setLineDash([]);
+  const f = Math.min(1, Math.max(0, Number(s.fraction) || 0));
+  const vx = rx0 + (rx1 - rx0) * f;
+  if (f > 0) {
+    ctx.strokeStyle = C.sand;
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    line(ctx, rx0, ry, vx, ry);
+  }
+  for (const x of [rx0, rx1]) {
+    ctx.beginPath();
+    ctx.arc(x, ry, 9, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(vx, ry, 32, 0, Math.PI * 2);
+  ctx.fillStyle = C.sand;
   ctx.fill();
-  ctx.save();
-  ctx.translate(84, fy - 38);
-  ctx.scale(2, 2);
-  ctx.fillStyle = "#FFFFFF";
-  if (summary.mode === "flight") ctx.fill(PLANE_PATH());
-  else trainMark(ctx);
-  ctx.restore();
-  ctx.fillStyle = t.deep;
-  ctx.font = BODY(34, 800);
-  ctx.fillText("Live on Track", 166, fy - 14);
-  ctx.fillStyle = MUTED;
-  ctx.font = BODY(28, 500);
-  ctx.fillText("parth8.github.io/track", 166, fy + 22);
-  if (summary.updated) {
+  ring(ctx, vx, ry, 32, pass, 6);
+  glyph(ctx, s.mode, vx - 18, ry - 18, 36, C.ink, s.mode === "flight");
+
+  // Places and times
+  const nameY = ry + 84;
+  ctx.fillStyle = "rgba(255,255,255,0.82)";
+  ctx.font = F(32, 600);
+  ctx.fillText(fit(ctx, s.fromName || "", half + 40), px + 56, nameY);
+  ctx.textAlign = "right";
+  ctx.fillText(fit(ctx, s.toName || "", half + 40), px + pw - 56, nameY);
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#ffffff";
+  timeText(ctx, s.fromTime, px + 56, nameY + 66, "left");
+  timeText(ctx, s.toTime, px + pw - 56, nameY + 66, "right");
+
+  // The stub: the details you'd show someone
+  const sy = py + topH + 76;
+  const fields = (s.fields || []).filter((x) => x && x.value).slice(0, 3);
+  if (fields.length) {
+    const colW = (pw - 112) / fields.length;
+    fields.forEach((x, i) => {
+      const cx = px + 56 + colW * i;
+      ctx.fillStyle = C.soft;
+      ctx.font = F(24, 800);
+      spaced(ctx, x.label.toUpperCase(), cx, sy, 2.5);
+      ctx.fillStyle = C.ink;
+      ctx.font = F(shrink(ctx, String(x.value), colW - 24, (n) => F(n, 800), 64, 34), 800);
+      ctx.fillText(String(x.value), cx, sy + 70);
+    });
+  }
+  if (s.now) {
+    ctx.fillStyle = C.ink;
+    ctx.font = F(32, 600);
+    wrap(ctx, s.now, px + 56, fields.length ? sy + 150 : sy + 24, pw - 112, 44, fields.length ? 2 : 4);
+  }
+
+  // Footer
+  const by = H - 92;
+  ctx.fillStyle = pass;
+  round(ctx, 60, by - 52, 76, 76, 24);
+  ctx.fill();
+  glyph(ctx, s.mode, 78, by - 34, 40, "#ffffff", s.mode === "flight");
+  ctx.fillStyle = C.ink;
+  ctx.font = F(36, 800);
+  ctx.fillText("Follow it live on Track", 160, by - 10);
+  ctx.fillStyle = C.soft;
+  ctx.font = F(28, 600);
+  ctx.fillText("parth8.github.io/track", 160, by + 28);
+  if (s.updated) {
     ctx.textAlign = "right";
-    ctx.fillText(summary.updated, W - 72, fy + 22);
+    ctx.fillText(s.updated, W - 60, by + 28);
     ctx.textAlign = "left";
   }
 
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/png"));
 }
 
-function drawTrain(ctx, s, t, card) {
-  const x = card.x + 56;
-  const right = card.x + card.w - 56;
-
-  ctx.fillStyle = t.accent;
-  ctx.font = BODY(34, 700);
-  ctx.fillText(s.eyebrow, x, card.y + 92);
-
-  ctx.fillStyle = t.deep;
-  const placeSize = shrink(ctx, s.place, right - x, (n) => DISPLAY(n), 92, 52);
-  ctx.font = DISPLAY(placeSize);
-  ctx.fillText(s.place, x, card.y + 190);
-
-  // "4:30 PM": digits big, AM/PM small beside them, all clear of the day text on the right.
-  const [digits, ampm] = (s.time || "--:--").split(" ");
-  ctx.font = BODY(52, 800);
-  const ampmW = ampm ? ctx.measureText(ampm).width + 14 : 0;
-  const timeSize = shrink(ctx, digits, (right - x) * 0.62 - ampmW, (n) => DISPLAY(n, 300), 200, 120);
-  ctx.font = DISPLAY(timeSize, 300);
-  ctx.fillText(digits, x - 6, card.y + 380);
+function timeText(ctx, t, x, y, align) {
+  const [digits, ampm] = String(t || "--:--").split(" ");
+  ctx.font = F(64, 800);
+  const dw = ctx.measureText(digits).width;
+  ctx.font = F(30, 800);
+  const aw = ampm ? ctx.measureText(ampm).width + 10 : 0;
+  const start = align === "right" ? x - dw - aw : x;
+  ctx.textAlign = "left";
+  ctx.font = F(64, 800);
+  ctx.fillText(digits, start, y);
   if (ampm) {
-    const w = ctx.measureText(digits).width;
-    ctx.font = BODY(52, 800);
-    ctx.fillText(ampm, x - 6 + w + 14, card.y + 380);
+    ctx.font = F(30, 800);
+    ctx.fillText(ampm, start + dw + 10, y);
   }
-
-  ctx.textAlign = "right";
-  ctx.fillStyle = MUTED;
-  ctx.font = BODY(34, 500);
-  ctx.fillText(s.whenTop || "", right, card.y + 300);
-  ctx.fillStyle = INK;
-  ctx.font = BODY(46, 800);
-  ctx.fillText(s.whenBottom || "", right, card.y + 358);
-  ctx.textAlign = "left";
-
-  let y = card.y + 420;
-  if (s.chip) {
-    y = chip(ctx, s.chip.text, s.chip.cls, x, y) + 24;
-  } else y += 20;
-
-  // journey progress
-  const py = y + 40;
-  ctx.lineCap = "round";
-  ctx.strokeStyle = HAIR;
-  ctx.lineWidth = 8;
-  line(ctx, x, py, right, py);
-  const fx = x + (right - x) * Math.min(1, Math.max(0, s.progress.fraction));
-  ctx.strokeStyle = t.line;
-  line(ctx, x, py, fx, py);
-  const dots = s.progress.dots || [];
-  dots.forEach((d, i) => {
-    const dx = x + ((right - x) * i) / Math.max(1, dots.length - 1);
-    const r = d === "c" ? 16 : d === "m" ? 14 : 8;
-    ctx.beginPath();
-    ctx.arc(dx, py, r, 0, Math.PI * 2);
-    ctx.fillStyle = d === "c" ? t.accent : d === "m" ? t.deep : d === "p" ? t.line : "#FFFFFF";
-    ctx.fill();
-    if (!d) {
-      ctx.strokeStyle = HAIR;
-      ctx.lineWidth = 4;
-      ctx.stroke();
-    }
-  });
-  ctx.fillStyle = MUTED;
-  ctx.font = BODY(28, 600);
-  ctx.fillText(s.progress.left, x, py + 58);
-  ctx.textAlign = "right";
-  ctx.fillText(s.progress.right, right, py + 58);
-  ctx.textAlign = "center";
-  ctx.fillStyle = INK;
-  ctx.font = BODY(30, 800);
-  ctx.fillText(s.progress.middle, (x + right) / 2, py + 58);
-  ctx.textAlign = "left";
-
-  // now panel
-  const ny = py + 96;
-  const nh = card.y + card.h - 56 - ny;
-  ctx.fillStyle = t.deep;
-  round(ctx, x, ny, right - x, nh, 36);
-  ctx.fill();
-  ctx.fillStyle = "rgba(255,255,255,0.72)";
-  ctx.font = BODY(30, 700);
-  ctx.fillText(s.nowLead || "Now", x + 40, ny + 62);
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = BODY(36, 500);
-  wrap(ctx, s.now || "", x + 40, ny + 116, right - x - 80, 50, Math.max(2, Math.floor((nh - 90) / 50)));
 }
 
-function drawFlight(ctx, s, t, card) {
-  const x = card.x + 56;
-  const right = card.x + card.w - 56;
-
-  // airports and the arc between them
-  ctx.fillStyle = t.deep;
-  ctx.font = DISPLAY(118);
-  ctx.fillText(s.from, x - 4, card.y + 170);
-  ctx.textAlign = "right";
-  ctx.fillText(s.to, right + 4, card.y + 170);
-  ctx.fillStyle = MUTED;
-  ctx.font = BODY(32, 600);
-  ctx.fillText(fit(ctx, s.toCity, 300), right, card.y + 222);
-  ctx.textAlign = "left";
-  ctx.fillText(fit(ctx, s.fromCity, 300), x, card.y + 222);
-
-  ctx.font = DISPLAY(118);
-  const a = { x: x + ctx.measureText(s.from).width + 44, y: card.y + 132 };
-  const b = { x: right - ctx.measureText(s.to).width - 44, y: card.y + 132 };
-  const c = { x: (a.x + b.x) / 2, y: card.y + 40 };
-  const q = (k) => ({
-    x: (1 - k) * (1 - k) * a.x + 2 * (1 - k) * k * c.x + k * k * b.x,
-    y: (1 - k) * (1 - k) * a.y + 2 * (1 - k) * k * c.y + k * k * b.y,
-  });
-  ctx.lineCap = "round";
-  ctx.setLineDash([2, 16]);
-  ctx.strokeStyle = t.line;
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(a.x, a.y);
-  ctx.quadraticCurveTo(c.x, c.y, b.x, b.y);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  const f = Math.min(1, Math.max(0, s.fraction || 0));
-  ctx.strokeStyle = t.accent;
-  ctx.beginPath();
-  for (let k = 0; k <= f + 0.0001; k += 0.02) {
-    const p = q(Math.min(k, f));
-    if (k === 0) ctx.moveTo(p.x, p.y);
-    else ctx.lineTo(p.x, p.y);
-  }
-  if (f > 0) ctx.stroke();
-  const p = q(f);
-  const p2 = q(Math.min(1, f + 0.01));
-  const p1 = q(Math.max(0, f - 0.01));
-  const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x) + Math.PI / 2;
+function glyph(ctx, mode, x, y, size, color, rotate = false) {
   ctx.save();
-  ctx.translate(p.x, p.y);
-  ctx.rotate(angle);
-  ctx.beginPath();
-  ctx.arc(0, 0, 38, 0, Math.PI * 2);
-  ctx.fillStyle = t.tint;
-  ctx.fill();
-  ctx.scale(2.6, 2.6);
-  ctx.translate(-12, -12);
-  ctx.fillStyle = t.deep;
-  ctx.fill(PLANE_PATH());
+  ctx.translate(x, y);
+  ctx.scale(size / 24, size / 24);
+  if (rotate) {
+    ctx.translate(12, 12);
+    ctx.rotate(Math.PI / 2);
+    ctx.translate(-12, -12);
+  }
+  ctx.fillStyle = color;
+  ctx.fill(new Path2D(mode === "flight" ? PLANE : TRAIN), "evenodd");
   ctx.restore();
+}
 
-  // phase panel
-  const [bg, fg] = TONES[s.tone] || [t.tint, t.deep];
-  const py = card.y + 272;
-  const ph = 300;
-  ctx.fillStyle = bg;
-  round(ctx, x, py, right - x, ph, 40);
-  ctx.fill();
-  ctx.fillStyle = fg;
-  ctx.font = BODY(32, 700);
-  ctx.fillText(s.lead || "", x + 44, py + 68);
-  const bigSize = shrink(ctx, s.big || "", right - x - 88, (n) => DISPLAY(n, 300), 150, 80);
-  ctx.font = DISPLAY(bigSize, 300);
-  ctx.fillText(s.big || "", x + 38, py + 68 + bigSize * 0.95);
-  ctx.font = BODY(32, 600);
-  ctx.fillText(fit(ctx, s.sub || "", right - x - 88), x + 44, py + ph - 38);
+function ring(ctx, x, y, r, color, w) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = w;
+  ctx.stroke();
+}
 
-  // tiles
-  const tiles = (s.tiles || []).slice(0, 3);
-  if (tiles.length) {
-    const gap = 24;
-    const tw = (right - x - gap * (tiles.length - 1)) / tiles.length;
-    const ty = py + ph + 36;
-    const th = card.y + card.h - 56 - ty;
-    tiles.forEach((tile, i) => {
-      const tx = x + i * (tw + gap);
-      ctx.fillStyle = t.bg;
-      round(ctx, tx, ty, tw, th, 32);
-      ctx.fill();
-      const size = shrink(ctx, tile.value, tw - 64, (n) => BODY(n, 800), 64, 34);
-      const top = ty + (th - (28 + 18 + 64)) / 2 + 24; // same label line for every tile
-      ctx.fillStyle = t.accent;
-      ctx.font = BODY(28, 700);
-      ctx.fillText(tile.label, tx + 32, top);
-      ctx.fillStyle = INK;
-      ctx.font = BODY(size, 800);
-      ctx.fillText(tile.value, tx + 32, top + 18 + 64 * 0.9);
-    });
+function spaced(ctx, text, x, y, gap) {
+  let cx = x;
+  for (const ch of text) {
+    ctx.fillText(ch, cx, y);
+    cx += ctx.measureText(ch).width + gap;
   }
 }
 
-/* ---------------- drawing helpers ---------------- */
-
-function chip(ctx, text, cls, x, y) {
-  const [bg, fg] = TONES[cls] || TONES.info;
-  ctx.font = BODY(32, 700);
-  const w = ctx.measureText(text).width + 56;
-  ctx.fillStyle = bg;
-  round(ctx, x, y, w, 64, 32);
-  ctx.fill();
-  ctx.fillStyle = fg;
-  ctx.fillText(text, x + 28, y + 43);
-  return y + 64;
+function wrap(ctx, text, x, y, maxW, lh, maxLines) {
+  const words = String(text).split(/\s+/);
+  let lineText = "";
+  let n = 0;
+  for (let i = 0; i < words.length; i++) {
+    const test = lineText ? `${lineText} ${words[i]}` : words[i];
+    if (ctx.measureText(test).width > maxW && lineText) {
+      if (n === maxLines - 1) return void ctx.fillText(fit(ctx, `${lineText} ${words.slice(i).join(" ")}`, maxW), x, y + n * lh);
+      ctx.fillText(lineText, x, y + n * lh);
+      n++;
+      lineText = words[i];
+    } else lineText = test;
+  }
+  if (lineText) ctx.fillText(lineText, x, y + n * lh);
 }
 
-function trainMark(ctx) {
-  // a small train face, 24 x 24 units
-  round(ctx, 6, 2, 12, 15, 4);
-  ctx.fill();
-  ctx.fillStyle = "#1F5A40";
-  round(ctx, 8, 5, 8, 5, 1.5);
-  ctx.fill();
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fillRect(6, 19, 12, 1.8);
-  ctx.fillRect(7, 17, 1.8, 3);
-  ctx.fillRect(15.2, 17, 1.8, 3);
+function loadImage(src) {
+  return new Promise((ok, no) => {
+    const img = new Image();
+    img.onload = () => ok(img);
+    img.onerror = no;
+    img.src = src;
+  });
 }
 
 function round(ctx, x, y, w, h, r) {
   ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
-  else {
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  }
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
 }
 
 function line(ctx, x1, y1, x2, y2) {
@@ -337,37 +313,19 @@ function line(ctx, x1, y1, x2, y2) {
   ctx.stroke();
 }
 
-function fit(ctx, text, max) {
-  if (ctx.measureText(text).width <= max) return text;
-  let s = text;
-  while (s.length > 1 && ctx.measureText(`${s}…`).width > max) s = s.slice(0, -1);
-  return `${s.trimEnd()}…`;
+function fit(ctx, text, maxW) {
+  if (ctx.measureText(text).width <= maxW) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(`${t}…`).width > maxW) t = t.slice(0, -1);
+  return `${t.trimEnd()}…`;
 }
 
-function shrink(ctx, text, max, font, start, min) {
-  for (let n = start; n > min; n -= 4) {
-    ctx.font = font(n);
-    if (ctx.measureText(text).width <= max) return n;
+function shrink(ctx, text, maxW, font, start, min) {
+  let size = start;
+  ctx.font = font(size);
+  while (size > min && ctx.measureText(text).width > maxW) {
+    size -= 4;
+    ctx.font = font(size);
   }
-  return min;
-}
-
-function wrap(ctx, text, x, y, max, lh, maxLines) {
-  const words = text.split(/\s+/);
-  let lineText = "";
-  let lines = 0;
-  for (let i = 0; i < words.length; i++) {
-    const test = lineText ? `${lineText} ${words[i]}` : words[i];
-    if (ctx.measureText(test).width > max && lineText) {
-      lines += 1;
-      if (lines === maxLines) {
-        ctx.fillText(fit(ctx, `${lineText} ${words.slice(i).join(" ")}`, max), x, y);
-        return;
-      }
-      ctx.fillText(lineText, x, y);
-      y += lh;
-      lineText = words[i];
-    } else lineText = test;
-  }
-  if (lineText) ctx.fillText(lineText, x, y);
+  return size;
 }

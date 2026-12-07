@@ -905,71 +905,62 @@ dialog::backdrop {
   color: var(--muted);
 }
 
-/* ---------- The date field: one picker everywhere ---------- */
+/* ---------- The date field: one card everywhere (datefield.js) ---------- */
 .df {
-  display: grid;
-  gap: 10px;
-}
-.df-row {
-  display: grid;
-  grid-template-columns: 48px 1fr 48px;
-  gap: 8px;
-  align-items: stretch;
-}
-.df-step {
-  border: 0;
-  border-radius: 14px;
-  background: var(--card);
-  box-shadow: 0 0 0 1px var(--hair);
-  color: var(--ink);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast);
-}
-.df-step svg {
-  width: 20px;
-  height: 20px;
-}
-.df-step:active {
-  transform: scale(0.92);
-}
-.df-step:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-.df-face {
   position: relative;
+  display: grid;
+  gap: 12px;
+  padding: 16px 16px 14px;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--hair), 0 10px 24px -20px rgba(48, 46, 45, 0.35);
+}
+.df-top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  min-height: 60px;
-  padding: 8px 16px;
-  border-radius: 14px;
-  background: var(--card);
-  box-shadow: 0 0 0 1px var(--hair);
-  cursor: pointer;
-}
-.df-face > svg {
-  width: 22px;
-  height: 22px;
-  color: var(--brand, var(--accent));
-  flex: none;
 }
 .df-text {
   display: grid;
-  line-height: 1.2;
+  gap: 4px;
+  min-width: 0;
 }
 .df-date {
-  font-size: 19px;
+  font-size: 22px;
   font-weight: 800;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
   color: var(--ink);
 }
 .df-rel {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
+  justify-self: start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, var(--card));
+  color: var(--ink-soft, #5b5545);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.df-rel.now {
+  background: #e3bd90;
+  color: #302e2d;
+}
+.df-cal {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #3c4d3a;
+  color: #f8f7f3;
+  cursor: pointer;
+}
+.df-cal svg {
+  width: 21px;
+  height: 21px;
 }
 .df-native {
   position: absolute;
@@ -978,30 +969,153 @@ dialog::backdrop {
   height: 100%;
   opacity: 0;
   border: 0;
+  padding: 0;
+  margin: 0;
   cursor: pointer;
-  font-size: 16px; /* no zoom on iPhone */
+  -webkit-appearance: none;
+  appearance: none;
 }
-.df-chips {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
+.df-native::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
 }
-.df-chip {
-  min-height: 34px;
-  padding: 0 12px;
+.df-week {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 2px;
+  margin: 0 -6px;
+}
+.df-wk {
+  width: 28px;
+  height: 44px;
+  display: grid;
+  place-items: center;
   border: 0;
-  border-radius: 999px;
-  background: var(--card);
-  box-shadow: 0 0 0 1px var(--hair);
-  color: var(--ink);
-  font-size: 13.5px;
-  font-weight: 700;
+  background: none;
+  color: var(--muted);
+  border-radius: 10px;
   cursor: pointer;
 }
-.df-chip.on {
-  background: var(--fill);
-  color: var(--on-fill);
-  box-shadow: none;
+.df-wk svg {
+  width: 16px;
+  height: 16px;
+}
+.df-wk:disabled {
+  opacity: 0.25;
+}
+.df-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  touch-action: pan-y;
+}
+.df-day {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 6px 0 7px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  position: relative;
+  transition: background 0.2s, color 0.2s, transform 0.15s;
+}
+.df-day small {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.df-day b {
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.df-day.today::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #a57956;
+}
+.df-day.on {
+  background: #3c4d3a;
+  color: #f8f7f3;
+}
+.df-day.on small {
+  color: rgba(248, 247, 243, 0.75);
+}
+.df-day.on.today::after {
+  background: #e3bd90;
+}
+.df-day:active {
+  transform: scale(0.94);
+}
+.df-day:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.df-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--c-good) 10%, var(--card));
+  color: var(--ink);
+}
+.df-hint[hidden] {
+  display: none;
+}
+.df-hint i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--c-good);
+}
+.df-hint.ahead {
+  background: color-mix(in srgb, #e3bd90 30%, var(--card));
+}
+.df-hint.ahead i {
+  background: #a57956;
+}
+.df-hint.old {
+  background: color-mix(in srgb, var(--c-bad) 9%, var(--card));
+}
+.df-hint.old i {
+  background: var(--c-bad);
+}
+:root[data-theme="dark"] .df-cal,
+:root[data-theme="dark"] .df-day.on {
+  background: #e3bd90;
+  color: #302e2d;
+}
+:root[data-theme="dark"] .df-day.on small {
+  color: rgba(48, 46, 45, 0.7);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] .df-cal,
+  :root[data-theme="auto"] .df-day.on {
+    background: #e3bd90;
+    color: #302e2d;
+  }
+  :root[data-theme="auto"] .df-day.on small {
+    color: rgba(48, 46, 45, 0.7);
+  }
 }
 /* the old flip picker's readout line isn't needed: the field says the date */
 .date-readout {
@@ -1022,20 +1136,6 @@ dialog::backdrop {
 }
 #view-search .search-form h1 {
   margin-top: calc(env(safe-area-inset-top, 0px) + 28px);
-}
-/* Quick date picks scroll in one row */
-.df-chips {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin: 0 calc(var(--gutter) * -1);
-  padding: 2px var(--gutter);
-}
-.df-chips::-webkit-scrollbar {
-  display: none;
-}
-.df-chip {
-  flex: none;
 }
 /* The My trips ticket in Lunar Green, as intended */
 :root[data-platform] .jn-entry-wrap {

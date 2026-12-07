@@ -19,7 +19,7 @@ export function installSheetDrag() {
       const t = e.touches[0];
       const d = e.target.closest?.("dialog.sheet[open]");
       // Fields and controls that move sideways keep their own gestures
-      if (!d || e.target.closest("input, textarea, select, [contenteditable], .df-chips, .jcard-face, .tz-rows")) return (s = null);
+      if (!d || e.target.closest("input, textarea, select, [contenteditable], .df-days, .jcard-face, .tz-rows")) return (s = null);
       s = { d, x0: t.clientX, y0: t.clientY, t0: performance.now(), handle: !!e.target.closest(".sheet-grab, .sheet-head"), dy: 0, on: false, last: [] };
     },
     { passive: true }

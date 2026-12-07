@@ -1085,6 +1085,7 @@ await test("journeys: the way in shows your next trip, and adds one from a PNR",
 await test("tracker: the stops after yours fold behind a chevron, and open again", async () => {
   const run = rec("run-12785-running.json"); // 12785 on 6 Nov, recorded while it ran
   const p = await page();
+  await p.clock.install({ time: new Date("2026-11-06T00:12:00Z") }); // the moment it was recorded
   await p.context().route(`${API}/api/train**`, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": new URL(SITE).origin }, body: run }));
   await p.goto(`${SITE}?m=train&no=12785&d=2026-11-05&s=BNC`);
   await p.locator(".hero-card").waitFor();

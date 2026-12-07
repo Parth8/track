@@ -10,7 +10,8 @@ import { endBadge, tripFacts } from "./marks.js";
 import { zoneChip } from "./tz.js";
 import { knowBefore, describeChange } from "./know.js";
 import { createDateField } from "./datefield.js";
-import { avatar, peopleBook, setPerson, personPhoto, canPickContact, pickContact, photoInput } from "./people.js";
+import { pickRange, dayHint } from "./dates.js";
+import { avatar, peopleBook, setPerson, personPhoto, myPhoto, canPickContact, pickContact, photoInput } from "./people.js";
 import {
   isFlight,
   flightJourney,
@@ -318,31 +319,73 @@ export async function shareTrip(j, toast) {
   const url = await shareLink({ mode: "train", no: j.no, date: j.startDate, stop: stop.code, fallback: new URL(`?m=train&no=${j.no}&d=${j.startDate}&s=${stop.code}`, location.href.split("?")[0]).href });
   const bd = boardDate(j);
   const due = stop === j.to ? `due at ${j.to.name} at ${clock(j.arr)}${dayShift(j.arr, bd) > 0 ? " the next day" : ""}` : `getting off at ${stop.name}`;
-  const text = `I'm taking train ${j.no} ${j.name || ""} from ${j.from.name} on ${longDate(bd)}, ${due}. Follow it live:`.replace(/\s+/g, " ");
-  try {
-    if (navigator.share) return void (await navigator.share({ title: `Train ${j.no} to ${stop.name}`, text, url }));
-  } catch (e) {
-    if (e.name === "AbortError") return;
-  }
-  try {
-    await navigator.clipboard.writeText(`${text} ${url}`);
-    toast("Trip link copied. It opens live status at your stop.");
-  } catch {
-    toast("Couldn't share the trip");
-  }
+  const text = `${j.for ? `${j.for} is` : "I'm"} taking train ${j.no} ${j.name || ""} from ${j.from.name} on ${longDate(bd)}, ${due}. Follow it live:`.replace(/\s+/g, " ");
+  return sendTrip(j, { title: `Train ${j.no} to ${stop.name}`, text, url }, toast, "Trip link copied. It opens live status at your stop.");
 }
 
 async function shareFlightTrip(j, toast) {
   const url = await shareLink({ mode: "flight", no: j.no, date: j.startDate, fallback: new URL(`?m=flight&no=${j.no}&d=${j.startDate}`, location.href.split("?")[0]).href });
-  const text = `I'm on flight ${flightNo(j.no)} from ${j.from.name} on ${longDate(boardDate(j))}, due in ${j.to.name} at ${clock(j.arr, tzTo(j))}. Follow it live:`;
+  const text = `${j.for ? `${j.for} is` : "I'm"} on flight ${flightNo(j.no)} from ${j.from.name} on ${longDate(boardDate(j))}, due in ${j.to.name} at ${clock(j.arr, tzTo(j))}. Follow it live:`;
+  return sendTrip(j, { title: `Flight ${flightNo(j.no)} to ${j.to.name}`, text, url }, toast, "Trip link copied. It opens the flight's live status.");
+}
+
+/** A saved trip as the share picture: the pass, its seat, whose it is, how it's going or went. */
+function tripPass(j) {
+  const fl = isFlight(j);
+  const stop = fl ? j.to : stopOf(j);
+  const bd = boardDate(j);
+  const r = j.result;
+  const d = daysUntil(bd);
+  const status = isPast(j)
+    ? (r && resultChip(r)) || { cls: "info", text: "Past trip" }
+    : isLiveNow(j)
+      ? { cls: "ok", text: "On its way" }
+      : { cls: "info", text: d <= 0 ? "Today" : d === 1 ? "Tomorrow" : `In ${d} days` };
+  const mins = tripMin(j);
+  const sleeper = !["CC", "EC", "2S", "EA", "EV"].includes(j.cls || "");
+  return {
+    mode: fl ? "flight" : "train",
+    kicker: fl ? `Flight ${flightNo(j.no)}` : `Train ${j.no}`,
+    subtitle: j.name || "",
+    fromCode: j.from.code,
+    fromName: shortPlace(j.from.name),
+    fromTime: clock(j.dep, tzFrom(j)),
+    toCode: stop.code,
+    toName: shortPlace(stop.name),
+    toTime: stop === j.to && j.arr ? clock(j.arr, tzTo(j)) : "",
+    fraction: isPast(j) ? 1 : 0,
+    status,
+    fields: fl
+      ? [{ label: "Seat", value: j.seat }, { label: "Plane", value: j.aircraft ? j.aircraft.replace(/^(Airbus|Boeing|ATR|Embraer|Bombardier)\s+/i, "") : null }]
+      : [{ label: "Coach", value: j.coach }, { label: sleeper ? "Berth" : "Seat", value: j.seat }, { label: "Class", value: j.cls }],
+    now: [mins > 0 ? `${duration(mins * 60000)} ${fl ? "gate to gate" : "on the move"}` : null, j.km ? `${Math.round(j.km).toLocaleString("en-IN")} km` : null, r && Number.isFinite(r.depDelay) && Math.abs(r.depDelay) >= 5 ? `left ${fmtMin(Math.abs(r.depDelay))} ${r.depDelay > 0 ? "late" : "early"}` : null].filter(Boolean).join(" · "),
+    day: longDate(bd),
+    who: j.for || null,
+    mine: !j.for,
+    photo: j.for ? personPhoto(j.for) : myPhoto(),
+    updated: "",
+  };
+}
+
+/** Share a trip with its picture where the phone can; else the words and link, or a copy. */
+async function sendTrip(j, { title, text, url }, toast, copied) {
+  let file = null;
   try {
-    if (navigator.share) return void (await navigator.share({ title: `Flight ${flightNo(j.no)} to ${j.to.name}`, text, url }));
+    const { renderShareImage } = await import("./share-card.js");
+    const blob = await renderShareImage(tripPass(j));
+    if (blob) file = new File([blob], `${isFlight(j) ? "flight" : "train"}-${j.no}.png`, { type: "image/png" });
+  } catch {
+    /* the words and link still go */
+  }
+  try {
+    if (file && navigator.canShare?.({ files: [file] })) return void (await navigator.share({ files: [file], title, text: `${text} ${url}` }));
+    if (navigator.share) return void (await navigator.share({ title, text, url }));
   } catch (e) {
     if (e.name === "AbortError") return;
   }
   try {
     await navigator.clipboard.writeText(`${text} ${url}`);
-    toast("Trip link copied. It opens the flight's live status.");
+    toast(copied);
   } catch {
     toast("Couldn't share the trip");
   }
@@ -565,7 +608,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
         `Kept only on this device (${all.length ? `${kb} KB` : "nothing yet"}). A PNR leaves it only when you ask for its status, to look up the booking.`
       )
     );
-    root.replaceChildren(...nodes);
+    root.replaceChildren(...nodes.filter(Boolean));
   }
 
   // Tapping anywhere else closes a row left half-swiped open.
@@ -852,7 +895,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           runTimeline(r)
         );
       } else {
-        nodes.push(h("p", { class: "jn-fine", text: "We couldn't record how this trip ran. Track keeps a record when it can still see the run, up to 3 days after it starts. Open it in the app during or soon after your trip next time." }));
+        const late = j.createdAt && Date.parse(j.createdAt) - Date.parse(j.dep) > 3 * 864e5;
+        nodes.push(h("p", { class: "jn-fine", text: late ? "You added this trip after it ran. Live records go back 3 days, so how it ran isn't known; the times above are the timetable's." : "We couldn't record how this trip ran. Track keeps a record when it can still see the run, up to 3 days after it starts. Open it in the app during or soon after your trip next time." }));
       }
     } else {
       const d = daysUntil(bd);
@@ -1054,7 +1098,10 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           h("div", { class: "jn-tiles" }, tiles.map(([l, v, sub, cls]) => h("div", { class: `jn-tile${cls ? ` ${cls}` : ""}` }, h("span", { text: l }), h("strong", { text: v }), sub ? h("small", { text: sub }) : null))),
           flightSteps(r, j, (k) => (k === "out" || k === "off" ? tzFrom(j) : tzTo(j)))
         );
-      } else nodes.push(h("p", { class: "jn-fine", text: "We couldn't record how this flight went. Open it in the app during or soon after the flight next time." }));
+      } else {
+        const late = j.createdAt && Date.parse(j.createdAt) - Date.parse(j.dep) > 14 * 864e5;
+        nodes.push(h("p", { class: "jn-fine", text: late ? "You added this flight after it flew. Flight records go back about two weeks, so how it went isn't known; the times above are the schedule's." : "We couldn't record how this flight went. Open it in the app during or soon after the flight next time." }));
+      }
     } else {
       const d = daysUntil(bd);
       nodes.push(h("p", { class: "jn-when" }, svg(icons.clock), isLiveNow(j) ? "On its way now." : d > 2 ? "Times are the schedule for now. Gates and delays show from two days before." : isTrackable(j) ? "Live status is ready." : "Live status opens a week before.", d > 0 ? ` That's ${d === 1 ? "tomorrow" : `in ${d} days`}.` : ""));
@@ -1133,7 +1180,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     add.title.textContent = editingJ ? "Edit flight" : "Add a flight";
     const noIn = h("input", { class: "jn-input", id: "jn-fno", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", maxLength: 8, placeholder: "e.g. 6E 6254", value: pre.no ? flightNo(pre.no) : "" });
     const dateBox = h("div", { class: "jn-datefield" });
-    const date = createDateField(dateBox, { value: pre.date || today(), min: addDays(today(), -2), max: addDays(today(), 330), id: "jn-fdate", label: "Day you fly" });
+    const date = createDateField(dateBox, { value: pre.date || today(), min: pickRange(today())[0], max: pickRange(today())[1], id: "jn-fdate", label: "Day you fly", hint: (v) => dayHint("flight", v, today(), { adding: true }) });
     const err = h("p", { class: "field-error", role: "alert", hidden: true });
     const out = h("div", { class: "jn-flight-found", "aria-live": "polite" });
     const find = h("button", { type: "button", class: "cta", on: { click: () => look() } }, "Find my flight", svg(icons.next));
@@ -1204,7 +1251,10 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       try {
         // Within two days: the flight itself. Further ahead, read the same number from the free
         // page around today and move its times to your day (never the paid source for far dates).
-        const far = date.value > addDays(today(), 2);
+        // Further back than two days: the same, and the flight's record (about two weeks of
+        // real times) fills in how that day actually went.
+        const far = date.value > addDays(today(), 2) || date.value < addDays(today(), -2);
+        const back = date.value < addDays(today(), -2);
         let f = null;
         if (!far) f = await api("/api/flight", { no: raw, date: date.value }, { timeout: 25000, retries: 1 });
         else
@@ -1217,9 +1267,31 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         if (far) {
           const shift = Date.parse(`${date.value}T00:00:00Z`) - Date.parse(`${f.date}T00:00:00Z`);
           const move = (iso) => (iso ? new Date(Date.parse(iso) + shift).toISOString() : iso);
-          base = { ...base, startDate: date.value, dep: move(base.dep), arr: move(base.arr), planned: true };
+          base = { ...base, startDate: date.value, dep: move(base.dep), arr: move(base.arr), ...(back ? {} : { planned: true }) };
         }
-        out.replaceChildren(...(far ? [h("p", { class: "jn-fine", text: `Times are from ${flightNo(raw)}'s current schedule. Track checks the real flight from two days before.` })] : []), ...details(base));
+        const rec = back ? (f.history || []).find((r) => r.date === date.value) : null;
+        if (rec && !rec.cancelled) {
+          const mins = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 60000) : null);
+          const dep = rec.out?.sched || base.dep;
+          const arr = rec.in?.sched || base.arr;
+          base = {
+            ...base,
+            dep,
+            arr,
+            schedMin: mins(dep, arr) ?? base.schedMin,
+            result: { depSched: dep, depActual: rec.out?.actual || null, arrSched: arr, arrActual: rec.in?.actual || null, depDelay: rec.depDelay, arrDelay: rec.arrDelay, travelMin: mins(rec.out?.actual, rec.in?.actual), schedMin: mins(dep, arr), km: base.km ?? null, complete: !!(rec.out?.actual && rec.in?.actual), recordedAt: new Date().toISOString() },
+          };
+        }
+        const note = !far
+          ? null
+          : !back
+            ? `Times are from ${flightNo(raw)}'s current schedule. Track checks the real flight from two days before.`
+            : rec?.cancelled
+              ? `${flightNo(raw)} was cancelled that day, by its record.`
+              : rec
+                ? `From ${flightNo(raw)}'s record for that day: when it really left and arrived.`
+                : `Too old for us to fetch how it went, so the times are from ${flightNo(raw)}'s current schedule. Check they match your ticket.`;
+        out.replaceChildren(...(note ? [h("p", { class: "jn-fine", text: note })] : []), ...details(base));
       } catch (e) {
         out.replaceChildren();
         err.textContent = e instanceof ApiError && e.code === "not_found" ? `No flight ${flightNo(raw)} on that day. Check the number and the date.` : e instanceof ApiError && e.message ? e.message : "Couldn't look the flight up just now. Try again in a moment.";
@@ -1688,7 +1760,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     if (pre.from) fromF.setCode(pre.from);
     if (pre.to) toF.setCode(pre.to);
     const dateBox = h("div", { class: "jn-datefield" });
-    const date = createDateField(dateBox, { value: pre.date || today(), min: addDays(today(), -3), max: addDays(today(), 120), id: "jn-date", label: "Day you board" });
+    const date = createDateField(dateBox, { value: pre.date || today(), min: pickRange(today())[0], max: pickRange(today())[1], id: "jn-date", label: "Day you board", hint: (v) => dayHint("train", v, today(), { adding: true }) });
     const err = h("p", { class: "field-error", role: "alert", hidden: true });
     const results = h("div", { class: "jn-trains", "aria-live": "polite" });
     const find = h("button", { type: "button", class: "cta", on: { click: () => search() } }, "Find my train", svg(icons.next));
@@ -1702,10 +1774,19 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       if (!date.value) return void ((err.textContent = "Pick the day you board."), (err.hidden = false));
       results.replaceChildren(h("div", { class: "seat-loading" }, h("span", { class: "skel", vars: { width: "80%", height: "18px" } }), h("span", { class: "skel", vars: { width: "60%", height: "18px" } })));
       try {
-        const data = await api("/api/between", { from: a.code, to: b.code, date: date.value }, { timeout: 15000, retries: 1 });
-        const trains = data.trains || [];
+        // Older than 3 days: the timetable service only looks ahead, so ask for the same weekday
+        // this coming week (the same trains run) and move the times back to your day.
+        // The same goes for more than 4 months ahead, the other way: weeks moves your day into
+        // the window the timetable service answers for (3 days back to 120 ahead), weekday kept.
+        const ago = Math.round((Date.parse(today()) - Date.parse(date.value)) / 864e5);
+        const weeks = ago > 3 ? Math.ceil(ago / 7) : ago < -120 ? -Math.ceil((-ago - 120) / 7) : 0;
+        const ask = weeks ? addDays(date.value, weeks * 7) : date.value;
+        const data = await api("/api/between", { from: a.code, to: b.code, date: ask }, { timeout: 15000, retries: 1 });
+        const back = (iso) => (iso && weeks ? new Date(Date.parse(iso) - weeks * 7 * 864e5).toISOString() : iso);
+        const trains = (data.trains || []).map((tr) => (weeks ? { ...tr, dep: back(tr.dep), arr: back(tr.arr), startDate: tr.startDate ? addDays(tr.startDate, -weeks * 7) : tr.startDate } : tr));
         if (!trains.length) return void results.replaceChildren(h("p", { class: "jn-fine", text: "No direct train between these stations that day. Check the date, or try a nearby station." }));
         results.replaceChildren(
+          weeks > 0 ? h("p", { class: "jn-fine", text: "Too old for us to fetch how it ran, so the times are from the current timetable. Check they match your ticket." }) : weeks < 0 ? h("p", { class: "jn-fine", text: "Times are from the current timetable. Track fills in the live details as the day comes closer." }) : null,
           h("p", { class: "sheet-label", text: "Which one is yours?" }),
           h(
             "ol",

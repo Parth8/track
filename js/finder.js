@@ -53,7 +53,7 @@ export function errIcon(code) {
 }
 
 /** How far ahead (and back) a route search can go. */
-export const routeRange = () => [addDays(today(), -3), addDays(today(), 30)];
+export const routeRange = () => [addDays(today(), -3), addDays(today(), 120)];
 
 /* ================================================================== */
 /* Station field: an accessible combobox                               */

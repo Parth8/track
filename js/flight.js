@@ -206,7 +206,9 @@ export function renderFlight(f) {
     const dc = delayChip(d);
     const statusWord = f.status.leftGate ? "Left the gate" : /Boarding/.test(f.status.raw) ? "Boarding now" : /GateClosed/.test(f.status.raw) ? "Gate closed" : null;
     // No report from anyone isn't "on time": say it's the schedule.
-    const timing = !reported0
+    const timing = f.status.past
+      ? `Scheduled ${tz12(depTime, depTz)}. No record is kept for this day`
+      : !reported0
       ? `No live update yet. Scheduled ${tz12(depTime, depTz)}`
       : dc && dc.cls === "late"
         ? `Delayed ${fmtMin(d)}, now ${tz12(depTime, depTz)}`
@@ -904,6 +906,28 @@ export function renderFlight(f) {
     big: banner.querySelector(".big")?.textContent,
     sub: banner.querySelector(".sub")?.textContent,
     tiles: shareTiles,
+    // The pass in the picture
+    fromCode: dep.code,
+    toCode: arr.code,
+    fromName: depCity,
+    toName: arrCity,
+    fromTime: t12(depTime, depTz),
+    toTime: t12(arrTime, arrTz),
+    day: dayLabel(dep.sched, depTz),
+    status:
+      phase === "cancelled"
+        ? { cls: "bad", text: "Cancelled" }
+        : phase === "landed"
+          ? { cls: (f.status.delayArr ?? 0) >= 15 ? "late" : "ok", text: (f.status.delayArr ?? 0) >= 5 ? `Landed ${fmtMin(f.status.delayArr)} late` : "Landed" }
+          : phase === "air"
+            ? { cls: "ok", text: "In the air" }
+            : f.status.delayDep != null && f.status.delayDep >= 5
+              ? { cls: f.status.delayDep >= 30 ? "bad" : "late", text: `${fmtMin(f.status.delayDep)} late` }
+              : reported0
+                ? { cls: "ok", text: "On time" }
+                : { cls: "info", text: "Scheduled" },
+    fields: [phase === "landed" ? null : { label: "Gate", value: dep.gate || null }, ...shareTiles.filter((x) => x.label !== "Gate")],
+    now: banner.querySelector(".sub")?.textContent,
     updated: `Updated ${t12(new Date().toISOString(), depTz)}`,
     text:
       phase === "landed"

@@ -36,12 +36,15 @@ export function renderTrain(run, ctx) {
   const until = mineTime ? Date.parse(mineTime) - Date.now() : null;
 
   let whenText;
-  if (mine.passed) whenText = mineIsOrigin ? "Departed" : "Arrived";
+  const past = !!j.status.past;
+  if (past) whenText = "Timetable times";
+  else if (mine.passed) whenText = mineIsOrigin ? "Departed" : "Arrived";
   else if (until != null && until > 0) whenText = `${mineIsOrigin ? "Departs" : "Arrives"} in ${duration(until)}`;
   else whenText = "Due now";
 
   const chips = [];
-  if (phase === "not_started" && !mine.passed) chips.push({ cls: "info", text: "Not started yet" });
+  if (past) chips.push({ cls: "info", text: "No record for this day" });
+  else if (phase === "not_started" && !mine.passed) chips.push({ cls: "info", text: "Not started yet" });
   const dc = delayChip(mineDelay);
   if (mineEst?.due) chips.push({ cls: "late", text: "Due now · not reported yet" });
   else if (mineEst && mineEst.hi >= 3) chips.push({ cls: "late", text: `Likely ${estText(mineEst)}` });
@@ -76,7 +79,7 @@ export function renderTrain(run, ctx) {
         "div",
         { class: "hero-when" },
         // The platform: the one thing you hunt for on the day, always in the same place
-        !mine.passed ? signal("PF", mine.platform, null) : null,
+        !mine.passed && !past ? signal("PF", mine.platform, null) : null,
         h("span", { text: dayLabel(mineTime) }),
         h("strong", { class: "tn", "data-k": "hero-when", text: whenText })
       )
@@ -126,7 +129,9 @@ export function renderTrain(run, ctx) {
   const text = (...parts) => h("p", { class: "now-text" }, parts);
   const b = (t) => h("b", { class: "tn", text: t });
 
-  if (phase === "not_started") {
+  if (j.status.past) {
+    now.append(lead("A past day"), text("Live records go back 3 days. These are the timetable's times: left ", b(origin.name), " at ", b(clock(bestDep(origin))), "."));
+  } else if (phase === "not_started") {
     now.append(lead("Not started yet"), text("Leaves ", b(origin.name), " at ", b(clock(bestDep(origin))), "."));
   } else if (phase === "arrived") {
     now.append(lead("Journey complete"), text("Reached ", b(dest.name), " at ", b(clock(bestArr(dest))), "."));
@@ -420,6 +425,17 @@ export function renderTrain(run, ctx) {
       middle: `${kmDone} of ${kmTotal} km`,
       dots: halts.map((s, i) => (s === mine ? "m" : i === lastPassedIdx && phase === "running" ? "c" : s.passed ? "p" : "")),
     },
+    // The pass in the picture: from the start to your stop
+    fromCode: origin.code,
+    fromName: origin.name,
+    fromTime: clock(bestDep(origin)),
+    toCode: mine.code,
+    toName: mine.name,
+    toTime: clock(mineTime),
+    fraction: phase === "arrived" || mine.passed ? 1 : phase === "running" && Number.isFinite(mine.km) && mine.km > 0 ? Math.min(1, kmDone / mine.km) : 0,
+    status: j.status.past ? { cls: "info", text: "Timetable" } : phase === "arrived" ? { cls: "ok", text: "Arrived" } : lastChip ? { cls: lastChip.cls, text: lastChip.text } : { cls: "info", text: whenText },
+    fields: [{ label: "Platform", value: !j.status.past ? mine.platform : null }],
+    day: dayLabel(bestDep(origin)),
     nowLead: now.querySelector(".now-lead")?.textContent,
     now: now.querySelector(".now-text")?.textContent,
     updated: `Updated ${clock(new Date().toISOString())} IST`,
