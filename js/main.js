@@ -9,6 +9,10 @@ import { renderFlight } from "./flight.js";
 import { renderPlanePage } from "./aircraft.js";
 import { openConverter, deviceZone, zoneCity } from "./tz.js";
 import "./platform.js";
+import { insightCard } from "./insight-ui.js";
+import { travelInsights } from "./insights.js";
+import { answer } from "./ask.js";
+import { monthBars, splitBar } from "./charts.js";
 import { installWay, installPlace, appleGuide, canOpenSafari, onInstallChange, promptInstall } from "./install.js";
 import { guideArt } from "./guide.js";
 import { createRoutePanel, createResults, routeRange } from "./finder.js";
@@ -103,7 +107,7 @@ const BY_LABEL = { train: ["Train number", "Find your train by"], flight: ["Flig
 /* Elements                                                            */
 /* ------------------------------------------------------------------ */
 
-const views = { home: $("#view-home"), search: $("#view-search"), status: $("#view-status"), results: $("#view-results"), journeys: $("#view-journeys"), explore: $("#view-explore"), profile: $("#view-profile") };
+const views = { ask: $("#view-ask"), home: $("#view-home"), search: $("#view-search"), status: $("#view-status"), results: $("#view-results"), journeys: $("#view-journeys"), explore: $("#view-explore"), profile: $("#view-profile") };
 const form = $("#search-form");
 const qInput = $("#q");
 const qError = $("#q-error");
@@ -113,7 +117,7 @@ const jumpBtn = $("#jump");
 const sources = $("#sources");
 // Tabs are the top level; a train, flight or list of results opens on top of one.
 const TABS = ["home", "journeys", "search", "explore", "profile"];
-const DEPTH = { home: 0, journeys: 0, search: 0, explore: 0, profile: 0, results: 1, status: 2 };
+const DEPTH = { home: 0, journeys: 0, search: 0, explore: 0, profile: 0, ask: 1, results: 1, status: 2 };
 let lastTarget = null;
 let activeTab = "home";
 let lastMode = "train";
@@ -165,7 +169,7 @@ for (const card of document.querySelectorAll(".mode-card")) {
 const plainClick = (e) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button);
 const paramsOf = (href) => Object.fromEntries(new URL(href, location.href).searchParams);
 
-for (const a of document.querySelectorAll("#tabbar .tab, a.x-row[href^='?']")) {
+for (const a of document.querySelectorAll("#tabbar .tab, a.x-row[href^='?'], #ask-entry")) {
   a.addEventListener("click", (e) => {
     if (!plainClick(e)) return;
     e.preventDefault();
@@ -195,6 +199,12 @@ omniIn.addEventListener("input", () => (omniErr.hidden = true));
 omni.addEventListener("submit", (e) => {
   e.preventDefault();
   const q = readOmni(omniIn.value);
+  // A question in words goes to Ask Track
+  if (q.error && /[a-z]{3,}.*\s.*[a-z]{2,}/i.test(omniIn.value)) {
+    const text = omniIn.value.trim();
+    omniIn.value = "";
+    return navigate({ v: "ask", q: text });
+  }
   if (q.error) {
     omniErr.textContent = q.error;
     omniErr.hidden = false;
@@ -261,6 +271,138 @@ for (const b of document.querySelectorAll("#look-pick button")) {
 }
 syncLook();
 
+/* Ask Track: a conversation, kept on this phone */
+const askView = (() => {
+  const log = $("#ask-log");
+  const form = $("#ask-form");
+  const input = $("#ask-q");
+  const KEY = "ask-log";
+  let memory = {};
+  let busy = false;
+  const zones = (name) => {
+    const want = name.trim().toLowerCase().replace(/\s+/g, "_");
+    try {
+      return Intl.supportedValuesOf("timeZone").find((z) => z.toLowerCase().split("/").pop() === want) || null;
+    } catch {
+      return null;
+    }
+  };
+  const deps = () => ({
+    journeys: sortedJourneys("all"),
+    now: Date.now(),
+    today: today(),
+    memory,
+    zones,
+    flight: (no, date) => api("/api/flight", { no, date: date || today() }),
+    train: (no, date) => api("/api/train", { no, date: date || today() }),
+    pnr: (pnr) => api("/api/pnr", { pnr }, { timeout: 45000, retries: 0 }),
+    plane: (reg) => planeInfo(reg),
+  });
+  const saved = () => {
+    try {
+      return JSON.parse(localStorage.getItem(KEY) || "[]");
+    } catch {
+      return [];
+    }
+  };
+  const save = (list) => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(list.slice(-40)));
+    } catch {
+      /* private mode: the conversation lasts until the page closes */
+    }
+  };
+  const chip = (label) => h("button", { type: "button", class: "ask-chip", text: label, on: { click: () => ask(label) } });
+  function bubble(m) {
+    if (m.who === "you") return h("li", { class: "ask-msg you" }, h("p", { text: m.text }));
+    return h(
+      "li",
+      { class: "ask-msg bot" },
+      h("span", { class: "ask-avatar", "aria-hidden": "true" }, svg(icons.spark)),
+      h(
+        "div",
+        { class: "ask-body" },
+        h("p", { text: m.text }),
+        m.points?.length ? h("ul", { class: "in-points" }, m.points.map((p) => h("li", { class: `t-${p.tone}` }, h("span", { class: "in-mark" }, svg(icons[p.icon] || icons.info)), h("span", { text: p.text })))) : null,
+        m.action
+          ? h("button", {
+              type: "button",
+              class: "ask-act",
+              on: { click: () => (m.action.pnr ? journeySheets.openAdd(null, { kind: "train", pnr: m.action.pnr }) : navigate(m.action.params)) },
+            }, m.action.label, svg(icons.next))
+          : null,
+        m.chips?.length ? h("div", { class: "ask-chips" }, m.chips.map(chip)) : null
+      )
+    );
+  }
+  function paint(list) {
+    log.replaceChildren(...list.map(bubble));
+    if (!list.length)
+      log.append(
+        bubble({
+          who: "bot",
+          text: "Hi. Ask me about your trips, or about any train, flight, PNR or plane. I work it out on this phone from your saved trips and the same live data Track shows.",
+          chips: ["When's my next trip?", "What's my seat?", "How much have I travelled?", "Is 6E 6254 usually late?"],
+        })
+      );
+  }
+  const toEnd = () => requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" }));
+  async function ask(text) {
+    const q = String(text || "").trim();
+    if (!q || busy) return;
+    busy = true;
+    input.value = "";
+    const list = saved();
+    list.push({ who: "you", text: q });
+    save(list);
+    paint(list);
+    const typing = h("li", { class: "ask-msg bot typing", "aria-label": "Working it out" }, h("span", { class: "ask-avatar", "aria-hidden": "true" }, svg(icons.spark)), h("div", { class: "ask-body" }, h("span", { class: "dots" }, h("i"), h("i"), h("i"))));
+    log.append(typing);
+    toEnd();
+    const started = Date.now();
+    let a;
+    try {
+      a = await answer(q, deps());
+    } catch (e) {
+      a = { text: e instanceof ApiError ? `${e.message}` : "Something went wrong looking that up. Try again in a minute." };
+    }
+    if (a.about) memory = { about: a.about };
+    // A short pause so the reply reads as a reply, not a flash
+    await new Promise((r) => setTimeout(r, Math.max(0, 450 - (Date.now() - started))));
+    list.push({ who: "bot", text: a.text, points: a.points, action: a.action, chips: a.chips });
+    save(list);
+    paint(list);
+    toEnd();
+    busy = false;
+  }
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    ask(input.value);
+  });
+  $("#ask-clear").addEventListener("click", () => {
+    save([]);
+    memory = {};
+    paint([]);
+    toast("Conversation cleared");
+  });
+  $("#ask-back").addEventListener("click", (e) => {
+    if (!plainClick(e)) return;
+    e.preventDefault();
+    if (history.length > 1) history.back();
+    else navigate({});
+  });
+  return {
+    open(q) {
+      paint(saved());
+      toEnd();
+      if (q) {
+        history.replaceState(null, "", "?v=ask");
+        ask(q);
+      }
+    },
+  };
+})();
+
 /** You: what your saved trips add up to. */
 function paintProfile() {
   const st = pastStats();
@@ -280,6 +422,23 @@ function paintProfile() {
           st.recorded ? tile(`${Math.round((st.onTime / st.recorded) * 100)}%`, `arrived on time, of ${st.recorded} we followed`) : null
         )
       : h("div", { class: "p-empty" }, h("strong", { text: "Your travel, added up" }), h("span", { text: "Save trips in Trips and they'll count here: kilometres, flights, and how often you arrived on time." }))
+  );
+  // The year at a glance: trips by month, distance by train and air, and what stands out
+  const all = sortedJourneys("all");
+  const t = travelInsights(all);
+  const year = t.months.reduce((n, m) => n + m.train + m.flight, 0);
+  $("#profile-year").replaceChildren(
+    year
+      ? insightCard({
+          kicker: "Your last 12 months",
+          title: `${year} trip${year === 1 ? "" : "s"}${t.onTimePct != null ? `, ${t.onTimePct}% of them on time` : ""}`,
+          sub: t.recorded ? `On time means within 15 minutes, from ${t.recorded} trip${t.recorded === 1 ? "" : "s"} Track followed` : null,
+          score: t.onTimePct != null ? { value: t.onTimePct, tone: t.onTimePct >= 80 ? "good" : t.onTimePct >= 60 ? "fair" : "late", label: "of your trips on time" } : null,
+          chart: h("div", { class: "p-year" }, monthBars(t.months, { label: `Trips by month: ${t.months.map((m) => `${m.label} ${m.train + m.flight}`).join(", ")}` }), t.kmTrain + t.kmAir ? splitBar([{ label: "by train", value: t.kmTrain, kind: "train" }, { label: "flown", value: t.kmAir, kind: "flight" }], { unit: " km" }) : null),
+          points: t.points,
+          basis: "From the trips saved on this phone",
+        })
+      : null
   );
 }
 
@@ -891,7 +1050,8 @@ function current() {
     time: /^\d{2}:\d{2}$/.test(p.get("t") || "") ? p.get("t") : "",
     view: (m === "train" || m === "flight") && p.get("v") === "journeys" ? "journeys" : null,
     reg: m === "flight" && isReg(p.get("reg") || "") ? (p.get("reg") || "").toUpperCase() : "",
-    page: !m && (p.get("v") === "explore" || p.get("v") === "profile") ? p.get("v") : null,
+    page: !m && ["explore", "profile", "ask"].includes(p.get("v")) ? p.get("v") : null,
+    q: p.get("q") || "",
   };
 }
 
@@ -943,6 +1103,10 @@ function route(opts = {}) {
       recordFinished();
     }
     if (target === "explore") document.title = "Explore · Track";
+    if (target === "ask") {
+      document.title = "Ask Track";
+      askView.open(r.q);
+    }
     if (target === "profile") {
       document.title = "You · Track";
       paintProfile();

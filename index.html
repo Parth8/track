@@ -69,6 +69,7 @@
       </form>
       <p class="omni-hint" id="omni-hint"><span>12786</span><span>6E 6254</span><span>PNR</span><span>VT-IIK</span></p>
       <p class="omni-error" id="omni-error" role="alert" hidden></p>
+      <a class="ask-entry" href="?v=ask" id="ask-entry"><span class="ask-spark" data-icon="spark"></span><span><strong>Ask Track</strong><small>"When's my next trip?" "Is 6E 6254 usually late?"</small></span><span class="x-chev" data-icon="next"></span></a>
 
       <p class="section-label" id="modes-label">Or start with</p>
       <nav class="mode-cards" aria-labelledby="modes-label">
@@ -128,8 +129,24 @@
 
       <p class="section-label">Tools</p>
       <div class="x-list">
+        <a class="x-row" href="?v=ask"><span class="x-icon ask" data-icon="spark"></span><span class="x-text"><strong>Ask Track</strong><small>Questions about your trips, any train, flight, PNR or plane</small></span><span class="x-chev" data-icon="next"></span></a>
         <button type="button" class="x-row" id="x-tz"><span class="x-icon" data-icon="globe"></span><span class="x-text"><strong>Time zone converter</strong><small>Any time, in your zone and the cities you add. Daylight saving included.</small></span><span class="x-chev" data-icon="next"></span></button>
       </div>
+    </section>
+
+    <!-- ============ Ask Track ============ -->
+    <section id="view-ask" class="view" hidden aria-labelledby="ask-title">
+      <div class="topbar">
+        <a class="icon-btn" id="ask-back" href="./" aria-label="Back" data-icon="back"></a>
+        <div class="topbar-title"><strong id="ask-title" tabindex="-1" data-focus>Ask Track</strong><span>Your trips and live data, answered on this phone</span></div>
+        <button type="button" class="icon-btn" id="ask-clear" aria-label="Clear this conversation" data-icon="trash"></button>
+      </div>
+      <ol class="ask-log" id="ask-log" aria-live="polite" aria-label="Conversation"></ol>
+      <form class="ask-bar" id="ask-form" novalidate>
+        <label class="sr-only" for="ask-q">Ask about a trip, a train, a flight or a PNR</label>
+        <input class="ask-input" id="ask-q" autocomplete="off" enterkeyhint="send" placeholder="Ask about a trip, train or flight">
+        <button type="submit" class="ask-send" aria-label="Send" data-icon="up"></button>
+      </form>
     </section>
 
     <!-- ============ Profile ============ -->
@@ -140,6 +157,7 @@
       </header>
 
       <div id="profile-stats"></div>
+      <div id="profile-year"></div>
 
       <p class="section-label" id="p-appearance-label">Appearance</p>
       <div class="segmented theme-seg" role="radiogroup" aria-labelledby="p-appearance-label">

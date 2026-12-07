@@ -1618,6 +1618,41 @@ await test("design: each device gets its own look and icons, and You can pick an
   assert.deepEqual(p.errors, []);
 });
 
+await test("ask track: a question typed on Today opens the chat, answers from your trips, and remembers the subject", async () => {
+  const p = await page({ env: { flightStatus: true, FA_KEY: "fa-test" } });
+  const day = istToday();
+  const flight = { id: "jf", kind: "flight", no: "6E6254", name: "IndiGo", startDate: addDays(day, 2), from: { code: "IXC", name: "Chandigarh" }, to: { code: "HYD", name: "Hyderabad" }, dep: `${addDays(day, 2)}T17:00:00Z`, arr: `${addDays(day, 2)}T19:30:00Z`, depTz: "Asia/Kolkata", seat: "14C", createdAt: new Date().toISOString() };
+  const train = { id: "jt", no: "20703", name: "Vande Bharat Express", startDate: addDays(day, 5), from: { code: "KCG", name: "Kacheguda" }, to: { code: "YPR", name: "Yesvantpur Jn" }, dep: `${addDays(day, 5)}T00:15:00Z`, arr: `${addDays(day, 5)}T08:30:00Z`, cls: "CC", coach: "C2", seat: "14", createdAt: new Date().toISOString() };
+  await p.addInitScript((list) => localStorage.setItem("journeys", JSON.stringify(list)), [flight, train]);
+  await p.goto(SITE);
+  await settle(p);
+  await p.locator("#omni-q").fill("when is my next trip?");
+  await p.keyboard.press("Enter");
+  await p.locator(".ask-msg.bot .ask-body >> text=Your next flight").waitFor();
+  assert.equal(params(p).v, "ask");
+  assert.equal(params(p).q, undefined, "the question isn't left in the address");
+  assert.match(await p.locator(".ask-msg.bot").last().textContent(), /Your next flight is 6E 6254 IndiGo, Chandigarh to Hyderabad/);
+  // A follow-up about the train, then a tap on a suggestion
+  await p.locator("#ask-q").fill("what's my seat on the train?");
+  await p.keyboard.press("Enter");
+  await p.locator(".ask-msg.bot >> text=Train 20703").waitFor();
+  assert.match(await p.locator(".ask-msg.bot").last().textContent(), /Train 20703 on .+: CC, C2, seat 14\./);
+  // Kept on this phone across a reload, and cleared on request
+  await p.reload();
+  await settle(p);
+  assert.equal(await p.locator(".ask-msg.you").count(), 2);
+  await p.locator("#ask-clear").click();
+  assert.equal(await p.locator(".ask-msg.you").count(), 0);
+  // The action opens the right screen
+  await p.locator("#ask-q").fill("my next flight");
+  await p.keyboard.press("Enter");
+  await p.locator(".ask-act").last().waitFor();
+  await p.locator(".ask-act").last().click();
+  await settle(p, 600);
+  assert.deepEqual([params(p).m, params(p).no], ["flight", "6E6254"]);
+  assert.deepEqual(p.errors, []);
+});
+
 await browser.close();
 const failed = results.filter(([s]) => s !== "ok").length;
 console.log(`\n# pass ${results.length - failed}\n# fail ${failed}`);

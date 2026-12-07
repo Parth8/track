@@ -6,6 +6,7 @@ import { conditions, forecastAt, rough, wxWords, skyWords } from "./airwx.js";
 import { TYPES, makerOf, makerBadge, typeLine, usualType, planePhoto } from "./aircraft.js";
 import { flightTrips, addJourney, updateJourney, flightJourney } from "./journeys.js";
 import { historySummary, turnaround, inboundAtGate, ON_TIME_MIN } from "./flight-insights.js";
+import { flightInsightCard } from "./insight-ui.js";
 
 /**
  * Flight status screen. The order changes with the phase:
@@ -849,12 +850,15 @@ export function renderFlight(f) {
     "."
   );
 
+  /* ---------------- what the recent days say ---------------- */
+  blocks.insight = phase === "pre" || phase === "landed" ? flightInsightCard(f, depTz) : null;
+
   /* ---------------- order by phase ---------------- */
   const order =
     {
-      pre: ["head", "banner", "inbound", "route", "mine", "plane", "times", "map", "history"],
+      pre: ["head", "banner", "inbound", "route", "insight", "mine", "plane", "times", "map", "history"],
       air: ["head", "map", "stats", "profile", "banner", "route", "mine", "plane", "times"],
-      landed: ["head", "banner", "belt", "share", "route", "mine", "plane", "times", "map", "history"],
+      landed: ["head", "banner", "belt", "share", "route", "mine", "plane", "times", "map", "insight", "history"],
       cancelled: ["head", "banner", "route", "times", "map"],
       diverted: ["head", "banner", "map", "route", "times"],
     }[phase] || ["head", "banner", "route", "times", "map"];

@@ -1,0 +1,69 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { answer, read } from "../js/ask.js";
+
+const NOW = Date.parse("2026-12-07T08:00:00Z");
+const journeys = [
+  { id: "a", kind: "flight", no: "6E6254", name: "IndiGo", startDate: "2026-12-07", from: { code: "IXC", name: "Chandigarh" }, to: { code: "HYD", name: "Hyderabad" }, dep: "2026-12-07T17:00:00Z", arr: "2026-12-07T19:30:00Z", depTz: "Asia/Kolkata", seat: "14C" },
+  { id: "b", no: "20703", name: "Vande Bharat Express", startDate: "2026-12-11", from: { code: "KCG", name: "Kacheguda" }, to: { code: "YPR", name: "Yesvantpur Jn" }, dep: "2026-12-11T00:15:00Z", arr: "2026-12-11T08:30:00Z", cls: "CC", coach: "C2", seat: "14", km: 610 },
+  { id: "c", no: "12786", name: "Kacheguda Express", startDate: "2026-11-01", from: { code: "SBC", name: "KSR Bengaluru" }, to: { code: "KCG", name: "Kacheguda" }, dep: "2026-11-01T12:15:00Z", arr: "2026-11-02T00:10:00Z", km: 610, result: { arrDelay: 32, km: 610 } },
+];
+const flight = async (no, date) => ({
+  number: no, date, airline: { name: "IndiGo" },
+  status: { phase: "pre", delayDep: 0, delayArr: 0 },
+  departure: { code: "IXC", city: "Chandigarh", sched: "2026-12-07T17:00:00Z", tz: "Asia/Kolkata", gate: null },
+  arrival: { code: "HYD", city: "Hyderabad", sched: "2026-12-07T19:30:00Z", tz: "Asia/Kolkata" },
+  history: [10, 2, 0, 45, 5, 3, 1, 0].map((d, i) => ({ date: `2026-12-0${6 - Math.min(i, 5)}`, depDelay: d, arrDelay: d - 5 })),
+});
+const train = async (no, date) => ({
+  number: no, name: "Telangana Express", date,
+  status: { phase: "running", delayMin: 33 },
+  position: { stationName: "Manikgarh", state: "passed", kmDone: 375, kmTotal: 1683 },
+  stops: [{ code: "HYB", name: "Hyderabad Deccan", halts: true, sched: { dep: "2026-12-07T00:30:00Z" }, platform: "4" }],
+});
+const deps = (memory = {}) => ({ journeys, now: NOW, today: "2026-12-07", memory, flight, train });
+
+test("reading a question: numbers, PNRs, planes, kinds", () => {
+  assert.equal(read("is 6e 6254 usually late?").flight, "6E6254");
+  assert.equal(read("where is 12723").train, "12723");
+  assert.equal(read("check 123-456-7890").pnr, "1234567890");
+  assert.equal(read("what is VT-IIK").reg, "VT-IIK");
+  assert.equal(read("my next flight").kind, "flight");
+});
+
+test("my next trip, my seat, and a follow-up about it", async () => {
+  const a = await answer("When's my next trip?", deps());
+  assert.match(a.text, /^Your next flight is 6E 6254 IndiGo, Chandigarh to Hyderabad, on Monday 7 December at 10:30 PM: in 9 hours\. After that you have 1 more\.$/);
+  assert.deepEqual(a.action.params, { m: "flight", no: "6E6254", d: "2026-12-07" });
+  const t = await answer("my next train", deps());
+  assert.match(t.text, /Your next train is 20703 Vande Bharat Express, Kacheguda to Yesvantpur Jn, on Friday 11 December at 5:45 AM/);
+  const s = await answer("what's my seat on the train?", deps());
+  assert.match(s.text, /^Train 20703 on Friday 11 December: CC, C2, seat 14\.$/);
+  // "it" means the trip we were just talking about
+  const f = await answer("is it usually late?", deps({ about: a.about }));
+  assert.match(f.text, /^6E 6254: (very reliable|mostly on time)\. Most days it leaves/);
+  assert.ok(f.points.length);
+  // Talking about the flight, then asking about the train: the train it is
+  const seat = await answer("what's my seat on the train?", deps({ about: f.about }));
+  assert.match(seat.text, /^Train 20703/);
+});
+
+test("live: a flight and a train, by number", async () => {
+  const f = await answer("where's 6E 6254 now?", deps());
+  assert.match(f.text, /6E 6254 IndiGo leaves Chandigarh at 10:30 PM, on time, in 9 hours\. It lands in Hyderabad at 1:00 AM\./);
+  const g = await answer("what's the gate for it?", deps({ about: f.about }));
+  assert.match(g.text, /The gate isn't out yet/);
+  const t = await answer("where is train 12723", deps());
+  assert.match(t.text, /12723 Telangana Express is running 33 min late, past Manikgarh, 375 of 1683 km done\./);
+});
+
+test("totals, the last trip, and help when it doesn't understand", async () => {
+  const s = await answer("how much have I travelled this year?", deps());
+  assert.match(s.text, /In the last 12 months: 3 trips, 610 km by train and 0 km flown\. 0% arrived on time, of 1 Track followed\./);
+  const l = await answer("how was my last train journey", deps());
+  assert.match(l.text, /Your last train was 12786, KSR Bengaluru to Kacheguda, on Sunday 1 November\. It arrived 32 min late\./);
+  const x = await answer("sing me a song", deps());
+  assert.match(x.text, /^I didn't catch that/);
+  assert.ok(x.chips.length);
+  assert.ok((await answer("hi", deps())).chips.length);
+});

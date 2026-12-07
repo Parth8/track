@@ -1,0 +1,250 @@
+// Ask Track: questions in everyday words, answered from your saved trips and live data.
+// It recognises what a question is about with stated patterns (no model, nothing sent anywhere
+// beyond the same live lookups the app already makes), and remembers what you were just talking
+// about, so "is it usually late?" after "where's 6E 6254?" means that flight.
+//
+//   answer(question, deps) → { text, points?, action?, chips?, about? }
+//     deps: { journeys, now, memory, train(no, date), flight(no, date), pnr(pnr), plane(reg), today }
+//     text     the reply, a sentence or three
+//     points   [{ tone, icon, text }] findings, drawn like the insight card
+//     action   { label, params } a button that opens a screen
+//     chips    follow-up questions to tap
+//     about    what this answer was about, kept for the next question
+
+import { flightInsights, lateText, travelInsights } from "./insights.js";
+
+const IST = "Asia/Kolkata";
+const clockIn = (iso, tz = IST) =>
+  iso ? new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso)).replace(/\s?am$/i, " AM").replace(/\s?pm$/i, " PM") : "";
+const dayIn = (iso, tz = IST) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "long", day: "numeric", month: "long" }).format(new Date(iso));
+const dateKey = (iso, tz = IST) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(iso));
+function untilWords(iso, now) {
+  const m = Math.round((Date.parse(iso) - now) / 60000);
+  if (m <= 0) return "now";
+  if (m < 60) return `in ${m} minutes`;
+  if (m < 36 * 60) return `in ${Math.floor(m / 60)} hours${m % 60 ? ` ${m % 60} minutes` : ""}`;
+  return `in ${Math.round(m / 1440)} days`;
+}
+const fmtFlight = (no) => no.replace(/^([A-Z0-9]{2})(\d)/, "$1 $2");
+
+/* ---------------- what the question is about ---------------- */
+
+const NOT_AIRLINES = new Set(["IS", "IT", "AT", "TO", "ON", "IN", "OF", "MY", "ME", "DO", "GO", "NO", "SO", "UP", "BE", "AN", "AM", "OR", "BY", "IF", "US", "WE", "HE", "OK", "PM"]);
+
+/** The things a question names: a train or flight number, a PNR, a plane, a kind of trip. */
+export function read(q) {
+  const raw = String(q || "");
+  const up = raw.toUpperCase();
+  const words = raw.toLowerCase().replace(/[’']/g, "'");
+  const pnr = (up.match(/\b(\d{3})[\s-]?(\d{3})[\s-]?(\d{4})\b/) || []).slice(1).join("") || null;
+  const train = pnr ? null : (up.match(/\b(\d{5})\b/) || [])[1] || null;
+  // A flight number: an airline code ("6E", "AI", "UA") and 1 to 4 digits, with or without a space.
+  // Two-letter English words ("is 6", "at 9") aren't airline codes.
+  let flight = null;
+  const toks = up.split(/[^A-Z0-9]+/).filter(Boolean);
+  const code = (t) => /^[A-Z0-9]{2}$/.test(t) && /[A-Z]/.test(t) && !NOT_AIRLINES.has(t);
+  for (let i = 0; i < toks.length && !flight; i++) {
+    const t = toks[i];
+    if (/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(t) && code(t.slice(0, 2))) flight = t;
+    else if (code(t) && /^\d{1,4}[A-Z]?$/.test(toks[i + 1] || "")) flight = t + toks[i + 1];
+  }
+  const reg = (up.match(/\b([A-Z0-9]{1,2}-[A-Z0-9]{3,5}|N\d{1,5}[A-Z]{0,2})\b/) || [])[1] || null;
+  const kind = /\bflights?\b|\bfly\b|\bplane\b|\bairport\b/.test(words) ? "flight" : /\btrains?\b|\brail\b|\bstation\b|\bplatform\b/.test(words) ? "train" : null;
+  return { raw, words, pnr, train, flight: flight && !/^\d+$/.test(flight) && !reg ? flight : null, reg, kind };
+}
+
+const has = (words, re) => re.test(words);
+
+const SUGGEST = {
+  start: ["When's my next trip?", "What's my seat?", "Is 6E 6254 usually late?", "Where's train 12723?", "How much have I travelled?"],
+};
+
+/* ---------------- answers ---------------- */
+
+export async function answer(question, deps) {
+  const now = deps.now ?? Date.now();
+  const r = read(question);
+  const w = r.words;
+  const mem = deps.memory || {};
+  const journeys = deps.journeys || [];
+  const upcoming = journeys.filter((j) => Date.parse(j.arr || j.dep) > now).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep));
+  const past = journeys.filter((j) => Date.parse(j.arr || j.dep) <= now).sort((a, b) => Date.parse(b.dep) - Date.parse(a.dep));
+  const ofKind = (list) => (r.kind ? list.filter((j) => (j.kind === "flight") === (r.kind === "flight")) : list);
+
+  // Hello and help
+  if (!w.trim() || has(w, /^\s*(hi|hello|hey|namaste|help|what can you|how does this work|who are you)\b/)) {
+    return {
+      text: "I can tell you about your trips and look up any train or flight. Try asking about your next trip, your seat, whether a flight is usually late, where a train is right now, or how much you've travelled.",
+      chips: SUGGEST.start,
+    };
+  }
+
+  // A PNR: read the booking
+  if (r.pnr) {
+    if (!deps.pnr) return { text: "I can't read bookings from here." };
+    try {
+      const b = await deps.pnr(r.pnr);
+      const seats = (b.passengers || []).map((p) => (p.coach ? `${p.coach}/${p.berth}` : p.current)).join(", ");
+      return {
+        text: `PNR ${r.pnr}: train ${b.no} ${b.name}, ${b.from.name} to ${b.to.name} on ${dayIn(`${b.boardDate}T12:00:00+05:30`)}. ${b.overall === "confirmed" ? "Confirmed" : b.overall === "waitlist" ? "Waitlisted" : b.overall === "rac" ? "RAC" : "Status"}: ${seats}. Chart ${b.chart === "prepared" ? "prepared" : "not prepared yet"}.`,
+        action: { label: "Save to My trips", pnr: r.pnr },
+        chips: [`Where's train ${b.no}?`, "When's my next trip?"],
+        about: { kind: "train", no: b.no, date: b.boardDate },
+      };
+    } catch (e) {
+      return { text: e?.message || "Couldn't read that booking just now. Try again in a minute." };
+    }
+  }
+
+  // A plane, by its registration
+  if (r.reg && deps.plane) {
+    try {
+      const a = await deps.plane(r.reg);
+      return {
+        text: `${a.reg} is ${a.model ? `${/^[AEIOU]/.test(a.model) ? "an" : "a"} ${a.maker && !a.model.startsWith(a.maker) ? `${a.maker} ` : ""}${a.model}` : "a plane"}${a.owner ? `, owned by ${a.owner}` : ""}.${a.flights?.length ? ` Its flights: ${[...new Set(a.flights.map((x) => x.number))].slice(0, 4).join(", ")}.` : ""}`,
+        action: { label: `See ${a.reg}`, params: { m: "flight", reg: a.reg } },
+        about: { kind: "plane", reg: a.reg },
+      };
+    } catch {
+      return { text: `I couldn't find ${r.reg}. Registrations look like VT-IIK or N784AV.` };
+    }
+  }
+
+  // Which train or flight the question is about: named in it, else the one we were just discussing,
+  // else your next trip when the question is about "my" train or flight.
+  const named = r.flight ? { kind: "flight", no: r.flight } : r.train ? { kind: "train", no: r.train } : null;
+  const mine = ofKind(upcoming)[0] || null;
+  // "it", "that one": what we were just talking about. "the train" only means it if it was a train.
+  const kindNamed = r.kind && mem.about?.kind && r.kind !== mem.about.kind;
+  const refersBack = !kindNamed && has(w, /\b(it|its|that|this one|the flight|the train|same)\b/);
+  const seatQuestion = !named && has(w, /\b(seat|coach|berth|booking|pnr|ticket|confirmed|waitlist|rac|chart)\b/);
+  const subject = seatQuestion ? null : named || (refersBack && (mem.about?.kind === "flight" || mem.about?.kind === "train") ? mem.about : null) || (has(w, /\bmy\b/) && mine && has(w, /\b(late|delay|on time|where|status|gate|platform|running|left|landed|reach)\b/) ? { kind: mine.kind === "flight" ? "flight" : "train", no: mine.no, date: mine.startDate, journey: mine } : null);
+
+  // Is it usually late? (a flight's recent days)
+  if (subject?.kind === "flight" && has(w, /\b(usual|usually|normally|often|reliable|history|track record|on time|punctual|always)\b/) && !has(w, /\b(now|today|right now|currently)\b/)) {
+    const f = await deps.flight(subject.no, subject.date || deps.today);
+    const ins = flightInsights(f);
+    if (!ins) return { text: `I don't have enough recent days of ${fmtFlight(subject.no)} to say.`, about: subject };
+    return {
+      text: `${fmtFlight(subject.no)}: ${ins.words.toLowerCase()}. ${ins.forecast} It left on time ${ins.headline.split("left on time ")[1]}.`,
+      points: ins.points,
+      action: { label: `Open ${fmtFlight(subject.no)}`, params: { m: "flight", no: subject.no, d: f.date } },
+      chips: [`Where's ${fmtFlight(subject.no)} now?`, "What's the gate?"],
+      about: { kind: "flight", no: subject.no, date: f.date },
+    };
+  }
+
+  // Live: where is it, is it late, the gate or platform
+  if (subject) {
+    if (subject.kind === "flight") {
+      const f = await deps.flight(subject.no, subject.date || deps.today);
+      const d = f.departure;
+      const a = f.arrival;
+      const ph = f.status.phase;
+      const out = d.actual || d.revised || d.sched;
+      const inn = a.actual || a.revised || a.sched;
+      let text;
+      if (ph === "pre") text = `${fmtFlight(f.number)} ${f.airline?.name || ""} leaves ${d.city || d.code} at ${clockIn(out, d.tz)}${f.status.delayDep > 5 ? `, ${f.status.delayDep} min late` : ", on time"}, ${untilWords(out, now)}. It lands in ${a.city || a.code} at ${clockIn(inn, a.tz)}.`;
+      else if (ph === "air") text = `${fmtFlight(f.number)} is in the air to ${a.city || a.code}, landing about ${clockIn(inn, a.tz)}${f.status.delayArr > 5 ? `, ${f.status.delayArr} min late` : ""}.`;
+      else if (ph === "landed") text = `${fmtFlight(f.number)} landed in ${a.city || a.code} at ${clockIn(inn, a.tz)}${a.belt ? `. Bags on belt ${a.belt}` : ""}.`;
+      else if (ph === "cancelled") text = `${fmtFlight(f.number)} is cancelled.`;
+      else text = `${fmtFlight(f.number)}: ${f.status.raw || ph}.`;
+      const gate = d.gate ? ` Gate ${d.gate}${d.terminal ? `, terminal ${d.terminal}` : ""}.` : has(w, /\bgate\b/) ? " The gate isn't out yet; airlines usually give it 30 to 60 minutes before boarding." : "";
+      return {
+        text: text.replace(/\s+/g, " ") + gate,
+        action: { label: `Open ${fmtFlight(f.number)}`, params: { m: "flight", no: f.number, d: f.date } },
+        chips: [`Is ${fmtFlight(f.number)} usually late?`, "Where's the plane coming from?"].slice(0, ph === "pre" ? 2 : 1),
+        about: { kind: "flight", no: f.number, date: f.date },
+      };
+    }
+    // a train
+    const date = subject.date || deps.today;
+    const t = await deps.train(subject.no, date);
+    const halts = (t.stops || []).filter((s) => s.halts);
+    const stopCode = subject.journey ? (subject.journey.stopOverride?.code || subject.journey.to.code) : null;
+    const yours = halts.find((s) => s.code === stopCode);
+    const ph = t.status.phase;
+    let text;
+    if (ph === "not_started") text = `${t.number} ${t.name} hasn't started yet. It leaves ${halts[0]?.name} at ${clockIn(halts[0]?.sched?.dep)}.`;
+    else if (ph === "arrived") text = `${t.number} ${t.name} reached ${halts.at(-1)?.name}${t.status.delayMin > 5 ? `, ${t.status.delayMin} min late` : ", on time"}.`;
+    else {
+      const pos = t.position || {};
+      text = `${t.number} ${t.name} is running ${lateText(t.status.delayMin) || "on time"}, ${pos.state === "at" ? "at" : "past"} ${pos.stationName}, ${pos.kmDone} of ${pos.kmTotal} km done.`;
+    }
+    if (yours && !yours.passed) {
+      const at = yours.expected?.arr || yours.sched?.arr;
+      if (at) text += ` It should reach ${yours.name} about ${clockIn(at)}${yours.platform ? `, platform ${yours.platform}` : ""}.`;
+    } else if (has(w, /\bplatform\b/) && halts[0]?.platform) text += ` It leaves ${halts[0].name} from platform ${halts[0].platform}.`;
+    return {
+      text,
+      action: { label: `Open train ${t.number}`, params: { m: "train", no: t.number, d: t.date, s: stopCode } },
+      chips: [`Is it on time?`, "When's my next trip?"],
+      about: { kind: "train", no: t.number, date: t.date, journey: subject.journey },
+    };
+  }
+
+  // My seat, coach, booking
+  if (has(w, /\b(seat|coach|berth|booking|pnr|ticket|confirmed|waitlist|rac|chart)\b/)) {
+    const j = ofKind(upcoming)[0];
+    if (!j) return { text: "You don't have an upcoming trip saved. Add one in Trips, or type a PNR here and I'll read it.", chips: ["When's my next trip?"] };
+    const fl = j.kind === "flight";
+    const seat = fl ? (j.seat ? `seat ${j.seat}` : null) : [j.cls, j.coach, j.seat ? `seat ${j.seat}` : null].filter(Boolean).join(", ");
+    const b = j.booking;
+    const status = b ? ` Booking: ${b.overall === "confirmed" ? "confirmed" : b.overall === "waitlist" ? "waitlisted" : b.overall}${b.chart === "prepared" ? ", chart prepared" : ""}.` : "";
+    return {
+      text: `${fl ? `Flight ${fmtFlight(j.no)}` : `Train ${j.no}`} on ${dayIn(j.dep, j.depTz || IST)}: ${seat || "no seat saved yet"}.${status}`,
+      action: { label: "Open in My trips", params: { m: fl ? "flight" : "train", v: "journeys" } },
+      about: { kind: fl ? "flight" : "train", no: j.no, date: j.startDate, journey: j },
+    };
+  }
+
+  // My next trip
+  if (has(w, /\b(next|upcoming|coming up|when do i|when am i|when's my|whens my|my trip|leave|leaving|travel(l)?ing)\b/)) {
+    const j = ofKind(upcoming)[0];
+    if (!j) return { text: `You don't have ${r.kind ? `a ${r.kind}` : "a trip"} coming up. Add one in Trips and I'll keep an eye on it.` };
+    const fl = j.kind === "flight";
+    const tz = j.depTz || IST;
+    const others = ofKind(upcoming).length - 1;
+    return {
+      text: `Your next ${fl ? "flight" : "train"} is ${fl ? fmtFlight(j.no) : j.no}${j.name ? ` ${j.name}` : ""}, ${j.from.name} to ${j.to.name}, on ${dayIn(j.dep, tz)} at ${clockIn(j.dep, tz)}: ${untilWords(j.dep, now)}.${others > 0 ? ` After that you have ${others} more.` : ""}`,
+      action: { label: "Open live status", params: fl ? { m: "flight", no: j.no, d: j.startDate } : { m: "train", no: j.no, d: j.startDate, s: j.to.code } },
+      chips: ["What's my seat?", `Is my ${fl ? "flight" : "train"} late?`],
+      about: { kind: fl ? "flight" : "train", no: j.no, date: j.startDate, journey: j },
+    };
+  }
+
+  // My last trip
+  if (has(w, /\b(last|previous|recent)\b.*\b(trip|train|flight|journey)\b/)) {
+    const j = ofKind(past)[0];
+    if (!j) return { text: "No past trips saved yet." };
+    const d = j.result?.arrDelay;
+    return { text: `Your last ${j.kind === "flight" ? "flight" : "train"} was ${j.no}, ${j.from.name} to ${j.to.name}, on ${dayIn(j.dep, j.depTz || IST)}${Number.isFinite(d) ? `. It arrived ${lateText(d)}` : ""}.` };
+  }
+
+  // Totals and patterns
+  if (has(w, /\b(how (many|much|often)|km|kilomet|distance|stats|travelled|traveled|this year|on time|late (usually|often)|total|summary|so far)\b/)) {
+    const t = travelInsights(journeys, new Date(now));
+    const year = t.months.reduce((n, m) => n + m.train + m.flight, 0);
+    if (!journeys.length) return { text: "Nothing saved yet. Trips you add in Trips count here." };
+    return {
+      text: `In the last 12 months: ${year} trip${year === 1 ? "" : "s"}, ${t.kmTrain.toLocaleString("en-IN")} km by train and ${t.kmAir.toLocaleString("en-IN")} km flown.${t.onTimePct != null ? ` ${t.onTimePct}% arrived on time, of ${t.recorded} Track followed.` : ""}`,
+      points: t.points,
+      action: { label: "See it all in You", params: { v: "profile" } },
+    };
+  }
+
+  // Time somewhere
+  const where = (w.match(/\btime (?:is it )?in ([a-z .'-]+?)\??$/) || [])[1];
+  if (where && deps.zones) {
+    const tz = deps.zones(where);
+    if (tz) return { text: `It's ${clockIn(new Date(now).toISOString(), tz)} in ${where.replace(/\b\w/g, (c) => c.toUpperCase())}, ${dayIn(new Date(now).toISOString(), tz)}.` };
+  }
+
+  return {
+    text: "I didn't catch that. I can answer questions about your trips, and about any train (5 digits), flight (like 6E 6254), PNR or plane.",
+    chips: SUGGEST.start.slice(0, 4),
+  };
+}
+
+/** Today's date in India, for questions without one. */
+export const todayIST = (now = Date.now()) => dateKey(new Date(now).toISOString());

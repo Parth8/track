@@ -1,3 +1,4 @@
+import { trainInsightCard } from "./insight-ui.js";
 import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, fmtMin, pointAtKm, timeNode, dayShift, IST } from "./util.js";
 import { icons, weatherLook } from "./icons.js";
 import { projectRun, estText } from "./projection.js";
@@ -165,6 +166,12 @@ export function renderTrain(run, ctx) {
         )
       )
     );
+  }
+
+  /* ---------------- how today's run is going ---------------- */
+  if (phase === "running") {
+    const card = trainInsightCard(j.stops, mine.code);
+    if (card) node.append(card);
   }
 
   /* ---------------- map ---------------- */
