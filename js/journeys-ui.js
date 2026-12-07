@@ -156,7 +156,10 @@ function pnrError(e) {
   if (!(e instanceof ApiError)) return "Couldn't check the booking just now.";
   if (e.code === "pnr_not_found" || e.code === "invalid_pnr" || e.code === "pnr_other_train") return e.message;
   if (e.code === "network" || e.code === "timeout") return "Couldn't reach the booking status. Check your connection and try again.";
-  return "PNR status is slow right now. Try again in a minute.";
+  // The Worker's own words say what actually went wrong: "couldn't read this booking", "too many
+  // requests", "slow right now". Only an error with no message of its own gets the general line.
+  if (e.message && e.code !== "http_error") return e.message;
+  return "Couldn't check the booking just now. Try again in a minute.";
 }
 
 /**

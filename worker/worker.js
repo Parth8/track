@@ -3075,10 +3075,12 @@ const isLabel = (t) => ANY_LABEL.has(labelOf(t));
 const check = {
   pnr: (t) => (/^\d{3}\s?-?\d{3}\s?-?\d{4}$/.test(t) ? t.replace(/\D/g, "") : null),
   trainNo: (t) => (/^(?:train\s*(?:no\.?)?\s*)?(\d{5})(?!\d)/i.exec(t) || [])[1] || null,
-  /** "KSR BENGALURU | SBC", "KSR Bengaluru (SBC)" */
+  /** "KSR BENGALURU | SBC", "KSR Bengaluru (SBC)", "YESVANTPUR JN (BENGALURU) | YPR" */
   station(t) {
-    const m = /^([A-Za-z][A-Za-z0-9 .'&-]*?)\s*(?:\|\s*([A-Z]{1,5})|\(\s*([A-Z]{1,5})\s*\))$/.exec(t);
-    return m ? { code: m[2] || m[3], name: m[1].trim() } : null;
+    // A name can carry its city in brackets: "YESVANTPUR JN (BENGALURU) | YPR"
+    const m =
+      /^([A-Za-z][A-Za-z0-9 .'&()-]*?)\s*\|\s*([A-Z]{1,5})$/.exec(t) || /^([A-Za-z][A-Za-z0-9 .'&-]*?)\s*\(\s*([A-Z]{1,5})\s*\)$/.exec(t);
+    return m && !/[()]/.test(m[1].replace(/\([^()]*\)/g, "")) ? { code: m[2], name: m[1].trim() } : null;
   },
   /** "05:45 PM", "17:45" → "17:45" */
   time(t) {

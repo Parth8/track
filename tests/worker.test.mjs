@@ -1191,7 +1191,7 @@ test("any airline: an airline not in our table is found once, remembered, and us
     if (u.includes("adsb")) return new Response(JSON.stringify({ ac: [] }));
     return new Response(null, { status: 204 });
   };
-  const a = await get(`/api/flight?no=ZZ6254&date=2026-11-19`, { with: e });
+  const a = await get(`/api/flight?no=ZZ6254&date=${day}`, { with: e }); // inside the page's ±2 days, whatever today is
   assert.equal(await e.QUOTA.get("airline-icao/ZZ"), "ZZZ");
   if (a.status === 200) assert.equal(a.body.status.source, "flightaware-page");
   caches.default.expire("fapage/ZZZ6254");
@@ -1289,4 +1289,22 @@ test("planes: a plane's day from its own FlightAware page, with familiar flight 
   assert.ok(list.every((f) => /^6E \d+$/.test(f.number)), "IndiGo's code, not IGO");
   assert.ok(list.every((f, i) => !i || Date.parse(list[i - 1].times.out.sched) <= Date.parse(f.times.out.sched)), "in order");
   assert.ok(list.every((f) => f.from.code && f.to.code && f.date));
+});
+
+test("pnr extraction: a station name with its city in brackets, \"YESVANTPUR JN (BENGALURU) | YPR\"", () => {
+  // A real page (PNR and seat replaced) that used to come back unreadable: "to" was missing
+  const page = readFileSync(new URL("./fixtures/pnr-kcg-ypr.html", import.meta.url), "utf8");
+  const d = readPnr(page).data;
+  assert.ok(d, JSON.stringify(readPnr(page)));
+  assert.deepEqual(
+    [d.no, d.boardDate, d.from.code, d.from.time, d.to.code, d.to.name, d.to.time, d.cls, d.platform, d.chart, d.overall],
+    ["20703", "2026-12-11", "KCG", "05:45", "YPR", "Yesvantpur Jn (Bengaluru)", "14:00", "CC", "3", "not_prepared", "confirmed"]
+  );
+  assert.deepEqual([d.passengers.length, d.passengers[0].coach, d.passengers[0].berth], [1, "C2", "14"]);
+  // Brackets alone still name the code, and a stray bracket is not a station
+  for (const [t, code] of [["KSR Bengaluru (SBC)", "SBC"], ["Yesvantpur Jn (Bengaluru) | YPR", "YPR"], ["Yesvantpur Jn (Bengaluru | YPR", null], ["Yesvantpur Jn (Bengaluru)", null]]) {
+    const r = readPnr(page.replace("YESVANTPUR JN (BENGALURU) | YPR", t));
+    if (code) assert.equal(r.data?.to.code, code, t);
+    else assert.ok(!r.data || r.data.to.code !== "BENGALURU", t);
+  }
 });
