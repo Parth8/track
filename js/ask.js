@@ -31,11 +31,38 @@ const fmtFlight = (no) => no.replace(/^([A-Z0-9]{2})(\d)/, "$1 $2");
 
 const NOT_AIRLINES = new Set(["IS", "IT", "AT", "TO", "ON", "IN", "OF", "MY", "ME", "DO", "GO", "NO", "SO", "UP", "BE", "AN", "AM", "OR", "BY", "IF", "US", "WE", "HE", "OK", "PM"]);
 
+// The words questions turn on. A word one letter off (two for long words) is read as the word:
+// "nxt trian", "histroy", "platfrom" still work.
+const VOCAB = ["next", "trip", "trips", "train", "trains", "flight", "flights", "seat", "coach", "berth", "booking", "ticket", "late", "delay", "delays", "usually", "history", "historical", "platform", "gate", "weather", "temperature", "where", "running", "upcoming", "journey", "travelled", "kilometres", "reliable", "average", "typical", "status", "landed", "arrive", "reach", "leaving", "previous", "recent", "punctual", "forecast", "raining", "distance", "duration"];
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); // swapped letters
+    }
+  return d[a.length][b.length];
+}
+export function fixTypos(text) {
+  return text.replace(/[a-z]{3,}/g, (w) => {
+    if (VOCAB.includes(w)) return w;
+    const limit = w.length >= 7 ? 2 : 1;
+    let best = null;
+    for (const v of VOCAB) {
+      const dist = lev(w, v);
+      if (dist <= limit && (!best || dist < best.dist)) best = { v, dist };
+    }
+    return best ? best.v : w;
+  });
+}
+
 /** The things a question names: a train or flight number, a PNR, a plane, a kind of trip. */
 export function read(q) {
   const raw = String(q || "");
   const up = raw.toUpperCase();
-  const words = raw.toLowerCase().replace(/[’']/g, "'");
+  const words = fixTypos(raw.toLowerCase().replace(/[’']/g, "'"));
   const pnr = (up.match(/\b(\d{3})[\s-]?(\d{3})[\s-]?(\d{4})\b/) || []).slice(1).join("") || null;
   const train = pnr ? null : (up.match(/\b(\d{5})\b/) || [])[1] || null;
   // A flight number: an airline code ("6E", "AI", "UA") and 1 to 4 digits, with or without a space.
@@ -231,6 +258,35 @@ export async function answer(question, deps) {
       chips: [`Is it on time?`, "When's my next trip?"],
       about: { kind: "train", no: t.number, date: t.date, journey: subject.journey },
     };
+  }
+
+  // The weather where you arrive
+  if (!named && has(w, /\b(weather|temperature|rain|raining|forecast|hot|cold|umbrella)\b/)) {
+    const j = ofKind(upcoming)[0];
+    if (!j) return { text: "Save a trip and I'll tell you the weather where you arrive." };
+    if (!deps.weather) return { text: "I can't read the weather from here." };
+    const ahead = Date.parse(j.arr || j.dep) - now;
+    if (ahead > 3.5 * 86400000) return { text: `You reach ${j.to.name} ${untilWords(j.arr || j.dep, now)}. The forecast for that time opens about 3 days before; ask me again then.`, about: { kind: j.kind === "flight" ? "flight" : "train", no: j.no, date: j.startDate, journey: j } };
+    const w2 = await deps.weather(j);
+    if (!w2) return { text: `I couldn't read the weather for ${j.to.name} just now.` };
+    return { text: `When you arrive in ${j.to.name}: about ${w2.temp}°C, ${w2.label}.${w2.dark ? " It'll be dark." : ""}`, about: { kind: j.kind === "flight" ? "flight" : "train", no: j.no, date: j.startDate, journey: j } };
+  }
+
+  // How long, how far
+  if (!named && has(w, /\b(how long|how far|distance|duration|km|hours)\b/) && !has(w, /\b(travelled|traveled|this year|total|so far)\b/)) {
+    const j = ofKind(upcoming)[0];
+    if (!j) return { text: "No upcoming trip saved to measure." };
+    const mins = j.schedMin ?? (j.arr ? Math.round((Date.parse(j.arr) - Date.parse(j.dep)) / 60000) : null);
+    const hm = mins ? `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m` : null;
+    return { text: `${j.from.name} to ${j.to.name}: ${[hm ? `${hm} ${j.kind === "flight" ? "gate to gate" : "on the train"}` : null, j.km ? `${Math.round(j.km).toLocaleString("en-IN")} km` : null].filter(Boolean).join(", ") || "I don't have its times yet"}.` };
+  }
+
+  // Which platform
+  if (!named && has(w, /\bplatform\b/)) {
+    const j = upcoming.find((x) => x.kind !== "flight");
+    if (!j) return { text: "No train trip coming up." };
+    const pf = j.booking?.platform;
+    return { text: pf ? `Train ${j.no} usually leaves ${j.from.name} from platform ${pf}. Platforms can change on the day: Track's live page shows the latest.` : `I don't have a platform for train ${j.no} yet. It shows on the live page once the station announces it.`, action: { label: "Open live status", params: { m: "train", no: j.no, d: j.startDate, s: j.to.code } } };
   }
 
   // My seat, coach, booking

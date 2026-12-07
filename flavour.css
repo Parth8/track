@@ -762,3 +762,592 @@ body::before {
 body[data-view="home"] {
   background: var(--sky) no-repeat top / 100% 460px, var(--world);
 }
+
+/* ================================================================
+   COLOUR SYSTEM v5: "Night Express"
+   Cool, crisp and electric, like a departure board at night, not
+   paper and ink. No cream, no terracotta, no serif.
+
+     Trains   jade        #0b8577   (deep #064a43)
+     Flights  ultramarine #3446f0   (deep #1a238f)
+     Signal   citrus      #ffd23f   countdowns, badges, what changed
+     Accent   violet      #6c5cff   Track's notes and insights
+
+   Status never borrows a mode colour:
+     on time  green #12a150   a little late  amber #f5b700
+     late     raspberry #e8487a   cancelled  red #d7263d
+
+   Canvas: cloud white by day; deep navy by night. In the dark the
+   hues are lifted to glow (jade #2fc6b3, ultramarine #7d8bff) and
+   filled surfaces stay deep and saturated, never pastel slabs.
+   Type: Bricolage Grotesque for titles and big numbers; Plus Jakarta
+   Sans for reading.
+   ================================================================ */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("fonts/bricolage.woff2") format("woff2");
+  font-weight: 200 800;
+  font-stretch: 75% 100%;
+  font-display: swap;
+}
+:root {
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif;
+  --paper-warm: #f3f5fa;
+  --card: #ffffff;
+  --ink: #0c1230;
+  --ink-soft: #2f3656;
+  --muted: #5d6482;
+  --hair: #e2e6f0;
+  --mint-bg: #edf5f5;
+  --mint-tint: #d4ecea;
+  --mint: #0b8577;
+  --mint-deep: #064a43;
+  --mint-line: #7fcdc3;
+  --blue-bg: #eef0fe;
+  --blue-tint: #dfe3ff;
+  --blue: #3446f0;
+  --blue-deep: #1a238f;
+  --blue-line: #9ea8ff;
+  --sun: #ffd23f;
+  --violet: #6c5cff;
+  --violet-tint: #ebe8ff;
+  --apricot: #6c5cff;
+  --apricot-soft: #ebe8ff;
+  --coral: #6c5cff;
+  --apricot-tint: #fde4ec;
+  --apricot-ink: #9d1446;
+  --late: #c81e5a;
+  --rose-tint: #fde2e5;
+  --rose-ink: #a1142a;
+  --lav-tint: #e8e5ff;
+  --lav-ink: #3a2fa3;
+  --early: #12a150;
+  --home-deep: #0c1230;
+  --c-good: #12a150;
+  --c-fair: #f5b700;
+  --c-late: #e8487a;
+  --c-bad: #d7263d;
+  --c-none: #dfe3ee;
+  --c-info: #6c5cff;
+  --c-train: #0b8577;
+  --c-flight: #3446f0;
+  --c-grid: rgba(12, 18, 48, 0.08);
+  --c-text: #6b7290;
+}
+:root[data-theme="dark"],
+:root[data-platform][data-theme="dark"] {
+  --paper: #0a0d1a;
+  --paper-warm: #0a0d1a;
+  --card: #141a2e;
+  --raised: #1b2340;
+  --ink: #eef1ff;
+  --ink-soft: #c3c9e6;
+  --muted: #8e96b8;
+  --hair: #232b47;
+  --mint-bg: #0a1117;
+  --mint-tint: #0f2b2b;
+  --mint: #2fc6b3;
+  --mint-deep: #b9f0e8;
+  --mint-line: #157f73;
+  --blue-bg: #0a0e22;
+  --blue-tint: #1a2160;
+  --blue: #7d8bff;
+  --blue-deep: #dde2ff;
+  --blue-line: #3c49c9;
+  --sun: #ffd84d;
+  --violet: #9d90ff;
+  --violet-tint: #221d4f;
+  --apricot: #9d90ff;
+  --apricot-soft: #221d4f;
+  --coral: #9d90ff;
+  --apricot-tint: #3a1527;
+  --apricot-ink: #ffb3cd;
+  --late: #ff6f9c;
+  --rose-tint: #3a141c;
+  --rose-ink: #ffb0bb;
+  --lav-tint: #221d4f;
+  --lav-ink: #d6d0ff;
+  --early: #3ddc84;
+  --home-deep: #eef1ff;
+  --c-good: #3ddc84;
+  --c-fair: #ffcc33;
+  --c-late: #ff6f9c;
+  --c-bad: #ff5566;
+  --c-none: #263051;
+  --c-info: #9d90ff;
+  --c-train: #2fc6b3;
+  --c-flight: #7d8bff;
+  --c-grid: rgba(255, 255, 255, 0.08);
+  --c-text: #8e96b8;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"],
+  :root[data-platform][data-theme="auto"] {
+    --paper: #0a0d1a;
+    --paper-warm: #0a0d1a;
+    --card: #141a2e;
+    --raised: #1b2340;
+    --ink: #eef1ff;
+    --ink-soft: #c3c9e6;
+    --muted: #8e96b8;
+    --hair: #232b47;
+    --mint-bg: #0a1117;
+    --mint-tint: #0f2b2b;
+    --mint: #2fc6b3;
+    --mint-deep: #b9f0e8;
+    --mint-line: #157f73;
+    --blue-bg: #0a0e22;
+    --blue-tint: #1a2160;
+    --blue: #7d8bff;
+    --blue-deep: #dde2ff;
+    --blue-line: #3c49c9;
+    --sun: #ffd84d;
+    --violet: #9d90ff;
+    --violet-tint: #221d4f;
+    --apricot: #9d90ff;
+    --apricot-soft: #221d4f;
+    --coral: #9d90ff;
+    --apricot-tint: #3a1527;
+    --apricot-ink: #ffb3cd;
+    --late: #ff6f9c;
+    --rose-tint: #3a141c;
+    --rose-ink: #ffb0bb;
+    --lav-tint: #221d4f;
+    --lav-ink: #d6d0ff;
+    --early: #3ddc84;
+    --home-deep: #eef1ff;
+    --c-good: #3ddc84;
+    --c-fair: #ffcc33;
+    --c-late: #ff6f9c;
+    --c-bad: #ff5566;
+    --c-none: #263051;
+    --c-info: #9d90ff;
+    --c-train: #2fc6b3;
+    --c-flight: #7d8bff;
+    --c-grid: rgba(255, 255, 255, 0.08);
+    --c-text: #8e96b8;
+  }
+}
+:root[data-platform]:not([data-theme="dark"]) {
+  --paper: var(--paper-warm);
+}
+:root[data-platform="ios"],
+:root[data-platform="macos"] {
+  --tint-apple: var(--blue);
+}
+
+/* No paper grain: this is glass and light, not a notebook */
+body::before {
+  display: none !important;
+}
+
+/* ---------- Type: Bricolage for titles and the numbers you look for ---------- */
+:root[data-platform] .home-head h1,
+:root[data-platform] .page-head h1,
+:root[data-platform] .search-form h1 {
+  font-family: var(--font-display);
+  font-variation-settings: "opsz" 96;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  color: var(--deep);
+}
+:root[data-platform] .home-head h1 em {
+  font-style: normal;
+  color: transparent;
+  background: linear-gradient(100deg, var(--blue), var(--violet) 55%, var(--mint));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.display,
+.hj-code,
+.hj-field b,
+.mode-name,
+.p-stat strong,
+.in-title,
+.hu-day b,
+.ask-entry strong,
+.flip-half span,
+.flip-flap span {
+  font-family: var(--font-display) !important;
+  font-variation-settings: "opsz" 72 !important;
+}
+.display {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.hj-code {
+  font-weight: 750 !important;
+  letter-spacing: -0.04em !important;
+}
+.hj-field b,
+.mode-name,
+.p-stat strong,
+.in-title {
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+}
+.ask-entry strong {
+  font-weight: 700 !important;
+}
+/* Big times read like a departure board */
+.tm,
+.hj-time,
+.hj-field b {
+  font-feature-settings: "tnum" 1, "ss01" 1;
+}
+
+/* Section notes: handwritten, in Track's violet */
+:root[data-platform] .section-label,
+.in-kicker {
+  color: var(--violet);
+  transform: rotate(-1deg);
+}
+
+/* Filled surfaces */
+:root body {
+  --fill: #1a238f;
+  --fill-2: #3446f0;
+  --on-fill: #ffffff;
+}
+:root body[data-mode="train"] {
+  --fill: #064a43;
+  --fill-2: #0b8577;
+}
+:root body[data-mode="flight"] {
+  --fill: #1a238f;
+  --fill-2: #3446f0;
+}
+:root[data-theme="dark"] body {
+  --fill: #2a35c9;
+  --fill-2: #4352f2;
+}
+:root[data-theme="dark"] body[data-mode="train"] {
+  --fill: #0d7266;
+  --fill-2: #119583;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] body {
+    --fill: #2a35c9;
+    --fill-2: #4352f2;
+  }
+  :root[data-theme="auto"] body[data-mode="train"] {
+    --fill: #0d7266;
+    --fill-2: #119583;
+  }
+}
+
+/* Boarding passes: electric */
+:root[data-platform] .home-jn.hero.train {
+  --pass: linear-gradient(130deg, #04332f 0%, #0b8577 55%, #19b39e 100%);
+}
+:root[data-platform] .home-jn.hero.flight {
+  --pass: linear-gradient(130deg, #0f1566 0%, #3446f0 58%, #7a5cff 100%);
+}
+:root[data-platform] .home-jn.hero.train,
+:root[data-platform] .home-jn.hero.flight {
+  box-shadow: 0 22px 44px -24px rgba(26, 35, 143, 0.55), 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent) !important;
+}
+:root[data-platform] .home-jn.hero.train {
+  box-shadow: 0 22px 44px -24px rgba(6, 74, 67, 0.55), 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent) !important;
+}
+:root[data-platform] .home-jn.hero .hj-count,
+.tab-badge {
+  background: var(--sun) !important;
+  color: #1d1600 !important;
+}
+:root[data-platform] .home-jn.hero.train .hj-go {
+  color: var(--mint);
+}
+:root[data-platform] .home-jn.hero.flight .hj-go {
+  color: var(--blue);
+}
+
+/* Ask Track and Today's ask card: violet and ultramarine, not warm */
+:root[data-platform] .ask-entry {
+  background: linear-gradient(115deg, var(--violet-tint), color-mix(in srgb, var(--blue-tint) 70%, var(--card)));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--violet) 22%, transparent);
+}
+.ask-chip {
+  background: var(--violet-tint);
+  color: color-mix(in srgb, var(--violet) 70%, var(--ink));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--violet) 28%, transparent);
+}
+
+/* Insights: a clean card with Track's violet edge, no notebook paper */
+.insight {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--violet) 7%, var(--card)), var(--card) 120px) !important;
+  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--violet) 55%, transparent), 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent), 0 14px 32px -24px rgba(12, 18, 48, 0.45);
+}
+:root[data-platform="android"] .insight {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--violet) 8%, var(--m-container)), var(--m-container) 120px) !important;
+}
+
+/* Today's sky: cool dawns and violet dusks */
+:root {
+  --sky: linear-gradient(180deg, #dbe4ff 0%, color-mix(in srgb, #dbe4ff 35%, var(--paper-warm)) 45%, var(--paper-warm) 100%);
+}
+:root[data-sky="dawn"] {
+  --sky: linear-gradient(180deg, #ffd9e8 0%, #e9e4ff 45%, var(--paper-warm) 100%);
+}
+:root[data-sky="dusk"] {
+  --sky: linear-gradient(180deg, #c8c0ff 0%, #ffd6e8 45%, var(--paper-warm) 100%);
+}
+:root[data-sky="night"] {
+  --sky: linear-gradient(180deg, #cfd6f6 0%, #e6e9f6 45%, var(--paper-warm) 100%);
+}
+:root[data-theme="dark"],
+:root[data-theme="dark"][data-sky="day"] {
+  --sky: linear-gradient(180deg, #142152 0%, #0d1330 50%, var(--paper-warm) 100%);
+}
+:root[data-theme="dark"][data-sky="dawn"] {
+  --sky: linear-gradient(180deg, #3b1d47 0%, #141530 50%, var(--paper-warm) 100%);
+}
+:root[data-theme="dark"][data-sky="dusk"] {
+  --sky: linear-gradient(180deg, #2c1f66 0%, #141533 50%, var(--paper-warm) 100%);
+}
+:root[data-theme="dark"][data-sky="night"] {
+  --sky: radial-gradient(1.5px 1.5px at 12% 18%, #fff9 99%, transparent), radial-gradient(1px 1px at 28% 44%, #fff7 99%, transparent), radial-gradient(1.5px 1.5px at 63% 12%, #fffa 99%, transparent), radial-gradient(1px 1px at 81% 34%, #fff8 99%, transparent), radial-gradient(1px 1px at 45% 26%, #fff6 99%, transparent), radial-gradient(1.5px 1.5px at 90% 8%, #fff9 99%, transparent), linear-gradient(180deg, #0c1440 0%, #0a0f26 55%, var(--paper-warm) 100%);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"],
+  :root[data-theme="auto"][data-sky="day"] {
+    --sky: linear-gradient(180deg, #142152 0%, #0d1330 50%, var(--paper-warm) 100%);
+  }
+  :root[data-theme="auto"][data-sky="dawn"] {
+    --sky: linear-gradient(180deg, #3b1d47 0%, #141530 50%, var(--paper-warm) 100%);
+  }
+  :root[data-theme="auto"][data-sky="dusk"] {
+    --sky: linear-gradient(180deg, #2c1f66 0%, #141533 50%, var(--paper-warm) 100%);
+  }
+  :root[data-theme="auto"][data-sky="night"] {
+    --sky: radial-gradient(1.5px 1.5px at 12% 18%, #fff9 99%, transparent), radial-gradient(1px 1px at 28% 44%, #fff7 99%, transparent), radial-gradient(1.5px 1.5px at 63% 12%, #fffa 99%, transparent), radial-gradient(1px 1px at 81% 34%, #fff8 99%, transparent), radial-gradient(1px 1px at 45% 26%, #fff6 99%, transparent), radial-gradient(1.5px 1.5px at 90% 8%, #fff9 99%, transparent), linear-gradient(180deg, #0c1440 0%, #0a0f26 55%, var(--paper-warm) 100%);
+  }
+}
+
+/* Android's tonal palette from the same seeds */
+:root[data-platform="android"] {
+  --m-container: #eceff7;
+  --m-container-high: #e5e9f3;
+  --m-container-highest: #dee3ef;
+  --m-secondary-container: #d4ecea;
+  --m-on-secondary-container: #032b27;
+  --m-primary: #0b8577;
+  --m-on-primary: #ffffff;
+  --m-outline: #747a92;
+  --m-outline-variant: #cfd5e4;
+}
+:root[data-platform="android"] body[data-mode="flight"] {
+  --m-secondary-container: #dfe3ff;
+  --m-on-secondary-container: #0b1160;
+  --m-primary: #3446f0;
+}
+:root[data-platform="android"][data-theme="dark"] {
+  --m-container: #161d33;
+  --m-container-high: #1c2440;
+  --m-container-highest: #232c4b;
+  --m-secondary-container: #0f3d39;
+  --m-on-secondary-container: #b9f0e8;
+  --m-primary: #2fc6b3;
+  --m-on-primary: #00302b;
+  --m-outline: #8e96b8;
+  --m-outline-variant: #2f3858;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-platform="android"][data-theme="auto"] {
+    --m-container: #161d33;
+    --m-container-high: #1c2440;
+    --m-container-highest: #232c4b;
+    --m-secondary-container: #0f3d39;
+    --m-on-secondary-container: #b9f0e8;
+    --m-primary: #2fc6b3;
+    --m-on-primary: #00302b;
+    --m-outline: #8e96b8;
+    --m-outline-variant: #2f3858;
+  }
+}
+
+/* ================================================================
+   Know before you go (trip sheets)
+   ================================================================ */
+.know {
+  display: grid;
+  gap: 10px;
+  margin: 6px 0 4px;
+}
+.know .in-kicker {
+  font-size: 24px;
+  margin-bottom: -2px;
+}
+.kn-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+}
+.kn-tile {
+  display: grid;
+  gap: 2px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
+  animation: riseIn var(--dur-slow) var(--ease-out) both;
+}
+.kn-tile:nth-child(2) { animation-delay: 40ms; }
+.kn-tile:nth-child(3) { animation-delay: 80ms; }
+.kn-tile:nth-child(4) { animation-delay: 120ms; }
+.kn-tile:nth-child(n + 5) { animation-delay: 160ms; }
+.kn-ic {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+  background: var(--tint);
+  color: var(--accent);
+}
+.know.flight .kn-tile:nth-child(3n + 2) .kn-ic,
+.know.train .kn-tile:nth-child(3n + 2) .kn-ic {
+  background: var(--violet-tint);
+  color: var(--violet);
+}
+.know .kn-tile:nth-child(3n) .kn-ic {
+  background: color-mix(in srgb, var(--sun) 28%, var(--card));
+  color: color-mix(in srgb, var(--sun) 40%, var(--ink));
+}
+.kn-ic svg {
+  width: 17px;
+  height: 17px;
+}
+.kn-tile b {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.kn-tile small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.kn-more {
+  display: grid;
+  gap: 10px;
+}
+.kn-more:empty {
+  display: none;
+}
+.kn-card {
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
+  animation: riseIn var(--dur-slow) var(--ease-out) both;
+}
+.kn-card > b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.kn-card > small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.kn-chart .chart {
+  margin-top: 10px;
+}
+.kn-chart .in-readout {
+  margin-top: 4px;
+}
+.kn-line {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14.5px;
+  color: var(--ink-soft);
+}
+.kn-line svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.kn-route {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.kn-route-ic {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: var(--tint);
+  color: var(--accent);
+}
+.kn-route-ic svg {
+  width: 18px;
+  height: 18px;
+}
+.kn-route-lines {
+  display: grid;
+  gap: 4px;
+  font-size: 14.5px;
+  color: var(--ink-soft);
+}
+.kn-route-lines b {
+  color: var(--ink);
+}
+.kn-wx {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.kn-wx.day {
+  background: linear-gradient(120deg, color-mix(in srgb, #ffd23f 22%, var(--card)), var(--card) 70%);
+}
+.kn-wx.night {
+  background: linear-gradient(120deg, color-mix(in srgb, #6c5cff 22%, var(--card)), var(--card) 70%);
+}
+.kn-wx-ic {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+}
+.kn-wx-ic svg {
+  width: 40px;
+  height: 40px;
+}
+.kn-wx b {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+}
+.kn-wx small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.kn-points {
+  padding: 4px 4px 0;
+}
+.kn-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}

@@ -71,10 +71,9 @@ export function delayBars(rows, { usual = null, height = 120, onPick = null, uni
     if (i === 0 || i === rows.length - 1) svgNode.append(text(r.label, { x: pad.l + i * bw + bw / 2, y: H - 6, class: "ch-tick", "text-anchor": i === 0 ? "start" : "end" }));
   });
   if (usual != null) {
-    svgNode.append(
-      el("line", { x1: pad.l, x2: W - pad.r, y1: y(usual), y2: y(usual), class: "ch-usual" }),
-      text("usual", { x: W - pad.r + 4, y: y(usual) + 4, class: "ch-tick ch-usual-t" })
-    );
+    svgNode.append(el("line", { x1: pad.l, x2: W - pad.r, y1: y(usual), y2: y(usual), class: "ch-usual" }));
+    // Its label only where it doesn't sit on the 0 or top tick
+    if (Math.abs(y(usual) - y(0)) > 11 && Math.abs(y(usual) - y(top)) > 11) svgNode.append(text("usual", { x: W - pad.r + 4, y: y(usual) + 4, class: "ch-tick ch-usual-t" }));
   }
   return svgNode;
 }

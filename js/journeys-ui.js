@@ -8,6 +8,7 @@ import { stationField, shortDay } from "./finder.js";
 import { stationSource } from "./stations.js";
 import { endBadge, tripFacts } from "./marks.js";
 import { zoneChip } from "./tz.js";
+import { knowBefore } from "./know.js";
 import {
   isFlight,
   flightJourney,
@@ -702,6 +703,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       )
     );
 
+    if (!past) nodes.push(knowBefore(j));
     if (!past && isTrackable(j) && mountLive) nodes.push(liveSection(j));
     const actions = [];
     if (!past) actions.push(h("button", { type: "button", class: "cta secondary", on: { click: () => shareTrip(j, toast) } }, svg(icons.share), "Share trip"));
@@ -843,6 +845,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         j.notes ? row("Notes", j.notes) : null
       )
     );
+    if (!past) nodes.push(knowBefore(j));
     if (!past && isTrackable(j) && mountLive) nodes.push(liveSection(j));
     const actions = [];
     if (!past) actions.push(h("button", { type: "button", class: "cta secondary", on: { click: () => shareTrip(j, toast) } }, svg(icons.share), "Share trip"));

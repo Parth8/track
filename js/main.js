@@ -12,6 +12,7 @@ import "./platform.js";
 import { insightCard } from "./insight-ui.js";
 import { travelInsights } from "./insights.js";
 import { answer } from "./ask.js";
+import { arrivalPlace, arrivalWeather } from "./know.js";
 import { monthBars, splitBar } from "./charts.js";
 import { installWay, installPlace, appleGuide, canOpenSafari, onInstallChange, promptInstall } from "./install.js";
 import { guideArt } from "./guide.js";
@@ -305,6 +306,10 @@ const askView = (() => {
     train: (no, date) => api("/api/train", { no, date: date || today() }),
     pnr: (pnr) => api("/api/pnr", { pnr }, { timeout: 45000, retries: 0 }),
     plane: (reg) => planeInfo(reg),
+    weather: async (j) => {
+      const at = await arrivalPlace(j);
+      return at ? arrivalWeather(at.lat, at.lon, j.arr || j.dep) : null;
+    },
   });
   const saved = () => {
     try {
@@ -355,9 +360,19 @@ const askView = (() => {
       );
   }
   const toEnd = () => requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" }));
+  let lastAsk = 0;
   async function ask(text) {
-    const q = String(text || "").trim();
+    // Guardrails: one question at a time, short ones, and not faster than one every 1.5 s, so
+    // nobody can turn the chat into a way to hammer the live sources.
+    const q = String(text || "").trim().slice(0, 300);
     if (!q || busy) return;
+    const wait = 1500 - (Date.now() - lastAsk);
+    if (wait > 0) {
+      busy = true;
+      await new Promise((r) => setTimeout(r, wait));
+      busy = false;
+    }
+    lastAsk = Date.now();
     busy = true;
     input.value = "";
     const list = saved();
@@ -1052,7 +1067,7 @@ function themeChanged() {
 function syncThemeUI() {
   const c = document.documentElement.dataset.theme || "light";
   for (const b of document.querySelectorAll(".theme-seg button")) b.setAttribute("aria-checked", String(b.dataset.theme === c));
-  $('meta[name="theme-color"]').setAttribute("content", isDarkTheme() ? "#0c0d10" : "#f6f5f1");
+  $('meta[name="theme-color"]').setAttribute("content", isDarkTheme() ? "#0a0d1a" : "#f3f5fa");
 }
 
 /* ------------------------------------------------------------------ */

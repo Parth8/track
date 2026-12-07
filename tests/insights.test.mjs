@@ -25,7 +25,7 @@ test("flight: a range, a trend, last week, time made up, the plane", () => {
   // 10 Dec 2026 is a Thursday; the Thursday before is 3 Dec
   assert.ok(r.points.some((p) => p.text === "Last Thursday it left on time."), JSON.stringify(r.points));
   assert.ok(r.points.some((p) => p.text.startsWith("Usually makes up about 8 min in the air")));
-  assert.ok(r.points.some((p) => p.text === "Usually a A20N: 9 of 10 days."));
+  assert.ok(r.points.some((p) => p.text === "Usually an A20N: 9 of 10 days."));
   assert.equal(r.basis, "From the last 10 days of this flight");
 });
 

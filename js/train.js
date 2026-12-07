@@ -1,4 +1,5 @@
 import { trainInsightCard } from "./insight-ui.js";
+import { recentRunsCard } from "./know.js";
 import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, fmtMin, pointAtKm, timeNode, dayShift, IST } from "./util.js";
 import { icons, weatherLook } from "./icons.js";
 import { projectRun, estText } from "./projection.js";
@@ -168,11 +169,12 @@ export function renderTrain(run, ctx) {
     );
   }
 
-  /* ---------------- how today's run is going ---------------- */
+  /* ---------------- how today's run is going, and the days before ---------------- */
   if (phase === "running") {
     const card = trainInsightCard(j.stops, mine.code);
     if (card) node.append(card);
   }
+  if (run.number && run.date) node.append(recentRunsCard({ no: run.number, date: run.date, stopCode: mine.code, stopName: mine.name }));
 
   /* ---------------- map ---------------- */
   let map = null;

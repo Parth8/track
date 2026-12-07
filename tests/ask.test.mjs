@@ -91,3 +91,20 @@ test("totals, the last trip, and help when it doesn't understand", async () => {
   assert.ok(x.chips.length);
   assert.ok((await answer("hi", deps())).chips.length);
 });
+
+test("typos, the weather where you arrive, how long, and the platform", async () => {
+  const { fixTypos } = await import("../js/ask.js");
+  assert.equal(fixTypos("whens my nxt trian"), "whens my next train");
+  assert.equal(fixTypos("histroy of delyas"), "history of delays");
+  const weatherDeps = { ...deps(), weather: async () => ({ temp: 24, label: "a few clouds", dark: true }) };
+  const w = await answer("what's the wether like when I land?", weatherDeps);
+  assert.match(w.text, /^When you arrive in Hyderabad: about 24°C, a few clouds\. It'll be dark\.$/);
+  const far = await answer("weather when my train arrives", weatherDeps);
+  assert.match(far.text, /forecast for that time opens about 3 days before/);
+  const l = await answer("how long is my flight", deps());
+  assert.match(l.text, /^Chandigarh to Hyderabad: 2h 30m gate to gate\.$/);
+  const t = await answer("how far is my train journey", deps());
+  assert.match(t.text, /^Kacheguda to Yesvantpur Jn: 8h 15m on the train, 610 km\.$/);
+  const p = await answer("which platfrom?", deps());
+  assert.match(p.text, /I don't have a platform for train 20703 yet/);
+});

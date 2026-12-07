@@ -26,7 +26,7 @@
 <meta name="twitter:title" content="Track: is my train late? Probably. Ads? Never.">
 <meta name="twitter:description" content="Live train + flight status. No ads, no cookies, no sign-ups, and no tracking. Built out of pure spite for pop-ups.">
 <meta name="twitter:image" content="https://parth8.github.io/track/Track.png">
-  <meta name="theme-color" content="#f6f5f1">
+  <meta name="theme-color" content="#f3f5fa">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
 
   <!-- Add to home screen: opens full-screen, like an app -->
@@ -37,7 +37,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="preload" href="fonts/jakarta.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
   <script src="js/theme.js"></script>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="platforms.css">
@@ -145,7 +145,7 @@
       <ol class="ask-log" id="ask-log" aria-live="polite" aria-label="Conversation"></ol>
       <form class="ask-bar" id="ask-form" novalidate>
         <label class="sr-only" for="ask-q">Ask about a trip, a train, a flight or a PNR</label>
-        <input class="ask-input" id="ask-q" autocomplete="off" enterkeyhint="send" placeholder="Ask about a trip, train or flight">
+        <input class="ask-input" id="ask-q" autocomplete="off" enterkeyhint="send" maxlength="300" placeholder="Ask about a trip, train or flight">
         <button type="submit" class="ask-send" aria-label="Send" data-icon="up"></button>
       </form>
     </section>

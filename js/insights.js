@@ -102,7 +102,7 @@ export function flightInsights(f) {
     for (const t of types) count[t] = (count[t] || 0) + 1;
     const [top, n] = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
     if (n === types.length) points.push({ tone: "info", icon: "plane", text: `The same type of plane (${top}) every day we have.` });
-    else points.push({ tone: "info", icon: "plane", text: `Usually a ${top}: ${n} of ${types.length} days.` });
+    else points.push({ tone: "info", icon: "plane", text: `Usually ${/^[AEIOU]|^[FHLMNRSX]\d/.test(top) ? "an" : "a"} ${top}: ${n} of ${types.length} days.` });
   }
 
   if (cancelled) points.push({ tone: "bad", icon: "close", text: `Cancelled ${cancelled} of the last ${rows.length} days.` });
