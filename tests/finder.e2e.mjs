@@ -1567,6 +1567,37 @@ await test("tabs: Today, Trips, Search and You, each with its own screen and the
   assert.deepEqual(p.errors, []);
 });
 
+await test("people: import from an iPhone contact card, then pick them when adding a trip", async () => {
+  const p = await page({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1" });
+  await p.goto(`${SITE}?v=profile`);
+  await settle(p);
+  // iPhones have no contact picker for web apps: the way in is a contact card file
+  assert.equal(await p.locator(".people-cta", { hasText: "Pick from contacts" }).count(), 0);
+  await p.locator("#people-vcf").setInputFiles(new URL("./fixtures/contacts-ios.vcf", import.meta.url).pathname);
+  await p.locator("#profile-people .person-row", { hasText: "Mumma" }).waitFor();
+  assert.match(await p.locator("#toast").textContent(), /Added 2 people from your contacts/);
+  assert.deepEqual(await p.locator("#profile-people .person-row strong").allTextContents(), ["Mumma", "Riya Sharma"]);
+  // Riya's photo came with her card, shrunk; Mum has initials
+  const src = await p.locator("#profile-people .person-row", { hasText: "Riya" }).locator(".face img").getAttribute("src");
+  assert.match(src, /^data:image\/jpeg;base64,/);
+  assert.equal(await p.locator("#profile-people .person-row", { hasText: "Mumma" }).locator(".face").textContent(), "M");
+  // Only names and photos are kept
+  const book = await p.evaluate(() => localStorage.getItem("people"));
+  assert.doesNotMatch(book, /98765|example\.com/);
+  // Adding a trip: they're one tap away
+  await p.goto(`${SITE}?m=train&v=journeys`);
+  await settle(p);
+  await p.locator("#journeys-add").click();
+  await p.locator("#journey-add").waitFor();
+  assert.ok((await p.locator("#journey-add").textContent()).length > 0);
+  // Removing someone with no trips
+  await p.goto(`${SITE}?v=profile`);
+  await settle(p);
+  await p.locator('.person-x[aria-label="Remove Mumma"]').click();
+  assert.deepEqual(await p.locator("#profile-people .person-row strong").allTextContents(), ["Riya Sharma"]);
+  assert.deepEqual(p.errors, []);
+});
+
 await test("explore and you: look up a plane, open the converter, see your travel added up and change settings", async () => {
   const p = await page();
   const day = istToday();

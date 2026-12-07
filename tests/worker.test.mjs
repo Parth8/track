@@ -949,8 +949,12 @@ function serveFa(day, { fa = true, live = null } = {}) {
   };
 }
 
-test("flightaware: the airline's estimates, all four times, the inbound plane and two weeks of history", async () => {
+test("flightaware: the airline's estimates, all four times, the inbound plane and two weeks of history", async (t) => {
   const day = istToday();
+  // Midday, hours before this evening's flight: no paid gate lookup is due yet, whenever the suite runs
+  const realNow = Date.now;
+  Date.now = () => Date.parse(`${day}T12:00:00Z`);
+  t.after(() => (Date.now = realNow));
   serveFa(day);
   const e = flightEnv({ FA_KEY: "fa-test-key" });
   const { status, body: f } = await get(`/api/flight?no=6E6254&date=${day}`, { with: e });
@@ -1085,8 +1089,12 @@ test("flightaware page: the inbound plane, from its own page", () => {
   assert.equal(ib.times.in.est, "2026-11-19T16:47:00.000Z");
 });
 
-test("flights: FlightAware's page comes first, free, and Refresh asks it again", async () => {
+test("flights: FlightAware's page comes first, free, and Refresh asks it again", async (t) => {
   const day = istToday();
+  // Midday, hours before this evening's flight: no paid gate lookup is due yet, whenever the suite runs
+  const realNow = Date.now;
+  Date.now = () => Date.parse(`${day}T12:00:00Z`);
+  t.after(() => (Date.now = realNow));
   const shift = (html) => html.replace(/"(scheduled|estimated|actual|timestamp)":(\d{10})/g, (_, k, v) => `"${k}":${Number(v) + (Date.parse(`${day}T00:00:00Z`) - Date.parse("2026-11-19T00:00:00Z")) / 1000}`);
   const page = (n) => shift(readFileSync(new URL(`./fixtures/fa-page-${n}.html`, import.meta.url), "utf8"));
   let pageCalls = 0;

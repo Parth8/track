@@ -2,7 +2,7 @@ import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, pref
 import { icons, art, buddy } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError, shareLink, warmShare } from "./api.js";
 import { installSheetDrag } from "./sheet-drag.js";
-import { avatar, myPhoto, setMyPhoto, setPerson, personPhoto, photoInput, canPickContact, pickContact } from "./people.js";
+import { avatar, myPhoto, setMyPhoto, setPerson, personPhoto, photoInput, canPickContact, pickContacts, peopleBook, removePerson, importContactFiles } from "./people.js";
 import { createDateField } from "./datefield.js";
 import { createLoader } from "./loader.js";
 import { renderShareImage } from "./share-card.js";
@@ -441,40 +441,99 @@ function paintMe() {
     ),
     h("span", { class: "me-text" }, field, h("small", { text: since ? `Tracking since ${new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(new Date(since))} · ${all.length} trip${all.length === 1 ? "" : "s"} saved` : "Add a trip and it'll count here" }))
   );
-  // People you follow: their next trip, one tap away
+  // People: everyone you track trips for, with their face and next trip. Add them from your
+  // phone's contacts (a contact card on iPhone, the contact picker on Android) or just by name.
   const people = new Map();
-  for (const j of all) if (j.for) (people.get(j.for) || people.set(j.for, []).get(j.for)).push(j);
+  for (const p of Object.values(peopleBook())) people.set(p.name.toLowerCase(), { name: p.name, trips: [] });
+  for (const j of all) if (j.for) (people.get(j.for.toLowerCase()) || people.set(j.for.toLowerCase(), { name: j.for, trips: [] }).get(j.for.toLowerCase())).trips.push(j);
+  const rows = [...people.values()]
+    .sort((a, b) => (b.trips.length ? 1 : 0) - (a.trips.length ? 1 : 0) || a.name.localeCompare(b.name))
+    .map(({ name: who, trips }) => {
+      const next = trips.filter((j) => !isPast(j)).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep))[0];
+      const fl = next && isFlight(next);
+      const pickTheirs = photoInput((url) => (setPerson(who, { photo: url }), paintMe(), paintHomeJourney()), () => toast("That file isn't a photo we can read."));
+      const sub = next
+        ? `Next: ${fl ? "flight" : "train"} ${next.no}, ${next.from.code} to ${next.to.code}, ${new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: next.depTz || IST }).format(new Date(next.dep))}`
+        : trips.length
+          ? `${trips.length} past trip${trips.length === 1 ? "" : "s"}`
+          : "No trips yet. Pick them when you add one.";
+      return h(
+        "div",
+        { class: "x-row person-row" },
+        h("label", { class: "person-face", "aria-label": personPhoto(who) ? `Change ${who}'s photo` : `Add a photo of ${who}` }, pickTheirs, avatar(who, { size: "m", label: false })),
+        trips.length
+          ? h(
+              "button",
+              { type: "button", class: "person-go", on: { click: () => (next ? openTrip(next) : navigate({ m: "train", v: "journeys" })) } },
+              h("span", { class: "x-text" }, h("strong", { text: who }), h("small", { text: sub })),
+              h("span", { class: "x-chev" }, svg(icons.next))
+            )
+          : h(
+              "span",
+              { class: "person-go" },
+              h("span", { class: "x-text" }, h("strong", { text: who }), h("small", { text: sub })),
+              h("button", { type: "button", class: "person-x", "aria-label": `Remove ${who}`, on: { click: () => (removePerson(who), paintMe(), toast(`Removed ${who}`)) } }, svg(icons.close))
+            )
+      );
+    });
+
+  const vcf = h("input", { type: "file", accept: ".vcf,text/vcard,text/x-vcard,text/directory", multiple: true, class: "sr-only", id: "people-vcf" });
+  vcf.addEventListener("change", async () => {
+    const files = [...(vcf.files || [])];
+    vcf.value = "";
+    if (!files.length) return;
+    const n = await importContactFiles(files).catch(() => 0);
+    paintMe();
+    toast(n ? `Added ${n} ${n === 1 ? "person" : "people"} from your contacts` : "No names in that file. Is it a contact card (.vcf)?");
+  });
+  const addByName = h("input", { class: "me-input people-name", maxLength: 24, placeholder: "Or type a name", "aria-label": "Add someone by name", autocapitalize: "words", enterkeyhint: "done" });
+  addByName.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !addByName.value.trim()) return;
+    setPerson(addByName.value.trim().replace(/\s+/g, " "), {});
+    paintMe();
+  });
   put(
     $("#profile-people"),
-    people.size
-      ? [
-          h("p", { class: "section-label", text: "People you follow" }),
-          h(
-            "div",
-            { class: "x-list" },
-            [...people].map(([who, trips]) => {
-              const next = trips.filter((j) => !isPast(j)).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep))[0];
-              const fl = next && isFlight(next);
-              const pickTheirs = photoInput(
-                (url) => (setPerson(who, { photo: url }), paintMe(), paintHomeJourney()),
-                () => toast("That file isn't a photo we can read.")
-              );
-              return h(
-                "div",
-                { class: "x-row person-row" },
-                h("label", { class: "person-face", "aria-label": personPhoto(who) ? `Change ${who}'s photo` : `Add a photo of ${who}` }, pickTheirs, avatar(who, { size: "m", label: false })),
-                h(
-                  "button",
-                  { type: "button", class: "person-go", on: { click: () => (next ? openTrip(next) : navigate({ m: "train", v: "journeys" })) } },
-                  h("span", { class: "x-text" }, h("strong", { text: who }), h("small", { text: next ? `Next: ${fl ? "flight" : "train"} ${next.no}, ${next.from.code} to ${next.to.code}, ${new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: next.depTz || IST }).format(new Date(next.dep))}` : `${trips.length} past trip${trips.length === 1 ? "" : "s"}` })),
-                  h("span", { class: "x-chev" }, svg(icons.next))
-                )
-              );
-            })
-          ),
-          h("p", { class: "p-note", text: canPickContact() ? "Tap a face to add their photo, or pick them from your contacts when you add a trip. Photos stay on this phone." : "Tap a face to add their photo. It stays on this phone and shows on their trips." }),
-        ]
-      : null
+    h("p", { class: "section-label", text: "People" }),
+    rows.length ? h("div", { class: "x-list" }, rows) : null,
+    h(
+      "div",
+      { class: "people-add" },
+      canPickContact()
+        ? h(
+            "button",
+            {
+              type: "button",
+              class: "cta people-cta",
+              on: {
+                click: async () => {
+                  const list = await pickContacts().catch(() => []);
+                  for (const c of list) setPerson(c.name, c.photo ? { photo: c.photo } : {});
+                  paintMe();
+                  if (list.length) toast(`Added ${list.length} ${list.length === 1 ? "person" : "people"}`);
+                },
+              },
+            },
+            svg(icons.user),
+            "Pick from contacts"
+          )
+        : null,
+      h("label", { class: `cta people-cta${canPickContact() ? " quiet" : ""}`, for: "people-vcf" }, vcf, svg(icons.plus), "Import from Contacts"),
+      h("div", { class: "people-name-row" }, addByName),
+      h(
+        "details",
+        { class: "people-how" },
+        h("summary", { text: "How to import on iPhone" }),
+        h(
+          "ol",
+          {},
+          h("li", { text: "Open Contacts and tap Lists. Make a list, say \"Track\", and add the people you travel with." }),
+          h("li", { text: "Touch and hold the list, tap Export, and save it to Files. (For one person: open them, tap Share Contact, Save to Files.)" }),
+          h("li", { text: "Come back here, tap Import from Contacts, and pick that file." })
+        ),
+        h("p", { text: "Only names and photos are read. Numbers, emails and the rest are skipped, and nothing leaves this phone." })
+      )
+    )
   );
 }
 

@@ -1992,3 +1992,90 @@ label.x-row {
   padding: 0 14px !important;
   line-height: 1;
 }
+
+/* ==========================================================================
+   You > People: import from Contacts, pick on Android, or type a name
+   ========================================================================== */
+.people-add {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+#profile-people .x-list + .people-add {
+  margin-top: 12px;
+}
+.people-cta {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  margin: 0 !important;
+}
+.people-cta svg {
+  width: 18px;
+  height: 18px;
+}
+.people-cta.quiet {
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  box-shadow: 0 0 0 1px var(--hair) !important;
+}
+.people-name-row .people-name {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--hair);
+  font: inherit;
+  font-size: 15px;
+}
+.people-name-row .people-name::placeholder {
+  color: var(--muted);
+}
+.people-how {
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--hair);
+  padding: 0 16px;
+}
+.people-how > summary {
+  padding: 14px 0;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--ink);
+}
+.people-how ol {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.people-how p {
+  margin: 4px 0 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.person-x {
+  margin-left: auto;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.person-x svg {
+  width: 16px;
+  height: 16px;
+}

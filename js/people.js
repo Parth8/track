@@ -10,6 +10,7 @@
  */
 import { h, svg } from "./util.js";
 import { icons } from "./icons.js";
+import { parseVCards, photoBlob } from "./vcard.js";
 
 const read = (k, fallback) => {
   try {
@@ -107,6 +108,31 @@ export async function shrinkPhoto(blob, size = 160) {
 /** Can this browser open the phone's contact picker? */
 export const canPickContact = () => typeof navigator !== "undefined" && "contacts" in navigator && typeof navigator.contacts?.select === "function";
 
+export function removePerson(name) {
+  const book = peopleBook();
+  delete book[keyOf(name)];
+  return write("people", book);
+}
+
+/**
+ * Contact cards (.vcf) from your phone's Contacts: each person's name and photo are kept here,
+ * nothing else. Returns how many people were added or updated.
+ */
+export async function importContactFiles(files) {
+  let n = 0;
+  for (const f of [...files].slice(0, 10)) {
+    if (f.size > 30_000_000) continue;
+    const cards = parseVCards(await f.text());
+    for (const c of cards) {
+      let photo = null;
+      if (c.photo) photo = await shrinkPhoto(photoBlob(c.photo)).catch(() => null);
+      const had = personPhoto(c.name);
+      if (setPerson(c.name, photo ? { photo } : had ? { photo: had } : {})) n++;
+    }
+  }
+  return n;
+}
+
 /** One contact you choose: { name, photo }; null if you cancel. */
 export async function pickContact() {
   if (!canPickContact()) return null;
@@ -118,7 +144,23 @@ export async function pickContact() {
     /* name only */
   }
   const [c] = (await navigator.contacts.select(props, { multiple: false })) || [];
-  if (!c) return null;
+  return c ? fromContact(c) : null;
+}
+
+/** Several contacts at once (Android): [{ name, photo }] */
+export async function pickContacts() {
+  if (!canPickContact()) return [];
+  const props = ["name"];
+  try {
+    if ((await navigator.contacts.getProperties()).includes("icon")) props.push("icon");
+  } catch {
+    /* name only */
+  }
+  const list = (await navigator.contacts.select(props, { multiple: true })) || [];
+  return (await Promise.all(list.map(fromContact))).filter(Boolean);
+}
+
+async function fromContact(c) {
   const name = (c.name?.[0] || "").trim().slice(0, 24);
   let photo = null;
   if (c.icon?.[0]) photo = await shrinkPhoto(c.icon[0]).catch(() => null);
