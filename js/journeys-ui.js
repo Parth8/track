@@ -8,7 +8,7 @@ import { stationField, shortDay } from "./finder.js";
 import { stationSource } from "./stations.js";
 import { endBadge, tripFacts } from "./marks.js";
 import { zoneChip } from "./tz.js";
-import { knowBefore } from "./know.js";
+import { knowBefore, describeChange } from "./know.js";
 import {
   isFlight,
   flightJourney,
@@ -38,10 +38,38 @@ import {
   coachWalk,
   BERTH_NAMES,
   stopOf,
+  connection,
 } from "./journeys.js";
 
 const today = () => todayIn(IST);
 /** replaceChildren without the empty slots, which it would otherwise print as "null". */
+/** The time between two legs, and whether it's enough. */
+function connectRow(c) {
+  const hm = `${Math.floor(c.minutes / 60)}h ${String(c.minutes % 60).padStart(2, "0")}m`;
+  const words = { ok: "Comfortable", tight: "Tight", short: "Too short" }[c.verdict];
+  const why = { "train>train": "30 min", "flight>flight": "75 min", "flight>train": "1.5 h with bags", "train>flight": "2.5 h, with getting to the airport and arriving 2 h early" }[c.kinds];
+  return h(
+    "li",
+    { class: `jn-connect ${c.verdict}`, role: "note" },
+    h("span", { class: "jn-cn-line", "aria-hidden": "true" }),
+    h("span", { class: "jn-cn-text" }, h("b", {}, `${words}: ${hm} in ${c.place}`), h("small", { text: `You need about ${why}.` }))
+  );
+}
+
+/** What changed on a trip since you saved it, newest first, as a short timeline. */
+function changesSection(j) {
+  const list = [...j.changes].reverse().slice(0, 8);
+  return h(
+    "section",
+    { class: "jn-changes", "aria-label": "What changed" },
+    h("p", { class: "in-kicker", text: "What changed" }),
+    h(
+      "ol",
+      { class: "jn-ch-list" },
+      list.map((c) => h("li", { class: `jn-ch k-${c.key}` }, h("i", { "aria-hidden": "true" }), h("span", { text: describeChange(c, j) }), h("small", { text: ago(c.at) })))
+    )
+  );
+}
 const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter((k) => k != null && k !== false));
 const CLASS_NAMES = { "1A": "AC First Class", "2A": "AC 2 Tier", "3A": "AC 3 Tier", "3E": "AC 3 Economy", EA: "Anubhuti", EC: "Executive Chair", EV: "Vistadome", CC: "AC Chair Car", FC: "First Class", SL: "Sleeper", "2S": "Second Sitting" };
 const daysUntil = (iso) => Math.round((Date.parse(`${iso.slice(0, 10)}T00:00:00Z`) - Date.parse(`${today()}T00:00:00Z`)) / 86400000);
@@ -414,7 +442,15 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
       }
       let i = 0;
       for (const [month, items] of groups) {
-        nodes.push(h("h2", { class: "jn-month", text: month }), h("ol", { class: "jn-list", "aria-label": month }, items.map((j) => card(j, i++))));
+        // Two legs at the same place on the same day: show the connection between them
+        const rows = [];
+        items.forEach((j, k) => {
+          const prev = items[k - 1];
+          const c = prev && !isPast(j) && (connection(prev, j) || connection(j, prev));
+          if (c) rows.push(connectRow(c));
+          rows.push(card(j, i++));
+        });
+        nodes.push(h("h2", { class: "jn-month", text: month }), h("ol", { class: "jn-list", "aria-label": month }, rows));
       }
       nodes.push(h("p", { class: "jn-hint", text: "Swipe a trip left to delete it, or open it for more." }));
     }
@@ -703,6 +739,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       )
     );
 
+    if (j.changes?.length) nodes.push(changesSection(j));
     if (!past) nodes.push(knowBefore(j));
     if (!past && isTrackable(j) && mountLive) nodes.push(liveSection(j));
     const actions = [];
@@ -845,6 +882,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         j.notes ? row("Notes", j.notes) : null
       )
     );
+    if (j.changes?.length) nodes.push(changesSection(j));
     if (!past) nodes.push(knowBefore(j));
     if (!past && isTrackable(j) && mountLive) nodes.push(liveSection(j));
     const actions = [];

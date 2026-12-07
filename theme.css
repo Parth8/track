@@ -14,8 +14,8 @@
      Sand         #e3bd90  countdowns, codes, highlights (ref 1)
      Neutral      #ded3b5  tints, chips              (ref 1)
      Greige       #bcb3a6  lines                     (ref 2)
-   Status
-     on time      Olive   #6d6e35                    (ref 1 accent)
+   Status (everywhere: chips, banners, charts, the pinned capsule, dots)
+     on time      Lunar Green #3c4d3a                (ref 3)
      a bit late   Coffee  #a57956                    (ref 3)
      late/cancel  Nutmeg  #743b30                    (ref 3)
    Dark: page #302e2d, cards #3b3b3b (both from the refs), Sand as the
@@ -54,11 +54,11 @@
 
   /* Status. (The old token names stay so every component picks these up.) */
   --mint-bg: #eee8dc;
-  --mint-tint: #e4e3cf;
-  --mint: #6d6e35;
-  --mint-deep: #4b4c22;
-  --mint-line: #b5b58a;
-  --early: #6d6e35;
+  --mint-tint: #dfe5db;
+  --mint: #3c4d3a;
+  --mint-deep: #2b3829;
+  --mint-line: #9fb59a;
+  --early: #3c4d3a;
   --apricot-tint: #efe2d6;
   --apricot-ink: #6e4a30;
   --late: #a57956;
@@ -79,7 +79,7 @@
   --coral: #3c4d3a;
   --tint-apple: #3c4d3a;
 
-  --c-good: #6d6e35;
+  --c-good: #3c4d3a;
   --c-fair: #a57956;
   --c-late: #743b30;
   --c-bad: #743b30;
@@ -123,11 +123,11 @@
   --sun: #e3bd90;
   --on-signal: #302e2d;
   --mint-bg: #302e2d;
-  --mint-tint: #46472c;
-  --mint: #b6b77a;
-  --mint-deep: #dadbb0;
-  --mint-line: #6d6e35;
-  --early: #b6b77a;
+  --mint-tint: #34402f;
+  --mint: #a9c0a3;
+  --mint-deep: #d3e0cf;
+  --mint-line: #3c4d3a;
+  --early: #a9c0a3;
   --apricot-tint: #4d3c2e;
   --apricot-ink: #e8cbb2;
   --late: #d2a581;
@@ -146,7 +146,7 @@
   --apricot-soft: #45423e;
   --coral: #e3bd90;
   --tint-apple: #e3bd90;
-  --c-good: #b6b77a;
+  --c-good: #a9c0a3;
   --c-fair: #d2a581;
   --c-late: #d98a77;
   --c-bad: #d98a77;
@@ -185,11 +185,11 @@
     --sun: #e3bd90;
     --on-signal: #302e2d;
     --mint-bg: #302e2d;
-    --mint-tint: #46472c;
-    --mint: #b6b77a;
-    --mint-deep: #dadbb0;
-    --mint-line: #6d6e35;
-    --early: #b6b77a;
+    --mint-tint: #34402f;
+    --mint: #a9c0a3;
+    --mint-deep: #d3e0cf;
+    --mint-line: #3c4d3a;
+    --early: #a9c0a3;
     --apricot-tint: #4d3c2e;
     --apricot-ink: #e8cbb2;
     --late: #d2a581;
@@ -208,7 +208,7 @@
     --apricot-soft: #45423e;
     --coral: #e3bd90;
     --tint-apple: #e3bd90;
-    --c-good: #b6b77a;
+    --c-good: #a9c0a3;
     --c-fair: #d2a581;
     --c-late: #d98a77;
     --c-bad: #d98a77;
@@ -686,4 +686,204 @@ body {
 }
 dialog::backdrop {
   background: rgba(48, 46, 45, 0.4);
+}
+
+/* Status on the pinned capsule: the same three, lightened for its charcoal */
+.island {
+  --isl-accent: #e3bd90;
+}
+.isl-chip.ok,
+.isl-chip.early {
+  color: #b9cdb3 !important;
+  background: rgba(169, 192, 163, 0.16) !important;
+}
+.isl-chip.late {
+  color: #e2bd9c !important;
+  background: rgba(165, 121, 86, 0.22) !important;
+}
+.isl-chip.bad {
+  color: #e9ab9d !important;
+  background: rgba(116, 59, 48, 0.4) !important;
+}
+.isl-chip.accent,
+.isl-chip.info {
+  color: #e3bd90 !important;
+  background: rgba(227, 189, 144, 0.14) !important;
+}
+/* A live dot pulses in the status colour */
+.live-dot {
+  background: var(--mint) !important;
+}
+
+/* ---------- The live boarding pass ---------- */
+.hj-foot-row .hj-live {
+  margin-left: auto;
+  font-size: 12px;
+  padding: 3px 9px;
+}
+.hj-foot-row .hj-live[hidden] {
+  display: none;
+}
+.hj-foot-row .hj-live + .hj-go {
+  margin-left: 0;
+}
+.hj-field.fresh b {
+  color: var(--mint);
+}
+.hj-changed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--signal) 30%, var(--card));
+  color: var(--ink);
+}
+.hj-changed svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.hj-leave {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mint) 9%, var(--card));
+}
+.hj-leave[hidden] {
+  display: none;
+}
+.hj-leave svg {
+  width: 18px;
+  height: 18px;
+  color: var(--mint);
+  grid-row: span 2;
+}
+.hj-leave b {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.hj-leave small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.hj-leave.now {
+  background: color-mix(in srgb, var(--rose-ink) 12%, var(--card));
+}
+.hj-leave.now svg,
+.hj-leave.now b {
+  color: var(--rose-ink);
+}
+
+/* ---------- What changed (trip sheets) ---------- */
+.jn-changes {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0;
+}
+.jn-ch-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0 4px 6px;
+  display: grid;
+  gap: 0;
+}
+.jn-ch {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  padding: 8px 0 8px 18px;
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.jn-ch::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid var(--hair);
+}
+.jn-ch:first-child::before {
+  top: 14px;
+}
+.jn-ch:last-child::before {
+  bottom: calc(100% - 14px);
+}
+.jn-ch i {
+  position: absolute;
+  left: 0;
+  top: 12px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 0 3px var(--card);
+}
+.jn-ch.k-cancelled i,
+.jn-ch.k-dep i,
+.jn-ch.k-arr i {
+  background: var(--late);
+}
+.jn-ch.k-cancelled {
+  color: var(--rose-ink);
+}
+.jn-ch small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* ---------- Connections (Trips) ---------- */
+.jn-connect {
+  list-style: none;
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+  margin: -4px 0 -4px 26px;
+  padding: 2px 0;
+}
+.jn-cn-line {
+  flex: none;
+  width: 0;
+  border-left: 2px dashed var(--mint);
+  margin: 2px 0;
+}
+.jn-connect.tight .jn-cn-line {
+  border-left-color: var(--late);
+}
+.jn-connect.short .jn-cn-line {
+  border-left-color: var(--rose-ink);
+}
+.jn-cn-text {
+  display: grid;
+  gap: 1px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mint) 10%, var(--card));
+}
+.jn-connect.tight .jn-cn-text {
+  background: color-mix(in srgb, var(--late) 14%, var(--card));
+}
+.jn-connect.short .jn-cn-text {
+  background: color-mix(in srgb, var(--rose-ink) 14%, var(--card));
+}
+.jn-cn-text b {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.jn-cn-text small {
+  font-size: 12px;
+  color: var(--muted);
 }

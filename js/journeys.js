@@ -175,6 +175,7 @@ export const journeysForRun = (no, startDate) => loadJourneys().filter((j) => j.
 
 /** Keep the record for any saved journey on this run, once there's something to keep. */
 export function recordRun(no, startDate, data) {
+  for (const j of journeysForRun(no, startDate)) noteChanges(j, runSnapshot(j, data));
   for (const j of journeysForRun(no, startDate)) {
     if (j.result?.complete) continue;
     const r = resultFrom(j, data);
@@ -214,6 +215,7 @@ export const flightTrips = (number, date) => loadJourneys().filter((j) => isFlig
 
 /** Keep how a saved flight went, once it has left: gate and landing times against the plan. */
 export function recordFlight(f) {
+  if (f?.number) for (const j of flightTrips(f.number, f.date)) noteChanges(j, flightSnapshot(f));
   if (!f?.number || !["air", "landed"].includes(f.status?.phase)) return;
   for (const j of flightTrips(f.number, f.date)) {
     if (j.result?.complete) continue;
@@ -451,4 +453,98 @@ export function journeyIcs(j, link) {
     "END:VEVENT",
     "END:VCALENDAR",
   ].join("\r\n");
+}
+
+/* ---------------- what changed ---------------- */
+
+// What Track watches on a saved trip. Times are logged when they move 10 minutes or more from the
+// last logged value (estimates drift a minute here and there); everything else whenever it changes.
+const TIME_KEYS = ["dep", "arr"];
+const TIME_STEP_MIN = 10;
+
+/** The watched facts from a flight's status. */
+export function flightSnapshot(f) {
+  return {
+    dep: f.departure?.revised || f.departure?.sched || null,
+    arr: f.arrival?.revised || f.arrival?.sched || null,
+    gate: f.departure?.gate || null,
+    terminal: f.departure?.terminal || null,
+    belt: f.arrival?.belt || null,
+    plane: f.aircraft?.model || null,
+    cancelled: f.status?.phase === "cancelled" ? true : null,
+  };
+}
+
+/** The watched facts from a train run, at your stations. */
+export function runSnapshot(j, data) {
+  const halts = (data?.stops || []).filter((x) => x.halts);
+  const a = halts.find((x) => x.code === j.from.code);
+  const b = halts.find((x) => x.code === stopOf(j).code);
+  const t = (x, k) => (x ? x.actual?.[k] || x.expected?.[k] || x.sched?.[k] || null : null);
+  return {
+    dep: t(a, "dep"),
+    arr: t(b, "arr"),
+    platform: a?.platform || null,
+    toPlatform: b?.platform || null,
+    cancelled: data?.status?.phase === "cancelled" ? true : null,
+  };
+}
+
+/**
+ * Compare with what was seen last, keep a log of real changes, and save only if something moved.
+ * changes: newest last, at most 30: { at, key, from, to }
+ */
+export function noteChanges(j, snap, now = Date.now()) {
+  if (!j || !snap) return [];
+  const seen = { ...(j.lastSeen || {}) };
+  const found = [];
+  let dirty = false;
+  for (const [key, value] of Object.entries(snap)) {
+    if (value == null) continue;
+    const was = seen[key];
+    if (was == null) {
+      seen[key] = value;
+      dirty = true;
+      continue;
+    }
+    if (TIME_KEYS.includes(key)) {
+      if (Math.abs(Date.parse(value) - Date.parse(was)) >= TIME_STEP_MIN * 60000) {
+        found.push({ at: new Date(now).toISOString(), key, from: was, to: value });
+        seen[key] = value;
+        dirty = true;
+      }
+    } else if (String(value) !== String(was)) {
+      found.push({ at: new Date(now).toISOString(), key, from: was, to: value });
+      seen[key] = value;
+      dirty = true;
+    }
+  }
+  if (dirty) updateJourney(j.id, { lastSeen: seen, ...(found.length ? { changes: [...(j.changes || []), ...found].slice(-30) } : {}) });
+  return found;
+}
+
+/* ---------------- connections ---------------- */
+
+// The least time between two legs: getting off, across, and on again. Train to flight includes
+// getting to the airport and arriving 2 h early; flight to train includes bags and the city.
+const NEED_MIN = { "train>train": 30, "flight>flight": 75, "flight>train": 90, "train>flight": 150 };
+const PLACE_NOISE = new Set(["jn", "junction", "airport", "international", "intl", "cantt", "city", "station", "terminal", "central", "road", "the"]);
+const placeWords = (name) => new Set(String(name || "").toLowerCase().replace(/\([^)]*\)/g, " ").split(/[^a-z]+/).filter((w) => w.length >= 4 && !PLACE_NOISE.has(w)));
+
+/**
+ * Is b a connection from a? Same place (code, or a shared place word: "Hyderabad" and
+ * "Hyderabad Deccan"), leaving after a arrives, within 12 hours.
+ * → { minutes, need, place, verdict: "ok" | "tight" | "short", kinds } or null
+ */
+export function connection(a, b) {
+  if (!a?.arr || !b?.dep) return null;
+  const gap = Math.round((Date.parse(b.dep) - Date.parse(a.arr)) / 60000);
+  if (gap < 0 || gap > 12 * 60) return null;
+  const end = stopOf(a);
+  const wa = placeWords(end.name);
+  const same = end.code === b.from.code || [...placeWords(b.from.name)].some((w) => wa.has(w));
+  if (!same) return null;
+  const kinds = `${isFlight(a) ? "flight" : "train"}>${isFlight(b) ? "flight" : "train"}`;
+  const need = NEED_MIN[kinds];
+  return { minutes: gap, need, place: String(end.name).replace(/\s*\(.*\)$/, ""), kinds, verdict: gap >= need + 30 ? "ok" : gap >= need ? "tight" : "short" };
 }

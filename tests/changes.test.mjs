@@ -1,0 +1,62 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+// Just enough of a browser for journeys.js: storage, and the template util.js makes at load
+const store = new Map();
+globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+globalThis.document = { createElement: () => ({}) };
+const { addJourney, journeyById, noteChanges, flightSnapshot, runSnapshot, recordFlight } = await import("../js/journeys.js");
+
+const base = { kind: "flight", no: "6E6254", name: "IndiGo", startDate: "2026-12-14", from: { code: "IXC", name: "Chandigarh" }, to: { code: "HYD", name: "Hyderabad" }, dep: "2026-12-14T17:00:00Z", arr: "2026-12-14T19:30:00Z" };
+const flight = (o = {}) => ({
+  number: "6E 6254", date: "2026-12-14",
+  status: { phase: o.phase || "pre" },
+  departure: { sched: "2026-12-14T17:00:00Z", revised: o.dep || "2026-12-14T17:00:00Z", gate: o.gate ?? null, terminal: "1" },
+  arrival: { sched: "2026-12-14T19:30:00Z", revised: o.arr || "2026-12-14T19:30:00Z", belt: o.belt ?? null },
+  aircraft: { model: o.plane || "Airbus A320neo" },
+});
+
+test("what changed: the first look is the baseline; real changes are logged, drift isn't", () => {
+  store.clear();
+  const j = addJourney({ ...base });
+  recordFlight(flight());
+  assert.deepEqual(journeyById(j.id).changes, undefined, "nothing to compare with yet");
+  // A 4-minute drift in the estimate is not a change
+  recordFlight(flight({ dep: "2026-12-14T17:04:00Z" }));
+  assert.equal(journeyById(j.id).changes, undefined);
+  // The gate is announced (first sighting: baseline), then moves; the time slips 25 min; the plane swaps
+  recordFlight(flight({ gate: "14" }));
+  recordFlight(flight({ gate: "22", dep: "2026-12-14T17:25:00Z", plane: "Airbus A321neo" }));
+  const ch = journeyById(j.id).changes.map((c) => [c.key, c.from, c.to]);
+  assert.deepEqual(ch, [
+    ["dep", "2026-12-14T17:00:00Z", "2026-12-14T17:25:00Z"],
+    ["gate", "14", "22"],
+    ["plane", "Airbus A320neo", "Airbus A321neo"],
+  ]);
+  // Same data again: nothing new, nothing written
+  const before = store.get("journeys");
+  recordFlight(flight({ gate: "22", dep: "2026-12-14T17:25:00Z", plane: "Airbus A321neo" }));
+  assert.equal(store.get("journeys"), before);
+});
+
+test("what changed: a train's platform and times at your stations", () => {
+  store.clear();
+  const j = addJourney({ no: "20703", name: "Vande Bharat", startDate: "2026-12-11", from: { code: "KCG", name: "Kacheguda" }, to: { code: "YPR", name: "Yesvantpur" }, dep: "2026-12-11T00:15:00Z", arr: "2026-12-11T08:30:00Z" });
+  const run = (pf, dep) => ({ status: { phase: "running" }, stops: [{ code: "KCG", halts: true, platform: pf, sched: { dep: "2026-12-11T00:15:00Z" }, expected: { dep } }, { code: "YPR", halts: true, platform: "5", sched: { arr: "2026-12-11T08:30:00Z" } }] });
+  noteChanges(journeyById(j.id), runSnapshot(journeyById(j.id), run("3", "2026-12-11T00:15:00Z")));
+  const found = noteChanges(journeyById(j.id), runSnapshot(journeyById(j.id), run("1", "2026-12-11T00:40:00Z")));
+  assert.deepEqual(found.map((c) => [c.key, c.from, c.to]), [["dep", "2026-12-11T00:15:00Z", "2026-12-11T00:40:00Z"], ["platform", "3", "1"]]);
+  assert.equal(flightSnapshot(flight({ phase: "cancelled" })).cancelled, true);
+});
+
+test("connections: same place, the right minimum for the kinds of trip, and a verdict", async () => {
+  const { connection } = await import("../js/journeys.js");
+  const train = { no: "12723", from: { code: "NDLS", name: "New Delhi" }, to: { code: "HYB", name: "Hyderabad Deccan" }, dep: "2026-12-14T00:00:00Z", arr: "2026-12-14T08:00:00Z" };
+  const flight = (dep) => ({ kind: "flight", no: "6E6254", from: { code: "HYD", name: "Hyderabad" }, to: { code: "BLR", name: "Bengaluru" }, dep, arr: "2026-12-14T23:00:00Z" });
+  assert.deepEqual(connection(train, flight("2026-12-14T12:00:00Z")), { minutes: 240, need: 150, place: "Hyderabad Deccan", kinds: "train>flight", verdict: "ok" });
+  assert.equal(connection(train, flight("2026-12-14T10:40:00Z")).verdict, "tight");
+  assert.equal(connection(train, flight("2026-12-14T09:30:00Z")).verdict, "short");
+  // Somewhere else, or the next day: not a connection
+  assert.equal(connection(train, { ...flight("2026-12-14T12:00:00Z"), from: { code: "BOM", name: "Mumbai" } }), null);
+  assert.equal(connection(train, flight("2026-12-15T12:00:00Z")), null);
+});

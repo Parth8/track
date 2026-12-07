@@ -12,7 +12,7 @@ import "./platform.js";
 import { insightCard } from "./insight-ui.js";
 import { travelInsights } from "./insights.js";
 import { answer } from "./ask.js";
-import { arrivalPlace, arrivalWeather } from "./know.js";
+import { arrivalPlace, arrivalWeather, liveStatus, arriveEarlyMin, travelMin, describeChange } from "./know.js";
 import { monthBars, splitBar } from "./charts.js";
 import { installWay, installPlace, appleGuide, canOpenSafari, onInstallChange, promptInstall } from "./install.js";
 import { guideArt } from "./guide.js";
@@ -426,6 +426,23 @@ const askView = (() => {
   };
 })();
 
+// You: how long it takes to get to the station or airport, for "Leave by"
+const syncTravel = () => {
+  for (const b of document.querySelectorAll("#travel-seg button")) b.setAttribute("aria-checked", String(Number(b.dataset.min) === travelMin()));
+};
+for (const b of document.querySelectorAll("#travel-seg button")) {
+  b.addEventListener("click", () => {
+    try {
+      localStorage.setItem("travelMin", b.dataset.min);
+    } catch {
+      /* private mode */
+    }
+    syncTravel();
+    paintHomeJourney();
+  });
+}
+syncTravel();
+
 /** You: what your saved trips add up to. */
 function paintProfile() {
   const st = pastStats();
@@ -605,6 +622,10 @@ function paintHomeJourney() {
     ? [["Flight", j.no.replace(/^([A-Z0-9]{2})/, "$1 ")], ["Seat", j.seat], ["Gate", j.gate || "Later"], ["Terminal", j.terminal]]
     : [["Coach", j.coach], ["Seat", j.seat], ["Class", j.cls], ["Platform", pf]];
   const shown = fields.filter(([, v]) => v);
+  // Something moved in the last 6 hours: say what, on the pass itself
+  const recent = (j.changes || []).filter((c) => Date.now() - Date.parse(c.at) < 6 * 3600000).at(-1) || null;
+  const liveChip = h("span", { class: "chip hj-live", hidden: true });
+  const leave = h("span", { class: "hj-leave", hidden: true });
   const end = (code, name, iso, tz) => h("span", { class: "hj-end" }, h("b", { class: "hj-code", text: code }), h("span", { class: "hj-city", text: place(name) }), iso ? timeNode(iso, tz || IST, { cls: "hj-time" }) : null);
   const later = sortedJourneys("upcoming")
     .filter((x) => x.id !== j.id && Date.parse(x.dep) - Date.now() < 30 * 86400000)
@@ -640,11 +661,14 @@ function paintHomeJourney() {
       h(
         "span",
         { class: "hj-foot" },
-        shown.length > 1 ? h("span", { class: "hj-fields" }, shown.map(([k, v]) => h("span", { class: "hj-field" }, h("small", { text: k }), h("b", { class: "tn", text: v })))) : null,
+        shown.length > 1 ? h("span", { class: "hj-fields" }, shown.map(([k, v]) => h("span", { class: "hj-field", "data-k": k }, h("small", { text: k }), h("b", { class: "tn", text: v })))) : null,
+        recent ? h("span", { class: "hj-changed" }, svg(icons.info), `${describeChange(recent, j)} · ${ago(recent.at)}`) : null,
+        leave,
         h(
           "span",
           { class: "hj-foot-row" },
           h("span", { class: "hj-name", text: [`${fl ? j.no.replace(/^([A-Z0-9]{2})/, "$1 ") : j.no} ${j.name}`.trim(), shown.length > 1 ? (bk && bk.cls !== "ok" ? bk.text : null) : seat].filter(Boolean).join(" · ") }),
+          liveChip,
           h("span", { class: "hj-go" }, "Live status", svg(icons.next))
         )
       )
@@ -666,6 +690,36 @@ function paintHomeJourney() {
       : null,
     h("a", { class: "home-jn-all", href: `?m=${fl ? "flight" : "train"}&v=journeys`, on: { click: (e) => plainClick(e) && (e.preventDefault(), navigate({ m: fl ? "flight" : "train", v: "journeys" })) } }, "All my trips")
   );
+  // Within a day: live status, real gate or platform, and when to leave
+  if (Date.parse(j.dep) - Date.now() < 24 * 3600000) {
+    (async () => {
+      const st = await liveStatus(j).catch(() => null);
+      if (!liveChip.isConnected) return;
+      if (st?.chip) {
+        liveChip.className = `chip hj-live ${st.chip.cls}`;
+        liveChip.textContent = st.chip.text;
+        liveChip.hidden = false;
+      }
+      const setField = (k, v) => {
+        const b = v && slot.querySelector(`.hj-field[data-k="${k}"] b`);
+        if (b && b.textContent !== String(v)) {
+          b.textContent = v;
+          b.closest(".hj-field").classList.add("fresh");
+        }
+      };
+      if (st) (setField("Gate", st.gate), setField("Terminal", st.terminal), setField("Platform", st.platform));
+      const dep = st?.dep || j.dep;
+      if (!live && Date.parse(dep) > Date.now()) {
+        const early = await arriveEarlyMin(j);
+        const go = travelMin();
+        const at = new Date(Date.parse(dep) - (early + go) * 60000).toISOString();
+        const late = Date.parse(at) < Date.now();
+        leave.replaceChildren(svg(icons.clock), h("b", {}, late ? "Leave now" : ["Leave by ", timeNode(at, j.depTz || IST)]), h("small", { text: `${go} min to get there + ${early >= 60 ? `${early / 60} h` : `${early} min`} early${fl ? `, as airlines suggest for ${early === 180 ? "international" : "domestic"} flights` : ""}. Change it in You.` }));
+        leave.classList.toggle("now", late);
+        leave.hidden = false;
+      }
+    })();
+  }
   // The countdown keeps itself current while Today is open
   homeTick = setInterval(() => {
     if (views.home.hidden || !count.isConnected) return clearInterval(homeTick);

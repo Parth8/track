@@ -14,7 +14,8 @@
 import { h, svg, todayIn, addDays, IST, duration } from "./util.js";
 import { icons, weatherLook } from "./icons.js";
 import { api, weatherAt } from "./api.js";
-import { stopOf, isFlight } from "./journeys.js";
+import { loadAirports, airportByCode } from "./airports.js";
+import { stopOf, isFlight, recordFlight, recordRun } from "./journeys.js";
 import { flightInsights, lateText } from "./insights.js";
 import { delayBars } from "./charts.js";
 
@@ -298,4 +299,101 @@ export function recentRunsCard({ no, date, stopCode, stopName }) {
     );
   })().catch(() => node.remove());
   return node;
+}
+
+
+/* ---------------- the boarding pass, live ---------------- */
+
+const LIVE_MS = 4 * 60000;
+
+/**
+ * Live status for a saved trip within the next day: { chip: { cls, text }, gate, terminal,
+ * platform, dep } or null. Feeds the change log as it goes. Cached for 4 minutes.
+ */
+export async function liveStatus(j, now = Date.now()) {
+  const ahead = Date.parse(j.dep) - now;
+  const ended = Date.parse(j.arr || j.dep) + 60 * 60000 < now;
+  if (ahead > 24 * 3600000 || ended) return null;
+  const today = todayIn(IST);
+  const key = `live|${j.no}|${j.startDate}`;
+  const hit = memo.get(key);
+  if (hit && now - hit.at < LIVE_MS) return hit.value;
+  let value = null;
+  const step = (d, small = 5, big = 15) => (d == null || d <= small ? { cls: "ok", text: "On time" } : { cls: d <= big ? "late" : "bad", text: `${d} min late` });
+  if (isFlight(j)) {
+    const f = await api("/api/flight", { no: j.no, date: j.startDate }, { timeout: 20000, retries: 0 }).catch(() => null);
+    if (f) {
+      recordFlight(f);
+      const ph = f.status?.phase;
+      const chip = ph === "cancelled" ? { cls: "bad", text: "Cancelled" } : ph === "air" ? { cls: "ok", text: "In the air" } : ph === "landed" ? { cls: "ok", text: "Landed" } : step(f.status?.delayDep);
+      value = { chip, gate: f.departure?.gate || null, terminal: f.departure?.terminal || null, dep: f.departure?.revised || f.departure?.sched || null };
+    }
+  } else if (j.startDate <= today) {
+    const run = await api("/api/train", { no: j.no, date: j.startDate }, { timeout: 15000, retries: 0 }).catch(() => null);
+    if (run) {
+      recordRun(j.no, j.startDate, run);
+      const snapHalts = (run.stops || []).filter((x) => x.halts);
+      const a = snapHalts.find((x) => x.code === j.from.code);
+      const ph = run.status?.phase;
+      const delay = a && !a.passed ? (a.delay?.dep ?? run.status?.delayMin) : run.status?.delayMin;
+      const chip = ph === "cancelled" ? { cls: "bad", text: "Cancelled" } : ph === "not_started" ? { cls: "info", text: "Not started yet" } : ph === "arrived" ? { cls: "ok", text: "Arrived" } : step(delay);
+      value = { chip, platform: a?.platform || null, dep: a ? a.expected?.dep || a.actual?.dep || a.sched?.dep : null };
+    }
+  }
+  memo.set(key, { at: now, value });
+  return value;
+}
+
+/**
+ * Arrive this long before: airlines suggest 2 h for domestic flights, 3 h for international;
+ * 30 min for a train. Countries come from the airports table; unknown counts as domestic.
+ */
+export async function arriveEarlyMin(j) {
+  if (!isFlight(j)) return 30;
+  try {
+    await loadAirports();
+    const a = airportByCode(j.from.code)?.cc;
+    const b = airportByCode(j.to.code)?.cc;
+    return a && b && a !== b ? 180 : 120;
+  } catch {
+    return 120;
+  }
+}
+/** Minutes it takes you to get to the station or airport (set in You). */
+export function travelMin() {
+  try {
+    const v = Number(localStorage.getItem("travelMin"));
+    return [15, 30, 45, 60, 90].includes(v) ? v : 45;
+  } catch {
+    return 45;
+  }
+}
+
+/** A logged change in words: "Gate 14 → 22", "Leaves 10:30 PM → 10:55 PM". */
+export function describeChange(c, j) {
+  const tzA = j.depTz || IST;
+  const tzB = j.arrTz || tzA;
+  const t = (iso, tz) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso)).replace(/\s?am$/i, " AM").replace(/\s?pm$/i, " PM");
+  switch (c.key) {
+    case "dep":
+      return `Leaves ${t(c.from, tzA)} → ${t(c.to, tzA)}`;
+    case "arr":
+      return `Arrives ${t(c.from, tzB)} → ${t(c.to, tzB)}`;
+    case "gate":
+      return `Gate ${c.from} → ${c.to}`;
+    case "terminal":
+      return `Terminal ${c.from} → ${c.to}`;
+    case "belt":
+      return `Bag belt ${c.from} → ${c.to}`;
+    case "platform":
+      return `Platform ${c.from} → ${c.to}`;
+    case "toPlatform":
+      return `Arrival platform ${c.from} → ${c.to}`;
+    case "plane":
+      return `Plane ${c.from} → ${c.to}`;
+    case "cancelled":
+      return "Cancelled";
+    default:
+      return `${c.key}: ${c.from} → ${c.to}`;
+  }
 }
