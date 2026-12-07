@@ -439,7 +439,11 @@ export function renderTrain(run, ctx) {
     nowLead: now.querySelector(".now-lead")?.textContent,
     now: now.querySelector(".now-text")?.textContent,
     updated: `Updated ${clock(new Date().toISOString())} IST`,
-    text: `Train ${j.number} ${mine.passed ? "reached" : "reaches"} ${mine.name} ${mine.passed ? "at" : "around"} ${clock(mineTime)}${lastChip ? ` (${lastChip.text.toLowerCase()})` : ""}. Live:`,
+    text: mine.passed
+      ? `🚆 Train ${j.number} made it to ${mine.name} at ${clock(mineTime)}${lastChip && lastChip.cls !== "info" ? `, ${lastChip.text.toLowerCase()}` : ""}. Here's the run:`
+      : phase === "running"
+        ? `🚆 Train ${j.number} is on its way to ${mine.name}, due around ${clock(mineTime)}${lastChip && lastChip.cls !== "info" ? ` (${lastChip.text.toLowerCase()})` : ""}. Follow it live:`
+        : `🚆 Train ${j.number}, ${j.name}: due at ${mine.name} around ${clock(mineTime)} ${dayLabel(mineTime).toLowerCase() === "today" ? "today" : `on ${dayLabel(mineTime)}`}. Follow it live:`,
   };
 
   // The island: your stop and its time, how it's running, and what's next while it moves.

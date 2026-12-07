@@ -22,7 +22,7 @@ import { guideArt } from "./guide.js";
 import { createRoutePanel, createResults, routeRange } from "./finder.js";
 import { createFlightResults, flightRouteRange } from "./flight-finder.js";
 import { createIsland } from "./island.js";
-import { createJourneysView, createJourneySheets, checkDueBookings } from "./journeys-ui.js";
+import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
 import { sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight } from "./journeys.js";
 
 const today = () => todayIn(IST);
@@ -792,7 +792,7 @@ function paintHomeJourney(opts = {}) {
         "span",
         { class: "hj-top" },
         h("span", { class: "home-jn-icon" }, svg(fl ? icons.plane : icons.trainFront), live ? h("i", { class: "live-dot", "aria-hidden": "true" }) : null),
-        j.for || myPhoto() ? avatar(j.for || null, { size: "s" }) : null,
+        avatar(j.for || null, { size: "s" }),
         h("small", { class: "hj-label", text: `${j.for ? `${j.for}'s` : at === 0 ? "Your next" : "Your"} ${fl ? "flight" : "train"} · ${when}` }),
         count
       ),
@@ -828,7 +828,7 @@ function paintHomeJourney(opts = {}) {
             h(
               "a",
               { class: `hu-row pass-mini ${isFlight(x) ? "flight" : "train"}`, href: tripHref(x), vars: { "--k": String(k) }, "aria-label": `Bring ${x.for ? `${x.for}'s` : "your"} ${isFlight(x) ? "flight" : "train"} ${x.no} to the front`, on: { click: (e) => plainClick(e) && (e.preventDefault(), flipHomeTo(x.id, 1)) } },
-              x.for || myPhoto() ? avatar(x.for || null, { size: "s", label: false }) : h("span", { class: "pm-ic" }, svg(isFlight(x) ? icons.plane : icons.trainFront)),
+              avatar(x.for || null, { size: "s", label: false }),
               h("span", { class: "pm-route" }, h("b", { text: x.from.code }), h("i", { "aria-hidden": "true" }), h("b", { text: (isFlight(x) ? x.to : stopOf(x)).code })),
               h("span", { class: "hu-text pm-when" }, h("strong", {}, x.for ? `${x.for} · ` : "", dayBox(x).textContent.replace(/^(\w{3})(\d+)$/, "$1 $2")), h("small", {}, timeNode(x.dep, x.depTz || IST))),
               h("span", { class: "sr-only", text: `${place(x.from.name)} to ${place(x.to.name)}, ${isFlight(x) ? "flight" : "train"} ${x.no}` })
@@ -2696,7 +2696,11 @@ function withTrip(sh, s) {
 async function share() {
   const s = session;
   const r = current();
-  const url = r.no && !r.reg ? await shareLink({ mode: r.mode, no: r.no, date: r.date || today(), stop: r.stop || null, fallback: location.href }) : location.href;
+  const urlP = r.no && !r.reg ? shareLink({ mode: r.mode, no: r.no, date: r.date || today(), stop: r.stop || null, fallback: location.href }) : Promise.resolve(location.href);
+  // The words go on the clipboard as well, started while the tap still counts: some apps keep
+  // only the picture when a share has one.
+  const copied = s?.share?.text ? copyLater(urlP.then((u) => `${s.share.text} ${u}`)) : Promise.resolve(false);
+  const url = await urlP;
   const title = document.title;
   const text = s?.share?.text ? `${s.share.text} ${url}` : url;
   const blob = s?.share ? await (s.shareImage || (s.shareImage = renderShareImage(withTrip(s.share, s)).catch(() => null))) : null;
@@ -2706,6 +2710,7 @@ async function share() {
   if (file && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title, text });
+      if (await copied) toast("Sent. The message is on your clipboard too, if the app only took the picture.");
       return;
     } catch (e) {
       if (e.name === "AbortError") return;

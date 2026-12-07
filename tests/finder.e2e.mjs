@@ -1220,8 +1220,8 @@ await test("journeys: share a trip as a link to live status at your stop", async
   await p.locator("#journey-detail .cta", { hasText: "Share trip" }).click();
   await settle(p, 300);
   const text = await p.evaluate(() => window.__copied);
-  assert.match(text, /train 12786 Ashokapuram - Kacheguda SF Express from KSR Bengaluru/);
-  assert.match(text, /due at Kacheguda at 5:40 AM the next day/);
+  // Warm, first person, and the facts: the train, where from and when, when it gets in, the seat
+  assert.match(text, /^🚆 Off to Kacheguda on \w{3} \d{1,2} \w{3}! On the Ashokapuram - Kacheguda SF Express \(12786\), leaving KSR Bengaluru at 5:45 PM and rolling into Kacheguda around 5:40 AM the next day\. Coach B3, berth 59\. Follow along live: /);
   // The Worker serves a short link with a rich preview: /s/t/<train>/<date>/<stop>
   const link = new URL(text.split(" ").pop());
   assert.equal(link.pathname.replace(/^.*\/s\//, "/s/"), `/s/t/12786/${start}/KCG`);

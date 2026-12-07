@@ -313,20 +313,74 @@ export async function checkDueBookings(toast, { max = 3 } = {}) {
  * Share a trip: a message with a link that opens this train's live status at your stop, so
  * whoever's picking you up sees when you'll actually arrive.
  */
-export async function shareTrip(j, toast) {
-  if (isFlight(j)) return shareFlightTrip(j, toast);
-  const stop = stopOf(j);
-  const url = await shareLink({ mode: "train", no: j.no, date: j.startDate, stop: stop.code, fallback: new URL(`?m=train&no=${j.no}&d=${j.startDate}&s=${stop.code}`, location.href.split("?")[0]).href });
-  const bd = boardDate(j);
-  const due = stop === j.to ? `due at ${j.to.name} at ${clock(j.arr)}${dayShift(j.arr, bd) > 0 ? " the next day" : ""}` : `getting off at ${stop.name}`;
-  const text = `${j.for ? `${j.for} is` : "I'm"} taking train ${j.no} ${j.name || ""} from ${j.from.name} on ${longDate(bd)}, ${due}. Follow it live:`.replace(/\s+/g, " ");
-  return sendTrip(j, { title: `Train ${j.no} to ${stop.name}`, text, url }, toast, "Trip link copied. It opens live status at your stop.");
+export function shareTrip(j, toast) {
+  const fl = isFlight(j);
+  const stop = fl ? j.to : stopOf(j);
+  const urlP = shareLink({
+    mode: fl ? "flight" : "train",
+    no: j.no,
+    date: j.startDate,
+    stop: fl ? null : stop.code,
+    fallback: new URL(fl ? `?m=flight&no=${j.no}&d=${j.startDate}` : `?m=train&no=${j.no}&d=${j.startDate}&s=${stop.code}`, location.href.split("?")[0]).href,
+  });
+  const text = tripMessage(j);
+  const title = fl ? `Flight ${flightNo(j.no)} to ${shortPlace(stop.name)}` : `Train ${j.no} to ${shortPlace(stop.name)}`;
+  // Started now, while the tap still counts, so the words are on the clipboard too: some apps
+  // keep only the picture when a share has one.
+  const copied = copyLater(urlP.then((url) => `${text} ${url}`));
+  return urlP.then((url) => sendTrip(j, { title, text, url, copied }, toast, fl ? "Trip link copied. It opens the flight's live status." : "Trip link copied. It opens live status at your stop."));
 }
 
-async function shareFlightTrip(j, toast) {
-  const url = await shareLink({ mode: "flight", no: j.no, date: j.startDate, fallback: new URL(`?m=flight&no=${j.no}&d=${j.startDate}`, location.href.split("?")[0]).href });
-  const text = `${j.for ? `${j.for} is` : "I'm"} on flight ${flightNo(j.no)} from ${j.from.name} on ${longDate(boardDate(j))}, due in ${j.to.name} at ${clock(j.arr, tzTo(j))}. Follow it live:`;
-  return sendTrip(j, { title: `Flight ${flightNo(j.no)} to ${j.to.name}`, text, url }, toast, "Trip link copied. It opens the flight's live status.");
+/**
+ * The words that go with a shared trip: warm, short, and true to where the trip is. Yours read
+ * in the first person; someone else's by their name, never a guessed pronoun.
+ */
+export function tripMessage(j) {
+  const fl = isFlight(j);
+  const stop = fl ? j.to : stopOf(j);
+  const bd = boardDate(j);
+  const d = daysUntil(bd);
+  const who = j.for || null;
+  const icon = fl ? "✈️" : "🚆";
+  const from = shortPlace(j.from.name);
+  const to = shortPlace(stop.name);
+  const dep = clock(j.dep, tzFrom(j));
+  const arr = stop === j.to && j.arr ? clock(j.arr, tzTo(j)) : null;
+  const nextDay = arr && dayShift(j.arr, bd, tzTo(j)) > 0 ? " the next day" : "";
+  const when = d === 0 ? "today" : d === 1 ? "tomorrow" : `on ${shortDay(bd)}`;
+  const ride = fl ? `${flightNo(j.no)}${j.name ? ` (${j.name})` : ""}` : j.name ? `the ${j.name.replace(/^\d+\s*/, "")} (${j.no})` : `train ${j.no}`;
+  const sleeper = !["CC", "EC", "2S", "EA", "EV"].includes(j.cls || "");
+  const seat = who ? null : fl ? (j.seat ? `Seat ${j.seat}.` : null) : j.coach && j.seat ? `Coach ${j.coach}, ${sleeper ? "berth" : "seat"} ${j.seat}.` : j.coach ? `Coach ${j.coach}.` : null;
+  const follow = who ? `Follow ${fl ? "the flight" : "the train"} live:` : "Follow along live:";
+
+  if (isPast(j)) {
+    const r = j.result;
+    const how = r && Number.isFinite(r.arrDelay) ? (Math.abs(r.arrDelay) < 5 ? ", right on time" : r.arrDelay > 0 ? `, ${fmtMin(r.arrDelay)} late` : `, ${fmtMin(-r.arrDelay)} early`) : "";
+    return `${icon} ${who ? `${who} made it` : "Made it"} from ${from} to ${to} on ${ride}${how}. Here's how the trip went:`;
+  }
+  if (isLiveNow(j)) {
+    return `${icon} ${who ? `${who} is` : "I'm"} on ${ride} right now, ${fl ? "flying" : "on the way"} from ${from} to ${to}${arr ? `, due ${arr}${nextDay}` : ""}. ${who ? `Watch ${fl ? "the flight" : "the train"} move:` : "Watch it move:"}`;
+  }
+  const lead = who ? `${who}'s ${fl ? "flying" : "off"} to ${to} ${when}!` : `${fl ? "Flying" : "Off"} to ${to} ${when}!`;
+  const body = fl
+    ? `${ride} leaves ${from} at ${dep}${arr ? ` and lands around ${arr}${nextDay}` : ""}.`
+    : `On ${ride}, leaving ${from} at ${dep}${arr ? ` and rolling into ${to} around ${arr}${nextDay}` : ""}.`;
+  return [icon, lead, body, seat, follow].filter(Boolean).join(" ");
+}
+
+/** Put text on the clipboard once it's ready, starting while the tap still counts. */
+export function copyLater(textP) {
+  try {
+    if (navigator.clipboard?.write && typeof ClipboardItem === "function") {
+      return navigator.clipboard
+        .write([new ClipboardItem({ "text/plain": textP.then((t) => new Blob([t], { type: "text/plain" })) })])
+        .then(() => true)
+        .catch(() => false);
+    }
+  } catch {
+    /* not here: the share sheet still has the words */
+  }
+  return Promise.resolve(false);
 }
 
 /** A saved trip as the share picture: the pass, its seat, whose it is, how it's going or went. */
@@ -368,7 +422,7 @@ function tripPass(j) {
 }
 
 /** Share a trip with its picture where the phone can; else the words and link, or a copy. */
-async function sendTrip(j, { title, text, url }, toast, copied) {
+async function sendTrip(j, { title, text, url, copied: wordsCopied }, toast, copied) {
   let file = null;
   try {
     const { renderShareImage } = await import("./share-card.js");
@@ -378,7 +432,11 @@ async function sendTrip(j, { title, text, url }, toast, copied) {
     /* the words and link still go */
   }
   try {
-    if (file && navigator.canShare?.({ files: [file] })) return void (await navigator.share({ files: [file], title, text: `${text} ${url}` }));
+    if (file && navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title, text: `${text} ${url}` });
+      if (await wordsCopied) toast("Sent. The message is on your clipboard too, if the app only took the picture.");
+      return;
+    }
     if (navigator.share) return void (await navigator.share({ title, text, url }));
   } catch (e) {
     if (e.name === "AbortError") return;
@@ -471,7 +529,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
           h("span", { class: "jc-times" }, timeNode(dep, tzFrom(j)), h("i", { text: "→" }), timeNode(arr, tzTo(j), { shift: Math.max(0, dayShift(arr, bd, tzTo(j))) })),
           chip ? h("span", { class: `chip ${chip.cls}`, text: chip.text }) : null
         ),
-        j.for ? h("span", { class: "jc-for" }, avatar(j.for, { size: "xs", label: false }), `${j.for}'s trip`) : null,
+        h("span", { class: `jc-for${j.for ? "" : " mine"}` }, avatar(j.for || null, { size: "xs", label: false }), j.for ? `${j.for}'s trip` : "Your trip"),
         h("span", { class: "jc-route" }, h("b", { text: shortPlace(j.from.name) }), h("span", { class: "jc-arrow", text: " to " }), h("b", { text: shortPlace(j.to.name) })),
         h("span", { class: "jc-train" }, fl ? svg(icons.plane) : svg(icons.trainFront), h("span", { class: "tn", text: fl ? flightNo(j.no) : j.no }), ` ${j.name}`),
         tripFacts({ ms: tripMin(j) > 0 ? tripMin(j) * 60000 : null, overnight: dayShift(arr, bd, tzTo(j)) > 0 }),

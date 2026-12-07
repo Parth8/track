@@ -931,10 +931,12 @@ export function renderFlight(f) {
     updated: `Updated ${t12(new Date().toISOString(), depTz)}`,
     text:
       phase === "landed"
-        ? `${f.number} landed in ${arrCity} at ${t12(arrTime, arrTz)}. Live:`
+        ? `✈️ ${f.number} has landed in ${arrCity}, ${t12(arrTime, arrTz)}${arr.belt ? `. Bags on belt ${arr.belt}` : ""}. The details:`
         : phase === "air"
-          ? `${f.number} lands in ${arrCity} at ${t12(arrTime, arrTz)}. Live:`
-          : `${f.number} from ${depCity} to ${arrCity}. Live:`,
+          ? `✈️ ${f.number} is in the air, landing in ${arrCity} around ${t12(arrTime, arrTz)}. Follow it live:`
+          : phase === "cancelled"
+            ? `✈️ ${f.number} from ${depCity} to ${arrCity} is cancelled. The details:`
+            : `✈️ ${f.number}, ${depCity} to ${arrCity}: leaves at ${t12(depTime, depTz)}${f.status.delayDep >= 5 ? `, ${fmtMin(f.status.delayDep)} late` : ""}. Follow it live:`,
   };
   // The island: what matters for this phase in one or two lines, growing only when there's more to say.
   const now2 = Date.now();

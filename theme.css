@@ -2304,3 +2304,6 @@ label.x-row {
     opacity: 0;
   }
 }
+.jc-for.mine {
+  color: #3c4d3a !important;
+}
