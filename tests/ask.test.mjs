@@ -57,6 +57,30 @@ test("live: a flight and a train, by number", async () => {
   assert.match(t.text, /12723 Telangana Express is running 33 min late, past Manikgarh, 375 of 1683 km done\./);
 });
 
+test("a train's track record: its last runs at your station, your own trips, and 'this train'", async () => {
+  const run = (date, delay) => ({
+    number: "20703", name: "Vande Bharat Express", date,
+    status: { phase: "arrived", delayMin: delay },
+    stops: [
+      { code: "KCG", name: "Kacheguda", halts: true, passed: true, delay: { dep: 0 } },
+      { code: "YPR", name: "Yesvantpur Jn", halts: true, passed: true, onTimeRating: 8, delay: { arr: delay } },
+    ],
+  });
+  const byDate = { "2026-12-06": 0, "2026-12-05": 12, "2026-12-04": 4 };
+  const d = { ...deps(), train: async (no, date) => run(date, byDate[date]) };
+  const first = await answer("my next train", d);
+  const r = await answer("Historical delay for this train", { ...d, memory: { about: first.about } });
+  assert.match(r.text, /^20703 Vande Bharat Express: over the last 3 days it reached Yesvantpur Jn on time, usually\.$/);
+  assert.ok(r.points.some((p) => p.text === "Saturday: reached Yesvantpur Jn 12 min late."), JSON.stringify(r.points));
+  assert.ok(r.points.some((p) => /on-time rating at Yesvantpur Jn is 8 out of 10/.test(p.text)));
+  // "this year" isn't "this train"
+  const y = await answer("how much have I travelled this year?", { ...d, memory: { about: first.about } });
+  assert.match(y.text, /^In the last 12 months/);
+  // Named outright, without a trip saved
+  const n = await answer("is 20703 usually late?", d);
+  assert.match(n.text, /^20703 Vande Bharat Express: over the last 3 days/);
+});
+
 test("totals, the last trip, and help when it doesn't understand", async () => {
   const s = await answer("how much have I travelled this year?", deps());
   assert.match(s.text, /In the last 12 months: 3 trips, 610 km by train and 0 km flown\. 0% arrived on time, of 1 Track followed\./);

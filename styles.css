@@ -425,8 +425,8 @@ sup.plus {
   color: var(--lav-ink);
 }
 .chip.accent {
-  background: var(--deep);
-  color: var(--card);
+  background: var(--fill);
+  color: var(--on-fill);
 }
 .chip.quiet {
   background: var(--hair);
@@ -438,8 +438,8 @@ sup.plus {
   min-height: 60px;
   border: 0;
   border-radius: 20px;
-  background: var(--deep);
-  color: var(--world);
+  background: var(--fill);
+  color: var(--on-fill);
   font-size: 17px;
   font-weight: 700;
   display: flex;
@@ -957,7 +957,7 @@ sup.plus {
 .ribbon-dots i.m {
   width: 12px;
   height: 12px;
-  background: var(--deep);
+  background: var(--fill);
   border-color: var(--deep);
 }
 .ribbon-legend {
@@ -973,8 +973,8 @@ sup.plus {
 }
 
 .now-card {
-  background: var(--deep);
-  color: var(--world);
+  background: var(--fill);
+  color: var(--on-fill);
   border-radius: var(--radius-md);
   padding: 16px 18px;
 }
@@ -1059,7 +1059,7 @@ sup.plus {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--deep);
+  background: var(--fill);
   border: 3px solid var(--card);
   box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent);
   animation: ring 2.2s ease-out infinite;
@@ -1187,7 +1187,7 @@ sup.plus {
   animation: ring 2.2s ease-out infinite;
 }
 .mine .tl-dot {
-  background: var(--deep);
+  background: var(--fill);
   border-color: var(--deep);
   box-shadow: 0 0 0 4px var(--tint);
 }
@@ -1545,8 +1545,8 @@ sup.plus {
   gap: 20px;
   padding: 24px;
   border-radius: var(--radius-xl);
-  background: var(--accent);
-  color: var(--card);
+  background: var(--fill-2);
+  color: var(--on-fill);
 }
 .belt-hero .belt-num {
   flex: none;
@@ -3035,8 +3035,8 @@ sup.plus {
   transform: scale(0.94);
 }
 .time-chip[aria-pressed="true"] {
-  background: var(--deep);
-  color: var(--card);
+  background: var(--fill);
+  color: var(--on-fill);
 }
 
 /* ---------- results ---------- */
@@ -3557,9 +3557,9 @@ sup.plus {
   transform: scale(0.94);
 }
 .seat-cls.on {
-  background: var(--deep);
+  background: var(--fill);
   border-color: var(--deep);
-  color: var(--card);
+  color: var(--on-fill);
 }
 .seat-panel {
   margin-top: 10px;
@@ -4253,8 +4253,8 @@ body.island-pinned .view {
   transition: padding-top 0.45s var(--ease-out);
 }
 .pin-btn[aria-pressed="true"] {
-  background: var(--deep);
-  color: var(--card);
+  background: var(--fill);
+  color: var(--on-fill);
 }
 @media (max-width: 359px) {
   .isl-detail {
@@ -4383,7 +4383,7 @@ p,
 .cta:not(.secondary) {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 55%),
-    var(--deep);
+    var(--fill);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
     0 1px 2px rgba(20, 22, 28, 0.12),
@@ -4464,8 +4464,8 @@ p,
   position: relative;
   display: grid;
   border-radius: var(--radius-lg, 22px);
-  background: linear-gradient(135deg, var(--deep), color-mix(in srgb, var(--deep) 78%, var(--accent)));
-  color: var(--card);
+  background: linear-gradient(135deg, var(--fill), var(--fill-2));
+  color: var(--on-fill);
   box-shadow: 0 10px 28px -12px color-mix(in srgb, var(--deep) 70%, transparent), var(--shadow);
   overflow: hidden;
 }
@@ -4545,7 +4545,7 @@ p,
   width: 46px;
   height: 46px;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--card) 16%, transparent);
+  background: color-mix(in srgb, var(--on-fill) 16%, transparent);
 }
 .jn-entry-icon svg {
   width: 24px;
@@ -4562,7 +4562,7 @@ p,
   gap: 8px;
   min-height: 52px;
   border: 0;
-  border-top: 1.5px dashed color-mix(in srgb, var(--card) 30%, transparent);
+  border-top: 1.5px dashed color-mix(in srgb, var(--on-fill) 30%, transparent);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -4575,7 +4575,7 @@ p,
   height: 17px;
 }
 .jn-entry-add:active {
-  background: color-mix(in srgb, var(--card) 10%, transparent);
+  background: color-mix(in srgb, var(--on-fill) 10%, transparent);
 }
 
 /* tabs and totals */
@@ -5609,8 +5609,8 @@ textarea.jn-input {
   gap: 6px;
 }
 .jn-seatpick [aria-checked="true"] {
-  background: var(--deep);
-  color: var(--card);
+  background: var(--fill);
+  color: var(--on-fill);
 }
 .jn-coach-ends {
   display: flex;
@@ -5658,8 +5658,8 @@ textarea.jn-input {
 }
 .jn-coach.mine {
   border-color: var(--accent);
-  background: var(--accent);
-  color: var(--card);
+  background: var(--fill-2);
+  color: var(--on-fill);
 }
 .jn-coach.here {
   outline: 3px solid color-mix(in srgb, var(--info, #4a3f7a) 55%, transparent);
@@ -5778,8 +5778,8 @@ textarea.jn-input {
   gap: 8px;
 }
 .pill-btn.primary {
-  background: var(--deep);
-  color: var(--card);
+  background: var(--fill);
+  color: var(--on-fill);
 }
 
 /* ---------- the train, drawn: coaches, couplers, engine, and the walk to your coach ---------- */
@@ -5831,8 +5831,8 @@ textarea.jn-input {
   width: 64px;
   height: 52px;
   border-radius: 22px 10px 10px 22px;
-  background: var(--deep);
-  color: var(--card);
+  background: var(--fill);
+  color: var(--on-fill);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -6070,8 +6070,8 @@ textarea.jn-input {
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   grid-auto-flow: column;
   border-radius: var(--radius-md);
-  background: var(--deep);
-  color: var(--card);
+  background: var(--fill);
+  color: var(--on-fill);
   overflow: hidden;
   box-shadow: var(--shadow);
 }
@@ -6083,7 +6083,7 @@ textarea.jn-input {
   min-width: 0;
 }
 .jn-pass-tile + .jn-pass-tile {
-  border-left: 1.5px dashed color-mix(in srgb, var(--card) 28%, transparent);
+  border-left: 1.5px dashed color-mix(in srgb, var(--on-fill) 28%, transparent);
 }
 .jn-pass-tile small {
   font-size: 10.5px;
@@ -6109,7 +6109,7 @@ textarea.jn-input {
   border-radius: 99px;
   font-size: 11px;
   font-weight: 800;
-  background: color-mix(in srgb, var(--card) 16%, transparent);
+  background: color-mix(in srgb, var(--on-fill) 16%, transparent);
   white-space: nowrap;
   max-width: 100%;
   overflow: hidden;
@@ -6241,8 +6241,8 @@ textarea.jn-input {
   padding: 14px 16px;
   border: 0;
   border-radius: var(--radius-md);
-  background: var(--deep);
-  color: var(--card);
+  background: var(--fill);
+  color: var(--on-fill);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -6401,8 +6401,8 @@ textarea.jn-input {
   padding: 0 14px;
   border: 0;
   border-radius: 99px;
-  background: var(--deep);
-  color: var(--card);
+  background: var(--fill);
+  color: var(--on-fill);
   font: inherit;
   font-size: 13.5px;
   font-weight: 800;
@@ -7665,8 +7665,8 @@ time,
 }
 body[data-mode="train"] .cta:not(.secondary),
 body[data-mode="flight"] .cta:not(.secondary) {
-  background: var(--deep);
-  color: var(--card);
+  background: var(--fill);
+  color: var(--on-fill);
 }
 .cta:active {
   transform: scale(0.97);
@@ -8601,8 +8601,8 @@ dialog::backdrop {
   white-space: nowrap;
 }
 .home-jn.live .hj-count {
-  background: var(--mint);
-  color: #fff;
+  background: var(--fill-2);
+  color: var(--on-fill);
 }
 .hj-route {
   display: grid;

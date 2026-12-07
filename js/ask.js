@@ -116,9 +116,59 @@ export async function answer(question, deps) {
   const mine = ofKind(upcoming)[0] || null;
   // "it", "that one": what we were just talking about. "the train" only means it if it was a train.
   const kindNamed = r.kind && mem.about?.kind && r.kind !== mem.about.kind;
-  const refersBack = !kindNamed && has(w, /\b(it|its|that|this one|the flight|the train|same)\b/);
+  const refersBack = !kindNamed && has(w, /\b(it|its|that|this (?:one|train|flight)|the flight|the train|same)\b/);
   const seatQuestion = !named && has(w, /\b(seat|coach|berth|booking|pnr|ticket|confirmed|waitlist|rac|chart)\b/);
-  const subject = seatQuestion ? null : named || (refersBack && (mem.about?.kind === "flight" || mem.about?.kind === "train") ? mem.about : null) || (has(w, /\bmy\b/) && mine && has(w, /\b(late|delay|on time|where|status|gate|platform|running|left|landed|reach)\b/) ? { kind: mine.kind === "flight" ? "flight" : "train", no: mine.no, date: mine.startDate, journey: mine } : null);
+  const subject = seatQuestion ? null : named || (refersBack && (mem.about?.kind === "flight" || mem.about?.kind === "train") ? mem.about : null) || (has(w, /\bmy\b/) && mine && has(w, /\b(late|delay|delays|on time|where|status|gate|platform|running|left|landed|reach|usual|usually|history|historical|record)\b/) ? { kind: mine.kind === "flight" ? "flight" : "train", no: mine.no, date: mine.startDate, journey: mine } : null);
+
+  const aboutHistory = has(w, /\b(usual|usually|normally|often|reliable|history|historical|historic|track record|past|average|typical|typically|on time|punctual|always|record|trend)\b/) && !has(w, /\b(now|today|right now|currently)\b/);
+
+  // A train's track record: its last few runs, read at your station, and your own trips on it
+  if (subject?.kind === "train" && aboutHistory) {
+    const base = deps.today;
+    const days = [1, 2, 3].map((n) => new Date(Date.parse(`${base}T00:00:00Z`) - n * 864e5).toISOString().slice(0, 10));
+    const runs = await Promise.all(days.map((d) => deps.train(subject.no, d).catch(() => null)));
+    const stopCode = subject.journey ? subject.journey.stopOverride?.code || subject.journey.to.code : null;
+    const rows = [];
+    let name = null;
+    let stopName = null;
+    let rating = null;
+    runs.forEach((t, i) => {
+      if (!t?.stops?.length) return;
+      name ||= `${t.number} ${t.name}`;
+      const halts = t.stops.filter((x) => x.halts);
+      const target = halts.find((x) => x.code === stopCode) || halts.at(-1);
+      stopName ||= target.name;
+      if (rating == null && Number.isFinite(target.onTimeRating)) rating = target.onTimeRating;
+      const delayAt = (x) => (x.passed ? x.delay?.arr ?? x.delay?.dep : null);
+      // Your station when that day's run reported it; else the last station it did report from
+      const at = Number.isFinite(delayAt(target)) ? target : [...halts].reverse().find((x) => Number.isFinite(delayAt(x)) && x.km > 0);
+      if (at) rows.push({ date: days[i], delay: delayAt(at), where: at.name, mine: at === target });
+    });
+    const mineBefore = journeys.filter((j) => j.no === subject.no && Number.isFinite(j.result?.arrDelay));
+    if (!rows.length && !mineBefore.length) return { text: `I couldn't find recent runs of train ${subject.no} to go on. Ask again once it has run a day or two.`, about: subject };
+    const wd = (iso) => new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+    const points = rows.map((x) => ({ tone: x.delay <= 5 ? "good" : x.delay <= 15 ? "fair" : x.delay <= 45 ? "late" : "bad", icon: "calendar", text: x.mine ? `${wd(x.date)}: reached ${x.where} ${lateText(x.delay)}.` : `${wd(x.date)}: ${lateText(x.delay)} at ${x.where}, the last station reported that day.` }));
+    if (mineBefore.length) {
+      const sorted = mineBefore.map((j) => j.result.arrDelay).sort((a, b) => a - b);
+      points.push({ tone: "info", icon: "route", text: `Your own ${mineBefore.length === 1 ? "trip" : `${mineBefore.length} trips`} on it: ${mineBefore.length === 1 ? lateText(sorted[0]) : `usually ${lateText(sorted[Math.floor(sorted.length / 2)])}`}.` });
+    }
+    if (rating != null) points.push({ tone: rating >= 7 ? "good" : rating >= 4 ? "fair" : "late", icon: "check", text: `Its on-time rating at ${stopName} is ${rating} out of 10 (RailYatri's, from many more runs).` });
+    const ds = rows.map((x) => x.delay).sort((a, b) => a - b);
+    const typical = ds.length ? ds[Math.floor(ds.length / 2)] : null;
+    const spread = ds.length >= 2 ? ds.at(-1) - ds[0] : 0;
+    const text = rows.length
+      ? rows.every((x) => x.mine)
+        ? `${name}: over the last ${rows.length} day${rows.length === 1 ? "" : "s"} it reached ${stopName} ${typical <= 5 ? "on time, usually" : `about ${lateText(typical)}, usually`}${spread > 30 ? `, but it swings a lot (${lateText(ds[0])} to ${lateText(ds.at(-1))})` : ""}.`
+        : `${name}: over the last ${rows.length} day${rows.length === 1 ? "" : "s"} it ran ${typical <= 5 ? "on time, mostly" : `about ${lateText(typical)}, usually`}${spread > 30 ? `, swinging from ${lateText(ds[0])} to ${lateText(ds.at(-1))}` : ""}. The source doesn't have every day's arrival at ${stopName}, so some days are from the last station reported.`
+      : `Train ${subject.no}: no runs in the last few days that I can read, but here's what I have.`;
+    return {
+      text,
+      points,
+      action: { label: `Open train ${subject.no}`, params: { m: "train", no: subject.no, d: subject.date || deps.today, s: stopCode } },
+      chips: ["Where is it now?", "What's my seat?"],
+      about: subject,
+    };
+  }
 
   // Is it usually late? (a flight's recent days)
   if (subject?.kind === "flight" && has(w, /\b(usual|usually|normally|often|reliable|history|track record|on time|punctual|always)\b/) && !has(w, /\b(now|today|right now|currently)\b/)) {

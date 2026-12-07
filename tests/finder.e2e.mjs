@@ -1577,6 +1577,9 @@ await test("explore and you: look up a plane, open the converter, see your trave
   await settle(p);
   assert.match(await p.locator(".home-jn.hero").textContent(), /Your next flight/);
   assert.match(await p.locator(".home-jn.hero .hj-count").textContent(), /^in \d+ days$/);
+  // One trip ahead: nothing empty printed as words, and the pass shows its fields
+  assert.doesNotMatch(await p.locator("#view-home").innerText(), /\bnull\b|\bundefined\b/);
+  assert.doesNotMatch(await p.locator(".home-jn.hero .hj-label").textContent(), /in \d+ days/i, "the label names the day; the pill counts down");
   assert.deepEqual(p.errors, []);
 });
 

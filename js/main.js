@@ -1,4 +1,4 @@
-import { h, svg, $, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock } from "./util.js";
+import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock } from "./util.js";
 import { icons, art, buddy } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
 import { createFlipDate } from "./flip.js";
@@ -152,6 +152,13 @@ for (const el of document.querySelectorAll(".tab-ic")) {
   el.append(node);
 }
 
+// Today's sky follows the time of day: dawn, day, dusk or night (flavour.css paints it)
+const setSky = () => {
+  const hr = new Date().getHours();
+  document.documentElement.dataset.sky = hr >= 5 && hr < 8 ? "dawn" : hr >= 8 && hr < 17 ? "day" : hr >= 17 && hr < 20 ? "dusk" : "night";
+};
+setSky();
+setInterval(setSky, 10 * 60000);
 const hour = new Date().getHours();
 $("#greet").textContent = hour < 5 ? "Hello, night owl" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
@@ -411,7 +418,7 @@ function paintProfile() {
   const fmt = (n) => new Intl.NumberFormat("en-IN").format(n);
   const tile = (value, label, kind = "") => h("div", { class: `p-stat ${kind}` }, h("strong", { class: "tn" }, value), h("span", { text: label }));
   const trains = st.count - st.flights;
-  $("#profile-stats").replaceChildren(
+  put($("#profile-stats"),
     st.count || up
       ? h(
           "div",
@@ -428,7 +435,7 @@ function paintProfile() {
   const all = sortedJourneys("all");
   const t = travelInsights(all);
   const year = t.months.reduce((n, m) => n + m.train + m.flight, 0);
-  $("#profile-year").replaceChildren(
+  put($("#profile-year"),
     year
       ? insightCard({
           kicker: "Your last 12 months",
@@ -564,7 +571,8 @@ function paintHomeJourney() {
   if (!j) return slot.replaceChildren();
   const live = isLiveNow(j);
   const fl = isFlight(j);
-  const when = live ? "On its way" : relativeDay(new Intl.DateTimeFormat("en-CA", { timeZone: j.depTz || IST }).format(new Date(j.dep)), today());
+  // The countdown pill says how long; the label says which day, so they don't repeat each other
+  const when = live ? "On its way" : new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: j.depTz || IST }).format(new Date(j.dep));
   const bk = bookingChip(j.booking);
   const seat = fl ? (j.seat ? `Seat ${j.seat}` : null) : [j.cls, j.coach && j.seat ? `${j.coach} ${j.seat}` : j.coach, bk && bk.cls !== "ok" ? bk.text : null].filter(Boolean).join(" · ");
   const to = fl ? j.to : stopOf(j);
@@ -575,7 +583,14 @@ function paintHomeJourney() {
     e.preventDefault();
     openTrip(x);
   };
-  const end = (code, name, iso, tz) => h("span", { class: "hj-end" }, h("b", { class: "hj-code", text: code }), h("span", { class: "hj-city", text: name }), iso ? timeNode(iso, tz || IST, { cls: "hj-time" }) : null);
+  const place = (name) => String(name || "").replace(/\s*\([^)]*\)\s*$/, ""); // "Yesvantpur Jn (Bengaluru)" fits as "Yesvantpur Jn"
+  // Boarding-pass fields: what you'd look for at the station or the gate
+  const pf = j.booking?.platform || j.platform || null;
+  const fields = fl
+    ? [["Flight", j.no.replace(/^([A-Z0-9]{2})/, "$1 ")], ["Seat", j.seat], ["Gate", j.gate || "Later"], ["Terminal", j.terminal]]
+    : [["Coach", j.coach], ["Seat", j.seat], ["Class", j.cls], ["Platform", pf]];
+  const shown = fields.filter(([, v]) => v);
+  const end = (code, name, iso, tz) => h("span", { class: "hj-end" }, h("b", { class: "hj-code", text: code }), h("span", { class: "hj-city", text: place(name) }), iso ? timeNode(iso, tz || IST, { cls: "hj-time" }) : null);
   const later = sortedJourneys("upcoming")
     .filter((x) => x.id !== j.id && Date.parse(x.dep) - Date.now() < 30 * 86400000)
     .slice(0, 2);
@@ -584,7 +599,8 @@ function paintHomeJourney() {
     const tz = x.depTz || IST;
     return h("span", { class: "hu-day" }, h("small", { text: new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: tz }).format(d) }), h("b", { class: "tn", text: new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: tz }).format(d) }));
   };
-  slot.replaceChildren(
+  put(
+    slot,
     h(
       "a",
       { class: `home-jn hero ${fl ? "flight" : "train"}${live ? " live" : ""}`, href: tripHref(j), on: { click: click(j) } },
@@ -606,7 +622,17 @@ function paintHomeJourney() {
         end(to.code, to.name, fl || to.code === j.to.code ? j.arr : null, j.arrTz)
       )
       ),
-      h("span", { class: "hj-foot" }, h("span", { text: [`${fl ? j.no.replace(/^([A-Z0-9]{2})/, "$1 ") : j.no} ${j.name}`.trim(), seat].filter(Boolean).join(" · ") }), h("span", { class: "hj-go" }, "Live status", svg(icons.next)))
+      h(
+        "span",
+        { class: "hj-foot" },
+        shown.length > 1 ? h("span", { class: "hj-fields" }, shown.map(([k, v]) => h("span", { class: "hj-field" }, h("small", { text: k }), h("b", { class: "tn", text: v })))) : null,
+        h(
+          "span",
+          { class: "hj-foot-row" },
+          h("span", { class: "hj-name", text: [`${fl ? j.no.replace(/^([A-Z0-9]{2})/, "$1 ") : j.no} ${j.name}`.trim(), shown.length > 1 ? (bk && bk.cls !== "ok" ? bk.text : null) : seat].filter(Boolean).join(" · ") }),
+          h("span", { class: "hj-go" }, "Live status", svg(icons.next))
+        )
+      )
     ),
     later.length
       ? h(
@@ -1083,6 +1109,7 @@ function route(opts = {}) {
   lastTarget = target;
   if (TABS.includes(target)) activeTab = target;
   else if (target === "results") activeTab = "search";
+  else if (target === "ask") activeTab = from && TABS.includes(from) ? activeTab : "home"; // from a tab: that tab stays lit
   else if (!from) activeTab = "search"; // a shared link straight to a train or flight
   const apply = () => {
     for (const [name, el] of Object.entries(views)) el.hidden = name !== target;

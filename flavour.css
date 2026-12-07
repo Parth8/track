@@ -149,14 +149,14 @@ body::before {
 /* ---------- Main buttons: the mode's deep colour with a soft sheen ---------- */
 :root[data-platform] .cta:not(.secondary),
 :root[data-platform] body[data-mode] .cta:not(.secondary) {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 60%), var(--deep);
-  color: var(--world);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 60%), var(--fill);
+  color: var(--on-fill);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 24px -12px color-mix(in srgb, var(--deep) 75%, transparent);
 }
 :root[data-platform] .omni-go,
 :root[data-platform] .x-go {
-  background: var(--deep);
-  color: var(--world);
+  background: var(--fill);
+  color: var(--on-fill);
 }
 
 /* ---------- Today ---------- */
@@ -415,8 +415,8 @@ body::before {
   gap: 16px;
 }
 .ask-msg.you p {
-  background: var(--deep);
-  color: var(--world);
+  background: var(--fill);
+  color: var(--on-fill);
   border-radius: 22px 22px 6px 22px;
   box-shadow: 0 8px 18px -14px color-mix(in srgb, var(--deep) 80%, transparent);
 }
@@ -429,8 +429,8 @@ body::before {
   font-size: 16px;
 }
 .ask-act {
-  background: var(--deep);
-  color: var(--world);
+  background: var(--fill);
+  color: var(--on-fill);
 }
 /* Follow-ups, like luggage tags */
 .ask-chip {
@@ -490,8 +490,8 @@ body::before {
   }
 }
 .ask-send {
-  background: var(--deep) !important;
-  color: var(--world) !important;
+  background: var(--fill) !important;
+  color: var(--on-fill) !important;
 }
 
 /* ---------- Insights: a note from Track, not a dashboard ---------- */
@@ -540,8 +540,8 @@ body::before {
 
 /* ---------- Search: the My trips ticket, as before ---------- */
 :root[data-platform] .jn-entry-wrap {
-  background: linear-gradient(135deg, var(--deep), color-mix(in srgb, var(--deep) 78%, var(--accent))) !important;
-  color: var(--world);
+  background: linear-gradient(135deg, var(--fill), var(--fill-2)) !important;
+  color: var(--on-fill);
   box-shadow: 0 12px 28px -14px color-mix(in srgb, var(--deep) 70%, transparent) !important;
   border-radius: 22px;
 }
@@ -550,7 +550,7 @@ body::before {
   display: block;
 }
 :root[data-platform] .jn-entry-icon {
-  background: color-mix(in srgb, var(--card) 16%, transparent);
+  background: color-mix(in srgb, var(--on-fill) 16%, transparent);
   color: inherit;
 }
 :root[data-platform] .jn-entry small,
@@ -560,7 +560,7 @@ body::before {
 }
 :root[data-platform] .jn-entry-add {
   color: inherit;
-  border-top: 1.5px dashed color-mix(in srgb, var(--card) 30%, transparent);
+  border-top: 1.5px dashed color-mix(in srgb, var(--on-fill) 30%, transparent);
 }
 
 /* ---------- Explore and You: tinted icons, warm cards ---------- */
@@ -587,4 +587,178 @@ body::before {
 }
 :root[data-platform] .home-jn.hero.train .hj-go {
   color: var(--mint);
+}
+
+/* ---------- Filled surfaces: deep and saturated in both themes ----------
+   --deep is ink in the light theme and turns pale in the dark one so text stays readable. A
+   surface painted with it became a pale mint slab at night. Surfaces use --fill instead: a deep,
+   saturated colour by day and a richer, glowing one by night, always with light text. */
+:root body {
+  --fill: #1f4a37;
+  --fill-2: #2c6a4f;
+  --on-fill: #ffffff;
+}
+:root body[data-mode="train"] {
+  --fill: #14513a;
+  --fill-2: #23855d;
+}
+:root body[data-mode="flight"] {
+  --fill: #1b3d6c;
+  --fill-2: #2f68b8;
+}
+:root[data-theme="dark"] body {
+  --fill: #22654a;
+  --fill-2: #2d8460;
+  --on-fill: #f3fbf6;
+}
+:root[data-theme="dark"] body[data-mode="flight"] {
+  --fill: #24508f;
+  --fill-2: #3369b6;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] body {
+    --fill: #22654a;
+    --fill-2: #2d8460;
+    --on-fill: #f3fbf6;
+  }
+  :root[data-theme="auto"] body[data-mode="flight"] {
+    --fill: #24508f;
+    --fill-2: #3369b6;
+  }
+}
+
+/* ---------- The boarding pass: fields, then the train or flight and the way in ---------- */
+:root[data-platform] .home-jn.hero .hj-foot {
+  display: grid;
+  gap: 10px;
+}
+.hj-fields {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+}
+.hj-field {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.hj-field small {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.hj-field b {
+  font-family: var(--font-display);
+  font-variation-settings: "SOFT" 50, "opsz" 48;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hj-foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.hj-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hj-fields + .hj-foot-row {
+  padding-top: 8px;
+  border-top: 1px solid var(--hair);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---------- Train and Flight cards: the drawing sized in pixels (Safari ignores % here) ---------- */
+:root[data-platform] .mode-art {
+  height: 64px;
+  max-width: 100%;
+  overflow: visible;
+}
+:root[data-platform] .mode-art svg {
+  height: 64px !important;
+  width: auto !important;
+  max-width: 120px;
+}
+:root[data-platform] .mode-foot {
+  margin-top: 10px;
+}
+
+/* ---------- Night: deep, quiet worlds; colour lives in the accents, not the walls ---------- */
+:root[data-theme="dark"] {
+  --paper-warm: #111213;
+  --mint-bg: #0f1312;
+  --blue-bg: #0f121a;
+  --mint-tint: #17241e;
+  --blue-tint: #172338;
+  --mint: #63c79a;
+  --mint-deep: #cfeedd;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] {
+    --paper-warm: #111213;
+    --mint-bg: #0f1312;
+    --blue-bg: #0f121a;
+    --mint-tint: #17241e;
+    --blue-tint: #172338;
+    --mint: #63c79a;
+    --mint-deep: #cfeedd;
+  }
+}
+
+/* ---------- Today's sky: it follows the time of day ---------- */
+:root {
+  --sky: linear-gradient(180deg, #dcecff 0%, color-mix(in srgb, #dcecff 40%, var(--paper-warm)) 45%, var(--paper-warm) 100%);
+}
+:root[data-sky="dawn"] {
+  --sky: linear-gradient(180deg, #ffd9bd 0%, #ffeedd 40%, var(--paper-warm) 100%);
+}
+:root[data-sky="dusk"] {
+  --sky: linear-gradient(180deg, #ffc9b5 0%, #eed8f3 45%, var(--paper-warm) 100%);
+}
+:root[data-sky="night"] {
+  --sky: linear-gradient(180deg, #d9def5 0%, #ebeaf2 45%, var(--paper-warm) 100%);
+}
+:root[data-theme="dark"] {
+  --sky: linear-gradient(180deg, #122038 0%, #111621 50%, var(--paper-warm) 100%);
+}
+:root[data-theme="dark"][data-sky="dawn"] {
+  --sky: linear-gradient(180deg, #3a2622 0%, #1d1716 50%, var(--paper-warm) 100%);
+}
+:root[data-theme="dark"][data-sky="dusk"] {
+  --sky: linear-gradient(180deg, #3a2034 0%, #1c1622 50%, var(--paper-warm) 100%);
+}
+:root[data-theme="dark"][data-sky="night"] {
+  --sky: radial-gradient(1.5px 1.5px at 12% 18%, #fff8 99%, transparent), radial-gradient(1px 1px at 28% 44%, #fff6 99%, transparent), radial-gradient(1.5px 1.5px at 63% 12%, #fff9 99%, transparent), radial-gradient(1px 1px at 81% 34%, #fff7 99%, transparent), radial-gradient(1px 1px at 45% 26%, #fff5 99%, transparent), radial-gradient(1.5px 1.5px at 90% 8%, #fff8 99%, transparent), linear-gradient(180deg, #101836 0%, #10131f 55%, var(--paper-warm) 100%);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] {
+    --sky: linear-gradient(180deg, #122038 0%, #111621 50%, var(--paper-warm) 100%);
+  }
+  :root[data-theme="auto"][data-sky="dawn"] {
+    --sky: linear-gradient(180deg, #3a2622 0%, #1d1716 50%, var(--paper-warm) 100%);
+  }
+  :root[data-theme="auto"][data-sky="dusk"] {
+    --sky: linear-gradient(180deg, #3a2034 0%, #1c1622 50%, var(--paper-warm) 100%);
+  }
+  :root[data-theme="auto"][data-sky="night"] {
+    --sky: radial-gradient(1.5px 1.5px at 12% 18%, #fff8 99%, transparent), radial-gradient(1px 1px at 28% 44%, #fff6 99%, transparent), radial-gradient(1.5px 1.5px at 63% 12%, #fff9 99%, transparent), radial-gradient(1px 1px at 81% 34%, #fff7 99%, transparent), radial-gradient(1px 1px at 45% 26%, #fff5 99%, transparent), radial-gradient(1.5px 1.5px at 90% 8%, #fff8 99%, transparent), linear-gradient(180deg, #101836 0%, #10131f 55%, var(--paper-warm) 100%);
+  }
+}
+body[data-view="home"] {
+  background: var(--sky) no-repeat top / 100% 460px, var(--world);
 }

@@ -34,6 +34,9 @@ export function svg(markup) {
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 
+/** Replace an element's children, skipping empty ones. (The browser's own replaceChildren prints null as "null".) */
+export const put = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false && k !== ""));
+
 /* ---------------- time ---------------- */
 
 export const IST = "Asia/Kolkata";
