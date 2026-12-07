@@ -1686,7 +1686,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
   }
 
   /** Add: from scratch, or from a train picked in route search. */
-  function openAdd(train = null, { kind = "train" } = {}) {
+  function openAdd(train = null, { kind = "train", pnr = null } = {}) {
     editing = null;
     fieldsMade = { fromResults: !!train };
     if (train) {
@@ -1698,6 +1698,12 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       else stepFind();
     }
     add.d.showModal();
+    // A PNR typed elsewhere (the box on Today): read the booking straight away
+    const pnrIn = pnr && add.d.querySelector("#jn-pnr-find");
+    if (pnrIn) {
+      pnrIn.value = String(pnr).replace(/\D/g, "").slice(0, 10);
+      pnrIn.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    }
   }
 
   function openEdit(jid) {

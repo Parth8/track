@@ -1471,6 +1471,115 @@ await test("planes: a flight shows its plane, and says so when it changed since 
   assert.deepEqual(p.errors, []);
 });
 
+await test("today: one box opens a train, a flight, a plane or a PNR, and explains anything else", async () => {
+  const p = await page();
+  await p.goto(SITE);
+  await settle(p);
+  // Not a number of any kind: said plainly, and nothing opens
+  await p.locator("#omni-q").fill("1234");
+  await p.keyboard.press("Enter");
+  assert.match(await p.locator("#omni-error").textContent(), /Train numbers have 5 digits and PNRs have 10. That one has 4/);
+  assert.equal(params(p).m, undefined);
+  // A train number opens today's run
+  await p.locator("#omni-q").fill("12786");
+  await p.keyboard.press("Enter");
+  await settle(p, 600);
+  assert.deepEqual([params(p).m, params(p).no, params(p).d], ["train", "12786", istToday()]);
+  // A flight number, typed loosely
+  await p.goto(SITE);
+  await p.locator("#omni-q").fill("6e 6254");
+  await p.keyboard.press("Enter");
+  await settle(p, 600);
+  assert.deepEqual([params(p).m, params(p).no], ["flight", "6E6254"]);
+  // A plane's registration
+  await p.goto(SITE);
+  await p.locator("#omni-q").fill("vt-iik");
+  await p.keyboard.press("Enter");
+  await settle(p, 600);
+  assert.deepEqual([params(p).m, params(p).reg], ["flight", "VT-IIK"]);
+  // A PNR opens Add a trip and reads the booking
+  await p.goto(SITE);
+  await p.locator("#omni-q").fill("1234567890");
+  await p.keyboard.press("Enter");
+  await p.locator("#journey-add").waitFor();
+  assert.equal(await p.locator("#jn-pnr-find").inputValue(), "1234567890");
+  assert.deepEqual(p.errors, []);
+});
+
+await test("tabs: Today, Trips, Search, Explore and You, each with its own screen and the right tab lit", async () => {
+  const p = await page();
+  await p.goto(SITE);
+  await settle(p);
+  const lit = () => p.locator('#tabbar [aria-current="page"]').getAttribute("data-tab");
+  assert.equal(await lit(), "home");
+  for (const [tab, view] of [["journeys", "#view-journeys"], ["search", "#view-search"], ["explore", "#view-explore"], ["profile", "#view-profile"], ["home", "#view-home"]]) {
+    await p.locator(`#tabbar [data-tab="${tab}"]`).click();
+    await settle(p, 500);
+    assert.equal(await p.locator(view).isVisible(), true, tab);
+    assert.equal(await lit(), tab);
+  }
+  // Search remembers trains or flights, and switches between them
+  await p.locator('#tabbar [data-tab="search"]').click();
+  await settle(p, 500);
+  await p.locator('#mode-switch [data-mode="flight"]').click();
+  await settle(p, 500);
+  assert.equal(params(p).m, "flight");
+  assert.equal(await p.locator("#search-title").textContent(), "Which flight?");
+  await p.locator('#tabbar [data-tab="explore"]').click();
+  await settle(p, 400);
+  assert.equal(await p.locator('#tabbar [data-tab="search"]').getAttribute("href"), "?m=flight");
+  // A train opened from Today keeps Today lit; Back returns there
+  await p.goto(SITE);
+  await settle(p);
+  await p.locator("#omni-q").fill("12786");
+  await p.keyboard.press("Enter");
+  await settle(p, 600);
+  assert.equal(await lit(), "home");
+  assert.deepEqual(p.errors, []);
+});
+
+await test("explore and you: look up a plane, open the converter, see your travel added up and change settings", async () => {
+  const p = await page();
+  const day = istToday();
+  const past = { id: "jp", no: "12786", name: "Kacheguda Express", startDate: "2026-10-01", from: { code: "SBC", name: "KSR Bengaluru" }, to: { code: "KCG", name: "Kacheguda" }, dep: "2026-10-01T12:15:00Z", arr: "2026-10-02T00:10:00Z", km: 610, result: { arrDelay: 4, km: 610, complete: true }, createdAt: "2026-09-20T10:00:00Z" };
+  const next = { id: "jn", kind: "flight", no: "6E6254", name: "IndiGo", startDate: addDays(day, 3), from: { code: "IXC", name: "Chandigarh" }, to: { code: "HYD", name: "Hyderabad" }, dep: `${addDays(day, 3)}T17:00:00Z`, arr: `${addDays(day, 3)}T19:30:00Z`, createdAt: new Date().toISOString() };
+  await p.addInitScript((list) => localStorage.setItem("journeys", JSON.stringify(list)), [past, next]);
+  await p.goto(`${SITE}?v=explore`);
+  await settle(p);
+  await p.locator("#x-reg").fill("not a plane");
+  await p.keyboard.press("Enter");
+  assert.match(await p.locator("#x-reg-error").textContent(), /registration looks like VT-IIK/);
+  await p.locator("#x-reg").fill("vt-iik");
+  await p.keyboard.press("Enter");
+  await settle(p, 600);
+  assert.equal(params(p).reg, "VT-IIK");
+  await p.goto(`${SITE}?v=explore`);
+  await p.locator("#x-tz").click();
+  await p.locator(".tz-sheet[open]").waitFor();
+  await p.keyboard.press("Escape");
+  // You: the trips add up, and the badge on Trips counts what's coming
+  await p.goto(`${SITE}?v=profile`);
+  await settle(p);
+  const stats = await p.locator(".p-stats").textContent();
+  assert.match(stats, /1trip taken/);
+  assert.match(stats, /1coming up/);
+  assert.match(stats, /610 kmby train · 1 trip/);
+  assert.doesNotMatch(stats, /flown/, "no flights taken: no empty flight tile");
+  assert.equal(await p.locator("#tab-trips-badge").textContent(), "1");
+  // Settings work from here as from the menu
+  await p.locator('#view-profile .theme-seg [data-theme="dark"]').click();
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), "dark");
+  assert.equal(await p.locator('#menu .theme-seg [data-theme="dark"]').getAttribute("aria-checked"), "true");
+  await p.locator('#view-profile .clock-seg [data-clock="24"]').click();
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.clock), "24");
+  // Today leads with the next trip
+  await p.goto(SITE);
+  await settle(p);
+  assert.match(await p.locator(".home-jn.hero").textContent(), /Your next flight/);
+  assert.match(await p.locator(".home-jn.hero .hj-count").textContent(), /^in \d+ days$/);
+  assert.deepEqual(p.errors, []);
+});
+
 await browser.close();
 const failed = results.filter(([s]) => s !== "ok").length;
 console.log(`\n# pass ${results.length - failed}\n# fail ${failed}`);

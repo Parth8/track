@@ -26,7 +26,7 @@
 <meta name="twitter:title" content="Track: is my train late? Probably. Ads? Never.">
 <meta name="twitter:description" content="Live train + flight status. No ads, no cookies, no sign-ups, and no tracking. Built out of pure spite for pop-ups.">
 <meta name="twitter:image" content="https://parth8.github.io/track/Track.png">
-  <meta name="theme-color" content="#faf7f2">
+  <meta name="theme-color" content="#f6f5f1">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
 
   <!-- Add to home screen: opens full-screen, like an app -->
@@ -46,7 +46,7 @@
   <a class="skip" href="#app">Skip to content</a>
 
   <main id="app">
-    <!-- ============ Home ============ -->
+    <!-- ============ Today (home) ============ -->
     <section id="view-home" class="view" aria-labelledby="home-title">
       <div class="home-top">
         <header class="home-head">
@@ -56,7 +56,21 @@
         <button type="button" class="icon-btn menu-btn" aria-label="Settings" aria-haspopup="dialog" aria-controls="menu" aria-expanded="false" data-icon="menu"></button>
       </div>
 
-      <nav class="mode-cards" aria-label="Choose what to track">
+      <div id="home-journey"></div>
+
+      <!-- One box for anything: a train, a flight, a PNR or a plane -->
+      <form class="omni" id="omni" role="search" novalidate>
+        <label class="sr-only" for="omni-q">Train number, flight number, PNR or plane registration</label>
+        <span class="omni-icon" data-icon="search"></span>
+        <input class="omni-input" id="omni-q" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"
+               placeholder="Train, flight, PNR or plane" aria-describedby="omni-hint omni-error">
+        <button type="submit" class="omni-go" aria-label="Look it up" data-icon="next"></button>
+      </form>
+      <p class="omni-hint" id="omni-hint"><span>12786</span><span>6E 6254</span><span>PNR</span><span>VT-IIK</span></p>
+      <p class="omni-error" id="omni-error" role="alert" hidden></p>
+
+      <p class="section-label" id="modes-label">Or start with</p>
+      <nav class="mode-cards" aria-labelledby="modes-label">
         <a class="mode-card train" href="?m=train" data-mode="train">
           <span class="mode-art" id="art-train"></span>
           <span class="mode-foot">
@@ -79,12 +93,71 @@
         </a>
       </nav>
 
-      <div id="home-journey"></div>
-
       <footer class="home-foot">
         <button type="button" class="link-quiet" data-open="sources">Sources and credits</button>
         <div id="home-credit"></div>
       </footer>
+    </section>
+
+    <!-- ============ Explore ============ -->
+    <section id="view-explore" class="view" hidden aria-labelledby="explore-title">
+      <header class="page-head">
+        <p class="greet">Planes, routes and time zones</p>
+        <h1 class="display" id="explore-title" tabindex="-1" data-focus>Explore</h1>
+      </header>
+
+      <form class="x-card x-plane" id="x-plane" novalidate>
+        <span class="x-icon flight" data-icon="plane"></span>
+        <div class="x-body">
+          <label class="x-title" for="x-reg">Look up a plane</label>
+          <p class="x-sub">What it is, who flies it, a photo and its day, by its registration</p>
+          <div class="x-field">
+            <input class="x-input" id="x-reg" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="VT-IIK" enterkeyhint="go" aria-describedby="x-reg-error">
+            <button type="submit" class="x-go" aria-label="Look up this plane" data-icon="next"></button>
+          </div>
+          <p class="omni-error" id="x-reg-error" role="alert" hidden></p>
+        </div>
+      </form>
+
+      <p class="section-label">Find a way there</p>
+      <div class="x-list">
+        <a class="x-row" href="?m=train&amp;by=route" data-go="train-route"><span class="x-icon train" data-icon="route"></span><span class="x-text"><strong>Trains between two stations</strong><small>Every train, its seats and how often it runs late</small></span><span class="x-chev" data-icon="next"></span></a>
+        <a class="x-row" href="?m=flight&amp;by=route" data-go="flight-route"><span class="x-icon flight" data-icon="route"></span><span class="x-text"><strong>Flights between two airports</strong><small>Every flight that day, with its plane</small></span><span class="x-chev" data-icon="next"></span></a>
+      </div>
+
+      <p class="section-label">Tools</p>
+      <div class="x-list">
+        <button type="button" class="x-row" id="x-tz"><span class="x-icon" data-icon="globe"></span><span class="x-text"><strong>Time zone converter</strong><small>Any time, in your zone and the cities you add. Daylight saving included.</small></span><span class="x-chev" data-icon="next"></span></button>
+      </div>
+    </section>
+
+    <!-- ============ Profile ============ -->
+    <section id="view-profile" class="view" hidden aria-labelledby="profile-title">
+      <header class="page-head">
+        <p class="greet">Saved on this device only</p>
+        <h1 class="display" id="profile-title" tabindex="-1" data-focus>You</h1>
+      </header>
+
+      <div id="profile-stats"></div>
+
+      <p class="section-label" id="p-appearance-label">Appearance</p>
+      <div class="segmented theme-seg" role="radiogroup" aria-labelledby="p-appearance-label">
+        <button type="button" role="radio" data-theme="light">Light</button>
+        <button type="button" role="radio" data-theme="dark">Dark</button>
+        <button type="button" role="radio" data-theme="auto">Device</button>
+      </div>
+      <p class="section-label" id="p-clock-label">Clock</p>
+      <div class="segmented two clock-seg" role="radiogroup" aria-labelledby="p-clock-label">
+        <button type="button" role="radio" data-clock="12" aria-label="12-hour, like 4:30 PM"><span>4:30</span><small>PM</small></button>
+        <button type="button" role="radio" data-clock="24" aria-label="24-hour, like 16:30"><span>16:30</span></button>
+      </div>
+
+      <p class="section-label">About Track</p>
+      <div class="x-list">
+        <button type="button" class="x-row" data-open="sources"><span class="x-icon" data-icon="info"></span><span class="x-text"><strong>Sources and credits</strong><small>Where every number comes from, and how fresh it is</small></span><span class="x-chev" data-icon="next"></span></button>
+        <a class="x-row" href="https://buymeacoffee.com/parth8" rel="noopener noreferrer" target="_blank"><span class="x-icon" data-icon="cup"></span><span class="x-text"><strong>Chip in for a chai</strong><small>Track is free, with no ads</small></span><span class="x-chev" data-icon="next"></span></a>
+      </div>
+      <p class="p-note">No accounts, no cookies, no history. Your trips, PNRs and settings stay on this phone. A PNR leaves it only when you ask for its booking status, and isn't logged or stored.</p>
     </section>
 
     <!-- ============ Search ============ -->
@@ -95,6 +168,11 @@
       </div>
       <form id="search-form" class="search-form" novalidate>
         <h1 class="display" id="search-title" tabindex="-1" data-focus>Which train?</h1>
+
+        <div class="mode-switch" id="mode-switch" role="tablist" aria-label="Train or flight">
+          <a class="ms-tab" role="tab" href="?m=train" data-mode="train"><span data-icon="trainFront"></span>Train</a>
+          <a class="ms-tab" role="tab" href="?m=flight" data-mode="flight"><span data-icon="plane"></span>Flight</a>
+        </div>
 
         <div class="jn-entry-wrap" id="jn-entry-wrap" hidden>
           <a class="jn-entry" id="jn-entry" href="?m=train&v=journeys">
@@ -211,6 +289,15 @@
     </section>
   </main>
 
+  <!-- ============ Tabs ============ -->
+  <nav class="tabbar" id="tabbar" aria-label="Main">
+    <a class="tab" href="./" data-tab="home"><span class="tab-ic" data-icon="home"></span><span>Today</span></a>
+    <a class="tab" href="?m=train&amp;v=journeys" data-tab="journeys"><span class="tab-ic" data-icon="ticket"></span><span>Trips</span><i class="tab-badge" id="tab-trips-badge" hidden></i></a>
+    <a class="tab" href="?m=train" data-tab="search"><span class="tab-ic" data-icon="search"></span><span>Search</span></a>
+    <a class="tab" href="?v=explore" data-tab="explore"><span class="tab-ic" data-icon="compass"></span><span>Explore</span></a>
+    <a class="tab" href="?v=profile" data-tab="profile"><span class="tab-ic" data-icon="user"></span><span>You</span></a>
+  </nav>
+
   <button type="button" class="jump" id="jump"><i></i>Jump to train</button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -239,13 +326,13 @@
         <button type="button" class="icon-btn" id="menu-close" aria-label="Close" data-icon="close"></button>
       </div>
       <p class="sheet-label" id="appearance-label">Appearance</p>
-      <div class="segmented" id="theme-seg" role="radiogroup" aria-labelledby="appearance-label">
+      <div class="segmented theme-seg" id="theme-seg" role="radiogroup" aria-labelledby="appearance-label">
         <button type="button" role="radio" data-theme="light">Light</button>
         <button type="button" role="radio" data-theme="dark">Dark</button>
         <button type="button" role="radio" data-theme="auto">Device</button>
       </div>
       <p class="sheet-label" id="clock-label">Clock</p>
-      <div class="segmented two" id="clock-seg" role="radiogroup" aria-labelledby="clock-label">
+      <div class="segmented two clock-seg" id="clock-seg" role="radiogroup" aria-labelledby="clock-label">
         <button type="button" role="radio" data-clock="12" aria-label="12-hour, like 4:30 PM"><span>4:30</span><small>PM</small></button>
         <button type="button" role="radio" data-clock="24" aria-label="24-hour, like 16:30"><span>16:30</span></button>
       </div>

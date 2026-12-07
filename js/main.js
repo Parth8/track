@@ -7,13 +7,14 @@ import { renderShareImage } from "./share-card.js";
 import { renderTrain, trainCadence } from "./train.js";
 import { renderFlight } from "./flight.js";
 import { renderPlanePage } from "./aircraft.js";
+import { openConverter, deviceZone, zoneCity } from "./tz.js";
 import { installWay, installPlace, appleGuide, canOpenSafari, onInstallChange, promptInstall } from "./install.js";
 import { guideArt } from "./guide.js";
 import { createRoutePanel, createResults, routeRange } from "./finder.js";
 import { createFlightResults, flightRouteRange } from "./flight-finder.js";
 import { createIsland } from "./island.js";
 import { createJourneysView, createJourneySheets, checkDueBookings } from "./journeys-ui.js";
-import { sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight } from "./journeys.js";
+import { sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight } from "./journeys.js";
 
 const today = () => todayIn(IST);
 const THEME_ICON = { light: "themeLight", dark: "themeDark", auto: "themeAuto" };
@@ -101,7 +102,7 @@ const BY_LABEL = { train: ["Train number", "Find your train by"], flight: ["Flig
 /* Elements                                                            */
 /* ------------------------------------------------------------------ */
 
-const views = { home: $("#view-home"), search: $("#view-search"), status: $("#view-status"), results: $("#view-results"), journeys: $("#view-journeys") };
+const views = { home: $("#view-home"), search: $("#view-search"), status: $("#view-status"), results: $("#view-results"), journeys: $("#view-journeys"), explore: $("#view-explore"), profile: $("#view-profile") };
 const form = $("#search-form");
 const qInput = $("#q");
 const qError = $("#q-error");
@@ -109,6 +110,12 @@ const statusRoot = $("#status-root");
 const toastEl = $("#toast");
 const jumpBtn = $("#jump");
 const sources = $("#sources");
+// Tabs are the top level; a train, flight or list of results opens on top of one.
+const TABS = ["home", "journeys", "search", "explore", "profile"];
+const DEPTH = { home: 0, journeys: 0, search: 0, explore: 0, profile: 0, results: 1, status: 2 };
+let lastTarget = null;
+let activeTab = "home";
+let lastMode = "train";
 let flip = null;
 let session = null;
 let prefill = null; // number and date carried back from the status screen
@@ -140,6 +147,134 @@ for (const card of document.querySelectorAll(".mode-card")) {
     e.preventDefault();
     navigate({ m: card.dataset.mode }, { from: card });
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Tabs, the box on Today, Explore and You                             */
+/* ------------------------------------------------------------------ */
+
+const plainClick = (e) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button);
+const paramsOf = (href) => Object.fromEntries(new URL(href, location.href).searchParams);
+
+for (const a of document.querySelectorAll("#tabbar .tab, a.x-row[href^='?']")) {
+  a.addEventListener("click", (e) => {
+    if (!plainClick(e)) return;
+    e.preventDefault();
+    // Tapping the tab you're already on takes you back to its top
+    if (a.getAttribute("aria-current") === "page" && TABS.includes(lastTarget)) return window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    navigate(paramsOf(a.href));
+  });
+}
+
+/** One box for anything: what it looks like decides where it goes. */
+function readOmni(value) {
+  const raw = String(value || "").toUpperCase().trim();
+  const x = raw.replace(/[\s.]/g, "");
+  if (!x) return { error: "Type a train or flight number, a PNR, or a plane's registration." };
+  if (/^\d{10}$/.test(x)) return { kind: "pnr", pnr: x };
+  if (/^\d{5}$/.test(x)) return { kind: "train", no: x };
+  if (/^\d{1,4}$|^\d{6,9}$/.test(x)) return { error: `Train numbers have 5 digits and PNRs have 10. That one has ${x.length}.` };
+  if (/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(x) && !isReg(x.replace(/-/g, ""))) return { kind: "flight", no: x };
+  if (isReg(x)) return { kind: "plane", reg: x };
+  return { error: "That doesn't look like a train (12786), flight (6E 6254), PNR (10 digits) or plane (VT-IIK)." };
+}
+
+const omni = $("#omni");
+const omniIn = $("#omni-q");
+const omniErr = $("#omni-error");
+omniIn.addEventListener("input", () => (omniErr.hidden = true));
+omni.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const q = readOmni(omniIn.value);
+  if (q.error) {
+    omniErr.textContent = q.error;
+    omniErr.hidden = false;
+    omni.classList.remove("shake");
+    void omni.offsetWidth;
+    omni.classList.add("shake");
+    return omniIn.focus();
+  }
+  omniIn.blur();
+  if (q.kind === "pnr") return journeySheets.openAdd(null, { kind: "train", pnr: q.pnr });
+  if (q.kind === "train") return navigate({ m: "train", no: q.no, d: today() });
+  if (q.kind === "flight") return navigate({ m: "flight", no: q.no, d: today() });
+  navigate({ m: "flight", reg: q.reg });
+});
+// The examples under the box fill it in
+for (const ex of document.querySelectorAll("#omni-hint span")) {
+  ex.setAttribute("role", "button");
+  ex.tabIndex = 0;
+  const fill = () => {
+    omniIn.value = ex.textContent === "PNR" ? "" : ex.textContent;
+    omniIn.placeholder = ex.textContent === "PNR" ? "Your 10-digit PNR" : "Train, flight, PNR or plane";
+    omniIn.focus();
+  };
+  ex.addEventListener("click", fill);
+  ex.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), fill()));
+}
+
+// Explore
+const xReg = $("#x-reg");
+const xErr = $("#x-reg-error");
+xReg.addEventListener("input", () => (xErr.hidden = true));
+$("#x-plane").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const r = xReg.value.toUpperCase().replace(/\s/g, "");
+  if (!isReg(r)) {
+    xErr.textContent = "A registration looks like VT-IIK, A6-EUA or N784AV. It's painted near the tail.";
+    xErr.hidden = false;
+    return xReg.focus();
+  }
+  navigate({ m: "flight", reg: r });
+});
+$("#x-tz").addEventListener("click", () => {
+  const tz = deviceZone();
+  openConverter({ iso: new Date().toISOString(), from: { tz, city: zoneCity(tz) } });
+});
+
+/** You: what your saved trips add up to. */
+function paintProfile() {
+  const st = pastStats();
+  const up = sortedJourneys("upcoming").length;
+  const fmt = (n) => new Intl.NumberFormat("en-IN").format(n);
+  const tile = (value, label, kind = "") => h("div", { class: `p-stat ${kind}` }, h("strong", { class: "tn" }, value), h("span", { text: label }));
+  const trains = st.count - st.flights;
+  $("#profile-stats").replaceChildren(
+    st.count || up
+      ? h(
+          "div",
+          { class: "p-stats" },
+          tile(fmt(st.count), st.count === 1 ? "trip taken" : "trips taken"),
+          tile(fmt(up), "coming up"),
+          trains ? tile(`${fmt(st.km)} km`, `by train · ${trains} trip${trains === 1 ? "" : "s"}`, "train") : null,
+          st.flights ? tile(`${fmt(st.kmAir)} km`, `flown · ${st.flights} flight${st.flights === 1 ? "" : "s"}`, "flight") : null,
+          st.recorded ? tile(`${Math.round((st.onTime / st.recorded) * 100)}%`, `arrived on time, of ${st.recorded} we followed`) : null
+        )
+      : h("div", { class: "p-empty" }, h("strong", { text: "Your travel, added up" }), h("span", { text: "Save trips in Trips and they'll count here: kilometres, flights, and how often you arrived on time." }))
+  );
+}
+
+/** The Trips tab shows how many are coming up. */
+function syncTripsBadge() {
+  const n = sortedJourneys("upcoming").length;
+  const b = $("#tab-trips-badge");
+  b.hidden = !n;
+  b.textContent = n > 9 ? "9+" : String(n);
+}
+
+// Search: switch between trains and flights, keeping how you search (number, or from and to)
+for (const t of document.querySelectorAll("#mode-switch .ms-tab")) {
+  t.addEventListener("click", (e) => {
+    if (!plainClick(e)) return;
+    e.preventDefault();
+    const r = current();
+    if (t.dataset.mode === r.mode) return;
+    navigate({ m: t.dataset.mode, by: r.by === "route" ? "route" : null }, { replace: true, instant: true });
+  });
+}
+function syncModeSwitch(mode) {
+  for (const t of document.querySelectorAll("#mode-switch .ms-tab")) t.setAttribute("aria-selected", String(t.dataset.mode === mode));
+  $("#mode-switch").dataset.on = mode;
 }
 
 $("#jn-entry-add").addEventListener("click", () => journeySheets.openAdd(null, { kind: current().mode === "flight" ? "flight" : "train" }));
@@ -189,6 +324,8 @@ $("#journeys-back").addEventListener("click", (e) => {
 onJourneysChange(() => {
   paintHomeJourney();
   syncJourneyEntry();
+  syncTripsBadge();
+  if (!views.profile.hidden) paintProfile();
   setTimeout(autoPinToday, 0); // a trip saved for today pins itself
 });
 
@@ -206,44 +343,100 @@ function syncJourneyEntry() {
   $("#jn-entry-wrap").classList.toggle("has-trips", !!up.length);
 }
 
-/** On the home screen: your next train this week, one tap from live status. */
+/** How to open a saved trip: its live status when it can be tracked, else My trips. */
+function openTrip(j) {
+  const fl = isFlight(j);
+  if (!isTrackable(j)) navigate({ m: fl ? "flight" : "train", v: "journeys" });
+  else if (fl) navigate({ m: "flight", no: j.no, d: j.startDate });
+  else navigate({ m: "train", no: j.no, d: j.startDate, s: stopOf(j).code });
+}
+const tripHref = (j) => {
+  const fl = isFlight(j);
+  return !isTrackable(j) ? `?m=${fl ? "flight" : "train"}&v=journeys` : fl ? `?m=flight&no=${j.no}&d=${j.startDate}` : `?m=train&no=${j.no}&d=${j.startDate}&s=${stopOf(j).code}`;
+};
+/** "in 10h 38m", "in 3 days", "now" */
+function untilText(iso, now = Date.now()) {
+  const m = Math.round((Date.parse(iso) - now) / 60000);
+  if (m <= 0) return "now";
+  if (m < 60) return `in ${m} min`;
+  if (m < 48 * 60) return `in ${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
+  return `in ${Math.round(m / 1440)} days`;
+}
+
+/**
+ * Today leads with your next trip this week: where from and to, when, and how long until it
+ * leaves; then the couple after it. One tap opens live status.
+ */
+let homeTick = null;
 function paintHomeJourney() {
   const slot = $("#home-journey");
+  clearInterval(homeTick);
   const j = nextJourney(7);
   if (!j) return slot.replaceChildren();
   const live = isLiveNow(j);
   const fl = isFlight(j);
-  const when = live ? "On its way" : relativeDay(new Intl.DateTimeFormat("en-CA", { timeZone: IST }).format(new Date(j.dep)), today());
+  const when = live ? "On its way" : relativeDay(new Intl.DateTimeFormat("en-CA", { timeZone: j.depTz || IST }).format(new Date(j.dep)), today());
   const bk = bookingChip(j.booking);
-  const seat = [j.cls, j.coach, j.seat, bk && bk.cls !== "ok" ? bk.text : null].filter(Boolean).join(" · ");
+  const seat = fl ? (j.seat ? `Seat ${j.seat}` : null) : [j.cls, j.coach && j.seat ? `${j.coach} ${j.seat}` : j.coach, bk && bk.cls !== "ok" ? bk.text : null].filter(Boolean).join(" · ");
+  const to = fl ? j.to : stopOf(j);
+  const mins = j.schedMin ?? (j.arr ? Math.round((Date.parse(j.arr) - Date.parse(j.dep)) / 60000) : null);
+  const count = h("span", { class: "hj-count tn", text: live ? "On its way" : untilText(j.dep) });
+  const click = (x) => (e) => {
+    if (!plainClick(e)) return;
+    e.preventDefault();
+    openTrip(x);
+  };
+  const end = (code, name, iso, tz) => h("span", { class: "hj-end" }, h("b", { class: "hj-code", text: code }), h("span", { class: "hj-city", text: name }), iso ? timeNode(iso, tz || IST, { cls: "hj-time" }) : null);
+  const later = sortedJourneys("upcoming")
+    .filter((x) => x.id !== j.id && Date.parse(x.dep) - Date.now() < 30 * 86400000)
+    .slice(0, 2);
+  const dayBox = (x) => {
+    const d = new Date(x.dep);
+    const tz = x.depTz || IST;
+    return h("span", { class: "hu-day" }, h("small", { text: new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: tz }).format(d) }), h("b", { class: "tn", text: new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: tz }).format(d) }));
+  };
   slot.replaceChildren(
     h(
       "a",
-      {
-        class: `home-jn${live ? " live" : ""}`,
-        href: !isTrackable(j) ? `?m=${fl ? "flight" : "train"}&v=journeys` : fl ? `?m=flight&no=${j.no}&d=${j.startDate}` : `?m=train&no=${j.no}&d=${j.startDate}&s=${stopOf(j).code}`,
-        on: {
-          click: (e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-            e.preventDefault();
-            if (!isTrackable(j)) navigate({ m: fl ? "flight" : "train", v: "journeys" });
-            else if (fl) navigate({ m: "flight", no: j.no, d: j.startDate });
-            else navigate({ m: "train", no: j.no, d: j.startDate, s: stopOf(j).code });
-          },
-        },
-      },
-      h("span", { class: "home-jn-icon" }, svg(fl ? icons.plane : icons.trainFront), live ? h("i", { class: "live-dot", "aria-hidden": "true" }) : null),
+      { class: `home-jn hero ${fl ? "flight" : "train"}${live ? " live" : ""}`, href: tripHref(j), on: { click: click(j) } },
       h(
         "span",
-        { class: "home-jn-text" },
-        h("small", { text: `Your next ${fl ? "flight" : "train"} · ${when}` }),
-        h("strong", {}, timeNode(j.dep), ` ${j.from.name} to ${j.to.name}`),
-        h("span", { text: [`${j.no} ${j.name}`, seat].filter(Boolean).join(" · ") })
+        { class: "hj-top" },
+        h("span", { class: "home-jn-icon" }, svg(fl ? icons.plane : icons.trainFront), live ? h("i", { class: "live-dot", "aria-hidden": "true" }) : null),
+        h("small", { class: "hj-label", text: `Your next ${fl ? "flight" : "train"} · ${when}` }),
+        count
       ),
-      svg(icons.next)
+      h(
+        "span",
+        { class: "hj-route" },
+        end(j.from.code, j.from.name, j.dep, j.depTz),
+        h("span", { class: "hj-mid", "aria-hidden": "true" }, h("i"), mins ? h("small", { class: "tn", text: `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m` }) : null),
+        end(to.code, to.name, fl || to.code === j.to.code ? j.arr : null, j.arrTz)
+      ),
+      h("span", { class: "hj-foot" }, h("span", { text: [`${fl ? j.no.replace(/^([A-Z0-9]{2})/, "$1 ") : j.no} ${j.name}`.trim(), seat].filter(Boolean).join(" · ") }), h("span", { class: "hj-go" }, "Live status", svg(icons.next)))
     ),
-    h("a", { class: "home-jn-all", href: `?m=${fl ? "flight" : "train"}&v=journeys`, on: { click: (e) => (e.preventDefault(), navigate({ m: fl ? "flight" : "train", v: "journeys" })) } }, "All my trips")
+    later.length
+      ? h(
+          "div",
+          { class: "home-up" },
+          later.map((x) =>
+            h(
+              "a",
+              { class: "hu-row", href: tripHref(x), on: { click: click(x) } },
+              dayBox(x),
+              h("span", { class: "hu-text" }, h("strong", {}, `${x.from.name} to ${x.to.name}`), h("small", {}, timeNode(x.dep, x.depTz || IST), ` · ${isFlight(x) ? "Flight" : "Train"} ${x.no}`)),
+              h("span", { class: `hu-kind ${isFlight(x) ? "flight" : "train"}` }, svg(isFlight(x) ? icons.plane : icons.trainFront))
+            )
+          )
+        )
+      : null,
+    h("a", { class: "home-jn-all", href: `?m=${fl ? "flight" : "train"}&v=journeys`, on: { click: (e) => plainClick(e) && (e.preventDefault(), navigate({ m: fl ? "flight" : "train", v: "journeys" })) } }, "All my trips")
   );
+  // The countdown keeps itself current while Today is open
+  homeTick = setInterval(() => {
+    if (views.home.hidden || !count.isConnected) return clearInterval(homeTick);
+    count.textContent = isLiveNow(j) ? "On its way" : untilText(j.dep);
+  }, 30000);
 }
 
 /**
@@ -497,7 +690,7 @@ for (const btn of document.querySelectorAll(".menu-btn")) {
     menu.style.setProperty("--menu-right", `${Math.max(12, Math.round(window.innerWidth - r.right))}px`);
     btn.setAttribute("aria-expanded", "true");
     menu.showModal();
-    menu.querySelector('#theme-seg [aria-checked="true"]')?.focus();
+    menu.querySelector('.theme-seg [aria-checked="true"]')?.focus();
   });
 }
 $("#menu-close").addEventListener("click", () => menu.close());
@@ -568,6 +761,7 @@ if (window.matchMedia("(min-width: 720px)").matches) {
 }
 setupTheme();
 setupClock();
+syncTripsBadge();
 route();
 // Once the page has settled: record how any saved trip went, pin today's trip, and look at any
 // booking that's due (a waitlist moving, a chart coming out).
@@ -582,7 +776,7 @@ route();
 /* ------------------------------------------------------------------ */
 
 function setupTheme() {
-  for (const b of document.querySelectorAll("#theme-seg button")) {
+  for (const b of document.querySelectorAll(".theme-seg button")) {
     b.prepend(svg(icons[THEME_ICON[b.dataset.theme]]));
     b.addEventListener("click", () => setTheme(b.dataset.theme));
   }
@@ -595,9 +789,9 @@ function setupTheme() {
 /** 12- or 24-hour times. Stored like the theme; theme.js applies it before first paint. */
 function setupClock() {
   const sync = () => {
-    for (const b of document.querySelectorAll("#clock-seg button")) b.setAttribute("aria-checked", String(b.dataset.clock === document.documentElement.dataset.clock));
+    for (const b of document.querySelectorAll(".clock-seg button")) b.setAttribute("aria-checked", String(b.dataset.clock === document.documentElement.dataset.clock));
   };
-  for (const b of document.querySelectorAll("#clock-seg button")) {
+  for (const b of document.querySelectorAll(".clock-seg button")) {
     b.addEventListener("click", () => {
       if (document.documentElement.dataset.clock === b.dataset.clock) return;
       document.documentElement.dataset.clock = b.dataset.clock;
@@ -638,8 +832,8 @@ function themeChanged() {
 
 function syncThemeUI() {
   const c = document.documentElement.dataset.theme || "light";
-  for (const b of document.querySelectorAll("#theme-seg button")) b.setAttribute("aria-checked", String(b.dataset.theme === c));
-  $('meta[name="theme-color"]').setAttribute("content", isDarkTheme() ? "#16181d" : "#faf7f2");
+  for (const b of document.querySelectorAll(".theme-seg button")) b.setAttribute("aria-checked", String(b.dataset.theme === c));
+  $('meta[name="theme-color"]').setAttribute("content", isDarkTheme() ? "#0c0d10" : "#f6f5f1");
 }
 
 /* ------------------------------------------------------------------ */
@@ -668,6 +862,7 @@ function current() {
     time: /^\d{2}:\d{2}$/.test(p.get("t") || "") ? p.get("t") : "",
     view: (m === "train" || m === "flight") && p.get("v") === "journeys" ? "journeys" : null,
     reg: m === "flight" && isReg(p.get("reg") || "") ? (p.get("reg") || "").toUpperCase() : "",
+    page: !m && (p.get("v") === "explore" || p.get("v") === "profile") ? p.get("v") : null,
   };
 }
 
@@ -685,13 +880,21 @@ function backToSearch() {
   navigate({ m: r.mode });
 }
 
+
 function route(opts = {}) {
   const r = current();
   const isResults = !!(r.mode && r.from && r.to && r.by !== "route");
-  const target = !r.mode ? "home" : r.no || r.reg ? "status" : r.view === "journeys" ? "journeys" : isResults ? "results" : "search";
+  const target = !r.mode ? r.page || "home" : r.no || r.reg ? "status" : r.view === "journeys" ? "journeys" : isResults ? "results" : "search";
+  const from = lastTarget;
+  lastTarget = target;
+  if (TABS.includes(target)) activeTab = target;
+  else if (target === "results") activeTab = "search";
+  else if (!from) activeTab = "search"; // a shared link straight to a train or flight
   const apply = () => {
     for (const [name, el] of Object.entries(views)) el.hidden = name !== target;
     document.body.dataset.mode = r.mode || "home";
+    document.body.dataset.view = target;
+    syncTabs(r);
     if (target !== "status") stopSession();
     let scrollTo = 0;
     if (target === "search") setupSearch(r);
@@ -710,34 +913,41 @@ function route(opts = {}) {
       journeysView.open();
       recordFinished();
     }
+    if (target === "explore") document.title = "Explore · Track";
+    if (target === "profile") {
+      document.title = "You · Track";
+      paintProfile();
+    }
     if (!opts.keepFocus) views[target].querySelector("[data-focus]")?.focus({ preventScroll: true });
     window.scrollTo({ top: scrollTo, behavior: "instant" });
     syncIsland();
     refreshPinned();
   };
 
-  if (!document.startViewTransition || prefersReducedMotion() || opts.instant) return apply();
+  if (!document.startViewTransition || prefersReducedMotion() || opts.instant || !from || from === target) return apply();
 
-  // The tapped card grows into the search screen, and shrinks back on the way home.
-  const card = opts.from || (opts.back ? document.querySelector(`.mode-card[data-mode="${document.body.dataset.mode}"]`) : null);
-  const surface = views.search;
-  if (card && !opts.back) card.style.viewTransitionName = "mode-surface";
-  if (opts.back) surface.style.viewTransitionName = "mode-surface";
-  const t = document.startViewTransition(() => {
-    apply();
-    if (card && !opts.back) {
-      card.style.viewTransitionName = "";
-      surface.style.viewTransitionName = "mode-surface";
-    }
-    if (opts.back && card) {
-      surface.style.viewTransitionName = "";
-      card.style.viewTransitionName = "mode-surface";
-    }
-  });
-  t.finished.finally(() => {
-    surface.style.viewTransitionName = "";
-    if (card) card.style.viewTransitionName = "";
-  });
+  // Which way the screen moves: deeper slides in from the right, back slides away to the right,
+  // and tabs slide toward the tab you picked.
+  let nav = "fade";
+  if (DEPTH[target] > DEPTH[from]) nav = "push";
+  else if (DEPTH[target] < DEPTH[from] || opts.back) nav = "pop";
+  else if (TABS.includes(from) && TABS.includes(target)) nav = TABS.indexOf(target) > TABS.indexOf(from) ? "tab-right" : "tab-left";
+  document.documentElement.dataset.nav = nav;
+  const t = document.startViewTransition(apply);
+  t.finished.finally(() => delete document.documentElement.dataset.nav);
+}
+
+/** The tab bar: which tab you're in, and where Search and Trips take you. */
+function syncTabs(r) {
+  for (const a of document.querySelectorAll("#tabbar .tab")) {
+    const on = a.dataset.tab === activeTab;
+    if (on) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+  const mode = r.mode || lastMode;
+  if (r.mode) lastMode = r.mode;
+  $('#tabbar [data-tab="search"]').href = `?m=${mode}`;
+  $('#tabbar [data-tab="journeys"]').href = `?m=${mode}&v=journeys`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -751,6 +961,7 @@ function validRouteDate(d, mode = "train") {
 }
 
 function setupSearch(r) {
+  syncModeSwitch(r.mode);
   const byRoute = r.by === "route" && !!MODES[r.mode]?.route;
   const cfg = byRoute ? { ...MODES[r.mode], ...MODES[r.mode].route } : MODES[r.mode];
   $("#search-title").textContent = cfg.title;

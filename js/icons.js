@@ -5,6 +5,12 @@ const s = (body, vb = "0 0 24 24") =>
 export const icons = {
   back: s('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
   next: s('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  // The tab bar
+  home: s('<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-6h-6v6H5.5A1.5 1.5 0 0 1 4 19z"/>'),
+  search: s('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>'),
+  compass: s('<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>'),
+  user: s('<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/>'),
+  spark: s('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>'),
   trainFront: s('<rect x="6" y="3" width="12" height="13.5" rx="3.5"/><path d="M6 10h12M8.5 20.5l1.5-3M15.5 20.5l-1.5-3"/><path d="M9.5 13.6h.01M14.5 13.6h.01" stroke-width="2.6"/>'),
   plus: s('<path d="M12 5v14M5 12h14"/>'),
   bookmark: s('<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/>'),

@@ -1,7 +1,7 @@
 // Runs before first paint (classic script in <head>) so there is no flash of the wrong theme.
 // The only things this site stores: your appearance and clock choices, on your own device.
 (function () {
-  var choice = "light";
+  var choice = "auto"; // follow the device until you choose
   var clock = "12";
   try {
     var saved = localStorage.getItem("theme");
