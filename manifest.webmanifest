@@ -39,28 +39,28 @@
       "sizes": "1080x1920",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "Pick a train or a flight to track"
+      "label": "Your next trips as boarding passes; swipe up to flip through them"
     },
     {
       "src": "screenshots/train.webp",
       "sizes": "1080x1920",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "Your stop, with the live delay and time left"
+      "label": "Your stop, the live delay, and the train on its line"
     },
     {
-      "src": "screenshots/flight.webp",
+      "src": "screenshots/trips.webp",
       "sizes": "1080x1920",
       "type": "image/webp",
       "form_factor": "narrow",
-      "label": "A flight in the air, with its live position, altitude and speed"
+      "label": "Your trips, and the people whose trips you follow"
     },
     {
       "src": "screenshots/wide.webp",
       "sizes": "1920x1080",
       "type": "image/webp",
       "form_factor": "wide",
-      "label": "Live flight tracking on a computer"
+      "label": "Live train status on a computer"
     }
   ],
   "shortcuts": [

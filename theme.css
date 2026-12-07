@@ -2307,3 +2307,62 @@ label.x-row {
 .jc-for.mine {
   color: #3c4d3a !important;
 }
+
+/* ---------- You: the faint update button, and the version ---------- */
+#view-profile .page-head {
+  position: relative;
+}
+.app-refresh {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  opacity: 0.32;
+  cursor: pointer;
+  transition: opacity 0.2s, background 0.2s;
+}
+.app-refresh svg {
+  width: 17px;
+  height: 17px;
+}
+.app-refresh:hover,
+.app-refresh:focus-visible {
+  opacity: 0.7;
+}
+.app-refresh:active {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.app-refresh.spinning {
+  opacity: 0.7;
+}
+.app-refresh.spinning svg {
+  animation: spin 0.8s linear infinite;
+}
+/* something newer is on the site: a small sand dot, and the button speaks up a little */
+.app-refresh.has-update {
+  opacity: 0.75;
+}
+.app-refresh.has-update::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #a57956;
+  box-shadow: 0 0 0 2px var(--paper, #eee8dc);
+}
+.p-version {
+  margin: 28px 4px 0 !important;
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0.8;
+}

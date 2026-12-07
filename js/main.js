@@ -2,6 +2,7 @@ import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, pref
 import { icons, art, buddy } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError, shareLink, warmShare } from "./api.js";
 import { installSheetDrag } from "./sheet-drag.js";
+import { VERSION } from "./version.js";
 import { avatar, myPhoto, setMyPhoto, setPerson, personPhoto, photoInput, canPickContact, pickContacts, peopleBook, removePerson, importContactFiles } from "./people.js";
 import { pickRange, dayHint, dayKind } from "./dates.js";
 import { createDateField } from "./datefield.js";
@@ -1099,6 +1100,47 @@ function bindFlap(hero, deck, at) {
   hero.setAttribute("aria-description", `${at + 1} of ${deck.length}. Swipe up for the next trip, or use the arrow keys.`);
 }
 
+/* ------------------------------------------------------------------ */
+/* Updates: the faint button in You, and a check on launch             */
+/* ------------------------------------------------------------------ */
+//
+// A home-screen app can keep running old files from the phone's cache. The button fetches every
+// file this page uses again, past the cache, then reloads: your trips and settings stay, as they
+// live in this phone's storage, not in the files.
+
+async function updateApp() {
+  const btn = $("#app-refresh");
+  btn.classList.add("spinning");
+  btn.disabled = true;
+  try {
+    const here = location.origin;
+    const files = new Set([location.pathname, `${location.pathname.replace(/[^/]*$/, "")}manifest.webmanifest`]);
+    for (const e of performance.getEntriesByType("resource")) if (e.name.startsWith(here) && !/\/api\//.test(e.name)) files.add(e.name);
+    await Promise.all([...files].map((u) => fetch(u, { cache: "reload" }).catch(() => null)));
+    if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k);
+    for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) await r.unregister();
+  } catch {
+    /* reload anyway */
+  }
+  location.reload();
+}
+$("#app-refresh").addEventListener("click", updateApp);
+$("#p-version").textContent = `Track ${VERSION}`;
+
+/** Is there a newer Track on the site than the one running here? Then say so, once. */
+async function checkForUpdate() {
+  try {
+    const text = await fetch(new URL("./js/version.js", location.href), { cache: "no-store" }).then((r) => (r.ok ? r.text() : ""));
+    const latest = /VERSION\s*=\s*"([^"]+)"/.exec(text)?.[1];
+    if (!latest || latest === VERSION) return;
+    $("#app-refresh").classList.add("has-update");
+    $("#p-version").textContent = `Track ${VERSION} · ${latest} is ready`;
+    toast("A newer Track is ready.", { label: "Update", run: updateApp });
+  } catch {
+    /* offline: check next time */
+  }
+}
+
 /** Flip to a trip without a finger: a tapped stub, or the arrow keys. */
 function flipHomeTo(id, dir = 1) {
   const hero = $("#home-journey .home-jn.hero");
@@ -1440,6 +1482,7 @@ route();
   warmShare();
   recordFinished();
   fillUpcoming();
+  checkForUpdate();
   autoPinToday();
   checkDueBookings((m) => toast(m)).then((n) => n && (paintHomeJourney(), !views.journeys.hidden && journeysView.paint()));
 });
