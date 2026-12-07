@@ -415,6 +415,8 @@ function paintMe() {
   const all = sortedJourneys("all");
   const name = myName();
   const since = all.map((j) => j.createdAt || j.dep).filter(Boolean).sort()[0];
+  const countMine = all.filter((j) => !j.for).length;
+  const countTheirs = all.length - countMine;
   const field = h("input", { class: "me-input", maxLength: 24, value: name, placeholder: "Your name", "aria-label": "Your name", autocomplete: "given-name" });
   const saveName = () => {
     try {
@@ -440,7 +442,7 @@ function paintMe() {
       h("label", { class: "me-avatar-btn", "aria-label": has ? "Change your photo" : "Add your photo" }, pick, avatar(null, { size: "l", label: false }), h("span", { class: "me-cam", "aria-hidden": "true" }, svg(icons.plus))),
       has ? h("button", { type: "button", class: "me-photo-x", text: "Remove", on: { click: () => (setMyPhoto(null), paintMe(), paintHomeJourney()) } }) : null
     ),
-    h("span", { class: "me-text" }, field, h("small", { text: since ? `Tracking since ${new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(new Date(since))} · ${all.length} trip${all.length === 1 ? "" : "s"} saved` : "Add a trip and it'll count here" }))
+    h("span", { class: "me-text" }, field, h("small", { text: since ? `Tracking since ${new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(new Date(since))} · ${countMine} trip${countMine === 1 ? "" : "s"} of yours${countTheirs ? `, ${countTheirs} you follow` : ""}` : "Add a trip and it'll count here" }))
   );
   // People: everyone you track trips for, with their face and next trip. Add them from your
   // phone's contacts (a contact card on iPhone, the contact picker on Android) or just by name.
@@ -579,8 +581,10 @@ $("#data-clear").addEventListener("click", () => {
 /** You: what your saved trips add up to. */
 function paintProfile() {
   paintMe();
-  const st = pastStats();
-  const up = sortedJourneys("upcoming").length;
+  // Your travel only: trips you follow for someone else don't count as yours
+  const mine = (j) => !j.for;
+  const st = pastStats(mine);
+  const up = sortedJourneys("upcoming").filter(mine).length;
   const fmt = (n) => new Intl.NumberFormat("en-IN").format(n);
   const tile = (value, label, kind = "") => h("div", { class: `p-stat ${kind}` }, h("strong", { class: "tn" }, value), h("span", { text: label }));
   const trains = st.count - st.flights;
@@ -598,7 +602,7 @@ function paintProfile() {
       : h("div", { class: "p-empty" }, h("strong", { text: "Your travel, added up" }), h("span", { text: "Save trips in Trips and they'll count here: kilometres, flights, and how often you arrived on time." }))
   );
   // The year at a glance: trips by month, distance by train and air, and what stands out
-  const all = sortedJourneys("all");
+  const all = sortedJourneys("all").filter(mine);
   const t = travelInsights(all);
   const year = t.months.reduce((n, m) => n + m.train + m.flight, 0);
   put($("#profile-year"),
@@ -730,11 +734,17 @@ function untilText(iso, now = Date.now()) {
  * leaves; then the couple after it. One tap opens live status.
  */
 let homeTick = null;
+// Today's passes are a deck: swipe the front one sideways and it flips, like a split-flap
+// board, to the next trip. homeFront is which trip is in front.
+let homeFront = null;
 function paintHomeJourney() {
   const slot = $("#home-journey");
   clearInterval(homeTick);
-  const j = nextJourney(7);
-  if (!j) return slot.replaceChildren();
+  const first = nextJourney(7);
+  if (!first) return slot.replaceChildren();
+  const deck = [first, ...sortedJourneys("upcoming").filter((x) => x.id !== first.id && Date.parse(x.dep) - Date.now() < 30 * 86400000)].slice(0, 6);
+  const at = Math.max(0, deck.findIndex((x) => x.id === homeFront));
+  const j = deck[at];
   const live = isLiveNow(j);
   const fl = isFlight(j);
   // The countdown pill says how long; the label says which day, so they don't repeat each other
@@ -761,9 +771,8 @@ function paintHomeJourney() {
   const liveChip = h("span", { class: "chip hj-live", hidden: true });
   const leave = h("span", { class: "hj-leave", hidden: true });
   const end = (code, name, iso, tz) => h("span", { class: "hj-end" }, h("b", { class: "hj-code", text: code }), h("span", { class: "hj-city", text: place(name) }), iso ? timeNode(iso, tz || IST, { cls: "hj-time" }) : null);
-  const later = sortedJourneys("upcoming")
-    .filter((x) => x.id !== j.id && Date.parse(x.dep) - Date.now() < 30 * 86400000)
-    .slice(0, 2);
+  // Tucked under the front pass: the trips after it, round the deck
+  const later = deck.length > 1 ? [1, 2].map((k) => deck[(at + k) % deck.length]).filter((x, k, a) => x.id !== j.id && a.findIndex((y) => y.id === x.id) === k) : [];
   const dayBox = (x) => {
     const d = new Date(x.dep);
     const tz = x.depTz || IST;
@@ -782,7 +791,7 @@ function paintHomeJourney() {
         { class: "hj-top" },
         h("span", { class: "home-jn-icon" }, svg(fl ? icons.plane : icons.trainFront), live ? h("i", { class: "live-dot", "aria-hidden": "true" }) : null),
         j.for || myPhoto() ? avatar(j.for || null, { size: "s" }) : null,
-        h("small", { class: "hj-label", text: `${j.for ? `${j.for}'s` : "Your next"} ${fl ? "flight" : "train"} · ${when}` }),
+        h("small", { class: "hj-label", text: `${j.for ? `${j.for}'s` : at === 0 ? "Your next" : "Your"} ${fl ? "flight" : "train"} · ${when}` }),
         count
       ),
       h(
@@ -816,7 +825,7 @@ function paintHomeJourney() {
           later.map((x, k) =>
             h(
               "a",
-              { class: `hu-row pass-mini ${isFlight(x) ? "flight" : "train"}`, href: tripHref(x), vars: { "--k": String(k) }, on: { click: click(x) } },
+              { class: `hu-row pass-mini ${isFlight(x) ? "flight" : "train"}`, href: tripHref(x), vars: { "--k": String(k) }, "aria-label": `Bring ${x.for ? `${x.for}'s` : "your"} ${isFlight(x) ? "flight" : "train"} ${x.no} to the front`, on: { click: (e) => plainClick(e) && (e.preventDefault(), flipHomeTo(x.id, 1)) } },
               x.for || myPhoto() ? avatar(x.for || null, { size: "s", label: false }) : h("span", { class: "pm-ic" }, svg(isFlight(x) ? icons.plane : icons.trainFront)),
               h("span", { class: "pm-route" }, h("b", { text: x.from.code }), h("i", { "aria-hidden": "true" }), h("b", { text: (isFlight(x) ? x.to : stopOf(x)).code })),
               h("span", { class: "hu-text pm-when" }, h("strong", {}, x.for ? `${x.for} · ` : "", dayBox(x).textContent.replace(/^(\w{3})(\d+)$/, "$1 $2")), h("small", {}, timeNode(x.dep, x.depTz || IST))),
@@ -825,8 +834,39 @@ function paintHomeJourney() {
           )
         )
       : null,
+    deck.length > 1 ? h("div", { class: "deck-dots", "aria-hidden": "true" }, deck.map((x) => h("i", { class: x.id === j.id ? "on" : "" }))) : null,
     h("a", { class: "home-jn-all", href: `?m=${fl ? "flight" : "train"}&v=journeys`, on: { click: (e) => plainClick(e) && (e.preventDefault(), navigate({ m: fl ? "flight" : "train", v: "journeys" })) } }, "All my trips")
   );
+  // Swipe the front pass sideways, or use the arrow keys, to flip through the deck
+  const hero = slot.querySelector(".home-jn.hero");
+  if (deck.length > 1 && hero) {
+    let x0 = null;
+    let y0 = null;
+    hero.addEventListener("touchstart", (e) => ((x0 = e.touches[0].clientX), (y0 = e.touches[0].clientY)), { passive: true });
+    hero.addEventListener(
+      "touchend",
+      (e) => {
+        if (x0 == null) return;
+        const dx = e.changedTouches[0].clientX - x0;
+        const dy = e.changedTouches[0].clientY - y0;
+        x0 = null;
+        if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+        hero.dataset.swiped = "1";
+        const step = dx < 0 ? 1 : -1;
+        flipHomeTo(deck[(at + step + deck.length) % deck.length].id, step);
+      },
+      { passive: true }
+    );
+    hero.addEventListener("click", (e) => hero.dataset.swiped && (e.preventDefault(), e.stopImmediatePropagation(), delete hero.dataset.swiped), { capture: true });
+    hero.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      flipHomeTo(deck[(at + step + deck.length) % deck.length].id, step);
+    });
+    hero.setAttribute("aria-roledescription", "trip pass, one of several");
+    hero.setAttribute("aria-description", `${at + 1} of ${deck.length}. Swipe or use the arrow keys for the others.`);
+  }
   // Within a day: live status, real gate or platform, and when to leave
   if (Date.parse(j.dep) - Date.now() < 24 * 3600000) {
     (async () => {
@@ -902,6 +942,32 @@ async function fillUpcoming() {
   } finally {
     filling = false;
   }
+}
+
+/** Flip the front pass over, top edge first like a split-flap board, to show another trip. */
+function flipHomeTo(id, dir = 1) {
+  const old = $("#home-journey .home-jn.hero");
+  const swap = () => {
+    homeFront = id;
+    paintHomeJourney();
+    const now = $("#home-journey .home-jn.hero");
+    if (now && !prefersReducedMotion())
+      now.animate(
+        [
+          { transform: `perspective(1200px) rotateX(${dir > 0 ? -80 : 80}deg)`, opacity: 0.4 },
+          { transform: `perspective(1200px) rotateX(${dir > 0 ? 7 : -7}deg)`, opacity: 1, offset: 0.72 },
+          { transform: "perspective(1200px) rotateX(0deg)", opacity: 1 },
+        ],
+        { duration: 360, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" }
+      );
+    now?.focus({ preventScroll: true });
+  };
+  if (!old || prefersReducedMotion()) return swap();
+  const a = old.animate(
+    [{ transform: "perspective(1200px) rotateX(0deg)", opacity: 1 }, { transform: `perspective(1200px) rotateX(${dir > 0 ? 80 : -80}deg)`, opacity: 0.4 }],
+    { duration: 170, easing: "cubic-bezier(0.5, 0, 1, 0.6)", fill: "forwards" }
+  );
+  a.onfinish = swap;
 }
 
 /**

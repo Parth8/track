@@ -2179,3 +2179,86 @@ label.x-row {
   width: 16px;
   height: 16px;
 }
+.jn-for-line.mine {
+  color: #3c4d3a !important;
+}
+
+/* ---------- CTAs: the arrow sits on the text's middle, not its baseline ---------- */
+.cta [data-icon],
+.cta > span:has(> svg) {
+  display: inline-grid;
+  place-items: center;
+  line-height: 0;
+}
+.cta [data-icon] svg {
+  display: block;
+}
+
+/* ---------- Today: the deck of passes ---------- */
+#home-journey .home-jn.hero {
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+  will-change: transform;
+  touch-action: pan-y;
+}
+.deck-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 14px 0 0;
+}
+.deck-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+  transition: width 0.3s var(--ease-out, ease), background 0.3s;
+}
+.deck-dots i.on {
+  width: 18px;
+  background: #3c4d3a;
+}
+/* All my trips: a pill */
+:root[data-platform] .home-jn-all,
+.home-jn-all {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: max-content;
+  min-height: 44px;
+  margin: 14px auto 0 !important;
+  padding: 0 20px !important;
+  border-radius: 999px !important;
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  box-shadow: 0 0 0 1px var(--hair) !important;
+  font-size: 14.5px !important;
+  font-weight: 800 !important;
+  text-decoration: none !important;
+}
+.home-jn-all::after {
+  content: "→";
+  font-weight: 800;
+}
+/* the gliding train or plane stops short of the destination dot */
+@keyframes passGlide {
+  0% {
+    left: 0;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 1;
+  }
+  88% {
+    left: calc(100% - 22px);
+    opacity: 0;
+  }
+  100% {
+    left: calc(100% - 22px);
+    opacity: 0;
+  }
+}

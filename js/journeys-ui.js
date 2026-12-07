@@ -550,7 +550,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
       : null;
     const nodes = [tabs, whoRow];
     if (filter === "past" && counts.past) {
-      const st = pastStats();
+      const st = pastStats(mineOrTheirs);
       const bits = [
         `${st.count} trip${st.count > 1 ? "s" : ""}`,
         st.km ? `${st.km.toLocaleString("en-IN")} km on rails` : null,
@@ -698,17 +698,9 @@ function swipeToDelete(li, face, onDelete) {
 
 
 
-/** In a trip someone else is taking: their face, and a way to add or change their photo. */
-function forLine(j, repaint) {
-  const has = !!personPhoto(j.for);
-  const input = photoInput((url) => (setPerson(j.for, { photo: url }), repaint()), () => {});
-  return h(
-    "div",
-    { class: "jn-for-line" },
-    avatar(j.for, { size: "s", label: false }),
-    h("span", { text: `${j.for}'s trip` }),
-    h("label", { class: "pill-btn jn-for-photo" }, input, has ? "Change photo" : "Add photo")
-  );
+/** Whose trip this is, with their face: yours or someone you follow. Photos are set in You. */
+function tripWhoLine(j) {
+  return h("div", { class: `jn-for-line${j.for ? "" : " mine"}` }, avatar(j.for || null, { size: "s", label: false }), h("span", { text: j.for ? `${j.for}'s trip` : "Your trip" }));
 }
 
 /* ---------------- a past trip, station by station ---------------- */
@@ -867,7 +859,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
 
     const nodes = [
       h("p", { class: "jn-sub" }, h("b", { text: `${j.no} ${j.name}` }), h("span", { text: longDate(bd) })),
-      j.for ? forLine(j, () => openDetail(j.id)) : null,
+      tripWhoLine(j),
       h(
         "div",
         { class: "jn-legs" },
@@ -1075,7 +1067,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     const overnight = dayShift(j.arr, bd, tzTo(j)) > 0;
     const nodes = [
       h("p", { class: "jn-sub" }, h("b", {}, svg(icons.plane), ` ${flightNo(j.no)} ${j.name}`), h("span", { text: longDate(bd) })),
-      j.for ? forLine(j, () => openDetail(j.id)) : null,
+      tripWhoLine(j),
       h(
         "div",
         { class: "jn-legs" },

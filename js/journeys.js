@@ -269,8 +269,8 @@ export function recordFlight(f) {
 }
 
 /** A few totals for the Past tab. */
-export function pastStats() {
-  const past = sortedJourneys("past");
+export function pastStats(keep = () => true) {
+  const past = sortedJourneys("past").filter(keep);
   const kmOf = (j) => j.result?.km ?? j.km ?? 0;
   const km = past.filter((j) => !isFlight(j)).reduce((n, j) => n + kmOf(j), 0);
   const kmAir = past.filter(isFlight).reduce((n, j) => n + kmOf(j), 0);
