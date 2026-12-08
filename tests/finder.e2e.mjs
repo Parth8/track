@@ -1222,10 +1222,18 @@ await test("journeys: share a trip as a link to live status at your stop", async
   const text = await p.evaluate(() => window.__copied);
   // Warm, first person, and the facts: the train, where from and when, when it gets in, the seat
   assert.match(text, /^🚆 Off to Kacheguda on \w{3} \d{1,2} \w{3}! On the Ashokapuram - Kacheguda SF Express \(12786\), leaving KSR Bengaluru at 5:45 PM and rolling into Kacheguda around 5:40 AM the next day\. Coach B3, berth 59\. Follow along live: /);
-  // The Worker serves a short link with a rich preview: /s/t/<train>/<date>/<stop>
+  // A short link on Track's own address: /t/<train>-<day><Mon>-<stop>
   const link = new URL(text.split(" ").pop());
-  assert.equal(link.pathname.replace(/^.*\/s\//, "/s/"), `/s/t/12786/${start}/KCG`);
+  const [, mo, dd] = start.split("-").map(Number);
+  assert.equal(link.origin, new URL(SITE).origin, "on Track's own address, not the Worker's");
+  assert.equal(link.pathname, `/t/12786-${dd}${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][mo - 1]}-KCG`);
   assert.match(await p.locator("#toast").textContent(), /Trip link copied/);
+  // Opening it lands on live status at that stop (the site's 404 page reads the short link)
+  const notFound = readFileSync(new URL("../404.html", import.meta.url), "utf8");
+  await p.route(`${SITE}t/**`, (route) => route.fulfill({ status: 404, contentType: "text/html", body: notFound }));
+  await p.goto(link.href);
+  await p.waitForURL(/[?&]m=train/);
+  assert.deepEqual([params(p).m, params(p).no, params(p).d, params(p).s], ["train", "12786", start, "KCG"]);
   assert.deepEqual(p.errors, []);
 });
 

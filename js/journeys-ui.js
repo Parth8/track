@@ -3,7 +3,8 @@
 
 import { h, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion } from "./util.js";
 import { icons } from "./icons.js";
-import { api, ApiError, shareLink } from "./api.js";
+import { api, ApiError } from "./api.js";
+import { tripLink } from "./links.js";
 import { stationField, shortDay } from "./finder.js";
 import { stationSource } from "./stations.js";
 import { endBadge, tripFacts } from "./marks.js";
@@ -316,13 +317,8 @@ export async function checkDueBookings(toast, { max = 3 } = {}) {
 export function shareTrip(j, toast) {
   const fl = isFlight(j);
   const stop = fl ? j.to : stopOf(j);
-  const urlP = shareLink({
-    mode: fl ? "flight" : "train",
-    no: j.no,
-    date: j.startDate,
-    stop: fl ? null : stop.code,
-    fallback: new URL(fl ? `?m=flight&no=${j.no}&d=${j.startDate}` : `?m=train&no=${j.no}&d=${j.startDate}&s=${stop.code}`, location.href.split("?")[0]).href,
-  });
+  // A short link on Track's own address: https://parth8.github.io/track/t/20703-11Dec-YPR
+  const urlP = Promise.resolve(tripLink({ mode: fl ? "flight" : "train", no: j.no, date: j.startDate, stop: fl ? null : stop.code }));
   const text = tripMessage(j);
   const title = fl ? `Flight ${flightNo(j.no)} to ${shortPlace(stop.name)}` : `Train ${j.no} to ${shortPlace(stop.name)}`;
   // Started now, while the tap still counts, so the words are on the clipboard too: some apps

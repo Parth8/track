@@ -1,6 +1,7 @@
 import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock } from "./util.js";
 import { icons, art, buddy } from "./icons.js";
-import { api, weatherAt, airportWeather, planeInfo, ApiError, shareLink, warmShare } from "./api.js";
+import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
+import { tripLink } from "./links.js";
 import { installSheetDrag } from "./sheet-drag.js";
 import { VERSION } from "./version.js";
 import { avatar, myPhoto, setMyPhoto, setPerson, personPhoto, photoInput, canPickContact, pickContacts, peopleBook, removePerson, importContactFiles } from "./people.js";
@@ -1479,7 +1480,6 @@ route();
 // Once the page has settled: record how any saved trip went, pin today's trip, and look at any
 // booking that's due (a waitlist moving, a chart coming out).
 (window.requestIdleCallback || ((fn) => setTimeout(fn, 1500)))(() => {
-  warmShare();
   recordFinished();
   fillUpcoming();
   checkForUpdate();
@@ -2739,7 +2739,7 @@ function withTrip(sh, s) {
 async function share() {
   const s = session;
   const r = current();
-  const urlP = r.no && !r.reg ? shareLink({ mode: r.mode, no: r.no, date: r.date || today(), stop: r.stop || null, fallback: location.href }) : Promise.resolve(location.href);
+  const urlP = Promise.resolve(r.no && !r.reg ? tripLink({ mode: r.mode, no: r.no, date: r.date || today(), stop: r.mode === "train" ? r.stop || null : null }) : location.href);
   // The words go on the clipboard as well, started while the tap still counts: some apps keep
   // only the picture when a share has one.
   const copied = s?.share?.text ? copyLater(urlP.then((u) => `${s.share.text} ${u}`)) : Promise.resolve(false);
