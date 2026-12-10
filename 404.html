@@ -29,7 +29,7 @@
       const { readTripPath, appUrl } = await import(`${base}js/links.js`);
       const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
       const trip = readTripPath(path, today);
-      const to = trip ? appUrl(trip, base) : home;
+      const to = trip ? `${appUrl(trip, base)}&shared=1` : home;
       document.getElementById("go").href = to;
       document.getElementById("say").textContent = trip ? `Opening ${trip.mode} ${trip.no}…` : "That page isn't here. Opening Track…";
       location.replace(to);

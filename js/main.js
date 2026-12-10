@@ -1,7 +1,7 @@
 import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock } from "./util.js";
 import { icons, art, buddy } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
-import { tripLink } from "./links.js";
+import { tripLink, readTripPath } from "./links.js";
 import { installSheetDrag } from "./sheet-drag.js";
 import { VERSION } from "./version.js";
 import { avatar, myPhoto, setMyPhoto, setPerson, personPhoto, photoInput, canPickContact, pickContacts, peopleBook, removePerson, importContactFiles } from "./people.js";
@@ -25,7 +25,7 @@ import { createRoutePanel, createResults, routeRange } from "./finder.js";
 import { createFlightResults, flightRouteRange } from "./flight-finder.js";
 import { createIsland } from "./island.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
-import { sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight } from "./journeys.js";
+import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight } from "./journeys.js";
 
 const today = () => todayIn(IST);
 const THEME_ICON = { light: "themeLight", dark: "themeDark", auto: "themeAuto" };
@@ -203,8 +203,38 @@ const omni = $("#omni");
 const omniIn = $("#omni-q");
 const omniErr = $("#omni-error");
 omniIn.addEventListener("input", () => (omniErr.hidden = true));
+/** A Track link pasted in the box (a short share link, or the app's own address): its trip. */
+function readTrackLink(value) {
+  const v = String(value || "").trim();
+  if (!/^(https?:\/\/)?[^\s]*\/(t|f)\/[A-Za-z0-9]+-\d|[?&]m=(train|flight)&/.test(v)) return null;
+  try {
+    const u = new URL(/^https?:/.test(v) ? v : `https://${v}`);
+    const short = readTripPath(u.pathname, today());
+    if (short) return short;
+    const p = u.searchParams;
+    const mode = p.get("m");
+    if ((mode === "train" || mode === "flight") && p.get("no") && /^\d{4}-\d{2}-\d{2}$/.test(p.get("d") || "")) return { mode, no: p.get("no").toUpperCase(), date: p.get("d"), stop: p.get("s") || null };
+  } catch {
+    /* not a link */
+  }
+  return null;
+}
+const openShared = (t) => navigate({ m: t.mode, no: t.no, d: t.date, s: t.stop || null, shared: "1" });
+// Pasting a shared link is enough: no need to press Go
+omniIn.addEventListener("paste", () =>
+  setTimeout(() => {
+    const t = readTrackLink(omniIn.value);
+    if (t) (omniIn.value = ""), omniIn.blur(), openShared(t);
+  })
+);
 omni.addEventListener("submit", (e) => {
   e.preventDefault();
+  const link = readTrackLink(omniIn.value);
+  if (link) {
+    omniIn.value = "";
+    omniIn.blur();
+    return openShared(link);
+  }
   const q = readOmni(omniIn.value);
   // A question in words goes to Ask Track
   if (q.error && /[a-z]{3,}.*\s.*[a-z]{2,}/i.test(omniIn.value)) {
@@ -1142,6 +1172,122 @@ async function checkForUpdate() {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* A trip someone shared with you                                      */
+/* ------------------------------------------------------------------ */
+//
+// A shared link opens the trip's live page with a card: keep it in your trips, as someone's
+// trip you follow or as yours. On an iPhone the link opens in Safari, which keeps its own
+// storage apart from the Track on your Home Screen, and iOS won't let a link open a home-screen
+// app. So there, the card's first button copies the trip, for pasting into Track's search box.
+
+const onIPhone = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const inHomeScreenApp = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+function sharedSaved(s) {
+  const no = String(s.no).replace(/\s+/g, "");
+  return s.mode === "flight" ? flightTrips(no, s.date)[0] : sortedJourneys("all").find((j) => !isFlight(j) && j.no === no && j.startDate === s.date);
+}
+
+/** The trip on this page, as a saved trip: whose it is, from the live data. */
+function tripFromPage(s, who) {
+  const d = s.data;
+  if (s.mode === "flight") return flightJourney(d, { for: who || null });
+  const halts = d.stops.filter((x) => x.halts);
+  const origin = halts[0];
+  const stop = halts.find((x) => x.code === s.stop) || halts.at(-1);
+  return {
+    no: d.number,
+    name: d.name || "",
+    startDate: s.date,
+    from: { code: origin.code, name: origin.name },
+    to: { code: stop.code, name: stop.name },
+    dep: origin.sched.dep,
+    arr: stop.sched.arr || stop.sched.dep,
+    km: Number.isFinite(stop.km) && Number.isFinite(origin.km) ? Math.round(stop.km - origin.km) : null,
+    for: who || null,
+  };
+}
+
+function sharedCard(s) {
+  const card = h("div", { class: "shared-card", role: "region", "aria-label": "Shared with you" });
+  const have = sharedSaved(s);
+  const kicker = h("p", { class: "shared-kicker" }, svg(icons.share), "Shared with you");
+  if (have) {
+    put(
+      card,
+      kicker,
+      h("p", { class: "shared-text" }, h("b", { text: have.for ? `In your trips, as ${have.for}'s trip.` : "In your trips." }), " It fills in live, on its own."),
+      h("div", { class: "shared-actions" }, h("button", { type: "button", class: "cta secondary", on: { click: () => navigate({ m: s.mode, v: "journeys" }) } }, "See my trips"))
+    );
+    return card;
+  }
+  const safari = onIPhone() && !inHomeScreenApp();
+  const save = (who) => {
+    addJourney(tripFromPage(s, who));
+    navigator.vibrate?.(8);
+    toast(who ? `Added to your trips as ${who}'s trip` : "Added to your trips");
+    card.replaceWith(sharedCard(s));
+    paintHomeJourney();
+  };
+  const ask = () => {
+    // Whose trip: you, someone you follow already, or someone new
+    const known = [...new Map(sortedJourneys("all").filter((j) => j.for).map((j) => [j.for.toLowerCase(), j.for])).values()].slice(0, 6);
+    const input = h("input", { class: "me-input people-name", maxLength: 24, placeholder: "Or type their name", "aria-label": "Whose trip is it?", autocapitalize: "words", enterkeyhint: "done" });
+    input.addEventListener("keydown", (e) => e.key === "Enter" && input.value.trim() && save(input.value.trim().replace(/\s+/g, " ")));
+    put(
+      card,
+      kicker,
+      h("p", { class: "shared-text" }, h("b", { text: "Whose trip is it?" })),
+      h(
+        "div",
+        { class: "who-chips in-form" },
+        h("button", { type: "button", class: "who-chip", on: { click: () => save(null) } }, avatar(null, { size: "xs", label: false }), h("span", { text: "Mine" })),
+        known.map((n) => h("button", { type: "button", class: "who-chip", on: { click: () => save(n) } }, avatar(n, { size: "xs", label: false }), h("span", { text: n })))
+      ),
+      h("div", { class: "people-name-row" }, input),
+      h("button", { type: "button", class: "cta", on: { click: () => (input.value.trim() ? save(input.value.trim().replace(/\s+/g, " ")) : input.focus()) } }, svg(icons.plus), "Add to my trips")
+    );
+    if (!known.length) input.focus({ preventScroll: true });
+  };
+  const copyForApp = async () => {
+    const link = tripLink({ mode: s.mode, no: s.no, date: s.date, stop: s.mode === "train" ? s.stop || null : null });
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(link);
+      ok = true;
+    } catch {
+      /* shown below to copy by hand */
+    }
+    put(
+      card,
+      kicker,
+      h("p", { class: "shared-text" }, h("b", { text: ok ? "Copied. Now:" : "Copy this link, then:" })),
+      ok ? null : h("p", { class: "shared-link", text: link }),
+      h(
+        "ol",
+        { class: "shared-steps" },
+        h("li", { text: "Open Track from your Home Screen." }),
+        h("li", { text: "Tap the search box on Today and paste. The trip opens, ready to add." })
+      ),
+      h("p", { class: "shared-small", text: "No Track on your Home Screen yet? In Safari, tap Share, then Add to Home Screen. Or keep it here in Safari:" }),
+      h("button", { type: "button", class: "cta secondary", on: { click: ask } }, svg(icons.plus), "Add it here instead")
+    );
+  };
+  put(
+    card,
+    kicker,
+    h("p", { class: "shared-text", text: safari ? "Keep it in your Track app and follow it from your Home Screen." : "Keep it in your trips. It fills in live as the day comes, on its own." }),
+    h(
+      "div",
+      { class: "shared-actions" },
+      safari ? h("button", { type: "button", class: "cta", on: { click: copyForApp } }, svg(icons.ticket), "Open in my Track app") : null,
+      h("button", { type: "button", class: safari ? "cta secondary" : "cta", on: { click: ask } }, svg(icons.plus), safari ? "Add it here in Safari" : "Add to my trips")
+    )
+  );
+  return card;
+}
+
 /** Flip to a trip without a finger: a tapped stub, or the arrow keys. */
 function flipHomeTo(id, dir = 1) {
   const hero = $("#home-journey .home-jn.hero");
@@ -1580,6 +1726,7 @@ function current() {
     reg: m === "flight" && isReg(p.get("reg") || "") ? (p.get("reg") || "").toUpperCase() : "",
     page: !m && ["profile", "ask"].includes(p.get("v")) ? p.get("v") : null,
     q: p.get("q") || "",
+    shared: p.get("shared") === "1",
   };
 }
 
@@ -2045,6 +2192,8 @@ function paint() {
     const when = s.mode === "train" ? "when the run starts" : "two days before the flight";
     view.node.prepend(h("div", { class: "banner info planned", role: "note" }, svg(icons.calendar), h("span", {}, h("strong", { text: `Planned for ${longDate(s.date)}. ` }), `This is the current timetable; live status, delays and ${s.mode === "train" ? "platforms" : "gates"} start ${when}.`)));
   }
+  // Opened from a shared link: offer to keep it in your trips
+  if (current().shared && !s.reg) view.node.prepend(sharedCard(s));
   statusRoot.setAttribute("aria-busy", "false");
 
   for (const el of statusRoot.querySelectorAll("[data-k]")) {

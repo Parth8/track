@@ -2366,3 +2366,75 @@ label.x-row {
   color: var(--muted);
   opacity: 0.8;
 }
+
+/* ==========================================================================
+   A trip someone shared with you: keep it in your trips
+   ========================================================================== */
+.shared-card {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 18px;
+  border-radius: 24px;
+  background: color-mix(in srgb, #e3bd90 32%, var(--card));
+  box-shadow: 0 0 0 1px color-mix(in srgb, #a57956 25%, transparent);
+}
+.shared-kicker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #6e4a30;
+}
+.shared-kicker svg {
+  width: 15px;
+  height: 15px;
+}
+.shared-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.shared-actions {
+  display: grid;
+  gap: 8px;
+}
+.shared-card .cta {
+  min-height: 52px;
+  margin: 0 !important;
+}
+.shared-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.shared-small {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.shared-link {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card);
+  font-size: 13px;
+  word-break: break-all;
+  -webkit-user-select: all;
+  user-select: all;
+}
+.shared-card .who-chips.in-form {
+  margin: 0;
+}
+:root[data-theme="dark"] .shared-kicker {
+  color: #e3bd90;
+}

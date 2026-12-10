@@ -1237,6 +1237,38 @@ await test("journeys: share a trip as a link to live status at your stop", async
   assert.deepEqual(p.errors, []);
 });
 
+await test("shared trips: a link someone sent opens with Add to my trips; on an iPhone it copies into the app", async () => {
+  const run = rec("run-12785-running.json");
+  const p = await page({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1" });
+  await p.clock.install({ time: new Date("2026-11-06T00:12:00Z") });
+  await p.addInitScript(() => {
+    window.__copied = null;
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => (window.__copied = t) } });
+  });
+  await p.context().route(`${API}/api/train**`, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": new URL(SITE).origin }, body: run }));
+  // In Safari on an iPhone: the first button copies the trip for the app on the Home Screen
+  await p.goto(`${SITE}?m=train&no=12785&d=2026-11-05&s=BNC&shared=1`);
+  await p.locator(".shared-card").waitFor();
+  await p.locator(".shared-card .cta", { hasText: "Open in my Track app" }).click();
+  assert.equal(await p.evaluate(() => window.__copied), `${SITE}t/12785-5Nov-BNC`);
+  assert.match(await p.locator(".shared-card").textContent(), /Open Track from your Home Screen/);
+  // The app: the link pasted into Today's box opens the trip, ready to add
+  await p.goto(SITE);
+  await p.locator("#omni-q").fill(`${SITE}t/12785-5Nov-BNC`);
+  await p.locator("#omni-q").press("Enter");
+  await p.locator(".shared-card").waitFor();
+  assert.deepEqual([params(p).no, params(p).d, params(p).s, params(p).shared], ["12785", "2026-11-05", "BNC", "1"]);
+  // Whose is it: someone you follow, or yours
+  await p.locator(".shared-card .cta", { hasText: /Add it here|Add to my trips/ }).first().click();
+  await p.locator(".shared-card input").fill("Riya");
+  await p.locator(".shared-card .cta", { hasText: "Add to my trips" }).click();
+  assert.match(await p.locator("#toast").textContent(), /Added to your trips as Riya's trip/);
+  assert.match(await p.locator(".shared-card").textContent(), /In your trips, as Riya's trip/);
+  const saved = await p.evaluate(() => JSON.parse(localStorage.getItem("journeys")).map((j) => [j.no, j.startDate, j.to.code, j.for]));
+  assert.deepEqual(saved, [["12785", "2026-11-05", "BNC", "Riya"]]);
+  assert.deepEqual(p.errors, []);
+});
+
 await test("journeys: on travel day the trip pins itself, and stays unpinned once you unpin it", async () => {
   const p = await page();
   const start = istToday();
