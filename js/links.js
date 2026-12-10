@@ -8,6 +8,8 @@
  * trip someone means when they share it. The site's 404 page reads these and opens the trip.
  */
 
+import { HOME } from "./move.js";
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** The app's home, wherever it's served: ".../track/" */
@@ -17,8 +19,11 @@ export function appBase(href = globalThis.location?.href || "https://parth8.gith
   return `${u.origin}${path}`;
 }
 
+/** Where shared links point: Track's own address once it has one, else wherever this is served. */
+export const shareBase = () => HOME || appBase();
+
 /** { mode, no, date: "2026-12-11", stop } -> "https://.../track/t/20703-11Dec-YPR" */
-export function tripLink({ mode, no, date, stop = null }, base = appBase()) {
+export function tripLink({ mode, no, date, stop = null }, base = shareBase()) {
   const [, m, d] = date.split("-").map(Number);
   const day = `${d}${MONTHS[m - 1]}`;
   const code = String(no).toUpperCase().replace(/\s+/g, "");

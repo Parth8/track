@@ -4,6 +4,7 @@ import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
 import { tripLink, readTripPath } from "./links.js";
 import { installSheetDrag } from "./sheet-drag.js";
 import { VERSION } from "./version.js";
+import { HOME, movedAway, packAll, unpack, applyParcel, isParcel } from "./move.js";
 import { avatar, myPhoto, setMyPhoto, setPerson, personPhoto, photoInput, canPickContact, pickContacts, peopleBook, removePerson, importContactFiles } from "./people.js";
 import { pickRange, dayHint, dayKind } from "./dates.js";
 import { createDateField } from "./datefield.js";
@@ -146,6 +147,11 @@ const island = createIsland({
 /* ------------------------------------------------------------------ */
 
 installSheetDrag();
+if (isParcel(decodeURIComponent(location.hash.slice(1)))) {
+  const parcel = decodeURIComponent(location.hash.slice(1));
+  history.replaceState(history.state, "", location.pathname + location.search);
+  queueMicrotask(() => takeParcel(parcel));
+}
 // Explore was folded into Search: old links and shortcuts land there
 if (new URLSearchParams(location.search).get("v") === "explore") history.replaceState(history.state, "", "?m=train");
 for (const el of document.querySelectorAll("[data-icon]")) el.prepend(svg(icons[el.dataset.icon]));
@@ -223,12 +229,14 @@ const openShared = (t) => navigate({ m: t.mode, no: t.no, d: t.date, s: t.stop |
 // Pasting a shared link is enough: no need to press Go
 omniIn.addEventListener("paste", () =>
   setTimeout(() => {
+    if (isParcel(omniIn.value)) return void takeParcel(omniIn.value).then(() => ((omniIn.value = ""), omniIn.blur()));
     const t = readTrackLink(omniIn.value);
     if (t) (omniIn.value = ""), omniIn.blur(), openShared(t);
   })
 );
 omni.addEventListener("submit", (e) => {
   e.preventDefault();
+  if (isParcel(omniIn.value)) return void takeParcel(omniIn.value).then(() => (omniIn.value = ""));
   const link = readTrackLink(omniIn.value);
   if (link) {
     omniIn.value = "";
@@ -1173,6 +1181,60 @@ async function checkForUpdate() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Moving to Track's own address (move.js)                             */
+/* ------------------------------------------------------------------ */
+
+/** Your trips and settings, arriving from the old address: in the link, or pasted. */
+async function takeParcel(text) {
+  const parcel = await unpack(text);
+  if (!parcel) return toast("That doesn't look like your trips from Track. Copy them again from the old Track.");
+  const n = applyParcel(parcel);
+  paintHomeJourney();
+  if (!views.journeys.hidden) journeysView.paint?.();
+  if (!views.profile.hidden) paintProfile();
+  toast(n ? `Your ${n} trip${n === 1 ? "" : "s"} moved with you, with your people and settings.` : "Your people and settings are here. Your trips were here already.");
+}
+
+/** At the old address: hand everything over to the new one. */
+async function moveHome() {
+  const parcel = await packAll().catch(() => null);
+  const to = new URL(`${location.search}`, HOME);
+  if (onIPhone() && inHomeScreenApp()) return showMoveCard(parcel);
+  // A browser tab, or Android (where the new app shares Chrome's storage): carry it in the link
+  location.replace(parcel && parcel.length < 1_500_000 ? `${to.href}#${parcel}` : to.href);
+}
+
+/** The old iPhone home-screen app: three steps, one copy. */
+function showMoveCard(parcel) {
+  const host = new URL(HOME).host;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(parcel);
+      btn.replaceChildren(svg(icons.check || icons.ticket), "Copied");
+    } catch {
+      toast("Couldn't copy. Use You, Export your trips, then Import them in the new Track.");
+    }
+  };
+  const btn = h("button", { type: "button", class: "cta", on: { click: copy } }, svg(icons.ticket), "Copy my trips");
+  const card = h(
+    "div",
+    { class: "shared-card move-card", role: "region", "aria-label": "Track has a new address" },
+    h("p", { class: "shared-kicker" }, svg(icons.share), "Track has a new address"),
+    h("p", { class: "shared-text" }, "Track now lives at ", h("b", { text: host }), ". Bring everything with you in three steps:"),
+    parcel ? btn : null,
+    h(
+      "ol",
+      { class: "shared-steps" },
+      h("li", { text: parcel ? "Tap Copy my trips." : "In You, tap Export your trips." }),
+      h("li", {}, "Open ", h("b", { text: host }), " in Safari, then Share, Add to Home Screen."),
+      h("li", { text: parcel ? "Open the new Track, tap the search box on Today and paste." : "In the new Track, open You and tap Import trips." })
+    ),
+    h("p", { class: "shared-small", text: "Then you can delete this old icon. Trips, people, photos and settings all come along." })
+  );
+  $("#view-home").prepend(card);
+}
+
+/* ------------------------------------------------------------------ */
 /* A trip someone shared with you                                      */
 /* ------------------------------------------------------------------ */
 //
@@ -1629,6 +1691,7 @@ route();
   recordFinished();
   fillUpcoming();
   checkForUpdate();
+  if (movedAway()) moveHome();
   autoPinToday();
   checkDueBookings((m) => toast(m)).then((n) => n && (paintHomeJourney(), !views.journeys.hidden && journeysView.paint()));
 });

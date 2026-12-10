@@ -23,13 +23,18 @@
   <a id="go" href="./"><b>Track</b><span id="say">Opening Track…</span></a>
   <script type="module">
     const path = location.pathname;
+    const isTrip = /\/(t|f)\/[^/]*\/?$/.test(path);
     const base = `${location.origin}${path.replace(/\/(t|f)\/[^/]*\/?$/, "/").replace(/[^/]*$/, "")}`;
-    const home = /\/(t|f)\/[^/]*\/?$/.test(path) ? base : `${location.origin}/track/`;
+    // Track's home here: the project folder on github.io, or the root of its own domain
+    const home = isTrip ? base : `${location.origin}${path.startsWith("/track/") ? "/track/" : "/"}`;
     try {
-      const { readTripPath, appUrl } = await import(`${base}js/links.js`);
+      const { readTripPath, appUrl } = await import(`${home}js/links.js`);
+      const { HOME } = await import(`${home}js/move.js`);
       const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
       const trip = readTripPath(path, today);
-      const to = trip ? `${appUrl(trip, base)}&shared=1` : home;
+      // Track has moved: the same short link, at the new address
+      const moved = HOME && new URL(HOME).origin !== location.origin;
+      const to = trip ? (moved ? `${HOME}${path.slice(path.search(/\/(t|f)\//) + 1)}` : `${appUrl(trip, home)}&shared=1`) : moved ? HOME : home;
       document.getElementById("go").href = to;
       document.getElementById("say").textContent = trip ? `Opening ${trip.mode} ${trip.no}…` : "That page isn't here. Opening Track…";
       location.replace(to);
