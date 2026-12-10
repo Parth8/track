@@ -1,0 +1,11 @@
+// The Track site at trackapp.dev: Cloudflare serves the files in this folder as they are.
+// (The live-data API is a separate Worker, journey-api, in worker/.)
+{
+  "name": "trackapp",
+  "compatibility_date": "2025-06-01",
+  "assets": {
+    "directory": ".",
+    // Short share links (/t/20703-11Dec-YPR) aren't files: 404.html opens them
+    "not_found_handling": "404-page"
+  }
+}

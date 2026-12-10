@@ -1,0 +1,10 @@
+# Not part of the site
+.git
+.github
+worker
+tests
+tools
+node_modules
+wrangler.jsonc
+.assetsignore
+*.md
