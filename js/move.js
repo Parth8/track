@@ -10,9 +10,11 @@
  *   - in an iPhone home-screen app, which iOS keeps apart from Safari: by copying the parcel,
  *     for pasting into the new app's search box (the same move as a shared trip)
  *
- * HOME is null until the new address is live; nothing here runs before that.
+ * Only the OLD addresses move; anywhere else (Track itself, a copy on a laptop) stays put.
  */
-export const HOME = null; // e.g. "https://railandair.in/"
+export const HOME = "https://trackapp.dev/";
+// Where Track used to live: these forward to HOME, carrying everything along
+export const OLD = ["https://parth8.github.io"];
 
 const PREFIX = "trackmove1.";
 
@@ -90,4 +92,4 @@ export function applyParcel(parcel, store = globalThis.localStorage) {
 }
 
 /** Is this the old address, now that Track has a new one? */
-export const movedAway = (loc = globalThis.location) => !!HOME && loc?.origin !== new URL(HOME).origin;
+export const movedAway = (loc = globalThis.location) => !!HOME && OLD.includes(loc?.origin);

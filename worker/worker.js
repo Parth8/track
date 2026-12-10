@@ -2373,7 +2373,7 @@ async function weatherRoute(url, ctx) {
 /* ------------------------------------------------------------------ */
 
 // Who identifies us to Planespotters, as their API asks: the app and where to reach it.
-const PS_UA = "Track/1.0 (+https://parth8.github.io/track/)";
+const PS_UA = "Track/1.0 (+https://trackapp.dev/)";
 
 /** "VT-IIK", "VTIIK", "N123AB", "G-EUUA", "A6-EDA" → the registration, upper case; else null. */
 export function cleanReg(v) {
@@ -3424,7 +3424,7 @@ export { parseErailOrder, parseConfirmTktOrder, parseEtrainOrder, confirmTktData
 /* A share link: live status for link previews, then the app            */
 /* ------------------------------------------------------------------ */
 
-const SITE_DEFAULT = "https://parth8.github.io/track/";
+const SITE_DEFAULT = "https://trackapp.dev/";
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const shareTime = (iso, tz) => (iso ? new Intl.DateTimeFormat("en-GB", { timeZone: tz || "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso)).replace(/\s?am$/i, " AM").replace(/\s?pm$/i, " PM") : "");
 const lateWords = (m) => (m == null || m <= 5 ? "on time" : `${m} min late`);

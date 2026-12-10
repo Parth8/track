@@ -1342,7 +1342,7 @@ test("share links: live words for previews, escaped, and a redirect only into Tr
   for (const ua of [iphone, android]) {
     const go = await worker.fetch(new Request("https://journey-api.example/s/t/12723/2027-03-01/NDLS", { headers: { "CF-Connecting-IP": "10.9.9.7", "User-Agent": ua } }), env, ctx);
     assert.equal(go.status, 302);
-    assert.equal(go.headers.get("Location"), "https://parth8.github.io/track/?m=train&no=12723&d=2027-03-01&s=NDLS");
+    assert.equal(go.headers.get("Location"), "https://trackapp.dev/?m=train&no=12723&d=2027-03-01&s=NDLS");
   }
   // Previews get the page: iMessage, WhatsApp, Slack, and anything that isn't a browser
   for (const ua of ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0", "WhatsApp/2.23.20.0", "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)", "curl/8.4.0", ""]) assert.ok(isPreviewBot(ua), ua);
@@ -1353,5 +1353,5 @@ test("share links: live words for previews, escaped, and a redirect only into Tr
   assert.equal(res.status, 200);
   assert.match(res.headers.get("Content-Type"), /text\/html/);
   assert.match(html, /<meta property="og:title" content="Flight 6E 6254">/);
-  assert.match(html, /url=https:\/\/parth8\.github\.io\/track\/\?m=flight&amp;no=6E6254&amp;d=2027-03-01/);
+  assert.match(html, /url=https:\/\/trackapp\.dev\/\?m=flight&amp;no=6E6254&amp;d=2027-03-01/);
 });

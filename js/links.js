@@ -1,8 +1,8 @@
 /**
  * Short, readable links for sharing, on Track's own address:
  *
- *   https://parth8.github.io/track/t/20703-11Dec-YPR    train 20703, the run of 11 Dec, your stop YPR
- *   https://parth8.github.io/track/f/AI2803-14Dec       flight AI 2803 on 14 Dec
+ *   https://trackapp.dev/t/20703-11Dec-YPR    train 20703, the run of 11 Dec, your stop YPR
+ *   https://trackapp.dev/f/AI2803-14Dec       flight AI 2803 on 14 Dec
  *
  * No year in the link: the day is read as the nearest 11 Dec to today, which is always the
  * trip someone means when they share it. The site's 404 page reads these and opens the trip.
@@ -12,15 +12,15 @@ import { HOME } from "./move.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** The app's home, wherever it's served: ".../track/" */
-export function appBase(href = globalThis.location?.href || "https://parth8.github.io/track/") {
+/** The app's home, wherever it's served: "https://trackapp.dev/" */
+export function appBase(href = globalThis.location?.href || "https://trackapp.dev/") {
   const u = new URL(href);
   const path = u.pathname.replace(/\/(t|f)\/[^/]*\/?$/, "/").replace(/[^/]*$/, "");
   return `${u.origin}${path}`;
 }
 
-/** Where shared links point: Track's own address once it has one, else wherever this is served. */
-export const shareBase = () => HOME || appBase();
+/** Where shared links point: always Track's own address, except a copy running on this computer. */
+export const shareBase = () => (HOME && !/^(localhost|127\.0\.0\.1)$/.test(globalThis.location?.hostname || "") ? HOME : appBase());
 
 /** { mode, no, date: "2026-12-11", stop } -> "https://.../track/t/20703-11Dec-YPR" */
 export function tripLink({ mode, no, date, stop = null }, base = shareBase()) {

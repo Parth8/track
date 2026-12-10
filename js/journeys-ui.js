@@ -317,7 +317,7 @@ export async function checkDueBookings(toast, { max = 3 } = {}) {
 export function shareTrip(j, toast) {
   const fl = isFlight(j);
   const stop = fl ? j.to : stopOf(j);
-  // A short link on Track's own address: https://parth8.github.io/track/t/20703-11Dec-YPR
+  // A short link on Track's own address: https://trackapp.dev/t/20703-11Dec-YPR
   const urlP = Promise.resolve(tripLink({ mode: fl ? "flight" : "train", no: j.no, date: j.startDate, stop: fl ? null : stop.code }));
   const text = tripMessage(j);
   const title = fl ? `Flight ${flightNo(j.no)} to ${shortPlace(stop.name)}` : `Train ${j.no} to ${shortPlace(stop.name)}`;

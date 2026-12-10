@@ -215,7 +215,7 @@ export async function renderShareImage(s) {
   ctx.fillText("Follow it live on Track", 160, by - 10);
   ctx.fillStyle = C.soft;
   ctx.font = F(28, 600);
-  ctx.fillText("parth8.github.io/track", 160, by + 28);
+  ctx.fillText("trackapp.dev", 160, by + 28);
   if (s.updated) {
     ctx.textAlign = "right";
     ctx.fillText(s.updated, W - 60, by + 28);
