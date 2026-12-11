@@ -91,13 +91,23 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
     );
   }
 
+  /** Has the departure board swapped this flight's timetable time for its latest one? (see flightCard) */
+  function boardMoved(f) {
+    return ["air", "landed"].includes(f.status.phase) || /Boarding|GateClosed|Departed/.test(f.status.raw || "");
+  }
+
   /** What the airline says right now, as a chip. Future days have nothing live to say. */
   function statusChip(f, isToday) {
     const s = f.status;
     if (s.phase === "cancelled") return { cls: "bad", text: "Cancelled" };
     if (s.phase === "diverted") return { cls: "late", text: "Diverted" };
     if (s.phase === "landed") return { cls: "ok", text: "Landed" };
-    if (s.phase === "air") return { cls: "ok", text: "In the air" };
+    if (s.phase === "air") {
+      // The departure board only says it left. Once its landing time is well past, "In the air"
+      // would be a guess (it has almost surely landed), so say only what the board knows.
+      const due = Date.parse(f.arr.revised || f.arr.sched || "");
+      return Number.isFinite(due) && Date.now() > due + 20 * 60000 ? { cls: "quiet", text: "Departed" } : { cls: "ok", text: "In the air" };
+    }
     if (s.raw === "Boarding") return { cls: "accent", text: "Boarding" };
     if (s.raw === "GateClosed") return { cls: "late", text: "Gate closed" };
     if (s.delayMin != null && s.delayMin >= 10) return { cls: "late", text: `Delayed ${fmtMin(s.delayMin)}` };
@@ -116,11 +126,16 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
     const toName = placeOf(r.to, current.data, "to");
     const depText = hm(f.dep.local);
     const arrText = f.arr.local ? hm(f.arr.local) : "--:--";
+    // Close to and after take-off, the departure board swaps the timetable time for its latest one
+    // (the revised time, then the take-off time), so it isn't the schedule and a length worked out
+    // from it against the timetabled landing would be wrong. The flight's own page has both.
+    const moved = isToday && boardMoved(f);
+    const span = f.durationMin && !moved ? duration(f.durationMin * 60000) : "";
 
     const label =
-      `${f.airline.name} ${f.number}. Leaves ${fromName} at ${depText}${late ? `, now ${hm(f.dep.revisedLocal)}` : ""}` +
+      `${f.airline.name} ${f.number}. ${moved ? `Latest departure time from ${fromName}: ${depText}` : `Leaves ${fromName} at ${depText}`}${late ? `, now ${hm(f.dep.revisedLocal)}` : ""}` +
       `, lands in ${toName} at ${arrText}${arrShift === 1 ? " the next day" : arrShift > 1 ? ` ${arrShift} days later` : ""}.` +
-      `${f.durationMin ? ` ${duration(f.durationMin * 60000)}.` : ""}${chip ? ` ${chip.text}.` : ""}${flags.length ? ` ${flags.map((x) => x.text).join(". ")}.` : ""} Track live.`;
+      `${span ? ` ${span}.` : ""}${chip ? ` ${chip.text}.` : ""}${flags.length ? ` ${flags.map((x) => x.text).join(". ")}.` : ""} Track live.`;
 
     const card = h(
       "article",
@@ -152,13 +167,13 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
           "span",
           { class: "tc-times" },
           h("span", { class: `tc-t${late ? " was" : ""}` }, timeNode(null, IST, { text: depText })),
-          h("span", { class: "tc-line fly" }, h("i"), h("b", { text: f.durationMin ? duration(f.durationMin * 60000) : "" }), h("i")),
+          h("span", { class: "tc-line fly" }, h("i"), h("b", { text: span }), h("i")),
           h("span", { class: "tc-t" }, timeNode(null, IST, { text: arrText, shift: arrShift }))
         ),
         late
           ? h("span", { class: "fc-now" }, svg(icons.clock), `Now leaves ${hm(f.dep.revisedLocal)}${f.arr.revisedLocal ? ` · lands ${hm(f.arr.revisedLocal)}` : ""}`)
           : null,
-        h("span", { class: "tc-codes" }, h("span", { text: [r.from, f.dep.terminal ? `T${f.dep.terminal}` : null].filter(Boolean).join(" · ") }), h("span", { text: r.to })),
+        h("span", { class: "tc-codes" }, h("span", { text: [r.from, f.dep.terminal ? `T${f.dep.terminal}` : null, moved ? "latest time" : null].filter(Boolean).join(" · ") }), h("span", { text: r.to })),
         arrShift > 0 ? h("span", { class: "tc-night" }, svg(icons.moon), "Overnight") : null,
         h("span", { class: "tc-name" }, h("span", { class: "tc-no tn", text: f.number }), h("span", { text: f.airline.name })),
         f.aircraft ? h("span", { class: "fc-meta" }, makerBadge(makerOf(f.aircraft)), " ", f.aircraft) : null
@@ -197,7 +212,7 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
       const add = (f, x) => f && flags.set(f.no, [...(flags.get(f.no) || []), x]);
       const leaves = (f) => Date.parse(f.dep.revised || f.dep.sched);
       if (isToday) add(flights.find((f) => f.status.phase === "pre" && leaves(f) > Date.now() && (tMin == null || minutesOf(f.dep.local) >= tMin)), { cls: "accent", text: "Next to leave" });
-      const timed = flights.filter((f) => f.durationMin && f.status.phase !== "cancelled");
+      const timed = flights.filter((f) => f.durationMin && f.status.phase !== "cancelled" && !(isToday && boardMoved(f)));
       if (timed.length >= 3) {
         const fastest = timed.reduce((a, b) => (b.durationMin < a.durationMin ? b : a));
         if (timed.filter((f) => f.durationMin === fastest.durationMin).length === 1) add(fastest, { cls: "info", text: "Shortest" });

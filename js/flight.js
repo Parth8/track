@@ -947,7 +947,7 @@ export function renderFlight(f) {
     const until = Date.parse(depTime) - now2;
     const d = f.status.delayDep;
     const boarding = /Boarding/.test(f.status.raw);
-    const chip = boarding ? { cls: "accent", text: "Boarding" } : /GateClosed/.test(f.status.raw) ? { cls: "late", text: "Gate closed" } : d != null && d >= 5 ? { cls: "late", text: `Late ${fmtMin(d)}` } : d != null ? { cls: "ok", text: "On time" } : null;
+    const chip = boarding ? { cls: "accent", text: "Boarding" } : /GateClosed/.test(f.status.raw) ? { cls: "late", text: "Gate closed" } : delayChip(d); // the same words as the times below it: late, early or on time
     island = {
       top: route,
       main: until > 0 ? [{ text: "Departs in " }, { strong: countdown(until) }] : [{ text: "Departs " }, timeAt(depTime, depTz)],
@@ -967,7 +967,7 @@ export function renderFlight(f) {
     island = {
       top: route,
       main: [{ text: "Lands in " }, { strong: duration(left) }, { soft: " · " }, timeAt(arrTime, arrTz, true)],
-      chip: d != null && d >= 5 ? { cls: "late", text: `Late ${fmtMin(d)}` } : d != null ? { cls: "ok", text: "On time" } : null,
+      chip: delayChip(d),
       detail: [
         reported && f.position.altFt ? `${Math.round(f.position.altFt).toLocaleString("en-IN")} ft` : null,
         reported && f.position.speedKmh ? `${f.position.speedKmh} km/h` : null,
