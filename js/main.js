@@ -777,9 +777,15 @@ let homeTick = null;
 // Today's passes are a deck: swipe the front one sideways and it flips, like a split-flap
 // board, to the next trip. homeFront is which trip is in front.
 let homeFront = null;
+let activeFlap = null; // the flip under way, if any
+let endFlapGesture = null; // lets the page end a finger's flip if the pass it began on is gone
+document.addEventListener("touchend", () => endFlapGesture?.(), { passive: true });
+document.addEventListener("touchcancel", () => endFlapGesture?.(), { passive: true });
 /** Today's passes, front first. With { into, front }: a copy for the flip to borrow, nothing live. */
 function paintHomeJourney(opts = {}) {
   const preview = !!opts.into;
+  // Mid-flip, a redraw would tear the flap's layers out from under it: do it once it lands
+  if (!preview && activeFlap) return void (activeFlap.repaint = true);
   const slot = opts.into || $("#home-journey");
   if (!preview) clearInterval(homeTick);
   const first = nextJourney(7);
@@ -973,6 +979,7 @@ async function fillUpcoming() {
 const FLIP_PX = 240; // finger travel for a whole flip
 const tween = (from, to, ms, ease, step) =>
   new Promise((done) => {
+    if (document.hidden) return step(to), done(); // no frames come while hidden: land now
     const t0 = performance.now();
     const tick = (t) => {
       const k = Math.min(1, (t - t0) / ms);
@@ -1053,28 +1060,40 @@ function makeFlap(hero, id, dir) {
     dim(up ? baseTop : baseBottom, Math.min(1, b) * 0.12);
   };
   set(0);
-  return {
+  const flap = {
+    repaint: false,
     set,
     get p() {
       return p;
     },
     async finish(commit) {
-      if (commit) {
-        await tween(p, 1, 150 + (1 - p) * 360, p < 0.5 ? smooth : easeIn, set);
-        // the flap lands and settles: a small bounce off the board
-        await tween(1, 0.955, 90, easeOut, set);
-        await tween(0.955, 1, 140, easeIn, set);
-        navigator.vibrate?.(8);
-        homeFront = id;
-        paintHomeJourney(); // the real pass, where the picture already is
-      } else {
-        await tween(p, 0, 160 + p * 260, easeOut, set);
+      if (flap.done) return;
+      flap.done = true;
+      try {
+        if (commit) {
+          await tween(p, 1, 150 + (1 - p) * 360, p < 0.5 ? smooth : easeIn, set);
+          // the flap lands and settles: a small bounce off the board
+          await tween(1, 0.955, 90, easeOut, set);
+          await tween(0.955, 1, 140, easeIn, set);
+          navigator.vibrate?.(8);
+          homeFront = id;
+        } else await tween(p, 0, 160 + p * 260, easeOut, set);
+      } finally {
         stage.remove();
         hero.style.visibility = "";
+        delete hero.dataset.flipping;
+        const again = flap.repaint;
+        activeFlap = null;
+        if (commit || again) paintHomeJourney(); // the real pass, where the picture already is
       }
     },
   };
+  activeFlap = flap;
+  return flap;
 }
+
+// Leaving the app mid-flip finishes it straight away, so nothing is left half-turned
+document.addEventListener("visibilitychange", () => document.hidden && activeFlap?.finish(activeFlap.p >= 0.5));
 
 /** The pass follows the finger: up for the next trip, down for the one before. */
 function bindFlap(hero, deck, at) {
@@ -1123,10 +1142,12 @@ function bindFlap(hero, deck, at) {
     const [t1, p1] = hist[0] || [0, 0];
     const [t2, p2] = hist.at(-1) || [1, flap.p];
     const speed = ((p2 - p1) / Math.max(1, t2 - t1)) * 1000; // flips per second
-    flap.finish(flap.p > 0.42 || speed > 1.8).then(() => delete hero.dataset.flipping);
+    flap.finish(flap.p > 0.42 || speed > 1.8);
   };
   hero.addEventListener("touchend", end, { passive: true });
   hero.addEventListener("touchcancel", end, { passive: true });
+  // If the pass was swapped out under the finger, its own touchend never comes: the page hears it
+  endFlapGesture = () => g?.flap && end();
   hero.addEventListener("click", (e) => hero.dataset.swiped && (e.preventDefault(), e.stopImmediatePropagation(), delete hero.dataset.swiped), { capture: true });
   hero.addEventListener("keydown", (e) => {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];

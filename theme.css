@@ -2438,3 +2438,9 @@ label.x-row {
 :root[data-theme="dark"] .shared-kicker {
   color: #e3bd90;
 }
+
+/* Pinned island: pages start below it, including the gap above it for the status bar
+   (in a home-screen app that gap is the phone's safe area, about 47px on an iPhone) */
+body.island-pinned .view {
+  padding-top: calc(max(10px, env(safe-area-inset-top, 0px)) + var(--island-space, 0px) + 12px) !important;
+}

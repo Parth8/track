@@ -125,6 +125,9 @@ export function createIsland({ onOpen, onPin } = {}) {
     measure();
   }
 
+  // When it grows or shrinks (a "Next:" or platform line comes or goes), the room follows
+  if ("ResizeObserver" in window) new ResizeObserver(() => mode === "pinned" && visible && measure()).observe(el);
+
   // While pinned, pages make room for the island instead of sliding under it.
   function measure() {
     const onTop = mode === "pinned" && visible;
