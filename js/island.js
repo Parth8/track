@@ -38,7 +38,9 @@ export function createIsland({ onOpen, onPin } = {}) {
   ring.append(ringTrack, ringBar);
 
   const glyph = h("span", { class: "isl-glyph" });
-  const icon = h("span", { class: "isl-icon" }, ring, glyph, h("i", { class: "isl-live", "aria-hidden": "true" }));
+  // The live dot rides the ring: it sits at the end of the progress arc, where the trip is now
+  const orbit = h("span", { class: "isl-orbit", "aria-hidden": "true" }, h("i", { class: "isl-live" }));
+  const icon = h("span", { class: "isl-icon" }, ring, glyph, orbit);
   const top = h("span", { class: "isl-top" });
   const mainLine = h("span", { class: "isl-main" });
   const chip = h("span", { class: "isl-chip" });
@@ -154,6 +156,7 @@ export function createIsland({ onOpen, onPin } = {}) {
     const p = d.progress == null ? null : Math.min(1, Math.max(0, d.progress));
     ring.classList.toggle("on", p != null);
     ringBar.style.strokeDashoffset = `${RING * (1 - (p ?? 0))}`;
+    orbit.style.setProperty("--a", `${p == null ? 45 : p * 360}deg`);
     main.setAttribute("aria-label", `${d.spoken}${old ? ` Updated ${ago(d.updatedAt)}.` : ""} ${mode === "pinned" ? "Open this journey." : "Back to the top."}`);
     swap(top, [d.top, old ? h("span", { class: "isl-age", text: ` · ${ago(d.updatedAt)}` }) : null].filter(Boolean), animate);
     swap(mainLine, d.main.map(segment), animate);

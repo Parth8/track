@@ -2492,10 +2492,8 @@ body {
   height: 16px;
 }
 .island.mini .isl-live {
-  top: -1px;
-  right: -1px;
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 .island.mini .isl-text {
   display: grid;
@@ -2571,5 +2569,22 @@ body {
   position: absolute;
   top: 50%;
   left: var(--x, 0%);
+  transform: translate(-50%, -50%);
+}
+
+/* The island's live dot sits on the ring at the end of the progress arc (12 o'clock = start),
+   and travels round it with the arc. The ring's stroke is 2 of 44 units in from the edge. */
+.isl-orbit {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--a, 45deg));
+  transition: transform 0.9s var(--isl-ease, ease);
+  pointer-events: none;
+}
+.isl-orbit .isl-live {
+  top: 4.545%;
+  right: auto;
+  left: 50%;
+  margin: 0;
   transform: translate(-50%, -50%);
 }
