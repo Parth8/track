@@ -2216,7 +2216,9 @@ label.x-row {
   position: absolute;
   z-index: 6;
   pointer-events: none;
-  perspective: 1000px;
+  perspective: 1400px;
+  overflow: hidden; /* nothing of the flip ever shows outside the pass */
+  border-radius: 26px;
 }
 .flap-half {
   position: absolute;
@@ -2442,5 +2444,5 @@ label.x-row {
 /* Pinned island: pages start below it, including the gap above it for the status bar
    (in a home-screen app that gap is the phone's safe area, about 47px on an iPhone) */
 body.island-pinned .view {
-  padding-top: calc(max(10px, env(safe-area-inset-top, 0px)) + var(--island-space, 0px) + 12px) !important;
+  padding-top: var(--island-space, 0px) !important;
 }

@@ -1049,8 +1049,9 @@ function makeFlap(hero, id, dir) {
     p = v;
     const a = Math.min(1, Math.max(0, v * 2)); // the first half of the turn: the front flap rises
     const b = Math.min(1.2, Math.max(0, v * 2 - 1)); // the second: the other trip's half comes down
-    front.style.transform = `rotateX(${sgn * a * 90}deg)`;
-    back.style.transform = `rotateX(${-sgn * (1 - b) * 90}deg)`;
+    // Both halves turn away from you, into the screen, so neither ever looks bigger than the pass
+    front.style.transform = `rotateX(${-sgn * a * 90}deg)`;
+    back.style.transform = `rotateX(${sgn * (1 - b) * 90}deg)`;
     front.style.visibility = a >= 1 ? "hidden" : "";
     back.style.visibility = b <= 0 ? "hidden" : "";
     // light: the flap darkens as it turns away, the half it uncovers starts in its shadow
@@ -1127,6 +1128,8 @@ function bindFlap(hero, deck, at) {
         g.flap = makeFlap(hero, idAt(g.dir), g.dir);
       }
       e.preventDefault();
+      clearTimeout(g.quiet);
+      g.quiet = setTimeout(() => g?.flap && end(), 1000); // a finger that's gone quiet: settle
       const v = Math.max(0, Math.min(1, (-dy * g.dir) / FLIP_PX));
       g.hist.push([performance.now(), v]);
       if (g.hist.length > 5) g.hist.shift();
@@ -1137,6 +1140,7 @@ function bindFlap(hero, deck, at) {
   const end = () => {
     if (!g?.flap) return (g = null);
     const { flap, hist } = g;
+    clearTimeout(g.quiet);
     g = null;
     hero.dataset.swiped = "1";
     const [t1, p1] = hist[0] || [0, 0];

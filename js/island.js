@@ -132,7 +132,9 @@ export function createIsland({ onOpen, onPin } = {}) {
   function measure() {
     const onTop = mode === "pinned" && visible;
     document.body.classList.toggle("island-pinned", onTop);
-    if (onTop) document.body.style.setProperty("--island-space", `${Math.ceil(el.offsetHeight) + 14}px`);
+    // Room down to where the island really ends on screen, status bar and all
+    // (offsetTop is where it rests, not where its slide-in animation has it this frame)
+    if (onTop) document.body.style.setProperty("--island-space", `${Math.ceil(el.offsetTop + el.offsetHeight) + 14}px`);
   }
 
   return {
