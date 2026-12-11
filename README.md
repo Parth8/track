@@ -117,6 +117,7 @@ worker/worker.js      The Cloudflare Worker (data service)
 tests/                Worker and station tests (node --test), browser tests for the route finder
 icons/                Home-screen and app icons (PNG, rendered by tools/build-icons.mjs)
 screenshots/          Install-dialog screenshots for Android and desktop Chrome (sample data, not a real journey)
+docs/ui/              Design screenshots and recordings from building Track (sample data; not published to the site)
 vendor/maplibre/      MapLibre GL JS 6.11.2 (self-hosted)
 fonts/                Fraunces, Plus Jakarta Sans and Caveat (self-hosted)
 ```
