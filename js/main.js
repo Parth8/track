@@ -147,6 +147,8 @@ const island = createIsland({
 /* ------------------------------------------------------------------ */
 
 installSheetDrag();
+// An app, not a page: no pinch or double-tap zoom (Safari's own gesture events)
+for (const t of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
 if (isParcel(decodeURIComponent(location.hash.slice(1)))) {
   const parcel = decodeURIComponent(location.hash.slice(1));
   history.replaceState(history.state, "", location.pathname + location.search);
@@ -471,7 +473,7 @@ function paintMe() {
   // Your photo: on your passes and trips. Shrunk and kept on this phone only.
   const has = !!myPhoto();
   const pick = photoInput(
-    (url) => (setMyPhoto(url) ? (toast("Photo added. It shows on your passes."), paintMe(), paintHomeJourney()) : toast("Couldn't save the photo on this phone.")),
+    (url) => (setMyPhoto(url) ? (toast("Photo added. It shows on your passes."), paintMe(), paintHomeJourney(), syncYouTab()) : toast("Couldn't save the photo on this phone.")),
     () => toast("That file isn't a photo we can read.")
   );
   put(
@@ -480,7 +482,7 @@ function paintMe() {
       "span",
       { class: "me-photo" },
       h("label", { class: "me-avatar-btn", "aria-label": has ? "Change your photo" : "Add your photo" }, pick, avatar(null, { size: "l", label: false }), h("span", { class: "me-cam", "aria-hidden": "true" }, svg(icons.plus))),
-      has ? h("button", { type: "button", class: "me-photo-x", text: "Remove", on: { click: () => (setMyPhoto(null), paintMe(), paintHomeJourney()) } }) : null
+      has ? h("button", { type: "button", class: "me-photo-x", text: "Remove", on: { click: () => (setMyPhoto(null), paintMe(), paintHomeJourney(), syncYouTab()) } }) : null
     ),
     h("span", { class: "me-text" }, field, h("small", { text: since ? `Tracking since ${new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(new Date(since))} · ${countMine} trip${countMine === 1 ? "" : "s"} of yours${countTheirs ? `, ${countTheirs} you follow` : ""}` : "Add a trip and it'll count here" }))
   );
@@ -1205,6 +1207,17 @@ async function checkForUpdate() {
   }
 }
 
+/** The You tab wears your photo, once you've added one. */
+function syncYouTab() {
+  const ic = $('#tabbar [data-tab="profile"] .tab-ic');
+  if (!ic) return;
+  const photo = myPhoto();
+  ic.querySelector(".tab-photo")?.remove();
+  ic.classList.toggle("has-photo", !!photo);
+  if (photo) ic.append(h("img", { class: "tab-photo", src: photo, alt: "", decoding: "async" }));
+}
+syncYouTab();
+
 /* ------------------------------------------------------------------ */
 /* Moving to Track's own address (move.js)                             */
 /* ------------------------------------------------------------------ */
@@ -1215,6 +1228,7 @@ async function takeParcel(text) {
   if (!parcel) return toast("That doesn't look like your trips from Track. Copy them again from the old Track.");
   const n = applyParcel(parcel);
   paintHomeJourney();
+  syncYouTab();
   if (!views.journeys.hidden) journeysView.paint?.();
   if (!views.profile.hidden) paintProfile();
   toast(n ? `Your ${n} trip${n === 1 ? "" : "s"} moved with you, with your people and settings.` : "Your people and settings are here. Your trips were here already.");

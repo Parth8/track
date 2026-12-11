@@ -47,7 +47,51 @@ export function createIsland({ onOpen, onPin } = {}) {
   const pin = h("button", { type: "button", class: "isl-pin", "aria-pressed": "false", "aria-label": "Pin to the top" }, svg(icons.pin));
   const el = h("div", { class: "island", "aria-hidden": "true" }, main, pin);
   let mode = "off"; // off | scroll | pinned
-  main.addEventListener("click", () => onOpen?.(mode));
+  // Swipe it up and it tucks into a tiny pill (icon, time, a status dot); swipe down or tap to
+  // bring it back. Remembered on this phone.
+  let mini = false;
+  try {
+    mini = localStorage.getItem("islandMini") === "1";
+  } catch {
+    /* private mode: starts full */
+  }
+  el.classList.toggle("mini", mini);
+  function setMini(on) {
+    if (on === mini) return;
+    const from = el.getBoundingClientRect();
+    mini = on;
+    el.classList.toggle("mini", on);
+    try {
+      localStorage.setItem("islandMini", on ? "1" : "0");
+    } catch {
+      /* fine for now */
+    }
+    const to = el.getBoundingClientRect();
+    measure();
+    if (visible && !prefersReducedMotion())
+      el.animate([{ width: `${from.width}px`, height: `${from.height}px` }, { width: `${to.width}px`, height: `${to.height}px` }], { duration: 420, easing: EASE });
+    main.setAttribute("aria-expanded", String(!on));
+  }
+  let sy = null;
+  let swiped = false;
+  el.addEventListener("touchstart", (e) => ((sy = e.touches[0].clientY), (swiped = false)), { passive: true });
+  el.addEventListener(
+    "touchmove",
+    (e) => {
+      if (sy == null) return;
+      const dy = e.touches[0].clientY - sy;
+      if (Math.abs(dy) > 6) e.preventDefault(); // the swipe is the island's, not the page's
+      if (dy < -22 && !mini) (setMini(true), (swiped = true), (sy = null));
+      else if (dy > 22 && mini) (setMini(false), (swiped = true), (sy = null));
+    },
+    { passive: false }
+  );
+  el.addEventListener("touchend", () => (sy = null), { passive: true });
+  main.addEventListener("click", (e) => {
+    if (swiped) return void (swiped = false);
+    if (mini) return setMini(false); // small: a tap brings it back
+    onOpen?.(mode);
+  });
   pin.addEventListener("click", () => onPin?.(mode));
   document.body.append(el);
 

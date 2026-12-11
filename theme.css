@@ -2446,3 +2446,79 @@ label.x-row {
 body.island-pinned .view {
   padding-top: var(--island-space, 0px) !important;
 }
+
+/* ---------- An app, not a page: it never zooms or grows sideways ---------- */
+html,
+body {
+  touch-action: pan-x pan-y; /* scrolling, yes; pinch zoom, no */
+  overflow-x: clip; /* (not hidden: that would unstick sticky bars) */
+  overscroll-behavior-x: none;
+  max-width: 100%;
+}
+* {
+  -webkit-text-size-adjust: 100%;
+}
+
+/* ---------- The island, tucked small (swipe up; swipe down or tap to open) ---------- */
+.island {
+  touch-action: none;
+}
+.island.mini {
+  padding: 6px 12px 6px 6px;
+  border-radius: 999px;
+}
+.island.mini .isl-top,
+.island.mini .isl-detail,
+.island.mini .isl-pin {
+  display: none !important;
+}
+.island.mini .isl-row {
+  align-items: center;
+  gap: 8px;
+}
+.island.mini .isl-icon {
+  width: 30px;
+  height: 30px;
+}
+.island.mini .isl-main {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.island.mini .isl-main .isl-when {
+  display: none;
+}
+/* the status chip shrinks to its dot */
+.island.mini .isl-chip {
+  font-size: 0 !important;
+  padding: 0 !important;
+  min-width: 0;
+  background: none !important;
+}
+.island.mini .isl-chip i {
+  width: 8px;
+  height: 8px;
+  margin: 0;
+}
+
+/* The You tab wears your photo */
+.tab-ic.has-photo > svg {
+  display: none !important;
+}
+.tab-photo {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 18%, transparent);
+  transition: box-shadow 0.25s;
+}
+.tab[aria-current="page"] .tab-photo {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px #3c4d3a;
+}
+:root[data-theme="dark"] .tab[aria-current="page"] .tab-photo {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px #e3bd90;
+}
+.tab-ic.has-photo {
+  background: none !important;
+}
