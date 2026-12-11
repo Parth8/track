@@ -2459,45 +2459,70 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
-/* ---------- The island, tucked small (swipe up; swipe down or tap to open) ---------- */
+/* ---------- The island, tucked small (any scroll or swipe; tap to open) ---------- */
 .island {
   touch-action: none;
 }
+/* One line, a little wider than tall: the trip, its time, and how it's doing */
 .island.mini {
-  padding: 6px 12px 6px 6px;
+  padding: 5px 6px 5px 5px;
   border-radius: 999px;
+  max-width: min(330px, calc(100vw - 32px));
 }
-.island.mini .isl-top,
 .island.mini .isl-detail,
 .island.mini .isl-pin {
   display: none !important;
 }
 .island.mini .isl-row {
   align-items: center;
-  gap: 8px;
+  gap: 9px;
 }
 .island.mini .isl-icon {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.island.mini .isl-text {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+/* the trip in small letters above its time */
+.island.mini .isl-top {
+  display: block !important;
+  font-size: 10.5px;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 150px;
 }
 .island.mini .isl-main {
-  font-size: 14px;
+  font-size: 15px;
+  line-height: 1.15;
   white-space: nowrap;
 }
 .island.mini .isl-main .isl-when {
   display: none;
 }
-/* the status chip shrinks to its dot */
+/* the status, as a small chip that never pushes the pill wider than it may be */
 .island.mini .isl-chip {
-  font-size: 0 !important;
-  padding: 0 !important;
-  min-width: 0;
-  background: none !important;
+  flex: none;
+  max-width: 110px;
+  margin-left: 4px;
+  padding: 5px 10px !important;
+  font-size: 11.5px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .island.mini .isl-chip i {
-  width: 8px;
-  height: 8px;
-  margin: 0;
+  width: 6px;
+  height: 6px;
+}
+.island.mini .isl-open {
+  padding-right: 0;
 }
 
 /* The You tab wears your photo */

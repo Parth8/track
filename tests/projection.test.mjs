@@ -107,3 +107,9 @@ test("the clock wins: at 6:13 with a 5:39 report, nothing ahead is shown in the 
   assert.ok(sbc.est.arr.lo <= 39 && sbc.est.arr.hi >= 39, `range ${sbc.est.arr.lo}–${sbc.est.arr.hi} misses the real 39`);
   assert.equal(p.projection.ageMin, 34);
 });
+
+test("a range too wide to mean anything shows the likely figure instead", () => {
+  assert.equal(estText({ lo: 0, hi: 364, likely: 23 }), "~23m late");
+  assert.equal(estText({ lo: 0, hi: 120, likely: 1 }), "on time for now");
+  assert.equal(estText({ lo: 17, hi: 40, likely: 23 }), "17–40m late", "a useful range stays a range");
+});

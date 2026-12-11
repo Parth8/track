@@ -47,20 +47,23 @@ export function createIsland({ onOpen, onPin } = {}) {
   const pin = h("button", { type: "button", class: "isl-pin", "aria-pressed": "false", "aria-label": "Pin to the top" }, svg(icons.pin));
   const el = h("div", { class: "island", "aria-hidden": "true" }, main, pin);
   let mode = "off"; // off | scroll | pinned
-  // Swipe it up and it tucks into a tiny pill (icon, time, a status dot); swipe down or tap to
-  // bring it back. Remembered on this phone.
+  // Pinned, it tucks into a small pill as soon as you scroll or swipe anywhere (or swipe it
+  // up), and opens again when you tap it (or swipe it down). Remembered on this phone. On a
+  // journey's own screen, where it only appears because you scrolled, it stays full.
   let mini = false;
   try {
     mini = localStorage.getItem("islandMini") === "1";
   } catch {
     /* private mode: starts full */
   }
-  el.classList.toggle("mini", mini);
+  let quietUntil = 0; // just opened by a tap: the scroll that's still settling doesn't count
+  const applyMini = () => el.classList.toggle("mini", mini && mode === "pinned");
   function setMini(on) {
     if (on === mini) return;
+    if (mode !== "pinned") return void (mini = on);
     const from = el.getBoundingClientRect();
     mini = on;
-    el.classList.toggle("mini", on);
+    applyMini();
     try {
       localStorage.setItem("islandMini", on ? "1" : "0");
     } catch {
@@ -71,7 +74,30 @@ export function createIsland({ onOpen, onPin } = {}) {
     if (visible && !prefersReducedMotion())
       el.animate([{ width: `${from.width}px`, height: `${from.height}px` }, { width: `${to.width}px`, height: `${to.height}px` }], { duration: 420, easing: EASE });
     main.setAttribute("aria-expanded", String(!on));
+    if (!on) quietUntil = Date.now() + 700;
   }
+  const tuckAway = () => visible && mode === "pinned" && !mini && Date.now() > quietUntil && setMini(true);
+  // Scrolling the page, or a swipe anywhere else (a pass flipping, a list, a sheet)
+  let lastY = window.scrollY;
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (Math.abs(window.scrollY - lastY) > 12) tuckAway();
+      lastY = window.scrollY;
+    },
+    { passive: true }
+  );
+  let ty = null;
+  document.addEventListener("touchstart", (e) => (ty = el.contains(e.target) ? null : [e.touches[0].clientX, e.touches[0].clientY]), { passive: true });
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!ty) return;
+      if (Math.hypot(e.touches[0].clientX - ty[0], e.touches[0].clientY - ty[1]) > 10) (tuckAway(), (ty = null));
+    },
+    { passive: true, capture: true }
+  );
+  // On the island itself: up tucks it away, down opens it
   let sy = null;
   let swiped = false;
   el.addEventListener("touchstart", (e) => ((sy = e.touches[0].clientY), (swiped = false)), { passive: true });
@@ -192,6 +218,7 @@ export function createIsland({ onOpen, onPin } = {}) {
     watch(anchor) {
       io?.disconnect();
       mode = "scroll";
+      applyMini();
       last = "";
       if (data) fill(data, false);
       measure();
@@ -204,6 +231,7 @@ export function createIsland({ onOpen, onPin } = {}) {
       io?.disconnect();
       io = null;
       mode = "pinned";
+      applyMini();
       last = "";
       if (d) update(d);
       show(true);
@@ -212,6 +240,7 @@ export function createIsland({ onOpen, onPin } = {}) {
       io?.disconnect();
       io = null;
       mode = "off";
+      applyMini();
       show(false);
     },
   };
