@@ -137,29 +137,36 @@ function slope(pts) {
 
 /**
  * Today's run so far. stops: [{ code, name, km, halts, passed, delay: { arr, dep } }].
+ * live: the newest report, { km, delay, place }, from the train's live position: often further
+ * along than the last station it halted at, and the truest "now". Without it a train that lost
+ * time and then made it back would still look like it was falling behind.
  * Returns null until the train has reported from at least three stations.
  */
-export function trainInsights(stops, stopCode = null) {
+export function trainInsights(stops, stopCode = null, live = null) {
   const halts = (stops || []).filter((s) => s.halts);
   const seen = halts
     .map((s, index) => ({ s, index, value: s.passed ? (s.delay?.dep ?? s.delay?.arr) : null }))
     .filter((p) => p.s.passed && Number.isFinite(p.value));
   if (seen.length < 3) return null;
+  const lastKm = seen.at(-1).s.km;
+  if (live && Number.isFinite(live.delay) && Number.isFinite(live.km) && live.km > lastKm + 5)
+    seen.push({ s: { name: live.place || `km ${Math.round(live.km)}`, km: live.km }, index: seen.at(-1).index, value: live.delay, live: true });
   const now = seen.at(-1);
   const recent = seen.slice(-6);
   const per100 = slope(recent.map((p) => ({ x: p.s.km, y: p.value }))) * 100;
+  const span = recent.some((p) => p.live) ? `${recent.length} reports` : `${recent.length} stations`;
   const peak = seen.reduce((a, p) => (p.value > a.value ? p : a), seen[0]);
   const points = [];
   let trend;
   if (per100 >= 3) {
     trend = "growing";
-    points.push({ tone: "late", icon: "up", text: `The delay is growing: about ${Math.round(per100)} min more every 100 km over the last ${recent.length} stations.` });
+    points.push({ tone: "late", icon: "up", text: `The delay is growing: about ${Math.round(per100)} min more every 100 km over the last ${span}.` });
   } else if (per100 <= -3) {
     trend = "shrinking";
-    points.push({ tone: "good", icon: "down", text: `Making up time: about ${Math.round(-per100)} min back every 100 km over the last ${recent.length} stations.` });
+    points.push({ tone: "good", icon: "down", text: `Making up time: about ${Math.round(-per100)} min back every 100 km over the last ${span}.` });
   } else {
     trend = "steady";
-    points.push({ tone: "info", icon: "check", text: `The delay is holding steady over the last ${recent.length} stations.` });
+    points.push({ tone: "info", icon: "check", text: `The delay is holding steady over the last ${span}.` });
   }
   if (peak.value >= 10 && peak !== now) points.push({ tone: peak.value > now.value ? "good" : "late", icon: "clock", text: `Worst so far: ${lateText(peak.value)} at ${peak.s.name}. Now ${lateText(now.value)}.` });
   const mine = halts.find((s) => s.code === stopCode);
@@ -176,7 +183,7 @@ export function trainInsights(stops, stopCode = null) {
     points,
     series: halts.map((s, index) => ({ index, label: s.code, km: s.km, value: s.passed ? (s.delay?.dep ?? s.delay?.arr ?? null) : null })),
     nowIndex: now.index,
-    basis: `From today's run, ${seen.length} stations so far`,
+    basis: `From today's run: ${seen.filter((p) => !p.live).length} stations so far${seen.at(-1).live ? ", and its latest live report" : ""}`,
   };
 }
 

@@ -81,3 +81,18 @@ test("travel: by month, on time, the route you take most", () => {
   assert.ok(r.points.some((p) => p.text === "Your most travelled route: Kacheguda to KSR Bengaluru, 2 times, usually 23 min late."), JSON.stringify(r.points));
   assert.ok(r.points.some((p) => p.text === "Latest arrival: Kacheguda to KSR Bengaluru, 40 min late."));
 });
+
+test("today's run: the live position's report is the newest point, so a recovered train isn't 'falling behind'", async () => {
+  const { readFileSync } = await import("node:fs");
+  // 20703 on 11 Dec: 19 min late at Kurnool City, then back to 2 min late by Ramaraju Palli (km 367)
+  const run = JSON.parse(readFileSync(new URL("./fixtures/run-20703-recovered.json", import.meta.url)));
+  const live = { km: run.position.kmDone, delay: run.status.delayMin, place: run.position.stationName };
+  const r = trainInsights(run.stops, "YPR", live);
+  assert.equal(r.now, 2);
+  assert.notEqual(r.trend, "growing");
+  assert.ok(!r.points.some((p) => /would reach .* 50 min late|delay is growing/.test(p.text)), JSON.stringify(r.points));
+  assert.ok(r.points.some((p) => /Worst so far: 19 min late at Kurnool City\. Now on time/.test(p.text)), JSON.stringify(r.points));
+  assert.match(r.basis, /its latest live report/);
+  // Without the live report, the stations alone would have said it was growing: that was the bug
+  assert.equal(trainInsights(run.stops, "YPR").trend, "growing");
+});

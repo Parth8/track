@@ -47,36 +47,29 @@ export function createIsland({ onOpen, onPin } = {}) {
   const pin = h("button", { type: "button", class: "isl-pin", "aria-pressed": "false", "aria-label": "Pin to the top" }, svg(icons.pin));
   const el = h("div", { class: "island", "aria-hidden": "true" }, main, pin);
   let mode = "off"; // off | scroll | pinned
-  // Pinned, it tucks into a small pill as soon as you scroll or swipe anywhere (or swipe it
-  // up), and opens again when you tap it (or swipe it down). Remembered on this phone. On a
-  // journey's own screen, where it only appears because you scrolled, it stays full.
-  let mini = false;
-  try {
-    mini = localStorage.getItem("islandMini") === "1";
-  } catch {
-    /* private mode: starts full */
-  }
+  // One rule on every screen: the island is a compact pill; a tap opens it over the page (the
+  // page underneath doesn't move, as with the iPhone's own island); any scroll, swipe or tap
+  // elsewhere tucks it away again. On the island itself, a swipe up tucks, a swipe down opens.
+  let mini = true;
+  let compactH = 0; // the pill's height: the room pages keep for it, open or not
   let quietUntil = 0; // just opened by a tap: the scroll that's still settling doesn't count
-  const applyMini = () => el.classList.toggle("mini", mini && mode === "pinned");
-  function setMini(on) {
+  const applyMini = () => el.classList.toggle("mini", mini);
+  applyMini();
+  function setMini(on, animate = true) {
     if (on === mini) return;
-    if (mode !== "pinned") return void (mini = on);
     const from = el.getBoundingClientRect();
     mini = on;
     applyMini();
-    try {
-      localStorage.setItem("islandMini", on ? "1" : "0");
-    } catch {
-      /* fine for now */
-    }
     const to = el.getBoundingClientRect();
     measure();
-    if (visible && !prefersReducedMotion())
+    if (animate && visible && !prefersReducedMotion())
       el.animate([{ width: `${from.width}px`, height: `${from.height}px` }, { width: `${to.width}px`, height: `${to.height}px` }], { duration: 420, easing: EASE });
     main.setAttribute("aria-expanded", String(!on));
     if (!on) quietUntil = Date.now() + 700;
   }
-  const tuckAway = () => visible && mode === "pinned" && !mini && Date.now() > quietUntil && setMini(true);
+  const tuckAway = () => visible && !mini && Date.now() > quietUntil && setMini(true);
+  // A tap anywhere else tucks it away too
+  document.addEventListener("click", (e) => !el.contains(e.target) && visible && !mini && setMini(true), true);
   // Scrolling the page, or a swipe anywhere else (a pass flipping, a list, a sheet)
   let lastY = window.scrollY;
   window.addEventListener(
@@ -87,6 +80,10 @@ export function createIsland({ onOpen, onPin } = {}) {
     },
     { passive: true }
   );
+  // A list or panel that scrolls on its own (Ask's answers, a sheet) counts too
+  document.addEventListener("scroll", (e) => e.target !== document && !el.contains(e.target) && tuckAway(), { passive: true, capture: true });
+  // A mouse wheel or trackpad, even where nothing moves
+  document.addEventListener("wheel", (e) => !el.contains(e.target) && Math.abs(e.deltaY) > 12 && tuckAway(), { passive: true });
   let ty = null;
   document.addEventListener("touchstart", (e) => (ty = el.contains(e.target) ? null : [e.touches[0].clientX, e.touches[0].clientY]), { passive: true });
   document.addEventListener(
@@ -188,6 +185,7 @@ export function createIsland({ onOpen, onPin } = {}) {
 
   function show(on) {
     if (on === visible) return measure();
+    if (on) setMini(true, false); // it always arrives as the pill
     visible = on;
     el.classList.toggle("show", on);
     el.setAttribute("aria-hidden", String(!on));
@@ -198,14 +196,17 @@ export function createIsland({ onOpen, onPin } = {}) {
   // When it grows or shrinks (a "Next:" or platform line comes or goes), the room follows
   if ("ResizeObserver" in window) new ResizeObserver(() => mode === "pinned" && visible && measure()).observe(el);
 
-  // While pinned, pages make room for the island instead of sliding under it.
+  // While pinned, pages keep room for the pill at the top, so opening it (which floats over the
+  // page) and tucking it away never move what's underneath.
   function measure() {
     const onTop = mode === "pinned" && visible;
     document.body.classList.toggle("island-pinned", onTop);
-    // Room down to where the island really ends on screen, status bar and all
+    if (!onTop) return;
+    if (mini) compactH = el.offsetHeight;
     // (offsetTop is where it rests, not where its slide-in animation has it this frame)
-    if (onTop) document.body.style.setProperty("--island-space", `${Math.ceil(el.offsetTop + el.offsetHeight) + 14}px`);
+    document.body.style.setProperty("--island-space", `${Math.ceil(el.offsetTop + (compactH || 44)) + 14}px`);
   }
+
 
   return {
     update,

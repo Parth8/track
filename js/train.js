@@ -178,7 +178,9 @@ export function renderTrain(run, ctx) {
 
   /* ---------------- how today's run is going, and the days before ---------------- */
   if (phase === "running") {
-    const card = trainInsightCard(j.stops, mine.code);
+    // The newest report is the live position's, when it's further along than the last halt
+    const live = phase === "running" ? { km: pos.kmDone, delay: j.status.delayMin, place: pos.stationName || null } : null;
+    const card = trainInsightCard(j.stops, mine.code, live);
     if (card) node.append(card);
   }
   if (run.number && run.date) node.append(recentRunsCard({ no: run.number, date: run.date, stopCode: mine.code, stopName: mine.name }));

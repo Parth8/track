@@ -63,8 +63,8 @@ export function flightInsightCard(f, depTz) {
 }
 
 /** For a train: how its delay has moved along the route today. */
-export function trainInsightCard(stops, stopCode) {
-  const r = trainInsights(stops, stopCode);
+export function trainInsightCard(stops, stopCode, live = null) {
+  const r = trainInsights(stops, stopCode, live);
   if (!r) return null;
   const title = r.trend === "growing" ? `Running ${lateText(r.now)}, and the delay is growing` : r.trend === "shrinking" ? `Running ${lateText(r.now)}, and catching up` : `Running ${lateText(r.now)}, holding steady`;
   return insightCard({

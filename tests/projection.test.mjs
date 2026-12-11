@@ -110,6 +110,6 @@ test("the clock wins: at 6:13 with a 5:39 report, nothing ahead is shown in the 
 
 test("a range too wide to mean anything shows the likely figure instead", () => {
   assert.equal(estText({ lo: 0, hi: 364, likely: 23 }), "~23m late");
-  assert.equal(estText({ lo: 0, hi: 120, likely: 1 }), "on time for now");
+  assert.equal(estText({ lo: 0, hi: 120, likely: 1 }), "on time");
   assert.equal(estText({ lo: 17, hi: 40, likely: 23 }), "17–40m late", "a useful range stays a range");
 });

@@ -143,6 +143,6 @@ export function estText(e) {
   if (e.hi < 3) return "on time";
   if (e.hi - e.lo < 3) return `~${e.likely}m late`;
   // A range this wide (a stop many hours away) says nothing useful: the likely figure does
-  if (e.hi - e.lo > 45) return e.likely < 3 ? "on time for now" : `~${e.likely}m late`;
+  if (e.hi - e.lo > 45) return e.likely < 3 ? "on time" : `~${e.likely}m late`;
   return `${e.lo}–${e.hi}m late`;
 }

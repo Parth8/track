@@ -2482,6 +2482,21 @@ body {
   height: 32px;
   flex: none;
 }
+/* the progress ring shrinks with the icon (it was staying 44px and spilling onto the time) */
+.island.mini .isl-ring {
+  width: 100%;
+  height: 100%;
+}
+.island.mini .isl-glyph svg {
+  width: 16px;
+  height: 16px;
+}
+.island.mini .isl-live {
+  top: -1px;
+  right: -1px;
+  width: 8px;
+  height: 8px;
+}
 .island.mini .isl-text {
   display: grid;
   gap: 0;

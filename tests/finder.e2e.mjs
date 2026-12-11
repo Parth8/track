@@ -658,6 +658,10 @@ await test("the live island appears once the status card scrolls away, and taps 
   assert.match(await island.locator(".isl-detail").textContent(), /Gate 42B.*Terminal 1/);
   assert.equal(await island.locator(".isl-glyph svg").count(), 1, "plane icon");
   assert.match(await island.locator(".isl-open").getAttribute("aria-label"), /Flight 6E 2131 from Delhi to Bengaluru/);
+  // One rule everywhere: the island arrives as a pill; a tap opens it, a second tap goes back to the top
+  assert.equal(await island.evaluate((el) => el.classList.contains("mini")), true, "arrives as the pill");
+  await island.locator(".isl-open").click();
+  assert.equal(await island.evaluate((el) => el.classList.contains("mini")), false, "a tap opens it");
   await island.locator(".isl-open").click();
   await p.waitForFunction(() => window.scrollY < 40);
   await settle(p, 500);
@@ -690,12 +694,17 @@ await test("pinning keeps the island on every screen, after a reload, and it ope
   await p.goto(`${SITE}`);
   await settle(p, 300);
   assert.equal(await island.getAttribute("aria-hidden"), "false", "shown from the saved copy on reopen");
+  // One rule everywhere: the island arrives as a pill; a tap opens it, a second tap opens the journey
+  assert.equal(await island.evaluate((el) => el.classList.contains("mini")), true, "arrives as the pill");
+  await island.locator(".isl-open").click();
+  assert.equal(await island.evaluate((el) => el.classList.contains("mini")), false, "a tap opens it");
   await island.locator(".isl-open").click();
   await settle(p, 900);
   assert.deepEqual([params(p).m, params(p).no, params(p).d], ["flight", "AI2803", d]);
   // Unpin from the island while elsewhere
   await p.goto(`${SITE}?m=train`);
   await settle(p, 600);
+  await island.locator(".isl-open").click(); // open the pill: the unpin button is inside
   await island.locator(".isl-pin").click();
   await settle(p, 400);
   assert.equal(await island.getAttribute("aria-hidden"), "true");
@@ -1296,6 +1305,10 @@ await test("journeys: on travel day the trip pins itself, and stays unpinned onc
   const island = p.locator(".island");
   assert.equal(await island.getAttribute("aria-hidden"), "false");
   assert.match(await p.locator("#toast").textContent(), /pinned to the top for today's trip/);
+  // One rule everywhere: the island arrives as a pill; a tap opens it, a second tap unpins
+  assert.equal(await island.evaluate((el) => el.classList.contains("mini")), true, "arrives as the pill");
+  await island.locator(".isl-open").click();
+  assert.equal(await island.evaluate((el) => el.classList.contains("mini")), false, "a tap opens it");
   await island.locator(".isl-pin").click();
   await settle(p, 300);
   await p.reload();
