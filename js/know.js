@@ -18,6 +18,7 @@ import { loadAirports, airportByCode } from "./airports.js";
 import { stopOf, isFlight, recordFlight, recordRun } from "./journeys.js";
 import { flightInsights, lateText } from "./insights.js";
 import { delayBars } from "./charts.js";
+import { nowDelay } from "./projection.js";
 
 const GAP_MS = 700; // between requests to the same service
 const memo = new Map(); // per session: key → { at, value }
@@ -319,7 +320,7 @@ export async function liveStatus(j, now = Date.now()) {
   const hit = memo.get(key);
   if (hit && now - hit.at < LIVE_MS) return hit.value;
   let value = null;
-  const step = (d, small = 5, big = 15) => (d == null || d <= small ? { cls: "ok", text: "On time" } : { cls: d <= big ? "late" : "bad", text: `${d} min late` });
+  const step = (d, small = 5, big = 15) => (d == null || d < small ? { cls: "ok", text: "On time" } : { cls: d <= big ? "late" : "bad", text: `${d} min late` });
   if (isFlight(j)) {
     const f = await api("/api/flight", { no: j.no, date: j.startDate }, { timeout: 20000, retries: 0 }).catch(() => null);
     if (f) {
@@ -335,7 +336,8 @@ export async function liveStatus(j, now = Date.now()) {
       const snapHalts = (run.stops || []).filter((x) => x.halts);
       const a = snapHalts.find((x) => x.code === j.from.code);
       const ph = run.status?.phase;
-      const delay = a && !a.passed ? (a.delay?.dep ?? run.status?.delayMin) : run.status?.delayMin;
+      // How late it is now, from the latest report: the same figure as the island and the trip page
+      const delay = nowDelay(run) ?? (a && !a.passed ? (a.delay?.dep ?? run.status?.delayMin) : run.status?.delayMin);
       const chip = ph === "cancelled" ? { cls: "bad", text: "Cancelled" } : ph === "not_started" ? { cls: "info", text: "Not started yet" } : ph === "arrived" ? { cls: "ok", text: "Arrived" } : step(delay);
       value = { chip, platform: a?.platform || null, dep: a ? a.expected?.dep || a.actual?.dep || a.sched?.dep : null };
     }

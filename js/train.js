@@ -2,7 +2,7 @@ import { trainInsightCard } from "./insight-ui.js";
 import { recentRunsCard } from "./know.js";
 import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, fmtMin, pointAtKm, timeNode, dayShift, IST } from "./util.js";
 import { icons, weatherLook } from "./icons.js";
-import { projectRun, estText } from "./projection.js";
+import { projectRun, estText, nowDelay } from "./projection.js";
 import { endBadge, tripFacts, signal } from "./marks.js";
 
 const bestArr = (s) => s.actual.arr || s.expected.arr || s.sched.arr;
@@ -45,17 +45,23 @@ export function renderTrain(run, ctx) {
   const chips = [];
   if (past) chips.push({ cls: "info", text: "No record for this day" });
   else if (phase === "not_started" && !mine.passed) chips.push({ cls: "info", text: "Not started yet" });
+  // While it runs, the delay shown everywhere is the one in the latest report, not a forecast.
+  const runDelay = !mine.passed ? nowDelay(j) : null;
+  const rc = delayChip(runDelay);
+  const nowWords = rc ? (rc.cls === "ok" ? "On time" : rc.cls === "late" ? `${fmtMin(runDelay)} late` : `${fmtMin(runDelay)} early`) : null;
   const dc = delayChip(mineDelay);
   if (mineEst?.due) chips.push({ cls: "late", text: "Due now · not reported yet" });
-  else if (mineEst && mineEst.hi >= 3) chips.push({ cls: "late", text: `Likely ${estText(mineEst)}` });
+  else if (rc) chips.push({ cls: rc.cls, text: `Running ${nowWords.toLowerCase()} now` });
   else if (dc) {
     const how = dc.cls === "ok" ? "on time" : dc.cls === "late" ? `${fmtMin(mineDelay)} late` : `${fmtMin(mineDelay)} early`;
     chips.push({ cls: dc.cls, text: mine.passed ? `${mineIsOrigin ? "Left" : "Arrived"} ${how}` : `Expected ${how}` });
   }
 
-  const kmDone = Math.max(0, Math.min(pos.kmDone || 0, pos.kmTotal || dest.km));
-  const kmTotal = pos.kmTotal || dest.km || 1;
   const lastPassedIdx = halts.reduce((acc, s, i) => (s.passed ? i : acc), -1);
+  // Never behind a station it's already been reported at (a station report can be newer than the position)
+  const passedKm = lastPassedIdx >= 0 && phase === "running" && Number.isFinite(halts[lastPassedIdx].km) ? halts[lastPassedIdx].km - (origin.km || 0) : 0;
+  const kmDone = Math.round(Math.max(0, Math.min(Math.max(pos.kmDone || 0, passedKm), pos.kmTotal || dest.km)));
+  const kmTotal = pos.kmTotal || dest.km || 1;
 
   const hero = h(
     "section",
@@ -106,8 +112,16 @@ export function renderTrain(run, ctx) {
       h("div", { class: "ribbon-fill" }),
       h(
         "div",
-        { class: "ribbon-dots" },
-        halts.map((s, i) => h("i", { class: s === mine ? "m" : i === lastPassedIdx && phase === "running" ? "c" : s.passed ? "p" : "" }))
+        { class: "ribbon-dots by-km" },
+        // Each station sits at its own distance along the line, the same scale as the fill and the
+        // train, so the train is always between the two stations it's really between. The train
+        // marks where it is now; no second "current" dot.
+        halts.map((s) =>
+          h("i", {
+            class: s === mine ? "m" : s.passed ? "p" : "",
+            vars: { "--x": `${Math.min(100, Math.max(0, (((Number.isFinite(s.km) ? s.km : 0) - (origin.km || 0)) / (kmTotal || 1)) * 100))}%` },
+          })
+        )
       ),
       // The train itself, riding the line to where it is now
       phase === "running" ? h("span", { class: "ribbon-train", "aria-hidden": "true", vars: { "--p": String(Math.min(1, Math.max(0, kmDone / (kmTotal || 1)))) } }, svg(icons.trainFront)) : null
@@ -456,8 +470,8 @@ export function renderTrain(run, ctx) {
   const islandChip =
     mineEst?.due
       ? { cls: "late", text: "Due now" }
-      : mineEst && mineEst.hi >= 3
-      ? { cls: "late", text: estText(mineEst).replace(/^(\d+)–(\d+)m late$/, "$1–$2m late") }
+      : rc
+      ? { cls: rc.cls, text: nowWords }
       : dc
         ? { cls: dc.cls, text: dc.cls === "ok" ? "On time" : dc.text }
         : phase === "not_started"

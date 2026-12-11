@@ -2562,3 +2562,14 @@ body {
 .tab-ic.has-photo {
   background: none !important;
 }
+
+/* The journey bar: stations placed by distance, on the same scale as the fill and the train */
+.ribbon-dots.by-km {
+  display: block;
+}
+.ribbon-dots.by-km i {
+  position: absolute;
+  top: 50%;
+  left: var(--x, 0%);
+  transform: translate(-50%, -50%);
+}

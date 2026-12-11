@@ -60,6 +60,16 @@ function anchorOf(j, halts) {
   return at < 0 ? null : { delay, from: at + 1, at };
 }
 
+/**
+ * How late the train is now: the newest real report (the last station it reached or left, or the
+ * live position if that's further along). Not a forecast. Null when it isn't running.
+ */
+export function nowDelay(j) {
+  if (j?.status?.phase !== "running" || !j.stops?.length) return null;
+  const a = anchorOf(j, j.stops.filter((s) => s.halts));
+  return a ? a.delay : Number.isFinite(j.status.delayMin) ? j.status.delayMin : null;
+}
+
 const notBefore = (iso, now) => (iso && Date.parse(iso) < now ? new Date(Math.floor(now / MIN) * MIN).toISOString().replace(".000Z", "Z") : iso);
 
 /** Leaves at its own estimate, but never sooner than a short stop after it gets in. */

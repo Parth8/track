@@ -1150,8 +1150,10 @@ await test("tracker in a booking: honest times, refresh, and a stop you pick sta
   const det = p.locator("#journey-detail");
   // Not 6:10: the source's "0 min late" is more than the train could make up
   assert.equal((await det.locator(".hero-time").textContent()).replace(/\s+/g, ""), "~6:27AM");
-  // Up to 42: delays grow near big junctions, and it really came in 39 late
-  assert.equal(await det.locator(".hero-card .chip").first().textContent(), "Likely 17–42m late");
+  // The chip is how late it is now, from the latest report (27 min at Yelahanka), not a forecast
+  assert.equal(await det.locator(".hero-card .chip").first().textContent(), "Running 27m late now");
+  // The forecast stays with the stops ahead: up to 42, as delays grow near big junctions (it came in 39 late)
+  assert.ok((await det.locator(".t-est-range").allTextContents()).includes("17–42m late"));
   // When it was checked, when it checks next, and a way to check now
   assert.match(await det.locator(".jn-live-fresh p").textContent(), /^Checked 5:49 AM · next check in \d+ min$/);
   await det.locator(".jn-live-refresh").click();

@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { projectRun, estText } from "../js/projection.js";
+import { projectRun, estText, nowDelay } from "../js/projection.js";
 
 const run = JSON.parse(readFileSync(new URL("./fixtures/run-12785-running.json", import.meta.url), "utf8"));
 // The moment the run was recorded: projections are worked out as of then.
@@ -112,4 +112,29 @@ test("a range too wide to mean anything shows the likely figure instead", () => 
   assert.equal(estText({ lo: 0, hi: 364, likely: 23 }), "~23m late");
   assert.equal(estText({ lo: 0, hi: 120, likely: 1 }), "on time");
   assert.equal(estText({ lo: 17, hi: 40, likely: 23 }), "17–40m late", "a useful range stays a range");
+});
+
+test("how late it is now is the latest report, not the worst so far or a forecast", () => {
+  const T = (h) => `2026-12-11T${String(h).padStart(2, "0")}:00:00Z`;
+  const L = (h, m) => new Date(Date.parse(T(h)) + m * 60000).toISOString();
+  const stop = (code, km, h, late, passed) => ({
+    code, km, halts: true, passed,
+    sched: { arr: T(h), dep: T(h) },
+    actual: passed ? { arr: L(h, late), dep: L(h, late) } : { arr: null, dep: null },
+    expected: { arr: null, dep: null },
+    delay: passed ? { arr: late, dep: late } : { arr: null, dep: null },
+  });
+  // 0 min at the start, 40 midway, 5 a station later
+  const j = {
+    status: { phase: "running", delayMin: null },
+    position: { kmDone: 300 },
+    stops: [stop("A", 0, 1, 0, true), stop("B", 200, 3, 40, true), stop("C", 300, 4, 5, true), stop("D", 500, 6, 0, false)],
+  };
+  assert.equal(nowDelay(j), 5);
+  // A live position further along than the last station is newer still
+  j.status.delayMin = 12;
+  j.position.kmDone = 380;
+  assert.equal(nowDelay(j), 12);
+  // Not running: nothing to say
+  assert.equal(nowDelay({ ...j, status: { phase: "arrived" } }), null);
 });
