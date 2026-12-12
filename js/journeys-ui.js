@@ -24,6 +24,7 @@ import {
   journeysSize,
   sortedJourneys,
   isPast,
+  tripStage,
   isTrackable,
   isLiveNow,
   pastStats,
@@ -386,11 +387,14 @@ function tripPass(j) {
   const bd = boardDate(j);
   const r = j.result;
   const d = daysUntil(bd);
+  const stage = tripStage(j);
   const status = isPast(j)
     ? (r && resultChip(r)) || { cls: "info", text: "Past trip" }
-    : isLiveNow(j)
-      ? { cls: "ok", text: "On its way" }
-      : { cls: "info", text: d <= 0 ? "Today" : d === 1 ? "Tomorrow" : `In ${d} days` };
+    : stage === "arrived"
+      ? (r && resultChip(r)) || { cls: "ok", text: fl ? "Landed" : "Arrived" }
+      : stage === "onway"
+        ? { cls: "ok", text: "On its way" }
+        : { cls: "info", text: d <= 0 ? "Today" : d === 1 ? "Tomorrow" : `In ${d} days` };
   const mins = tripMin(j);
   const sleeper = !["CC", "EC", "2S", "EA", "EV"].includes(j.cls || "");
   return {
@@ -467,7 +471,9 @@ function resultChip(r) {
 
 /** When it is, in words: "Live now", "Today", "Tomorrow", "In 5 days". */
 function whenChip(j) {
-  if (isLiveNow(j)) return { cls: "accent live", text: "On its way" };
+  const stage = tripStage(j);
+  if (stage === "onway") return { cls: "accent live", text: "On its way" };
+  if (stage === "arrived") return { cls: "ok", text: isFlight(j) ? "Landed" : "Arrived" };
   const d = daysUntil(boardDate(j));
   if (d <= 0) return { cls: "accent", text: "Today" };
   if (d === 1) return { cls: "info", text: "Tomorrow" };
@@ -495,7 +501,8 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
   let whose = null; // null everyone, "" yours, or a name
 
   function card(j, i) {
-    const past = isPast(j);
+    // Got in (or past): the card shows how it really went
+    const past = isPast(j) || tripStage(j) === "arrived";
     const r = j.result;
     const chip = past ? resultChip(r) : whenChip(j);
     const dep = (past && r?.depActual) || j.dep;
@@ -957,7 +964,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           "p",
           { class: "jn-when" },
           svg(icons.clock),
-          isLiveNow(j) ? "On its way now." : isTrackable(j) ? "Live status is ready." : `Live status opens ${j.startDate === bd ? "on the day" : `on ${shortDay(j.startDate)}, when its run starts`}.`,
+          tripStage(j) === "onway" ? "On its way now." : isTrackable(j) ? "Live status is ready." : `Live status opens ${j.startDate === bd ? "on the day" : `on ${shortDay(j.startDate)}, when its run starts`}.`,
           d > 0 ? ` That's ${d === 1 ? "tomorrow" : `in ${d} days`}.` : ""
         )
       );
@@ -1156,7 +1163,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       }
     } else {
       const d = daysUntil(bd);
-      nodes.push(h("p", { class: "jn-when" }, svg(icons.clock), isLiveNow(j) ? "On its way now." : d > 2 ? "Times are the schedule for now. Gates and delays show from two days before." : isTrackable(j) ? "Live status is ready." : "Live status opens a week before.", d > 0 ? ` That's ${d === 1 ? "tomorrow" : `in ${d} days`}.` : ""));
+      nodes.push(h("p", { class: "jn-when" }, svg(icons.clock), tripStage(j) === "onway" ? "On its way now." : d > 2 ? "Times are the schedule for now. Gates and delays show from two days before." : isTrackable(j) ? "Live status is ready." : "Live status opens a week before.", d > 0 ? ` That's ${d === 1 ? "tomorrow" : `in ${d} days`}.` : ""));
     }
     const copy = (text, what) =>
       h(
@@ -1396,7 +1403,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     liveCtl?.stop();
     liveCtl = null;
     const panel = h("div", { class: "jn-live-panel", id: `jn-live-${j.id}`, hidden: true });
-    const sub = isFlight(j) ? (isLiveNow(j) ? "On its way now · gate, delays and your plane" : "Gate, delays and your plane") : isLiveNow(j) ? `On its way now · your stop: ${stopOf(j).name}` : `Your stop: ${stopOf(j).name}`;
+    const onway = tripStage(j) === "onway";
+    const sub = isFlight(j) ? (onway ? "On its way now · gate, delays and your plane" : "Gate, delays and your plane") : onway ? `On its way now · your stop: ${stopOf(j).name}` : `Your stop: ${stopOf(j).name}`;
     const btn = h(
       "button",
       { type: "button", class: "jn-live-btn", "aria-expanded": "false", "aria-controls": panel.id },

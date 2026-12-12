@@ -1872,6 +1872,66 @@ await test("a run the railway stops reporting: ask, let go of the island, and th
   await p.close();
 });
 
+// The same trip at each stage, on Today's pass, the island and My trips: nothing says "On its way"
+// before it leaves or after it gets in, and a late train shows the time it will really arrive.
+await test("a trip's stages say the same thing on every screen", async () => {
+  const base = JSON.parse(rec("run-20703-unreported-arrival.json"));
+  const stage = (fn) => { const j = structuredClone(base); fn(j); return j; };
+  const notStarted = stage((j) => {
+    j.status = { phase: "not_started", delayMin: null, lastUpdated: null, checkedAt: "2026-12-10T23:20:00Z" };
+    j.position = null;
+    for (const x of j.stops) Object.assign(x, { passed: false, actual: { arr: null, dep: null }, expected: { arr: null, dep: null }, delay: { arr: null, dep: null } });
+  });
+  const late48 = stage((j) => {
+    const i = j.stops.findIndex((x) => x.code === "KRNT");
+    j.stops.forEach((x, k) => {
+      if (k < i) x.passed = true;
+      else if (k === i) Object.assign(x, { passed: true, actual: { arr: new Date(Date.parse(x.sched.arr) + 48 * 60000).toISOString(), dep: new Date(Date.parse(x.sched.dep) + 48 * 60000).toISOString() }, delay: { arr: 48, dep: 48 } });
+      else Object.assign(x, { passed: false, actual: { arr: null, dep: null }, expected: { arr: null, dep: null }, delay: { arr: null, dep: null } });
+    });
+    j.status = { phase: "running", delayMin: 48, lastUpdated: "2026-12-11T04:35:00Z", checkedAt: "2026-12-11T04:36:00Z" };
+    j.position = { kmDone: 239, kmTotal: 610, stationCode: "KRNT", stationName: "Kurnool City", state: "passed", kmPast: 2 };
+  });
+  const in12 = stage((j) => {
+    const y = j.stops.find((x) => x.code === "YPR");
+    Object.assign(y, { passed: true, actual: { arr: "2026-12-11T08:42:00Z", dep: null }, delay: { arr: 12, dep: null } });
+    j.status = { phase: "arrived", delayMin: 12, lastUpdated: "2026-12-11T08:42:00Z", checkedAt: "2026-12-11T08:43:00Z" };
+    j.position = { kmDone: 610, kmTotal: 610, stationCode: "YPR", stationName: y.name, state: "at" };
+  });
+  const trip = { id: "s20703", no: "20703", name: "Vande Bharat Express", startDate: "2026-12-11", from: { code: "KCG", name: "Kacheguda" }, to: { code: "YPR", name: "Yesvantpur Jn (Bengaluru)" }, dep: "2026-12-11T00:15:00Z", arr: "2026-12-11T08:30:00Z", schedMin: 495, cls: "CC", coach: "C3", seat: "41" };
+  const at = async (when, run) => {
+    const p = await page();
+    await p.clock.setFixedTime(new Date(when));
+    await p.addInitScript((t) => sessionStorage.getItem("seeded") || (sessionStorage.setItem("seeded", "1"), localStorage.setItem("journeys", JSON.stringify([t]))), trip);
+    await p.context().route(`${API}/api/train**`, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": new URL(SITE).origin }, body: JSON.stringify(run) }));
+    await p.goto(SITE);
+    await p.locator(".hj-live:not([hidden])").waitFor({ timeout: 8000 });
+    const pass = (await p.locator("#home-journey .home-jn.hero").textContent()).replace(/\s+/g, " ");
+    await p.goto(`${SITE}?m=train&v=journeys`);
+    await settle(p, 600);
+    const card = (await p.locator(".jcard").first().textContent()).replace(/\s+/g, " ");
+    assert.deepEqual(p.errors, []);
+    await p.close();
+    return { pass, card };
+  };
+  // 45 min before it leaves: a countdown, not "On its way"
+  let r = await at("2026-12-11T05:00:00+05:30", notStarted);
+  assert.match(r.pass, /in 45 min/);
+  assert.match(r.pass, /Not started yet/);
+  assert.doesNotMatch(r.pass + r.card, /On its way/);
+  // 48 min late: the time it will really get in, the plan struck beside it, the same "48m late"
+  r = await at("2026-12-11T10:10:00+05:30", late48);
+  assert.match(r.pass, /On its way/);
+  assert.match(r.pass, /~2:45 PM.*2:00 PM/);
+  assert.match(r.pass, /48m late/);
+  // Got in 12 min late: arrived, how late, the real time; My trips agrees
+  r = await at("2026-12-11T14:20:00+05:30", in12);
+  assert.match(r.pass, /Arrived/);
+  assert.match(r.pass, /2:12 PM.*12m late/);
+  assert.doesNotMatch(r.pass + r.card, /On its way/);
+  assert.match(r.card, /2:12 PM.*12m late.*8h 27m/);
+});
+
 await browser.close();
 const failed = results.filter(([s]) => s !== "ok").length;
 console.log(`\n# pass ${results.length - failed}\n# fail ${failed}`);

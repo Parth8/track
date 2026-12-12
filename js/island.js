@@ -129,6 +129,7 @@ export function createIsland({ onOpen, onPin } = {}) {
   const segment = (s) => {
     if (s.time) {
       const t = timeNode(s.time, s.tz, { shift: s.shift || 0 });
+      if (s.approx) t.prepend(h("span", { class: "t-approx", "aria-label": "around", text: "~" })); // an expected time
       return s.soft ? h("span", { class: "isl-when" }, t) : t;
     }
     if (s.strong != null) return h("b", { text: s.strong });

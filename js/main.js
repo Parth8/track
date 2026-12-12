@@ -1,4 +1,4 @@
-import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock } from "./util.js";
+import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM } from "./util.js";
 import { icons, art, buddy } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
 import { tripLink, readTripPath } from "./links.js";
@@ -27,7 +27,7 @@ import { createFlightResults, flightRouteRange } from "./flight-finder.js";
 import { createIsland } from "./island.js";
 import { withTravellerReports, untellArrival } from "./run-end.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
-import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight } from "./journeys.js";
+import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage } from "./journeys.js";
 
 const today = () => todayIn(IST);
 const THEME_ICON = { light: "themeLight", dark: "themeDark", auto: "themeAuto" };
@@ -744,7 +744,7 @@ function syncJourneyEntry() {
   const next = up[0];
   const day = (iso) => new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: IST }).format(new Date(iso));
   $("#jn-entry-sub").textContent = next
-    ? `${isLiveNow(next) ? "On its way now" : `Next: ${day(next.dep)}`} · ${isFlight(next) ? "✈ " : ""}${next.from.code} → ${next.to.code}${next.coach ? ` · ${next.coach}${next.seat ? ` ${next.seat}` : ""}` : isFlight(next) && next.seat ? ` · Seat ${next.seat}` : ""}`
+    ? `${tripStage(next) === "onway" ? "On its way now" : `Next: ${day(next.dep)}`} · ${isFlight(next) ? "✈ " : ""}${next.from.code} → ${next.to.code}${next.coach ? ` · ${next.coach}${next.seat ? ` ${next.seat}` : ""}` : isFlight(next) && next.seat ? ` · Seat ${next.seat}` : ""}`
     : "Live status, seats and bookings for your trains and flights, in one place";
   const count = $("#jn-entry-count");
   count.hidden = !up.length;
@@ -766,7 +766,7 @@ const tripHref = (j) => {
 /** "in 10h 38m", "in 3 days", "now" */
 function untilText(iso, now = Date.now()) {
   const m = Math.round((Date.parse(iso) - now) / 60000);
-  if (m <= 0) return "now";
+  if (m <= 0) return "Due to leave"; // its time has come; whether it has left is for live data to say
   if (m < 60) return `in ${m} min`;
   if (m < 48 * 60) return `in ${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
   return `in ${Math.round(m / 1440)} days`;
@@ -840,7 +840,10 @@ function paintHomeJourney(opts = {}) {
   const seat = fl ? (j.seat ? `Seat ${j.seat}` : null) : [j.cls, j.coach && j.seat ? `${j.coach} ${j.seat}` : j.coach, bk && bk.cls !== "ok" ? bk.text : null].filter(Boolean).join(" · ");
   const to = fl ? j.to : stopOf(j);
   const mins = j.schedMin ?? (j.arr ? Math.round((Date.parse(j.arr) - Date.parse(j.dep)) / 60000) : null);
-  const count = h("span", { class: "hj-count tn", text: live ? "On its way" : untilText(j.dep) });
+  // Before it leaves: the countdown. Then what's true: on its way, arrived (live data sharpens it below)
+  const stageText = () => ({ onway: "On its way", arrived: fl ? "Landed" : "Arrived" })[tripStage(j)] || untilText(j.dep);
+  const count = h("span", { class: "hj-count tn", text: stageText() });
+  let liveStage = null;
   const click = (x) => (e) => {
     if (!plainClick(e)) return;
     e.preventDefault();
@@ -857,7 +860,7 @@ function paintHomeJourney(opts = {}) {
   const recent = (j.changes || []).filter((c) => Date.now() - Date.parse(c.at) < 6 * 3600000).at(-1) || null;
   const liveChip = h("span", { class: "chip hj-live", hidden: true });
   const leave = h("span", { class: "hj-leave", hidden: true });
-  const end = (code, name, iso, tz) => h("span", { class: "hj-end" }, h("b", { class: "hj-code", text: code }), h("span", { class: "hj-city", text: place(name) }), iso ? timeNode(iso, tz || IST, { cls: "hj-time" }) : null);
+  const end = (code, name, iso, tz, side) => h("span", { class: "hj-end", "data-side": side }, h("b", { class: "hj-code", text: code }), h("span", { class: "hj-city", text: place(name) }), iso ? timeNode(iso, tz || IST, { cls: "hj-time" }) : null);
   // Tucked under the front pass: the trips after it, round the deck
   const later = deck.length > 1 ? [1, 2].map((k) => deck[(at + k) % deck.length]).filter((x, k, a) => x.id !== j.id && a.findIndex((y) => y.id === x.id) === k) : [];
   const dayBox = (x) => {
@@ -884,9 +887,9 @@ function paintHomeJourney(opts = {}) {
       h(
         "span",
         { class: "hj-route" },
-        end(j.from.code, j.from.name, j.dep, j.depTz),
-        h("span", { class: "hj-mid", "aria-hidden": "true" }, h("i", {}, h("b", { class: "hj-runner" }, svg(fl ? icons.plane : icons.trainFront))), mins ? h("small", { class: "tn", text: `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m` }) : null),
-        end(to.code, to.name, fl || to.code === j.to.code ? j.arr : null, j.arrTz)
+        end(j.from.code, j.from.name, j.dep, j.depTz, "from"),
+        h("span", { class: "hj-mid", "aria-hidden": "true" }, h("i", {}, h("b", { class: "hj-runner" }, svg(fl ? icons.plane : icons.trainFront))), mins ? h("small", { class: "tn hj-dur", text: `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m` }) : null),
+        end(to.code, to.name, fl || to.code === j.to.code ? j.arr : null, j.arrTz, "to")
       )
       ),
       h(
@@ -938,6 +941,33 @@ function paintHomeJourney(opts = {}) {
         liveChip.textContent = st.chip.text;
         liveChip.hidden = false;
       }
+      // What's actually happening beats the clock: not left yet, on its way, arrived, not reported
+      if (st) {
+        liveStage = st.stage || null;
+        count.textContent = liveStage || untilText(j.dep);
+      }
+      // The pass shows the times that will really happen, as the island and the trip page do:
+      // the real or expected time when it's 5 min or more off the plan, the plan beside it
+      const moveTime = (side, iso, soft, tz) => {
+        const box = iso && slot.querySelector(`.hj-end[data-side="${side}"]`);
+        const plan = side === "from" ? j.dep : j.arr;
+        if (!box || !plan || Math.abs(Date.parse(iso) - Date.parse(plan)) < LATE_FROM * 60000) return false;
+        const node = timeNode(iso, tz || IST, { cls: "hj-time moved" });
+        if (soft) node.prepend(h("span", { class: "t-approx", "aria-label": "around", text: "~" }));
+        box.querySelector(".hj-time")?.replaceWith(node);
+        box.querySelector(".hj-plan")?.remove();
+        box.append(h("s", { class: "hj-plan tn", "aria-label": `planned ${clock(plan, tz || IST)}`, text: clock(plan, tz || IST) }));
+        return true;
+      };
+      if (st) {
+        const a = moveTime("from", st.dep, false, j.depTz);
+        const b = (fl || to.code === j.to.code) && moveTime("to", st.arr, st.arrSoft, j.arrTz);
+        const dur = slot.querySelector(".hj-dur");
+        if ((a || b) && dur && st.dep && st.arr) {
+          const m = Math.round((Date.parse(st.arr) - Date.parse(st.dep)) / 60000);
+          if (m > 0) dur.textContent = `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+        }
+      }
       const setField = (k, v) => {
         const b = v && slot.querySelector(`.hj-field[data-k="${k}"] b`);
         if (b && b.textContent !== String(v)) {
@@ -961,7 +991,7 @@ function paintHomeJourney(opts = {}) {
   // The countdown keeps itself current while Today is open
   homeTick = setInterval(() => {
     if (views.home.hidden || !count.isConnected) return clearInterval(homeTick);
-    count.textContent = isLiveNow(j) ? "On its way" : untilText(j.dep);
+    count.textContent = liveStage || stageText();
   }, 30000);
 }
 
@@ -2249,13 +2279,15 @@ export function flightFromRecord(p, rec) {
 /** A run or flight from one day, moved to another, with no live parts: what the timetable says. */
 function planAhead(data, fromDate, toDate, mode) {
   const shift = Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`);
-  const json = JSON.stringify(data).replace(/"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2}))"/g, (_, t) => JSON.stringify(new Date(Date.parse(t) + shift).toISOString()));
+  // The railway's own answer for that day, without anything a traveller told about it
+  const json = JSON.stringify(data.raw || data).replace(/"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2}))"/g, (_, t) => JSON.stringify(new Date(Date.parse(t) + shift).toISOString()));
   const x = JSON.parse(json);
   x.date = toDate;
   if (mode === "train") {
     x.status = { phase: "not_started", delayMin: null, planned: true, lastUpdated: null };
     x.position = { kmDone: 0, kmTotal: x.position?.kmTotal ?? x.stops.at(-1)?.km ?? 0, stationCode: null, state: "planned" };
-    x.stops = x.stops.map((st) => ({ ...st, passed: false, actual: { arr: null, dep: null }, expected: { ...st.sched }, delay: { arr: null, dep: null } }));
+    // Platforms come from another day's run: likely, not known, and shown that way
+    x.stops = x.stops.map(({ by, ...st }) => ({ ...st, passed: false, actual: { arr: null, dep: null }, expected: { ...st.sched }, delay: { arr: null, dep: null }, platformUsual: !!st.platform }));
   } else {
     x.status = { ...x.status, phase: "pre", delayDep: null, delayArr: null, planned: true, leftGate: false, reported: false, raw: "" };
     x.departure = { ...x.departure, revised: x.departure.sched, actual: null, gate: null };
@@ -2440,7 +2472,12 @@ function freshNote(s) {
   if (s.mode === "train") {
     const c = trainCadence(d, s.stop);
     line = c.ms ? `Checking ${c.text}` : null;
-  } else if (d.status.phase === "air") line = "Following the plane. Its position and times update every 5 minutes";
+  } else if (d.status.phase === "air") {
+    // Overdue and nothing heard: say that, not that the plane is being followed
+    const due = Date.parse(d.arrival?.liveEta || d.arrival?.revised || d.arrival?.sched || "");
+    const fresh = d.position?.source === "live" && Date.now() - Date.parse(d.position.at || 0) < 15 * 60000;
+    line = !fresh && Number.isFinite(due) && Date.now() > due + 30 * 60000 ? "Checking every 5 min for a landing report" : "Following the plane. Its position and times update every 5 minutes";
+  }
   else if (d.status.phase === "pre" && d.status.windowMin) {
     const every = d.status.windowMin >= 60 ? `${Math.round(d.status.windowMin / 60)} hour${d.status.windowMin >= 120 ? "s" : ""}` : `${d.status.windowMin} min`;
     line = `Flight details checked ${d.status.checkedAt ? ago(d.status.checkedAt) : "recently"}, every ${every} at this stage`;

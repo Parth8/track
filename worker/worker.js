@@ -1589,6 +1589,11 @@ async function fromBoards(env, ctx, no, date) {
   if (!origin) return null;
   const flight = normaliseFlight(no, date, [{ ...item, departure: { ...item.departure, airport: origin } }]);
   if (board.age / 1000 > flightTtl(flight)) return null; // too old for this phase: look it up properly
+  // A departure board only knows a flight left: it never says it landed. Past its landing time,
+  // "Departed" would keep it in the air for ever (AI 2963 on 12 Dec: "in the air" 1h 18m after it
+  // was due), so look it up properly instead.
+  const due = Date.parse(flight.arrival?.revised || flight.arrival?.sched || "");
+  if (flight.status.phase === "air" && Number.isFinite(due) && Date.now() > due - 10 * 60000) return null;
   flight.status.checkedAt = new Date(Date.now() - board.age).toISOString();
   flight.status.via = "board";
   return flight;

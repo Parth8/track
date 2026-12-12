@@ -23,7 +23,13 @@ export function renderFlight(f) {
   const arr = f.arrival;
   const depTz = dep.tz || "UTC";
   const arrTz = arr.tz || "UTC";
-  const phase = f.status.phase;
+  // Still "in the air" half an hour after it was due to land, with no live position: nobody has
+  // reported the landing (a departure board never does). It's shown as having reached the end of
+  // its flight, in words that say the landing wasn't reported, not as flying on for hours.
+  const dueAt = Date.parse(f.arrival.liveEta || f.arrival.revised || f.arrival.sched || "");
+  const fresh = f.position?.source === "live" && Date.now() - Date.parse(f.position.at || 0) < 15 * 60000;
+  const unreported = f.status.phase === "air" && !fresh && Number.isFinite(dueAt) && Date.now() > dueAt + 30 * 60000;
+  const phase = unreported ? "landed" : f.status.phase;
   const t12 = (iso, tz) => clock(iso, tz); // follows the person's 12/24-hour choice
   // "+1" is counted from the local date the flight was scheduled to leave.
   const baseDate = dateKey(dep.sched, depTz);
@@ -126,7 +132,7 @@ export function renderFlight(f) {
         note = "No receiver has picked up this plane in the last 10 minutes, so its position is estimated from the schedule.";
       }
     } else if (phase === "landed") {
-      badge = { text: `Landed at ${arr.code}`, cls: "" };
+      badge = unreported ? { text: `Due at ${arr.code}, landing not reported`, cls: "estimated" } : { text: `Landed at ${arr.code}`, cls: "" };
       const flown = (f.track || []).map((p) => [p[0], p[1]]);
       if (flown.length > 1) {
         opts.done = flown;
@@ -258,7 +264,8 @@ export function renderFlight(f) {
     const d = f.status.delayArr;
     tone(d);
     const dc = delayChip(d);
-    banner.append(lead(`Landed in ${arrCity}`), big(timeNode(arrTime, arrTz, { shift: dayShift(arrTime, baseDate, arrTz) })), sub(`${dc ? dc.text : "On time"}, ${ago(arrTime)}.`));
+    if (unreported) banner.append(lead(`Due in ${arrCity}`), big(timeNode(arrTime, arrTz, { shift: dayShift(arrTime, baseDate, arrTz) })), sub(`Its landing wasn't reported. It was due ${ago(arrTime)}.`));
+    else banner.append(lead(`Landed in ${arrCity}`), big(timeNode(arrTime, arrTz, { shift: dayShift(arrTime, baseDate, arrTz) })), sub(`${dc ? dc.text : "On time"}, ${ago(arrTime)}.`));
   }
   if (target) {
     banner.classList.add("go");
@@ -331,7 +338,7 @@ export function renderFlight(f) {
     if (isDep) {
       if (phase === "pre") note = !reported0 ? "Scheduled, no update yet" : `Leaves the gate${vs}`;
       else note = `Left the gate${vs}${dep.runway ? ` · took off ${t12(dep.runway, tz)}` : ""}`;
-    } else if (phase === "landed") note = `Landed${vs}`;
+    } else if (phase === "landed") note = unreported ? "Due, landing not reported" : `Landed${vs}`;
     else if (phase === "cancelled" || phase === "diverted") note = "Scheduled";
     else note = !reported0 ? (m.predicted ? `Scheduled. A model estimates ${t12(m.predicted, tz)}` : "Scheduled") : `At the gate${vs}`;
     const neutral = !known || late?.cls === "ok";
@@ -917,6 +924,8 @@ export function renderFlight(f) {
     status:
       phase === "cancelled"
         ? { cls: "bad", text: "Cancelled" }
+        : unreported
+          ? { cls: "info", text: "Landing not reported" }
         : phase === "landed"
           ? { cls: (f.status.delayArr ?? 0) >= 15 ? "late" : "ok", text: (f.status.delayArr ?? 0) >= 5 ? `Landed ${fmtMin(f.status.delayArr)} late` : "Landed" }
           : phase === "air"
@@ -930,7 +939,9 @@ export function renderFlight(f) {
     now: banner.querySelector(".sub")?.textContent,
     updated: `Updated ${t12(new Date().toISOString(), depTz)}`,
     text:
-      phase === "landed"
+      unreported
+        ? `✈️ ${f.number} was due in ${arrCity} at ${t12(arrTime, arrTz)}; its landing wasn't reported. The details:`
+        : phase === "landed"
         ? `✈️ ${f.number} has landed in ${arrCity}, ${t12(arrTime, arrTz)}${arr.belt ? `. Bags on belt ${arr.belt}` : ""}. The details:`
         : phase === "air"
           ? `✈️ ${f.number} is in the air, landing in ${arrCity} around ${t12(arrTime, arrTz)}. Follow it live:`
@@ -978,8 +989,8 @@ export function renderFlight(f) {
   } else if (phase === "landed") {
     island = {
       top: route,
-      main: [{ text: "Landed " }, timeAt(arrTime, arrTz)],
-      chip: { cls: "ok", text: "Landed" },
+      main: [{ text: unreported ? "Due " : "Landed " }, timeAt(arrTime, arrTz)],
+      chip: unreported ? { cls: "info", text: "Not reported" } : { cls: "ok", text: "Landed" },
       detail: [arr.belt ? `Belt ${arr.belt}` : null, arr.terminal ? `Terminal ${arr.terminal}` : null].filter(Boolean),
       progress: 1,
     };

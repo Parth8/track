@@ -113,6 +113,20 @@ export const isTrackable = (j) =>
 /** On its way right now: boarding was under 3 hours ago or soon, and it hasn't arrived. */
 export const isLiveNow = (j, now = Date.now()) => isTrackable(j) && !isPast(j, now) && Date.parse(j.dep) - now < 3 * 3600000;
 
+/**
+ * Where a trip is in its life, from what this phone knows: "ahead" (not left yet), "onway" (left,
+ * not in), "arrived" (got in, within the hour) or "past". Labels everywhere come from this, so
+ * nothing says "On its way" before the train leaves or after it gets in.
+ */
+export function tripStage(j, now = Date.now()) {
+  const inAt = j.result?.arrActual || j.told?.arr?.at;
+  if (inAt) return now < Date.parse(inAt) + 60 * 60000 ? "arrived" : "past";
+  if (isPast(j, now)) return "past";
+  // Left: it's been reported leaving, or it's half an hour past its time (nothing says otherwise)
+  if (j.result?.depActual) return now >= Date.parse(j.result.depActual) ? "onway" : "ahead";
+  return now >= Date.parse(j.dep) + 30 * 60000 ? "onway" : "ahead";
+}
+
 export function sortedJourneys(filter = "upcoming") {
   const now = Date.now();
   const list = loadJourneys();

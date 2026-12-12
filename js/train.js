@@ -97,7 +97,7 @@ export function renderTrain(run, ctx) {
         "div",
         { class: "hero-when" },
         // The platform: the one thing you hunt for on the day, always in the same place
-        !mine.passed && !past ? signal("PF", mine.platform, null) : null,
+        !mine.passed && !past ? signal(mine.platformUsual ? "PF usually" : "PF", mine.platform, null, { dim: !!mine.platformUsual }) : null,
         h("span", { text: dayLabel(mineTime) }),
         h("strong", { class: "tn", "data-k": "hero-when", text: whenText })
       )
@@ -474,7 +474,7 @@ export function renderTrain(run, ctx) {
     toTime: clock(mineTime),
     fraction: phase === "arrived" || mine.passed ? 1 : phase === "running" && Number.isFinite(mine.km) && mine.km > 0 ? Math.min(1, kmDone / mine.km) : 0,
     status: j.status.past ? { cls: "info", text: "Timetable" } : phase === "arrived" ? { cls: "ok", text: "Arrived" } : lastChip ? { cls: lastChip.cls, text: lastChip.text } : { cls: "info", text: whenText },
-    fields: [{ label: "Platform", value: !j.status.past ? mine.platform : null }],
+    fields: [{ label: mine.platformUsual ? "Usual platform" : "Platform", value: !j.status.past ? mine.platform : null }],
     day: dayLabel(bestDep(origin)),
     nowLead: now.querySelector(".now-lead")?.textContent,
     now: now.querySelector(".now-text")?.textContent,
@@ -490,7 +490,7 @@ export function renderTrain(run, ctx) {
   const islandDetail = [];
   if (phase === "running" && atStop && atStop !== mine) islandDetail.push(`Halting at ${atStop.name}${atStop.platform ? `, PF ${atStop.platform}` : ""}`);
   else if (phase === "running" && nextStop && nextStop !== mine) islandDetail.push(`Next: ${nextStop.name}, ${nextStop.est?.arr?.due ? "due now" : `${approx(nextStop, "arr")}${clock(bestArr(nextStop))}`}`);
-  if (!mine.passed && mine.platform) islandDetail.push(`PF ${mine.platform} at ${mine.name}`);
+  if (!mine.passed && mine.platform) islandDetail.push(mine.platformUsual ? `Usually PF ${mine.platform} at ${mine.name}` : `PF ${mine.platform} at ${mine.name}`);
   const islandChip =
     mineEst?.due
       ? { cls: "late", text: "Due now" }
@@ -518,7 +518,8 @@ export function renderTrain(run, ctx) {
     : {
         mode: "train",
         top: `${j.number} · ${mine.name}`,
-        main: [mineTime ? { time: mineTime, tz: IST } : { text: "--:--" }, { soft: ` · ${whenText}` }],
+        // "~" on an expected time, as on the trip page and the pass
+        main: [mineTime ? { time: mineTime, tz: IST, approx: !!(mineEst?.hi >= 3) } : { text: "--:--" }, { soft: ` · ${whenText}` }],
         chip: phase === "arrived" || mine.passed ? { cls: "ok", text: "Arrived" } : islandChip,
         detail: islandDetail,
         progress: phase === "not_started" ? null : mine.passed ? 1 : kmDone / kmTotal,

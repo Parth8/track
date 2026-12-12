@@ -3063,3 +3063,19 @@ body {
 .island.ask .isl-chip i {
   background: #302e2d;
 }
+
+/* The pass, when the real time isn't the planned one: the real (or expected) time, the plan struck beside it */
+.hj-end .hj-plan {
+  display: block;
+  margin-top: 1px;
+  font-size: 11.5px;
+  font-weight: 600;
+  opacity: 0.55;
+}
+.hj-end[data-side="to"] .hj-plan {
+  text-align: right;
+}
+.hj-time.moved .t-approx {
+  margin-right: 1px;
+  opacity: 0.8;
+}
