@@ -3126,3 +3126,599 @@ body {
     color: #e3bd90;
   }
 }
+
+/* ==========================================================================
+   Wallet: boarding passes. The Today pass's look (brown top, sand codes,
+   perforated white foot) with the code on pure white for the gate scanner.
+   ========================================================================== */
+.wl-add-body {
+  display: grid;
+  gap: 14px;
+}
+.wl-lead {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--muted, #675547);
+}
+.wl-lead.center {
+  text-align: center;
+}
+.wl-ways {
+  display: grid;
+  gap: 10px;
+}
+.wl-way {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px;
+  border-radius: 22px;
+  border: 1px solid var(--hair);
+  background: var(--card, #fbfbf9);
+  color: var(--ink, #302e2d);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wl-way.main {
+  background: #302e2d;
+  border-color: #302e2d;
+  color: #f8f7f3;
+}
+.wl-way b {
+  display: block;
+  font-size: 16.5px;
+  font-weight: 800;
+}
+.wl-way small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  opacity: 0.72;
+}
+.wl-way-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: color-mix(in srgb, #e3bd90 22%, transparent);
+  color: #a57956;
+}
+.wl-way.main .wl-way-ic {
+  background: rgba(227, 189, 144, 0.18);
+  color: #e3bd90;
+}
+.wl-way-ic svg {
+  width: 22px;
+  height: 22px;
+}
+.wl-more summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted, #675547);
+}
+.wl-more[open] {
+  display: grid;
+  gap: 10px;
+}
+.wl-paste {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 13px;
+}
+.wl-fine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted, #675547);
+}
+.wl-fine svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.wl-reading {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 36px 0;
+  color: var(--muted, #675547);
+}
+.wl-cam {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #302e2d;
+  aspect-ratio: 3 / 4;
+  max-height: 56vh;
+}
+.wl-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wl-cam-frame {
+  position: absolute;
+  inset: 16%;
+  border: 3px solid #e3bd90;
+  border-radius: 22px;
+  box-shadow: 0 0 0 999px rgba(48, 46, 45, 0.35);
+}
+.wl-review {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 22px;
+  background: var(--card, #fbfbf9);
+  border: 1px solid var(--hair);
+}
+.wl-review-code {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 10px;
+  padding: 6px;
+  image-rendering: pixelated;
+}
+.wl-review-code.pdf417 {
+  width: 110px;
+  height: 52px;
+}
+.wl-review-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+.wl-review-sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted, #675547);
+}
+.wl-leg {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: color-mix(in srgb, #ded3b5 35%, transparent);
+}
+.wl-leg-route {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+  font-weight: 800;
+}
+.wl-leg-route svg {
+  width: 16px;
+  height: 16px;
+  color: #a57956;
+}
+.wl-leg-meta {
+  font-size: 14px;
+  font-weight: 600;
+}
+.wl-leg-trip {
+  font-size: 12.5px;
+  color: #a57956;
+}
+.wl-leg-trip.ok {
+  color: #3c4d3a;
+}
+.wl-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wl-who-chip {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--hair);
+  background: var(--card, #fbfbf9);
+  color: var(--ink, #302e2d);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wl-who-chip[aria-checked="true"] {
+  background: #302e2d;
+  border-color: #302e2d;
+  color: #f8f7f3;
+}
+.wl-actions {
+  display: flex;
+  gap: 10px;
+}
+.wl-actions .cta {
+  flex: 1;
+}
+
+/* The pass, full screen */
+dialog.wallet {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #302e2d;
+  color: #f8f7f3;
+  overflow: hidden;
+}
+dialog.wallet::backdrop {
+  background: #302e2d;
+}
+.wl-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 6px;
+}
+.wl-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(248, 247, 243, 0.12);
+  color: #f8f7f3;
+  cursor: pointer;
+}
+.wl-close svg {
+  width: 20px;
+  height: 20px;
+}
+.wl-top-title {
+  font-size: 15px;
+  font-weight: 700;
+  opacity: 0.8;
+}
+.wl-top-gap {
+  width: 44px;
+}
+.wl-track {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  height: calc(100dvh - env(safe-area-inset-top, 0px) - 84px);
+}
+.wl-track::-webkit-scrollbar {
+  display: none;
+}
+.wl-pass {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  box-sizing: border-box;
+  padding: 8px 16px 0;
+  overflow-y: auto;
+}
+.wl-head {
+  padding: 18px 18px 16px;
+  border-radius: 26px 26px 0 0;
+  background: #675547;
+  color: #f8f7f3;
+}
+.wl-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.wl-air {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.wl-air svg {
+  width: 18px;
+  height: 18px;
+  color: #e3bd90;
+}
+.wl-day {
+  opacity: 0.8;
+}
+.wl-route {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 12px;
+}
+.wl-end {
+  display: grid;
+  min-width: 0;
+}
+.wl-end.right {
+  text-align: right;
+}
+.wl-end b {
+  font-size: 46px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #e3bd90;
+}
+.wl-end small {
+  margin-top: 4px;
+  font-size: 13px;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wl-mid {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #e3bd90;
+}
+.wl-mid i {
+  flex: 1;
+  border-top: 2px dashed rgba(227, 189, 144, 0.5);
+}
+.wl-mid svg {
+  width: 20px;
+  height: 20px;
+}
+.wl-fields {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+.wl-fields.head {
+  padding-top: 12px;
+  border-top: 1px solid rgba(248, 247, 243, 0.14);
+}
+.wl-field {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.wl-field small {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.wl-field b {
+  font-size: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wl-field.wide {
+  flex: 1;
+}
+.wl-field.big b {
+  font-size: 26px;
+}
+.wl-body {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  padding: 18px 18px 16px;
+  border-radius: 0 0 26px 26px;
+  background: #fbfbf9;
+  color: #302e2d;
+  border-top: 2px dashed #ded3b5;
+}
+.wl-body::before,
+.wl-body::after {
+  /* the perforation's notches */
+  content: "";
+  position: absolute;
+  top: -12px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #302e2d;
+}
+.wl-body::before {
+  left: -11px;
+}
+.wl-body::after {
+  right: -11px;
+}
+.wl-code {
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid #ded3b5;
+}
+.wl-code img {
+  width: min(260px, 70vw);
+  height: auto;
+  image-rendering: pixelated;
+}
+.wl-code.pdf417 img {
+  width: 100%;
+}
+.wl-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: #675547;
+}
+.wl-remove {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: #743b30;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wl-remove svg {
+  width: 16px;
+  height: 16px;
+}
+.wl-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 0 calc(env(safe-area-inset-bottom, 0px) + 10px);
+}
+.wl-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(248, 247, 243, 0.3);
+}
+.wl-dots i.on {
+  width: 18px;
+  border-radius: 3px;
+  background: #e3bd90;
+}
+.wl-dots:has(i:only-child) {
+  visibility: hidden;
+}
+
+/* Entry points: a boarding pass button by the pass on Today, and in a flight's details */
+.home-pass-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 0;
+  background: #302e2d;
+  color: #f8f7f3;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.home-pass-btn svg {
+  width: 18px;
+  height: 18px;
+  color: #e3bd90;
+}
+.home-pass-btn.add {
+  background: var(--card, #fbfbf9);
+  color: var(--ink, #302e2d);
+  border: 1px solid var(--hair);
+}
+.home-pass-btn.add svg {
+  color: #a57956;
+}
+.home-pass-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.jn-passes {
+  display: grid;
+  gap: 8px;
+}
+.jn-pass {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 18px;
+  border: 0;
+  background: #302e2d;
+  color: #f8f7f3;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.jn-pass img {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 8px;
+  padding: 3px;
+  image-rendering: pixelated;
+}
+.jn-pass b {
+  display: block;
+  font-size: 15px;
+}
+.jn-pass small {
+  display: block;
+  font-size: 12.5px;
+  opacity: 0.75;
+}
+.jn-pass .x-chev {
+  margin-left: auto;
+  color: #e3bd90;
+}
+.jn-from-pass {
+  margin-bottom: 4px;
+}
+.jn-or {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted, #675547);
+}
+
+/* The whole pass, code included, on one screen (no scrolling at the gate) */
+.wl-head {
+  padding: 14px 16px 12px;
+}
+.wl-route {
+  margin: 8px 0 10px;
+}
+.wl-end b {
+  font-size: 40px;
+}
+.wl-fields.head {
+  padding-top: 10px;
+}
+.wl-field b {
+  font-size: 17px;
+}
+.wl-field.big b {
+  font-size: 24px;
+}
+.wl-body {
+  gap: 10px;
+  padding: 14px 16px 12px;
+}
+.wl-code {
+  padding: 12px;
+}
+.wl-code img {
+  width: min(196px, 52vw, 26dvh);
+}
+.wl-code.pdf417 img {
+  width: 100%;
+  max-height: 22dvh;
+  object-fit: contain;
+}

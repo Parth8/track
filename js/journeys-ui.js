@@ -1,6 +1,8 @@
 // My trips: the list (Upcoming, Past, All) of trains and flights, swipe left to delete with Undo,
 // a trip's details, and the sheet for adding or editing one. Everything stays on this device.
 
+import { openAddPass, openWallet } from "./wallet.js";
+import { passesFor } from "./passes.js";
 import { h, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion, LATE_FROM } from "./util.js";
 import { icons } from "./icons.js";
 import { api, ApiError } from "./api.js";
@@ -1190,6 +1192,25 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         h("span", { class: "tn", text }),
         svg(icons.copy)
       );
+    // Boarding passes for this flight: shown here, opened full screen; or a way to add one
+    const passBox = h("div", { class: "jn-passes" });
+    const fillPasses = async () => {
+      const list = await passesFor(j.no, j.startDate);
+      passBox.replaceChildren(
+        ...list.map((p) =>
+          h(
+            "button",
+            { type: "button", class: "jn-pass", on: { click: () => openWallet({ flight: j.no, date: j.startDate, startId: p.id, toast, onChange: fillPasses }) } },
+            p.img ? h("img", { src: p.img, alt: "" }) : null,
+            h("span", {}, h("b", { text: p.name }), h("small", { text: [p.seat ? `Seat ${p.seat}` : null, p.seq ? `Seq ${p.seq}` : null, p.from && p.to ? `${p.from} to ${p.to}` : null].filter(Boolean).join(" · ") })),
+            h("span", { class: "x-chev", "aria-hidden": "true" }, svg(icons.next))
+          )
+        ),
+        !past || list.length ? h("button", { type: "button", class: "cta secondary", on: { click: () => openAddPass({ trip: j, toast, onSaved: fillPasses }) } }, svg(icons.ticket), list.length ? "Add another passenger's pass" : "Add boarding pass") : null
+      );
+    };
+    fillPasses();
+    nodes.push(h("p", { class: "sheet-label", text: "Boarding pass" }), passBox);
     nodes.push(
       h("p", { class: "sheet-label", text: "Your booking" }),
       h(
@@ -1368,6 +1389,9 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     fill(
       add.body,
       kindTabs("flight"),
+      // Got the boarding pass already? It has everything: flight, day, seat, booking code
+      h("button", { type: "button", class: "wl-way main jn-from-pass", on: { click: () => (add.d.close(), openAddPass({ toast, onSaved })) } }, h("span", { class: "wl-way-ic" }, svg(icons.ticket)), h("span", {}, h("b", { text: "Add from a boarding pass" }), h("small", { text: "The airline's PDF, a screenshot or a photo" }))),
+      h("p", { class: "jn-or", text: "or by flight number" }),
       h("label", { class: "field-label", for: "jn-fno", text: "Flight number" }),
       noIn,
       h("label", { class: "field-label", for: "jn-fdate", text: "Day it leaves" }),

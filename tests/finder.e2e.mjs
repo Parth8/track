@@ -1932,6 +1932,55 @@ await test("a trip's stages say the same thing on every screen", async () => {
   assert.match(r.card, /2:12 PM.*12m late.*8h 27m/);
 });
 
+// Boarding passes: a made-up passenger's pass, read from a picture the way an emailed or
+// screenshotted pass would be, filed with the flight, and shown full screen, with its code
+// redrawn to read back exactly.
+await test("boarding passes: read from a picture, filed with the flight, shown full screen", async () => {
+  const trip = { id: "fAI", kind: "flight", no: "AI2621", name: "Air India", startDate: "2026-12-14", from: { code: "BOM", name: "Mumbai" }, to: { code: "BLR", name: "Bengaluru" }, dep: "2026-12-14T08:20:00Z", arr: "2026-12-14T10:15:00Z", depTz: "Asia/Kolkata", arrTz: "Asia/Kolkata" };
+  // IATA's format: name, booking ref, from, to, airline, flight, day of year (348 = 14 Dec), cabin, seat, sequence
+  const text = "M1SHARMA/ANANYA MS    EQ7XK2P BOMBLRAI 2621 348Y014C0009 100";
+  const p = await page();
+  await p.clock.setFixedTime(new Date("2026-12-12T20:00:00+05:30"));
+  await p.addInitScript((t) => sessionStorage.getItem("seeded") || (sessionStorage.setItem("seeded", "1"), localStorage.setItem("journeys", JSON.stringify([t]))), trip);
+  await p.goto(SITE);
+  await settle(p, 1500);
+  // The app draws the code as a picture (as a screenshot of the pass would be)
+  const png = await p.evaluate(async (t) => {
+    const m = await import("./js/pass-scan.js");
+    return (await m.drawBarcode(t, "qr_code")).split(",")[1];
+  }, text);
+  await p.locator(".home-pass-btn", { hasText: "Add boarding pass" }).click();
+  await p.locator("#wallet-add input[type=file]").setInputFiles({ name: "boarding-pass.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await p.locator(".wl-review").waitFor({ timeout: 20000 });
+  const review = (await p.locator("#wallet-add .jn-sheet-body").textContent()).replace(/\s+/g, " ");
+  assert.match(review, /Ananya Sharma/);
+  assert.match(review, /Booking Q7XK2P · Seq 9 · Economy/);
+  assert.match(review, /AI 2621 · Mon 14 Dec · Seat 14C/);
+  assert.match(review, /Goes with your saved flight/);
+  await p.locator("#wallet-add .wl-actions .cta:not(.secondary)").click();
+  await p.locator(".home-pass-btn", { hasText: "Boarding pass" }).waitFor();
+  await p.locator(".home-pass-btn", { hasText: "Boarding pass" }).click();
+  const pass = (await p.locator("#wallet .wl-pass").textContent()).replace(/\s+/g, " ");
+  assert.match(pass, /BOM.*BLR/);
+  assert.match(pass, /Departs ?1:50 PM/i);
+  assert.match(pass, /Ananya Sharma/);
+  assert.match(pass, /Seat ?14C/i);
+  // the redrawn code reads back to the pass's own text
+  const back = await p.evaluate(async () => {
+    const m = await import("./js/pass-scan.js");
+    const src = document.querySelector("#wallet .wl-code img").src.split(",")[1];
+    const bin = atob(src);
+    const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return (await m.readFile(new File([u], "x.png", { type: "image/png" })))[0]?.text;
+  });
+  assert.equal(back, text);
+  // and it's on the trip, in My trips
+  assert.equal(JSON.parse(await p.evaluate(() => localStorage.getItem("journeys")))[0].seat, "14C", "the seat filled in from the pass");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
 await browser.close();
 const failed = results.filter(([s]) => s !== "ok").length;
 console.log(`\n# pass ${results.length - failed}\n# fail ${failed}`);

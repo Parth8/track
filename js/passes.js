@@ -1,0 +1,104 @@
+// Boarding passes, kept on this phone only (IndexedDB): never sent anywhere. One record per flight
+// on a pass, so a connection's pass shows on both flights. Each keeps the barcode's text (the
+// truth), a crisp redrawing of it (so it shows with no signal), and the details read from it.
+//
+// A pass record:
+// { id, flight: "6E839", date: "YYYY-MM-DD", from, to, carrier, number, pnr, name, nameRaw, seat,
+//   seq, cabin, cabinCode, leg, legs, raw, format, img (PNG data URL), who (null = yours, or a
+//   name from your people), addedAt }
+
+const DB = "track-passes";
+const STORE = "passes";
+let opening = null;
+
+function db() {
+  if (!opening)
+    opening = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB, 1);
+      req.onupgradeneeded = () => {
+        const s = req.result.createObjectStore(STORE, { keyPath: "id" });
+        s.createIndex("flight", ["flight", "date"]);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => ((opening = null), reject(req.error));
+    });
+  return opening;
+}
+
+const tx = async (mode, fn) => {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const t = d.transaction(STORE, mode);
+    const out = fn(t.objectStore(STORE));
+    t.oncomplete = () => resolve(out?.result ?? out);
+    t.onerror = () => reject(t.error);
+  });
+};
+
+const listeners = new Set();
+export const onPassesChange = (fn) => listeners.add(fn);
+const changed = () => listeners.forEach((fn) => fn());
+
+/** Every pass, soonest flight first. */
+export async function allPasses() {
+  try {
+    const list = await tx("readonly", (s) => s.getAll());
+    return (list || []).sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.addedAt || "").localeCompare(b.addedAt || ""));
+  } catch {
+    return [];
+  }
+}
+
+/** The passes for one flight on one day (a family's, together). */
+export async function passesFor(flight, date) {
+  const key = String(flight || "").replace(/\s+/g, "").toUpperCase();
+  return (await allPasses()).filter((p) => p.flight === key && p.date === date);
+}
+
+/** Save the passes read from one barcode (one per flight on it). Returns the records. */
+export async function savePasses(parsed, { format, img, who = null }) {
+  const now = new Date().toISOString();
+  const recs = parsed.legs.map((l, i) => ({
+    id: `${l.flight}-${l.date}-${l.seq || ""}-${parsed.nameRaw}`.replace(/[^A-Za-z0-9-]+/g, "_"),
+    flight: l.flight,
+    date: l.date,
+    from: l.from,
+    to: l.to,
+    carrier: l.carrier,
+    number: l.number,
+    pnr: l.pnr,
+    name: parsed.name.full,
+    nameRaw: parsed.nameRaw,
+    seat: l.seat,
+    seq: l.seq,
+    cabin: l.cabin,
+    cabinCode: l.cabinCode,
+    leg: i,
+    legs: parsed.legs.length,
+    raw: parsed.raw,
+    format,
+    img,
+    who,
+    addedAt: now,
+  }));
+  await tx("readwrite", (s) => recs.forEach((r) => s.put(r)));
+  changed();
+  return recs;
+}
+
+/** Remove one pass; returns a function that puts it back (for Undo). */
+export async function removePass(id) {
+  const rec = await tx("readonly", (s) => s.get(id));
+  await tx("readwrite", (s) => s.delete(id));
+  changed();
+  return async () => {
+    if (!rec) return;
+    await tx("readwrite", (s) => s.put(rec));
+    changed();
+  };
+}
+
+/** Which flights have passes: a Set of "FLIGHT|DATE", for drawing badges without awaiting each. */
+export async function passKeys() {
+  return new Set((await allPasses()).map((p) => `${p.flight}|${p.date}`));
+}

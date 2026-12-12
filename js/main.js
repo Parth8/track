@@ -26,6 +26,8 @@ import { createRoutePanel, createResults, routeRange } from "./finder.js";
 import { createFlightResults, flightRouteRange } from "./flight-finder.js";
 import { createIsland } from "./island.js";
 import { withTravellerReports, untellArrival } from "./run-end.js";
+import { openAddPass, openWallet } from "./wallet.js";
+import { passesFor, onPassesChange } from "./passes.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
 import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane } from "./journeys.js";
 
@@ -950,6 +952,20 @@ function paintHomeJourney(opts = {}) {
     h("a", { class: "home-jn-all", href: `?m=${fl ? "flight" : "train"}&v=journeys`, on: { click: (e) => plainClick(e) && (e.preventDefault(), navigate({ m: fl ? "flight" : "train", v: "journeys" })) } }, "All my trips")
   );
   if (preview) return;
+  // A flight's boarding pass, a tap away beside "All my trips"; or a way to add it in the last 3 days
+  if (fl) {
+    const all = slot.querySelector(".home-jn-all");
+    const row = h("div", { class: "home-pass-row" });
+    all?.before(row);
+    if (all) row.append(all);
+    passesFor(j.no, j.startDate).then((list) => {
+      if (!row.isConnected) return;
+      if (list.length)
+        row.prepend(h("button", { type: "button", class: "home-pass-btn", on: { click: () => openWallet({ flight: j.no, date: j.startDate, toast, onChange: () => paintHomeJourney() }) } }, svg(icons.ticket), list.length > 1 ? `${list.length} boarding passes` : "Boarding pass"));
+      else if (Date.parse(j.dep) - Date.now() < 3 * 86400000 && !isPast(j))
+        row.prepend(h("button", { type: "button", class: "home-pass-btn add", on: { click: () => openAddPass({ trip: j, toast, onSaved: () => paintHomeJourney() }) } }, svg(icons.ticket), "Add boarding pass"));
+    });
+  }
   // Swipe the front pass up (or down), or use the arrow keys, to flip through the deck
   const hero = slot.querySelector(".home-jn.hero");
   if (deck.length > 1 && hero) bindFlap(hero, deck, at);
@@ -1852,6 +1868,8 @@ route();
   recordFinished();
   fillUpcoming();
   checkForUpdate();
+  // Works with no signal: boarding passes and saved trips open at the gate (see sw.js)
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register(new URL("../sw.js", import.meta.url), { scope: new URL("../", import.meta.url).pathname }).catch(() => {});
   if (movedAway()) moveHome();
   autoPinToday();
   checkDueBookings((m) => toast(m)).then((n) => n && (paintHomeJourney(), !views.journeys.hidden && journeysView.paint()));

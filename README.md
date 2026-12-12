@@ -41,6 +41,7 @@ Track is built on one idea: **show what matters to the traveller right now, and 
 - Live position, altitude and speed from community ADS-B receivers, with an honest fallback when out of range
 - Gate, terminal, check-in desks and baggage belt
 - Good to know tiles: weather at both ends, aircraft type (narrow-body, wide-body, turboprop), flight time, distance, time-zone change, landing after dark
+- **Boarding passes (wallet)**: add any airline's pass from the PDF the airline emails, a screenshot, a photo of a printout, an Apple Wallet file (.pkpass), the camera, or the code's text. Track reads the barcode (QR, Aztec or PDF417; IATA's BCBP format: name, booking reference, flight, day, cabin, seat, sequence), redraws it crisp, and files it with the flight in My trips (adding the flight, and filling in the seat and booking code). The pass opens full screen with the live gate and time, keeps the screen awake, holds a family's passes side by side, and works with no signal. Passes stay on the phone (IndexedDB) and are never uploaded.
 
 ### Everywhere
 - Shareable URLs. The whole state lives in the address bar, for example `?m=train&no=12786&d=2026-09-29&s=KCG`
@@ -119,6 +120,10 @@ icons/                Home-screen and app icons (PNG, rendered by tools/build-ic
 screenshots/          Install-dialog screenshots for Android and desktop Chrome (sample data, not a real journey)
 docs/ui/              Design screenshots and recordings from building Track (sample data; not published to the site)
 vendor/maplibre/      MapLibre GL JS 6.11.2 (self-hosted)
+vendor/zxing/         @zxing/library 0.23.0: reads boarding pass barcodes (loaded only when adding a pass)
+vendor/bwip-js/       bwip-js 4.11.4: redraws a pass's barcode crisp (loaded only when adding a pass)
+vendor/pdfjs/         pdf.js 5.4.624 (legacy build): opens an airline's PDF boarding pass (loaded only for PDFs)
+sw.js                 Service worker: Track works offline (network first, kept copies when there's no signal)
 fonts/                Fraunces, Plus Jakarta Sans and Caveat (self-hosted)
 ```
 
@@ -329,6 +334,8 @@ The Worker address appears twice at the top of `index.html`: in `<meta name="api
 - **Secrets stay server-side.** The AeroDataBox key lives in the Worker as a secret and never reaches the browser or this repository.
 - **The Worker validates everything.** It checks each request's origin against an allowlist, rate-limits per visitor, and validates every input before calling a source.
 - **Nothing about visitors is stored.** No accounts, cookies, analytics or history. The only things kept on a device are the appearance and clock choices, a pinned journey, and any trips saved in My journeys (with PNRs, which never leave the device), in `localStorage`. The Worker's KV store holds the month's count of paid flight lookups, airport details, and, for 2 days, a count of paid lookups per visitor keyed by a one-way hash of the address and day (never the address itself).
+- **Boarding passes never leave the phone.** Reading the barcode happens in the browser (the phone's own reader, or zxing); passes are kept in IndexedDB on the device and aren't sent to the Worker or anywhere else. Adding a pass for a flight that isn't saved makes one flight lookup, by flight number and day only.
+- **Works offline.** A service worker (`sw.js`) keeps copies of the site's own files, network first: online it changes nothing, offline (or on a very slow network) the kept copies answer, so passes and saved trips open at the gate.
 - **No referrers are sent.** Referrers are suppressed and credentials are omitted from API calls.
 
 ---
@@ -382,6 +389,9 @@ To refresh the station list, save NTES's station list (the `arrStationList` arra
 | Component | Version | Licence |
 |---|---|---|
 | MapLibre GL JS | 6.11.2 | BSD-3-Clause (`vendor/maplibre/LICENSE.txt`) |
+| @zxing/library | 0.23.0 | Apache-2.0 (`vendor/zxing/LICENSE`) |
+| bwip-js | 4.11.4 | MIT (`vendor/bwip-js/LICENSE`) |
+| pdf.js (pdfjs-dist) | 5.4.624 | Apache-2.0 (`vendor/pdfjs/LICENSE`) |
 | Fraunces | Variable (Fontsource 5.3.0) | SIL Open Font License 1.1 |
 | Plus Jakarta Sans | Variable (Fontsource 5.3.0) | SIL Open Font License 1.1 |
 | Caveat | 400, Latin subset (Fontsource 5.3.0) | SIL Open Font License 1.1 |
