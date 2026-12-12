@@ -1,7 +1,7 @@
 import { trainInsightCard } from "./insight-ui.js";
 import { recentRunsCard } from "./know.js";
 import { h, svg, clock, clockDay, dayLabel, dateKey, duration, ago, delayChip, fmtMin, pointAtKm, timeNode, dayShift, IST } from "./util.js";
-import { runEnd } from "./run-end.js";
+import { runEnd, ASK_AFTER_MIN } from "./run-end.js";
 import { tellCard } from "./tell.js";
 import { icons, weatherLook } from "./icons.js";
 import { projectRun, estText, nowDelay } from "./projection.js";
@@ -591,27 +591,34 @@ function gtkItem(icon, tone, title, sub) {
 }
 
 /**
- * How often a train screen (or a pinned train island) checks again, by how close it is to you.
- * Train data comes in as station reports every few minutes, so calm checks miss nothing that matters.
- *   your stop more than 2 hours away: every 12 minutes
- *   1 to 2 hours away: every 8 minutes
- *   under an hour away, or halting at a station: every 5 minutes
- *   arrived: no more checks
+ * How often a train's screen (and the pinned island) checks for news: the pattern agreed for
+ * Track (README, "Freshness and caching").
+ *   your stop over 2 hours away: every 30 min · 1 to 2 hours: every 10 min · the last hour: every 8 min
+ *   arrived, or past your stop: no more checks
+ *   arrival not reported 30 min after it was expected: every 10 min for an hour, then none
+ *   (Track keeps asking you how it ended: see run-end.js and tell.js)
+ * A wait never runs past the start of the next stage. A future day shows the timetable, unchecked.
  */
-export function trainCadence(run, stopCode) {
-  const j = projectRun(run);
+export function trainCadence(run, stopCode, now = Date.now()) {
+  const M = 60000;
+  const j = projectRun(run, now);
   const halts = (j?.stops || []).filter((s) => s.halts);
-  if (!halts.length) return { ms: 12 * 60000, text: "every 12 min" };
+  if (!halts.length) return { ms: 30 * M, text: "every 30 min" };
+  if (j.status?.planned || j.status?.past) return { ms: 0, text: null };
   if (j.status?.phase === "arrived") return { ms: 0, text: "Journey complete" };
   const mine = halts.find((s) => s.code === stopCode) || halts.at(-1);
   if (mine.passed) return { ms: 0, text: "You've reached your stop" };
-  const end = runEnd(run, mine.code);
-  if (end.over) return { ms: 0, text: "Not reported, and no longer expected to be" };
-  if (end.state === "unreported") return { ms: 15 * 60000, text: "every 15 min, in case the railway reports it late" };
-  const eta = Date.parse(bestArr(mine) || bestDep(mine) || 0);
-  const left = eta - Date.now();
-  const halting = j.status?.phase === "running" && j.position?.state === "at";
-  if (halting || left < 60 * 60000) return { ms: 5 * 60000, text: halting ? "every 5 min while it's at a station" : "every 5 min, now it's close to your stop" };
-  if (left < 2 * 60 * 60000) return { ms: 8 * 60000, text: "every 8 min as it nears your stop" };
-  return { ms: 12 * 60000, text: "every 12 min while your stop is over 2 hours away" };
+  const end = runEnd(run, mine.code, now);
+  if (end.state === "unreported") {
+    const stopAt = Date.parse(end.expected) + (ASK_AFTER_MIN + 60) * M;
+    return now < stopAt
+      ? { ms: Math.max(M, Math.min(10 * M, stopAt - now)), text: "every 10 min for an hour, in case the railway reports it late" }
+      : { ms: 0, text: null };
+  }
+  if (end.over) return { ms: 0, text: null };
+  const left = Date.parse(bestArr(mine) || bestDep(mine) || 0) - now;
+  const step = (ms, next, text) => ({ ms: Math.max(M, Math.min(ms, left - next)), text });
+  if (left > 120 * M) return step(30 * M, 120 * M, "every 30 min while your stop is over 2 hours away");
+  if (left > 60 * M) return step(10 * M, 60 * M, "every 10 min with your stop 1 to 2 hours away");
+  return { ms: 8 * M, text: "every 8 min in the last hour" };
 }

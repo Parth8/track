@@ -265,7 +265,7 @@ Current conditions, hourly forecast and sunrise and sunset for the next few days
 ### Freshness and caching
 | Data | Fresh for | Notes |
 |---|---|---|
-| Train status | 15 s at the Worker | The page checks every 12 min while your stop is over 2 h away, every 8 min at 1 to 2 h, every 5 min within the hour or while it's halting, and stops once it arrives. The refresh button always fetches the latest |
+| Train status | 15 s at the Worker | The page (and the pinned island) checks every 30 min while your stop is over 2 h away, every 10 min at 1 to 2 h, every 8 min in the last hour, and stops once it arrives or passes your stop. Not reported 30 min after it was expected: every 10 min for an hour, then no more (Track asks you how it ended). A future day shows the timetable, unchecked. The refresh button always fetches the latest |
 | Flight details (paid, and FlightAware's free page before take-off) | 12 h when over 12 h away, 3 h at 6 to 12 h, 1 h at 2 to 6 h, 30 min from 2 h to 30 min, 10 min in the last 30 min (never past the start of the next stage); in the air only free live positions; one check about 15 min after landing (for the belt), then kept for a day. The app checks on the same pattern | Before take-off, a refresh re-reads the airport's whole departure board, updating every flight from there for everyone. At most 8 paid refreshes per flight a day |
 | Flight position and landing estimate | live, every 30 s on screen | Free community receivers; the landing time in the air comes from live speed and distance left |
 | Live aircraft position | 20 s | Free, so looked up on every refresh |
