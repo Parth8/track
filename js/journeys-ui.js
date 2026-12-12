@@ -25,6 +25,7 @@ import {
   sortedJourneys,
   isPast,
   tripStage,
+  samePlane,
   isTrackable,
   isLiveNow,
   pastStats,
@@ -150,9 +151,12 @@ function connectRow(c) {
   );
 }
 
+/** Changes that are real: not one plane type spelt two ways by two sources. */
+const realChanges = (j) => (j.changes || []).filter((c) => !(c.key === "plane" && samePlane(c.from, c.to)));
+
 /** What changed on a trip since you saved it, newest first, as a short timeline. */
 function changesSection(j) {
-  const list = [...j.changes].reverse().slice(0, 8);
+  const list = realChanges(j).reverse().slice(0, 8);
   return h(
     "section",
     { class: "jn-changes", "aria-label": "What changed" },
@@ -1049,7 +1053,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       )
     );
 
-    if (j.changes?.length) nodes.push(changesSection(j));
+    if (realChanges(j).length) nodes.push(changesSection(j));
     if (!past) nodes.push(knowBefore(j));
     if (!past && isTrackable(j) && mountLive) nodes.push(liveSection(j));
     const actions = [];
@@ -1198,7 +1202,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       ),
       !past ? manageBooking(j) : null
     );
-    if (j.changes?.length) nodes.push(changesSection(j));
+    if (realChanges(j).length) nodes.push(changesSection(j));
     if (!past) nodes.push(knowBefore(j));
     if (!past && isTrackable(j) && mountLive) nodes.push(liveSection(j));
     const actions = [];

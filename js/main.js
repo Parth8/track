@@ -27,7 +27,7 @@ import { createFlightResults, flightRouteRange } from "./flight-finder.js";
 import { createIsland } from "./island.js";
 import { withTravellerReports, untellArrival } from "./run-end.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
-import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage } from "./journeys.js";
+import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane } from "./journeys.js";
 
 const today = () => todayIn(IST);
 const THEME_ICON = { light: "themeLight", dark: "themeDark", auto: "themeAuto" };
@@ -878,7 +878,8 @@ function paintHomeJourney(opts = {}) {
     : [["Coach", j.coach], ["Seat", j.seat], ["Class", j.cls], ["Platform", pf]];
   const shown = fields.filter(([, v]) => v);
   // Something moved in the last 6 hours: say what, on the pass itself
-  const recent = (j.changes || []).filter((c) => Date.now() - Date.parse(c.at) < 6 * 3600000).at(-1) || null;
+  // (a "plane change" that's one type spelt two ways, saved before that was caught, isn't one)
+  const recent = (j.changes || []).filter((c) => Date.now() - Date.parse(c.at) < 6 * 3600000 && !(c.key === "plane" && samePlane(c.from, c.to))).at(-1) || null;
   const liveChip = h("span", { class: "chip hj-live", hidden: true });
   const leave = h("span", { class: "hj-leave", hidden: true });
   const end = (code, name, iso, tz, side) => h("span", { class: "hj-end", "data-side": side }, h("b", { class: "hj-code", text: code }), h("span", { class: "hj-city", text: place(name) }), iso ? timeNode(iso, tz || IST, { cls: "hj-time" }) : null);
@@ -1133,11 +1134,17 @@ function makeFlap(hero, id, dir) {
   box.remove();
   slot.append(stage);
   hero.style.visibility = "hidden";
+  // Passes aren't all the same height: the room the pass takes follows the flip from one height to
+  // the other, so what's below moves with it (no gap, no overlap), and the stub and dots, which
+  // belong to the pass in front, fade while it turns
+  slot.classList.add("flipping");
+  const room = (v) => (hero.style.height = `${Math.round(H + (HB - H) * Math.min(1, Math.max(0, v)))}px`);
   const dim = (el, k) => (el.firstChild.style.filter = k > 0.01 ? `brightness(${(1 - k).toFixed(3)})` : "");
   const sgn = up ? 1 : -1;
   let p = 0;
   const set = (v) => {
     p = v;
+    room(v);
     const a = Math.min(1, Math.max(0, v * 2)); // the first half of the turn: the front flap rises
     const b = Math.min(1.2, Math.max(0, v * 2 - 1)); // the second: the other trip's half comes down
     // Both halves turn away from you, into the screen, so neither ever looks bigger than the pass
@@ -1173,6 +1180,8 @@ function makeFlap(hero, id, dir) {
       } finally {
         stage.remove();
         hero.style.visibility = "";
+        hero.style.height = "";
+        slot.classList.remove("flipping");
         delete hero.dataset.flipping;
         const again = flap.repaint;
         activeFlap = null;

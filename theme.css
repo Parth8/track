@@ -3079,3 +3079,50 @@ body {
   margin-right: 1px;
   opacity: 0.8;
 }
+
+/* The island keeps the palette's sand for flights too (an older rule made flights sky blue) */
+.island[data-mode="flight"] {
+  --isl-accent: #e3bd90;
+}
+
+/* While a pass flips, the stub and dots under it (they belong to the pass in front) fade */
+#home-journey .pass-stack,
+#home-journey .deck-dots {
+  transition: opacity 0.16s ease;
+}
+#home-journey.flipping .pass-stack,
+#home-journey.flipping .deck-dots {
+  opacity: 0;
+}
+
+/* Plane makers, in the palette (they were blue and mint): each a quiet tint of its own */
+.maker-airbus {
+  background: #ded3b5;
+  color: #302e2d;
+}
+.maker-boeing {
+  background: #e3bd90;
+  color: #302e2d;
+}
+.maker-atr,
+.maker-dehavilland {
+  background: color-mix(in srgb, #3c4d3a 16%, #fbfbf9);
+  color: #3c4d3a;
+}
+.maker-embraer,
+.maker-bombardier {
+  background: color-mix(in srgb, #675547 16%, #fbfbf9);
+  color: #675547;
+}
+:root[data-theme="dark"] .maker-airbus,
+:root[data-theme="dark"] .maker-boeing {
+  background: rgba(227, 189, 144, 0.18);
+  color: #e3bd90;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .maker-airbus,
+  :root:not([data-theme="light"]) .maker-boeing {
+    background: rgba(227, 189, 144, 0.18);
+    color: #e3bd90;
+  }
+}

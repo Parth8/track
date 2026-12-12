@@ -147,7 +147,9 @@ export function createIsland({ onOpen, onPin } = {}) {
 
   function fill(d, animate) {
     // A saved copy says how old it is, so a reopened app never passes off old news as live.
-    const old = d.updatedAt && Date.now() - Date.parse(d.updatedAt) > 3 * 60000;
+    // How old it is matters while the trip moves; for a flight two days off, checked every 12
+    // hours as agreed, "8h 30m ago" is expected and only crowds the top line
+    const old = !!d.live && d.updatedAt && Date.now() - Date.parse(d.updatedAt) > 3 * 60000;
     el.dataset.mode = d.mode;
     el.classList.toggle("live", !!d.live && !old);
     el.classList.toggle("ask", !!d.ask); // waiting for you to say how the trip ended
@@ -204,6 +206,12 @@ export function createIsland({ onOpen, onPin } = {}) {
   // While pinned, pages keep room for the pill at the top, so opening it (which floats over the
   // page) and tucking it away never move what's underneath.
   function measure() {
+    // On a journey's own screen the page keeps its bar (back, pin, share, refresh): the island
+    // sits just under it, never on top of its buttons
+    if (mode === "scroll") {
+      const bar = document.querySelector(".view:not([hidden]) > .topbar");
+      el.style.top = bar ? `${Math.round(bar.getBoundingClientRect().height + 6)}px` : "";
+    } else el.style.top = "";
     const onTop = mode === "pinned" && visible;
     document.body.classList.toggle("island-pinned", onTop);
     if (!onTop) return;

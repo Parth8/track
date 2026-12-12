@@ -545,6 +545,13 @@ export function runSnapshot(j, data) {
  * Compare with what was seen last, keep a log of real changes, and save only if something moved.
  * changes: newest last, at most 30: { at, key, from, to }
  */
+/**
+ * The same plane, however a source spells it: "Airbus A320neo" and "Airbus A320 NEO" are one
+ * type (two sources, two spellings), not a swap.
+ */
+export const planeKey = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+export const samePlane = (a, b) => planeKey(a) === planeKey(b);
+
 export function noteChanges(j, snap, now = Date.now()) {
   if (!j || !snap) return [];
   const seen = { ...(j.lastSeen || {}) };
@@ -564,7 +571,7 @@ export function noteChanges(j, snap, now = Date.now()) {
         seen[key] = value;
         dirty = true;
       }
-    } else if (String(value) !== String(was)) {
+    } else if (key === "plane" ? !samePlane(value, was) : String(value) !== String(was)) {
       found.push({ at: new Date(now).toISOString(), key, from: was, to: value });
       seen[key] = value;
       dirty = true;
