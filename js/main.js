@@ -18,13 +18,14 @@ import "./platform.js";
 import { insightCard } from "./insight-ui.js";
 import { travelInsights } from "./insights.js";
 import { answer } from "./ask.js";
-import { arrivalPlace, arrivalWeather, liveStatus, arriveEarlyMin, travelMin, describeChange } from "./know.js";
+import { arrivalPlace, arrivalWeather, liveStatus, arriveEarlyMin, travelMin, describeChange, forgetLive } from "./know.js";
 import { monthBars, splitBar } from "./charts.js";
 import { installWay, installPlace, appleGuide, canOpenSafari, onInstallChange, promptInstall } from "./install.js";
 import { guideArt } from "./guide.js";
 import { createRoutePanel, createResults, routeRange } from "./finder.js";
 import { createFlightResults, flightRouteRange } from "./flight-finder.js";
 import { createIsland } from "./island.js";
+import { withTravellerReports, untellArrival } from "./run-end.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
 import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight } from "./journeys.js";
 
@@ -639,9 +640,9 @@ function paintProfile() {
           tile(fmt(up), "coming up"),
           trains ? tile(`${fmt(st.km)} km`, `by train · ${trains} trip${trains === 1 ? "" : "s"}`, "train") : null,
           st.flights ? tile(`${fmt(st.kmAir)} km`, `flown · ${st.flights} flight${st.flights === 1 ? "" : "s"}`, "flight") : null,
-          st.recorded ? tile(`${Math.round((st.onTime / st.recorded) * 100)}%`, `arrived on time, of ${st.recorded} we followed`) : null
+          st.recorded ? tile(`${Math.round((st.onTime / st.recorded) * 100)}%`, `arrived within 15 min, of ${st.recorded} we followed`) : null
         )
-      : h("div", { class: "p-empty" }, h("strong", { text: "Your travel, added up" }), h("span", { text: "Save trips in Trips and they'll count here: kilometres, flights, and how often you arrived on time." }))
+      : h("div", { class: "p-empty" }, h("strong", { text: "Your travel, added up" }), h("span", { text: "Save trips in Trips and they'll count here: kilometres, flights, and how often you arrived within 15 minutes." }))
   );
   // The year at a glance: trips by month, distance by train and air, and what stands out
   const all = sortedJourneys("all").filter(mine);
@@ -651,7 +652,7 @@ function paintProfile() {
     year
       ? insightCard({
           kicker: "Your last 12 months",
-          title: `${year} trip${year === 1 ? "" : "s"}${t.onTimePct != null ? `, ${t.onTimePct}% of them on time` : ""}`,
+          title: `${year} trip${year === 1 ? "" : "s"}${t.onTimePct != null ? `, ${t.onTimePct}% within 15 min` : ""}`,
           sub: t.recorded ? `On time means within 15 minutes, from ${t.recorded} trip${t.recorded === 1 ? "" : "s"} Track followed` : null,
           score: t.onTimePct != null ? { value: t.onTimePct, tone: t.onTimePct >= 80 ? "good" : t.onTimePct >= 60 ? "fair" : "late", label: "of your trips on time" } : null,
           chart: h("div", { class: "p-year" }, monthBars(t.months, { label: `Trips by month: ${t.months.map((m) => `${m.label} ${m.train + m.flight}`).join(", ")}` }), t.kmTrain + t.kmAir ? splitBar([{ label: "by train", value: t.kmTrain, kind: "train" }, { label: "flown", value: t.kmAir, kind: "flight" }], { unit: " km" }) : null),
@@ -784,8 +785,44 @@ let endFlapGesture = null; // lets the page end a finger's flip if the pass it b
 document.addEventListener("touchend", () => endFlapGesture?.(), { passive: true });
 document.addEventListener("touchcancel", () => endFlapGesture?.(), { passive: true });
 /** Today's passes, front first. With { into, front }: a copy for the flip to borrow, nothing live. */
+/**
+ * Trips that ran but were never reported at your stop: one card each on Today, so you can say how
+ * they ended. They go once you answer, or say "Not now", or after three days.
+ */
+function paintEnded(now = Date.now()) {
+  const slot = $("#home-ended");
+  if (!slot) return;
+  const list = sortedJourneys("past")
+    .filter((j) => !isFlight(j) && j.result?.depActual && !j.result?.arrActual && !j.told?.arr && !j.tellSkip && now - Date.parse(j.arr) < 3 * 86400000)
+    .slice(0, 2);
+  slot.replaceChildren(
+    ...list.map((j) => {
+      const stop = stopOf(j);
+      return h(
+        "section",
+        { class: "ended-card", "aria-label": `Train ${j.no}: arrival not reported` },
+        h("span", { class: "ended-ic", "aria-hidden": "true" }, svg(icons.trainFront)),
+        h(
+          "div",
+          { class: "ended-text" },
+          h("p", { class: "ended-top tn", text: `${j.no} · ${j.from.code} → ${stop.code} · ${dayLabel(j.dep)}` }),
+          h("p", { class: "ended-q", text: j.for ? `Did ${j.for} reach ${stop.name}?` : `Did you reach ${stop.name}?` }),
+          h("p", { class: "ended-sub", text: "The railway never reported it getting in. Your answer completes the trip, your stats and its history." }),
+          h(
+            "div",
+            { class: "ended-actions" },
+            h("button", { type: "button", class: "ended-go", on: { click: () => navigate({ m: "train", no: j.no, d: j.startDate, s: stop.code }) } }, "Tell Track", svg(icons.next)),
+            h("button", { type: "button", class: "ended-skip", text: "Not now", on: { click: () => (updateJourney(j.id, { tellSkip: true }), paintEnded()) } })
+          )
+        )
+      );
+    })
+  );
+}
+
 function paintHomeJourney(opts = {}) {
   const preview = !!opts.into;
+  if (!preview) paintEnded();
   // Mid-flip, a redraw would tear the flap's layers out from under it: do it once it lands
   if (!preview && activeFlap) return void (activeFlap.repaint = true);
   const slot = opts.into || $("#home-journey");
@@ -1429,11 +1466,22 @@ async function recordFinished() {
 /* ------------------------------------------------------------------ */
 
 const PIN_KEY = "pinned";
+/**
+ * Is this pinned trip over? Each journey says when it lets go (island.until: half an hour after
+ * you got in, or four hours after it was expected if it was never reported). A copy saved before
+ * that existed goes once its day is behind us.
+ */
+function pinOver(p, now = Date.now()) {
+  if (!p) return false;
+  if (p.island?.until) return now > Date.parse(p.island.until);
+  return p.date < addDays(today(), -1) || (p.date < today() && now - Date.parse(p.island?.updatedAt || 0) > 12 * 3600000);
+}
 function readPin() {
   try {
     const p = JSON.parse(localStorage.getItem(PIN_KEY) || "null");
-    // Runs older than the tracker's window are over: let them go.
-    if (p && (p.mode === "train" || p.mode === "flight") && p.no && p.date >= addDays(today(), -3) && p.island) return p;
+    // A trip that's over lets go of the top, whether or not the app refreshed it since
+    if (p && (p.mode === "train" || p.mode === "flight") && p.no && p.island && !pinOver(p)) return p;
+    if (p) localStorage.removeItem(PIN_KEY);
   } catch {
     /* private mode or a bad copy: nothing pinned */
   }
@@ -1476,8 +1524,20 @@ function togglePin(source) {
   refreshPinned();
 }
 
+/** The pinned trip is over: take it down, and don't pin it again by itself. */
+function letPinGo() {
+  if (pinned?.auto) dismissAutoPin(pinned.auto);
+  savePin(null);
+}
+let pinEndTimer = null;
+
 /** Decide what the island shows on the current screen. */
 function syncIsland() {
+  if (pinned && pinOver(pinned)) letPinGo();
+  // Leave on time even if nothing else happens on this screen
+  clearTimeout(pinEndTimer);
+  const ends = pinned?.island?.until ? Date.parse(pinned.island.until) - Date.now() : null;
+  if (ends != null && ends > 0 && ends < 6 * 3600000) pinEndTimer = setTimeout(syncIsland, ends + 1000);
   const pinBtn = $("#status-pin");
   const here = onOwnStatus() ? session : null;
   pinBtn.setAttribute("aria-pressed", String(samePin(here)));
@@ -1511,10 +1571,10 @@ async function refreshPinned(force = false) {
   try {
     const data = await api(`/api/${p.mode}`, { no: p.no, date: p.date }, { timeout: 25000, retries: 0 });
     lastPinData = data;
-    const view = p.mode === "train" ? renderTrain(data, { stop: p.stop, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} }) : renderFlight(data);
+    const view = p.mode === "train" ? renderTrain(data, { stop: p.stop, journey: journeysForRun(p.no, p.date)[0] || null, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} }) : renderFlight(data);
     if (pinned !== p) return;
     savePin({ ...p, island: view.island });
-    done = p.mode === "train" ? data.status?.phase === "arrived" : !MODES.flight.refreshMs(data);
+    done = p.mode === "train" ? data.status?.phase === "arrived" || pinOver(pinned) : !MODES.flight.refreshMs(data) || pinOver(pinned);
     syncIsland();
   } catch {
     /* keep the saved copy: the island shows how old it is */
@@ -1562,8 +1622,9 @@ async function autoPinToday() {
     const data = fl
       ? await api("/api/flight", { no: j.no, date: j.startDate }, { timeout: 25000, retries: 0 })
       : await api("/api/train", { no: j.no, date: j.startDate }, { timeout: 25000, retries: 0 });
-    const view = fl ? renderFlight(data) : renderTrain(data, { stop: stopOf(j).code, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} });
+    const view = fl ? renderFlight(data) : renderTrain(data, { stop: stopOf(j).code, journey: j, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} });
     if (pinned || !view.island) return;
+    if (view.island.until && Date.now() > Date.parse(view.island.until)) return void dismissAutoPin(j.id); // already over
     lastPinData = data;
     pinFetchedAt = Date.now();
     savePin(fl ? { mode: "flight", no: j.no, date: j.startDate, island: view.island, auto: j.id } : { mode: "train", no: j.no, date: j.startDate, stop: stopOf(j).code, island: view.island, auto: j.id });
@@ -2223,6 +2284,22 @@ function paint() {
       ? renderTrain(s.data, {
           stop: s.stop,
           foldOpen: s.foldOpen,
+          journey: savedHere(s),
+          // You told Track how it ended (or where the train is): fold it in and show it everywhere
+          onTold: (msg) => {
+            s.data = withTravellerReports(s.data, s.no, s.date || today());
+            paint();
+            afterTold(s.no, s.date || today(), msg);
+            window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" }); // see it land
+          },
+          onUntell: () => {
+            const mj = savedHere(s);
+            if (!mj) return;
+            untellArrival(mj);
+            s.data = withTravellerReports(s.data, s.no, s.date || today());
+            paint();
+            afterTold(s.no, s.date || today(), "Taken back. Waiting for the railway's report again.");
+          },
           ticketStop: savedHere(s)?.to || null,
           onResetStop: () => {
             const mj = savedHere(s);
@@ -2422,6 +2499,18 @@ function mountLive(el, j) {
     const view = renderTrain(s.data, {
       stop: s.stop,
       foldOpen: s.foldOpen,
+      journey: mine,
+      onTold: (msg) => {
+        s.data = withTravellerReports(s.data, j.no, j.startDate);
+        draw();
+        afterTold(j.no, j.startDate, msg);
+      },
+      onUntell: () => {
+        untellArrival(journeyById(j.id) || j);
+        s.data = withTravellerReports(s.data, j.no, j.startDate);
+        draw();
+        afterTold(j.no, j.startDate, "Taken back. Waiting for the railway's report again.");
+      },
       onPickStop: pickStop,
       onChangeStop: null, // tap a station in the list instead
       ticketStop: mine.to,
@@ -2580,9 +2669,32 @@ function mountFlightLive(el, j) {
 }
 
 /** The saved, not-yet-finished journey this run belongs to, if any. */
+/**
+ * After you told Track something about a run: the island, Today and the trip's record follow at
+ * once (the next refresh merges it into fresh railway data too).
+ */
+function afterTold(no, date, msg) {
+  if (pinned && pinned.mode === "train" && pinned.no === no && pinned.date === date && lastPinData) {
+    const data = withTravellerReports(lastPinData, no, date);
+    lastPinData = data;
+    const view = renderTrain(data, { stop: pinned.stop, journey: journeysForRun(no, date)[0] || null, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} });
+    savePin({ ...pinned, island: view.island });
+  }
+  if (session?.data && session.mode === "train" && session.no === no && (session.date || today()) === date) {
+    session.data = withTravellerReports(session.data, no, date);
+    session.island = renderTrain(session.data, { stop: session.stop, journey: savedHere(session), foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} }).island;
+  }
+  recordRun(no, date, withTravellerReports(session?.data && session.no === no ? session.data : lastPinData || { stops: [] }, no, date));
+  forgetLive();
+  syncIsland();
+  if (msg) toast(msg);
+}
+
 function savedHere(s) {
   if (s.mode !== "train") return null;
-  return journeysForRun(s.no, s.date || today()).find((x) => !isPast(x)) || null;
+  // A trip that has just ended still counts: it may be waiting for you to say how it went
+  const list = journeysForRun(s.no, s.date || today());
+  return list.find((x) => !isPast(x)) || list[0] || null;
 }
 
 /** "5:49 AM" in the person's clock setting, from a timestamp. */

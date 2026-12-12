@@ -128,7 +128,10 @@ async function callWorker(url, origin, env = {}, ip = "10.0.0.1") {
 }
 
 const results = [];
+// ONLY="some words" runs just the tests whose names contain them
+const ONLY = process.env.ONLY || "";
 async function test(name, fn) {
+  if (ONLY && !name.includes(ONLY)) return;
   try {
     await fn();
     results.push(["ok", name]);
@@ -1797,6 +1800,76 @@ await test("every look: pop-ups fit the screen, scroll inside, and leave the pag
     }
     assert.deepEqual(p.errors, [], look);
   }
+});
+
+// A trip's whole life, not just the middle of it. 20703 on 11 Dec 2026 is real: the railway's last
+// report was 3 km before Yesvantpur at 1:43 PM, and it never reported the arrival. Before, the
+// island stayed pinned for days and the arrival slid to "due now" the next day (30h 20m trip).
+await test("a run the railway stops reporting: ask, let go of the island, and the answer flows everywhere", async () => {
+  const run = rec("run-20703-unreported-arrival.json");
+  const trip = { id: "t20703", no: "20703", name: "Vande Bharat Express", startDate: "2026-12-11", from: { code: "KCG", name: "Kacheguda" }, to: { code: "YPR", name: "Yesvantpur Jn (Bengaluru)" }, dep: "2026-12-11T00:15:00Z", arr: "2026-12-11T08:30:00Z", schedMin: 495, result: { depSched: "2026-12-11T00:15:00Z", depActual: "2026-12-11T00:15:00Z", arrSched: "2026-12-11T08:30:00Z", arrActual: null, arrDelay: 0, complete: false } };
+  // The island as the app saved it before this rule existed: no "until"
+  const pin = { mode: "train", no: "20703", date: "2026-12-11", stop: "YPR", island: { mode: "train", top: "20703 · Yesvantpur Jn (Bengaluru)", main: [{ text: "Due now" }], chip: { cls: "late", text: "Due now" }, detail: [], progress: 0.99, live: true, updatedAt: "2026-12-11T09:00:00Z" } };
+  const open = async (at) => {
+    const p = await page();
+    await p.clock.setFixedTime(new Date(at));
+    await p.addInitScript(([t, pn]) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      localStorage.setItem("journeys", JSON.stringify([t]));
+      localStorage.setItem("pinned", JSON.stringify(pn));
+    }, [trip, pin]);
+    await p.context().route(`${API}/api/train**`, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": new URL(SITE).origin }, body: run }));
+    return p;
+  };
+  const islandText = (p) => p.evaluate(() => { const el = document.querySelector(".island"); return el?.classList.contains("show") ? el.textContent.replace(/\s+/g, " ") + (el.classList.contains("ask") ? " [ask]" : "") : null; });
+
+  // 45 minutes after it was due, nothing heard: the island asks instead of counting down
+  let p = await open("2026-12-11T14:45:00+05:30");
+  await p.goto(SITE);
+  await settle(p, 2500);
+  assert.match((await islandText(p)) || "", /Did you get in\?Tell Track.*\[ask\]$/);
+  await p.close();
+
+  // The next day: the island has let go, Today asks, and the page holds still at 2:00 PM
+  p = await open("2026-12-12T12:04:00+05:30");
+  await p.goto(SITE);
+  await settle(p, 2500);
+  assert.equal(await islandText(p), null, "no island the day after");
+  assert.equal(await p.evaluate(() => localStorage.getItem("pinned")), null, "and the pin is gone for good");
+  assert.match(await p.locator(".ended-card").textContent(), /Did you reach Yesvantpur Jn \(Bengaluru\)\?/);
+  await p.locator(".ended-go").click();
+  await p.locator(".tell").waitFor();
+  assert.equal((await p.locator(".hero-time").textContent()).replace(/\s+/g, ""), "~2:00PM");
+  assert.match(await p.locator(".hero-when").textContent(), /Fri 11 Dec.*Not reported/);
+  assert.match(await p.locator(".hero-card").textContent(), /8h 15m/, "not 30h 20m");
+  assert.match(await p.locator(".now-card").textContent(), /3 km before Yesvantpur Jn \(Bengaluru\), at 1:43 PM yesterday/);
+
+  // Tell it: got in five minutes after it was expected, platform 3
+  await p.locator(".tell-choice.yes").click();
+  await p.locator(".tell-nudge", { hasText: "+5" }).click();
+  assert.equal(await p.locator(".tell-time-big").textContent(), "2:05 PM");
+  await p.locator(".tell-pf", { hasText: "3" }).click();
+  await p.locator(".tell-save").click();
+  await p.locator(".hero-chips", { hasText: "You told Track" }).waitFor();
+  assert.match(await p.locator(".hero-chips").textContent(), /Arrived 5m late/);
+  assert.equal((await p.locator(".hero-time").textContent()).replace(/\s+/g, ""), "2:05PM");
+  assert.equal(await p.locator(".tell").count(), 0, "asked once");
+  // Today no longer asks; My trips and You count it, in the same words
+  await p.goto(SITE);
+  await settle(p, 1500);
+  assert.equal(await p.locator(".ended-card").count(), 0);
+  await p.goto(`${SITE}?m=train&v=journeys`);
+  await settle(p, 800);
+  await p.locator(".jn-tabs [role=radio]").nth(1).click();
+  assert.match(await p.locator(".jcard").first().textContent(), /2:05 PM.*5m late.*8h 20m/);
+  // Changed your mind: it goes back to waiting for the railway
+  await p.goto(`${SITE}?m=train&no=20703&d=2026-12-11&s=YPR`);
+  await p.locator(".now-undo").click();
+  await p.locator(".tell").waitFor();
+  assert.match(await p.locator(".hero-when").textContent(), /Not reported/);
+  assert.deepEqual(p.errors, []);
+  await p.close();
 });
 
 await browser.close();

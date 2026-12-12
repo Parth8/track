@@ -34,6 +34,11 @@ const SLACK = 2; // minutes of rounding allowed before a source's projection cou
 const GROWTH = 0.25; // share of running time ahead a delay can plausibly grow by
 const AGE_FREE = 5; // minutes a report can be old before it widens the range
 const AGE_GROWTH = 0.5; // minutes of possible extra delay per minute of report age beyond that
+const AGE_CAP = 60; // past an hour, an older report says nothing more about how late it is
+// No report for this long: the railway has gone quiet (it happens near the end of a run). Times
+// stop following the clock: a stop it should have reached shows its expected time, "not reported",
+// not a "due now" that slides on every minute for hours or days.
+const SILENT_MIN = 90;
 const MIN = 60000;
 
 const plus = (iso, mins) => (iso ? new Date(Date.parse(iso) + mins * MIN).toISOString().replace(".000Z", "Z") : null);
@@ -94,7 +99,8 @@ export function projectRun(j, now = Date.now()) {
   let prev = halts[anchor.from - 1] || null; // the last halt behind the train
   let first = true;
   const ageMin = j.status?.lastUpdated ? Math.max(0, (now - Date.parse(j.status.lastUpdated)) / MIN) : 0;
-  let grow = Math.max(0, ageMin - AGE_FREE) * AGE_GROWTH; // how much worse it could plausibly be
+  let grow = Math.min(AGE_CAP, Math.max(0, ageMin - AGE_FREE)) * AGE_GROWTH; // how much worse it could plausibly be
+  const silent = ageMin > SILENT_MIN;
   const lateAt = (t, sched) => (sched && Number.isFinite(t) ? (t - Date.parse(sched)) / MIN : -Infinity);
   const reportAt = j.status?.lastUpdated ? Date.parse(j.status.lastUpdated) : NaN;
   const stops = j.stops.map((s) => {
@@ -115,9 +121,10 @@ export function projectRun(j, now = Date.now()) {
       let likely = Math.max(src == null ? carried : overruled ? least : src, known);
       const lo = Math.max(Math.min(least, likely), known);
       const nowLate = lateAt(now, sched);
-      const due = nowLate > likely; // its likely time has passed with no report
+      const gone = nowLate > likely; // its likely time has passed with no report
+      const due = gone && !silent; // still being reported on: it's due now
       const hi = Math.max(Math.max(carried, likely) + grow, due ? nowLate : -Infinity);
-      return { lo: Math.round(lo), hi: Math.round(hi), likely: Math.round(likely), overruled, due, known: known > 0 ? Math.round(known) : null };
+      return { lo: Math.round(lo), hi: Math.round(hi), likely: Math.round(likely), overruled, due, unreported: gone && silent, known: known > 0 ? Math.round(known) : null };
     };
     const hasSrc = (which) => !!s.expected?.[which] && Number.isFinite(s.delay?.[which]);
     const arr = s.sched.arr ? range(carry, floor, hasSrc("arr") ? s.delay.arr : null, s.sched.arr) : null;
@@ -138,7 +145,8 @@ export function projectRun(j, now = Date.now()) {
     return {
       ...s,
       // A time already gone by is shown as now: "due now", never as something still to come.
-      expected: { arr: arr ? notBefore(plus(s.sched.arr, arr.likely), now) : null, dep: dep ? notBefore(departs(s, arr, dep), now) : null },
+      // Once the railway has gone quiet, a stop it should have reached keeps its expected time.
+      expected: { arr: arr ? (silent ? plus(s.sched.arr, arr.likely) : notBefore(plus(s.sched.arr, arr.likely), now)) : null, dep: dep ? (silent ? departs(s, arr, dep) : notBefore(departs(s, arr, dep), now)) : null },
       delay: { arr: arr?.likely ?? null, dep: dep?.likely ?? null },
       est: { arr, dep },
     };
@@ -150,6 +158,7 @@ export function projectRun(j, now = Date.now()) {
 export function estText(e) {
   if (!e) return null;
   if (e.due) return "due now, not reported yet";
+  if (e.unreported) return "not reported";
   if (e.hi < 3) return "on time";
   if (e.hi - e.lo < 3) return `~${e.likely}m late`;
   // A range this wide (a stop many hours away) says nothing useful: the likely figure does

@@ -11,17 +11,20 @@
 // Flights more than two days off are read from today's run of the same number: that comes
 // from the free FlightAware page and never spends the paid flight-data quota.
 
-import { h, svg, todayIn, addDays, IST, duration } from "./util.js";
+import { h, svg, todayIn, addDays, IST, duration, LATE_FROM } from "./util.js";
 import { icons, weatherLook } from "./icons.js";
 import { api, weatherAt } from "./api.js";
 import { loadAirports, airportByCode } from "./airports.js";
-import { stopOf, isFlight, recordFlight, recordRun } from "./journeys.js";
+import { stopOf, isFlight, recordFlight, recordRun, isPast } from "./journeys.js";
+import { runEnd } from "./run-end.js";
 import { flightInsights, lateText } from "./insights.js";
 import { delayBars } from "./charts.js";
 import { nowDelay } from "./projection.js";
 
 const GAP_MS = 700; // between requests to the same service
 const memo = new Map(); // per session: key → { at, value }
+/** Drop what's cached (after you told Track something about a run, so Today shows it at once). */
+export const forgetLive = () => memo.clear();
 const KEEP_MS = 20 * 60000;
 
 async function cached(key, fn) {
@@ -313,14 +316,15 @@ const LIVE_MS = 4 * 60000;
  */
 export async function liveStatus(j, now = Date.now()) {
   const ahead = Date.parse(j.dep) - now;
-  const ended = Date.parse(j.arr || j.dep) + 60 * 60000 < now;
+  const ended = isPast(j, now); // reported in, or past its expected time (not just the timetable's)
   if (ahead > 24 * 3600000 || ended) return null;
   const today = todayIn(IST);
   const key = `live|${j.no}|${j.startDate}`;
   const hit = memo.get(key);
   if (hit && now - hit.at < LIVE_MS) return hit.value;
   let value = null;
-  const step = (d, small = 5, big = 15) => (d == null || d < small ? { cls: "ok", text: "On time" } : { cls: d <= big ? "late" : "bad", text: `${d} min late` });
+  // "On time" means what it does everywhere (under 5 min, see util.js); later says its minutes
+  const step = (d, small = LATE_FROM, big = 15) => (d == null || d < small ? { cls: "ok", text: "On time" } : { cls: d <= big ? "late" : "bad", text: `${d} min late` });
   if (isFlight(j)) {
     const f = await api("/api/flight", { no: j.no, date: j.startDate }, { timeout: 20000, retries: 0 }).catch(() => null);
     if (f) {
@@ -338,7 +342,17 @@ export async function liveStatus(j, now = Date.now()) {
       const ph = run.status?.phase;
       // How late it is now, from the latest report: the same figure as the island and the trip page
       const delay = nowDelay(run) ?? (a && !a.passed ? (a.delay?.dep ?? run.status?.delayMin) : run.status?.delayMin);
-      const chip = ph === "cancelled" ? { cls: "bad", text: "Cancelled" } : ph === "not_started" ? { cls: "info", text: "Not started yet" } : ph === "arrived" ? { cls: "ok", text: "Arrived" } : step(delay);
+      const end = runEnd(run, stopOf(j).code, now);
+      const chip =
+        ph === "cancelled"
+          ? { cls: "bad", text: "Cancelled" }
+          : ph === "not_started"
+            ? { cls: "info", text: "Not started yet" }
+            : ph === "arrived" || end.state === "arrived" || end.state === "you"
+              ? { cls: "ok", text: "Arrived" }
+              : end.state === "unreported"
+                ? { cls: "info", text: "Not reported" }
+                : step(delay);
       value = { chip, platform: a?.platform || null, dep: a ? a.expected?.dep || a.actual?.dep || a.sched?.dep : null };
     }
   }

@@ -1,3 +1,5 @@
+import { withTravellerReports } from "./run-end.js";
+
 const BASE = (document.querySelector('meta[name="api-base"]')?.content || "").replace(/\/$/, "");
 
 export class ApiError extends Error {
@@ -24,7 +26,13 @@ export async function api(path, params = {}, { timeout = 20000, retries = 1 } = 
     try {
       const res = await fetch(url, { signal: ctrl.signal, credentials: "omit", referrerPolicy: "no-referrer" });
       const body = await res.json().catch(() => ({}));
-      if (res.ok) return path === "/api/flight" || path === "/api/aircraft" ? withCities(body) : body;
+      if (res.ok) {
+        if (path === "/api/flight" || path === "/api/aircraft") return withCities(body);
+        // What travellers told Track about this run (where they got off, stations passed while it
+        // went unreported), merged in before anything reads it: one answer for every screen.
+        if (path === "/api/train") return withTravellerReports(body, params.no, params.date);
+        return body;
+      }
       last = new ApiError(body.error || "http_error", body.message || "Something went wrong.", res.status);
       if (res.status < 500) throw last;
     } catch (err) {

@@ -33,7 +33,7 @@ export function historySummary(rows) {
     else if (typical < 5) usually = "Usually leaves on time";
     else usually = `Usually leaves ${typical} min late`;
   }
-  const record = `On time ${onTime} of the last ${flown.length} days`;
+  const record = `Within 15 min ${onTime} of the last ${flown.length} days`;
   return {
     days: days.length,
     onTime,

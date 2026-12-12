@@ -180,7 +180,7 @@ export async function answer(question, deps) {
     const mineBefore = journeys.filter((j) => j.no === subject.no && Number.isFinite(j.result?.arrDelay));
     if (!rows.length && !mineBefore.length) return { text: `I couldn't find recent runs of train ${subject.no} to go on. Ask again once it has run a day or two.`, about: subject };
     const wd = (iso) => new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
-    const points = rows.map((x) => ({ tone: x.delay <= 5 ? "good" : x.delay <= 15 ? "fair" : x.delay <= 45 ? "late" : "bad", icon: "calendar", text: x.mine ? `${wd(x.date)}: reached ${x.where} ${lateText(x.delay)}.` : `${wd(x.date)}: ${lateText(x.delay)} at ${x.where}, the last station reported that day.` }));
+    const points = rows.map((x) => ({ tone: x.delay < 5 ? "good" : x.delay <= 15 ? "fair" : x.delay <= 45 ? "late" : "bad", icon: "calendar", text: x.mine ? `${wd(x.date)}: reached ${x.where} ${lateText(x.delay)}.` : `${wd(x.date)}: ${lateText(x.delay)} at ${x.where}, the last station reported that day.` }));
     if (mineBefore.length) {
       const sorted = mineBefore.map((j) => j.result.arrDelay).sort((a, b) => a - b);
       points.push({ tone: "info", icon: "route", text: `Your own ${mineBefore.length === 1 ? "trip" : `${mineBefore.length} trips`} on it: ${mineBefore.length === 1 ? lateText(sorted[0]) : `usually ${lateText(sorted[Math.floor(sorted.length / 2)])}`}.` });
@@ -209,7 +209,7 @@ export async function answer(question, deps) {
     const ins = flightInsights(f);
     if (!ins) return { text: `I don't have enough recent days of ${fmtFlight(subject.no)} to say.`, about: subject };
     return {
-      text: `${fmtFlight(subject.no)}: ${ins.words.toLowerCase()}. ${ins.forecast} It left on time ${ins.headline.split("left on time ")[1]}.`,
+      text: `${fmtFlight(subject.no)}: ${ins.words.toLowerCase()}. ${ins.forecast} It left within 15 min ${ins.headline.split("left within 15 min ")[1]}.`,
       points: ins.points,
       action: { label: `Open ${fmtFlight(subject.no)}`, params: { m: "flight", no: subject.no, d: f.date } },
       chips: [`Where's ${fmtFlight(subject.no)} now?`, "What's the gate?"],
@@ -339,7 +339,7 @@ export async function answer(question, deps) {
     const year = t.months.reduce((n, m) => n + m.train + m.flight, 0);
     if (!journeys.length) return { text: "Nothing saved yet. Trips you add in Trips count here." };
     return {
-      text: `In the last 12 months: ${year} trip${year === 1 ? "" : "s"}, ${t.kmTrain.toLocaleString("en-IN")} km by train and ${t.kmAir.toLocaleString("en-IN")} km flown.${t.onTimePct != null ? ` ${t.onTimePct}% arrived on time, of ${t.recorded} Track followed.` : ""}`,
+      text: `In the last 12 months: ${year} trip${year === 1 ? "" : "s"}, ${t.kmTrain.toLocaleString("en-IN")} km by train and ${t.kmAir.toLocaleString("en-IN")} km flown.${t.onTimePct != null ? ` ${t.onTimePct}% arrived within 15 min, of ${t.recorded} Track followed.` : ""}`,
       points: t.points,
       action: { label: "See it all in You", params: { v: "profile" } },
     };

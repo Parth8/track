@@ -25,7 +25,7 @@ function append(el, children) {
   }
 }
 
-const tpl = document.createElement("template");
+const tpl = typeof document !== "undefined" ? document.createElement("template") : null; // none in tests run outside a browser
 /** Parse a trusted, static SVG string from icons.js. */
 export function svg(markup) {
   tpl.innerHTML = markup.trim();
@@ -108,6 +108,17 @@ export function longDate(isoDate) {
   );
 }
 
+/** "1:43 PM", "1:43 PM yesterday" or "1:43 PM on Fri 11 Dec": a time, with its day when it isn't today. */
+export function clockDay(iso, tz = IST, now = Date.now()) {
+  if (!iso) return "";
+  const t = clock(iso, tz);
+  const d = dateKey(iso, tz);
+  const today = dateKey(new Date(now).toISOString(), tz);
+  if (d === today) return t;
+  const y = new Date(Date.parse(`${today}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
+  return d === y ? `${t} yesterday` : `${t} on ${dayLabel(iso, tz)}`;
+}
+
 export function dateKey(iso, tz = IST) {
   return iso ? new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(iso)) : "";
 }
@@ -139,10 +150,20 @@ export function relativeDay(isoDate, today) {
   return diff > 0 ? `In ${diff} days` : `${-diff} days ago`;
 }
 
+/**
+ * One meaning of "on time" across Track, for a single trip or stop: less than 5 minutes either
+ * side of the timetable. Anything else is said in minutes ("5 min late", "6m early").
+ * Percentages over many trips are different and always say so: "within 15 min" (ON_TIME_STAT,
+ * the airlines' and railways' own line for punctuality).
+ */
+export const LATE_FROM = 5;
+export const ON_TIME_STAT = 15;
+export const isOnTime = (min) => Number.isFinite(min) && Math.abs(min) < LATE_FROM;
+
 export function delayChip(min) {
   if (min == null) return null;
-  if (min >= 5) return { cls: "late", text: `Late ${fmtMin(min)}` };
-  if (min <= -2) return { cls: "early", text: `${fmtMin(-min)} early` };
+  if (min >= LATE_FROM) return { cls: "late", text: `Late ${fmtMin(min)}` };
+  if (min <= -LATE_FROM) return { cls: "early", text: `${fmtMin(-min)} early` };
   return { cls: "ok", text: "On time" };
 }
 

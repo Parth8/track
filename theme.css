@@ -2588,3 +2588,478 @@ body {
   margin: 0;
   transform: translate(-50%, -50%);
 }
+
+/* ==========================================================================
+   The arrival check-in: the railway went quiet before your stop, so Track asks.
+   Ink card, sand accents: the same family as the island it came from.
+   ========================================================================== */
+.tell {
+  margin: 0 0 14px;
+  padding: 20px 18px 18px;
+  border-radius: 26px;
+  background: #302e2d;
+  color: #eee8dc;
+  box-shadow: 0 18px 40px -22px rgba(48, 46, 45, 0.7);
+  position: relative;
+  overflow: hidden;
+}
+.tell::before {
+  /* a soft sand glow behind the question */
+  content: "";
+  position: absolute;
+  right: -60px;
+  top: -70px;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(227, 189, 144, 0.22), transparent 70%);
+  pointer-events: none;
+}
+.tell-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.tell-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #e3bd90;
+}
+.tell-kicker i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e3bd90;
+  box-shadow: 0 0 0 4px rgba(227, 189, 144, 0.18);
+}
+.tell-train {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgba(238, 232, 220, 0.55);
+}
+.tell-q {
+  margin: 10px 0 6px;
+  font-size: 23px;
+  line-height: 1.18;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: #f8f7f3;
+}
+.tell-sub {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(238, 232, 220, 0.72);
+}
+.tell-sub b {
+  color: #eee8dc;
+  font-weight: 700;
+}
+.tell-choices {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+.tell-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 20px;
+  border: 1px solid rgba(238, 232, 220, 0.12);
+  background: rgba(238, 232, 220, 0.06);
+  color: #eee8dc;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s, background 0.2s;
+}
+.tell-choice:active {
+  transform: scale(0.98);
+}
+.tell-choice.yes {
+  background: #e3bd90;
+  border-color: #e3bd90;
+  color: #302e2d;
+}
+.tell-choice b {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+}
+.tell-choice small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  opacity: 0.72;
+}
+.tell-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(48, 46, 45, 0.12);
+}
+.tell-choice:not(.yes) .tell-ic {
+  background: rgba(238, 232, 220, 0.1);
+  color: #e3bd90;
+}
+.tell-ic svg {
+  width: 20px;
+  height: 20px;
+}
+.tell-step {
+  margin: 18px 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(238, 232, 220, 0.6);
+}
+.tell-step small {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+  opacity: 0.8;
+}
+.tell-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tell-time-face {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 74px;
+  border-radius: 20px;
+  background: rgba(238, 232, 220, 0.07);
+  cursor: pointer;
+}
+.tell-time-big {
+  white-space: nowrap;
+  font-size: clamp(26px, 8.4vw, 38px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #f8f7f3;
+}
+/* the phone's own time wheel, over the big time: tap it */
+.tell-time-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+.tell-nudge {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(238, 232, 220, 0.14);
+  background: transparent;
+  color: #eee8dc;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tell-nudge:active {
+  background: rgba(238, 232, 220, 0.12);
+}
+.tell-quicks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.tell .chip.tell-quick {
+  border: 1px solid rgba(238, 232, 220, 0.16);
+  background: transparent;
+  color: #eee8dc;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+.tell .chip.tell-quick.on {
+  background: rgba(227, 189, 144, 0.18);
+  border-color: #e3bd90;
+  color: #e3bd90;
+}
+.tell-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-radius: 16px;
+  background: rgba(238, 232, 220, 0.07);
+  color: #e3bd90;
+}
+.tell-field svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.tell-select {
+  flex: 1;
+  min-width: 0;
+  height: 50px;
+  border: 0;
+  background: transparent;
+  color: #f8f7f3;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  appearance: none;
+}
+.tell-select option {
+  color: #302e2d;
+}
+.tell-pfs {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+.tell-pf {
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(238, 232, 220, 0.14);
+  background: transparent;
+  color: #eee8dc;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tell-pf[aria-pressed="true"] {
+  background: #e3bd90;
+  border-color: #e3bd90;
+  color: #302e2d;
+}
+.tell-stations {
+  display: grid;
+  gap: 6px;
+  max-height: 260px;
+  overflow: auto;
+}
+.tell-station {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(238, 232, 220, 0.1);
+  background: rgba(238, 232, 220, 0.05);
+  color: #eee8dc;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.tell-station span {
+  flex: 1;
+  font-weight: 600;
+}
+.tell-station small {
+  opacity: 0.6;
+}
+.tell-station i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(238, 232, 220, 0.35);
+}
+.tell-station[aria-checked="true"] {
+  border-color: #e3bd90;
+  background: rgba(227, 189, 144, 0.12);
+}
+.tell-station[aria-checked="true"] i {
+  border-color: #e3bd90;
+  background: #e3bd90;
+  box-shadow: inset 0 0 0 3px #302e2d;
+}
+.tell-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 20px;
+}
+.tell-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 48px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(238, 232, 220, 0.75);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tell-back svg,
+.tell-save svg {
+  width: 18px;
+  height: 18px;
+}
+.tell-save {
+  flex: 1;
+  max-width: 240px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 52px;
+  border: 0;
+  border-radius: 999px;
+  background: #e3bd90;
+  color: #302e2d;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.tell-save:active {
+  transform: scale(0.98);
+}
+.now-undo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  opacity: 0.8;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.now-undo svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Today: a trip that ran but was never reported getting in */
+#home-ended:empty {
+  display: none;
+}
+#home-ended {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+}
+.ended-card {
+  display: flex;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 24px;
+  background: #302e2d;
+  color: #eee8dc;
+}
+.ended-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(227, 189, 144, 0.16);
+  color: #e3bd90;
+}
+.ended-ic svg {
+  width: 20px;
+  height: 20px;
+}
+.ended-text {
+  flex: 1;
+  min-width: 0;
+}
+.ended-top {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(238, 232, 220, 0.55);
+}
+.ended-q {
+  margin: 4px 0 4px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #f8f7f3;
+}
+.ended-sub {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(238, 232, 220, 0.7);
+}
+.ended-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ended-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #e3bd90;
+  color: #302e2d;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ended-go svg {
+  width: 16px;
+  height: 16px;
+}
+.ended-go.in-sheet {
+  margin-top: 10px;
+}
+.ended-skip {
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: rgba(238, 232, 220, 0.7);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+/* The island asking: no countdown, a sand chip */
+.island.ask .isl-chip {
+  background: #e3bd90 !important;
+  color: #302e2d !important;
+}
+.island.ask .isl-chip i {
+  background: #302e2d;
+}

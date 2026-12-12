@@ -241,7 +241,7 @@ export function renderFlight(f) {
     const dc = delayChip(d);
     banner.append(
       lead("Lands in"),
-      big(tickText(arrTime, (ms) => duration(Math.max(0, ms)))),
+      big(tickText(arrTime, (ms) => (ms < 60000 ? "any minute" : duration(ms)))), // never "0 min"
       sub(`${tz12(arrTime, arrTz)} in ${arrCity}, ${dc ? dc.text.toLowerCase() : "on schedule"}`),
       h("div", { class: "progress", "aria-hidden": "true" }, h("i")),
       h(
@@ -966,7 +966,7 @@ export function renderFlight(f) {
     const d = f.status.delayArr;
     island = {
       top: route,
-      main: [{ text: "Lands in " }, { strong: duration(left) }, { soft: " · " }, timeAt(arrTime, arrTz, true)],
+      main: left < 60000 ? [{ text: "Landing now" }, { soft: " · " }, timeAt(arrTime, arrTz, true)] : [{ text: "Lands in " }, { strong: duration(left) }, { soft: " · " }, timeAt(arrTime, arrTz, true)],
       chip: delayChip(d),
       detail: [
         reported && f.position.altFt ? `${Math.round(f.position.altFt).toLocaleString("en-IN")} ft` : null,
@@ -988,6 +988,20 @@ export function renderFlight(f) {
   }
   island.mode = "flight";
   island.live = phase === "air";
+  // When the island lets this flight go: half an hour after it lands (or is cancelled or
+  // diverted), else six hours past its latest arrival time if nothing more is ever heard.
+  {
+    const landAt = Date.parse(arrTime || arr.sched || "");
+    const H = 3600000;
+    island.until =
+      phase === "landed" && Number.isFinite(landAt)
+        ? new Date(landAt + H / 2).toISOString()
+        : phase === "cancelled" || phase === "diverted"
+          ? new Date((Date.parse(depTime || dep.sched || "") || now2) + H / 2).toISOString()
+          : Number.isFinite(landAt)
+            ? new Date(landAt + 6 * H).toISOString()
+            : null;
+  }
   const mainText = island.main.map((x) => (x.time ? clock(x.time, x.tz) : x.text ?? x.strong ?? x.soft ?? "")).join("");
   island.spoken = `Flight ${f.number} from ${depCity} to ${arrCity}. ${mainText}.${island.chip ? ` ${island.chip.text}.` : ""} ${island.detail.join(". ")}`;
   if (island.chip && mainText === island.chip.text) island.chip = null;

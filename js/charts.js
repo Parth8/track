@@ -20,7 +20,7 @@ const el = (tag, attrs = {}, ...kids) => {
 const text = (s, attrs) => el("text", attrs, String(s));
 
 /** The colour for a delay: early and on time, a little late, late, very late. */
-export const delayTone = (min, cancelled = false) => (cancelled ? "bad" : min == null ? "none" : min <= 5 ? "good" : min <= 15 ? "fair" : min <= 45 ? "late" : "bad");
+export const delayTone = (min, cancelled = false) => (cancelled ? "bad" : min == null ? "none" : min < 5 ? "good" : min <= 15 ? "fair" : min <= 45 ? "late" : "bad");
 
 /**
  * A bar per day. rows: [{ label, value (minutes, + late), cancelled, key }], oldest first.

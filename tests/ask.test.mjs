@@ -83,7 +83,7 @@ test("a train's track record: its last runs at your station, your own trips, and
 
 test("totals, the last trip, and help when it doesn't understand", async () => {
   const s = await answer("how much have I travelled this year?", deps());
-  assert.match(s.text, /In the last 12 months: 3 trips, 610 km by train and 0 km flown\. 0% arrived on time, of 1 Track followed\./);
+  assert.match(s.text, /In the last 12 months: 3 trips, 610 km by train and 0 km flown\. 0% arrived within 15 min, of 1 Track followed\./);
   const l = await answer("how was my last train journey", deps());
   assert.match(l.text, /Your last train was 12786, KSR Bengaluru to Kacheguda, on Sunday 1 November\. It arrived 32 min late\./);
   const x = await answer("sing me a song", deps());

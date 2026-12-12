@@ -1,6 +1,8 @@
 import { trainInsightCard } from "./insight-ui.js";
 import { recentRunsCard } from "./know.js";
-import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, fmtMin, pointAtKm, timeNode, dayShift, IST } from "./util.js";
+import { h, svg, clock, clockDay, dayLabel, dateKey, duration, ago, delayChip, fmtMin, pointAtKm, timeNode, dayShift, IST } from "./util.js";
+import { runEnd } from "./run-end.js";
+import { tellCard } from "./tell.js";
 import { icons, weatherLook } from "./icons.js";
 import { projectRun, estText, nowDelay } from "./projection.js";
 import { endBadge, tripFacts, signal } from "./marks.js";
@@ -30,32 +32,42 @@ export function renderTrain(run, ctx) {
 
   /* ---------------- hero: your stop ---------------- */
   const mineIsOrigin = mine === origin;
-  const mineTime = mineIsOrigin ? bestDep(mine) : bestArr(mine);
+  const past = !!j.status.past;
+  // How the trip ends for you: reported by the railway, told by you, or not reported at all
+  const end = past ? { state: "open", over: false, ask: false, until: null } : runEnd(run, mine.code);
+  const unreported = end.state === "unreported";
+  const byYou = end.state === "you";
+  // Not reported: its expected time stands still, rather than sliding on with the clock
+  const mineTime = unreported ? end.expected : mineIsOrigin ? bestDep(mine) : bestArr(mine);
   const mineDelay = (mineIsOrigin ? mine.delay.dep : mine.delay.arr) ?? (mine.passed ? null : j.status.delayMin);
-  const mineEst = !mine.passed ? (mineIsOrigin ? mine.est?.dep : mine.est?.arr) : null; // a range, not a promise
+  const mineEst = !mine.passed && !unreported ? (mineIsOrigin ? mine.est?.dep : mine.est?.arr) : null; // a range, not a promise
   const until = mineTime ? Date.parse(mineTime) - Date.now() : null;
 
   let whenText;
-  const past = !!j.status.past;
   if (past) whenText = "Timetable times";
+  else if (unreported) whenText = "Not reported";
   else if (mine.passed) whenText = mineIsOrigin ? "Departed" : "Arrived";
   else if (until != null && until > 0) whenText = `${mineIsOrigin ? "Departs" : "Arrives"} in ${duration(until)}`;
   else whenText = "Due now";
 
   const chips = [];
   if (past) chips.push({ cls: "info", text: "No record for this day" });
+  else if (unreported) chips.push({ cls: "info", text: "Arrival not reported" });
   else if (phase === "not_started" && !mine.passed) chips.push({ cls: "info", text: "Not started yet" });
   // While it runs, the delay shown everywhere is the one in the latest report, not a forecast.
-  const runDelay = !mine.passed ? nowDelay(j) : null;
+  const runDelay = !mine.passed && !unreported ? nowDelay(j) : null;
   const rc = delayChip(runDelay);
   const nowWords = rc ? (rc.cls === "ok" ? "On time" : rc.cls === "late" ? `${fmtMin(runDelay)} late` : `${fmtMin(runDelay)} early`) : null;
   const dc = delayChip(mineDelay);
-  if (mineEst?.due) chips.push({ cls: "late", text: "Due now · not reported yet" });
+  if (unreported) {
+    /* said above */
+  } else if (mineEst?.due) chips.push({ cls: "late", text: "Due now · not reported yet" });
   else if (rc) chips.push({ cls: rc.cls, text: `Running ${nowWords.toLowerCase()} now` });
   else if (dc) {
     const how = dc.cls === "ok" ? "on time" : dc.cls === "late" ? `${fmtMin(mineDelay)} late` : `${fmtMin(mineDelay)} early`;
     chips.push({ cls: dc.cls, text: mine.passed ? `${mineIsOrigin ? "Left" : "Arrived"} ${how}` : `Expected ${how}` });
   }
+  if (byYou) chips.push({ cls: "info", text: who(ctx) ? `${who(ctx)} told Track` : "You told Track" });
 
   const lastPassedIdx = halts.reduce((acc, s, i) => (s.passed ? i : acc), -1);
   // Never behind a station it's already been reported at (a station report can be newer than the position)
@@ -80,7 +92,7 @@ export function renderTrain(run, ctx) {
     h(
       "div",
       { class: "hero-time-row" },
-      h("p", { class: "hero-time", "data-k": "hero-time" }, mineTime && mineEst?.hi >= 3 ? h("span", { class: "t-approx", "aria-label": "around", text: "~" }) : null, mineTime ? timeNode(mineTime) : "--:--"),
+      h("p", { class: "hero-time", "data-k": "hero-time" }, mineTime && (mineEst?.hi >= 3 || unreported) ? h("span", { class: "t-approx", "aria-label": "around", text: "~" }) : null, mineTime ? timeNode(mineTime) : "--:--"),
       h(
         "div",
         { class: "hero-when" },
@@ -135,6 +147,8 @@ export function renderTrain(run, ctx) {
     )
   );
   hero.querySelector(".ribbon-fill").style.width = `${(kmDone / kmTotal) * 100}%`;
+  // Not reported at your stop: ask the traveller how it ended, first thing (a saved trip only: it's theirs)
+  if (unreported && ctx.journey && ctx.onTold) node.append(tellCard({ run, stop: run.stops.find((x) => x.code === mine.code) || mine, journey: ctx.journey, end, onSaved: ctx.onTold }));
   node.append(hero);
 
   /* ---------------- now ---------------- */
@@ -143,12 +157,21 @@ export function renderTrain(run, ctx) {
   const text = (...parts) => h("p", { class: "now-text" }, parts);
   const b = (t) => h("b", { class: "tn", text: t });
 
-  if (j.status.past) {
+  if (unreported) {
+    const seen = end.lastSeen || {};
+    const where = seen.kmLeft ? [b(`${seen.kmLeft} km`), " before ", b(mine.name)] : seen.place ? ["near ", b(seen.place)] : ["on the way to ", b(mine.name)];
+    now.append(
+      lead("Last reported"),
+      text(...where, seen.at ? [", at ", b(clockDay(seen.at)), "."] : ".", " It was expected at ", b(clockDay(end.expected)), ". The railway hasn't reported it since.")
+    );
+  } else if (byYou && phase !== "arrived") {
+    now.append(lead("Trip complete"), text(who(ctx) ? `${who(ctx)} got in at ` : "You got in at ", b(mine.name), " at ", b(clockDay(end.at)), `. The train carries on to ${dest.name}.`));
+  } else if (j.status.past) {
     now.append(lead("A past day"), text("Live records go back 3 days. These are the timetable's times: left ", b(origin.name), " at ", b(clock(bestDep(origin))), "."));
   } else if (phase === "not_started") {
     now.append(lead("Not started yet"), text("Leaves ", b(origin.name), " at ", b(clock(bestDep(origin))), "."));
   } else if (phase === "arrived") {
-    now.append(lead("Journey complete"), text("Reached ", b(dest.name), " at ", b(clock(bestArr(dest))), "."));
+    now.append(lead("Journey complete"), text("Reached ", b(dest.name), " at ", b(clockDay(bestArr(dest))), byYou ? `, as ${who(ctx) ? `${who(ctx)} told` : "you told"} Track.` : "."));
   } else if (atStop && !atStop.actual.dep) {
     now.append(
       lead("Now"),
@@ -164,13 +187,14 @@ export function renderTrain(run, ctx) {
     now.append(lead("Now"), text(...where, ...next));
   }
   const staleMin = j.status.lastUpdated ? (Date.now() - Date.parse(j.status.lastUpdated)) / 60000 : 0;
-  const stale = phase === "running" && staleMin > 10;
+  const stale = phase === "running" && staleMin > 10 && !unreported && !byYou;
   if (j.status.lastUpdated && phase !== "not_started") {
     const checked = j.status.checkedAt ? `, checked ${ago(j.status.checkedAt)}` : "";
     now.append(
-      h("p", { class: `now-fresh${stale ? " stale" : ""}` }, h("i"), `Railway report ${ago(j.status.lastUpdated)}${checked}`)
+      h("p", { class: `now-fresh${stale || unreported ? " stale" : ""}` }, h("i"), j.status.toldByYou ? `From what ${who(ctx) ? `${who(ctx)}` : "you"} told Track${checked}` : `Railway report ${ago(j.status.lastUpdated)}${checked}`)
     );
   }
+  if (byYou && ctx.onUntell) now.append(h("button", { type: "button", class: "now-undo", on: { click: ctx.onUntell } }, svg(icons.edit), "Change what you told Track"));
   node.append(now);
   if (stale || j.status.servedStale) {
     node.append(
@@ -191,7 +215,7 @@ export function renderTrain(run, ctx) {
   }
 
   /* ---------------- how today's run is going, and the days before ---------------- */
-  if (phase === "running") {
+  if (phase === "running" && !unreported && !mine.passed) {
     // The newest report is the live position's, when it's further along than the last halt
     const live = phase === "running" ? { km: pos.kmDone, delay: j.status.delayMin, place: pos.stationName || null } : null;
     const card = trainInsightCard(j.stops, mine.code, live);
@@ -477,20 +501,39 @@ export function renderTrain(run, ctx) {
         : phase === "not_started"
           ? { cls: "info", text: "Not started" }
           : null;
-  const island = {
-    mode: "train",
-    top: `${j.number} · ${mine.name}`,
-    main: [mineTime ? { time: mineTime, tz: IST } : { text: "--:--" }, { soft: ` · ${whenText}` }],
-    chip: phase === "arrived" ? { cls: "ok", text: "Arrived" } : islandChip,
-    detail: islandDetail,
-    progress: phase === "not_started" ? null : kmDone / kmTotal,
-    live: phase === "running",
-    spoken: `Train ${j.number}. ${mine.name} at ${clock(mineTime)}, ${whenText}.${islandChip ? ` ${islandChip.text}.` : ""} ${islandDetail.join(". ")}`,
-    updatedAt: j.status.checkedAt || new Date().toISOString(),
-  };
+  const island = unreported
+    ? {
+        // Nothing to count down to: ask instead
+        mode: "train",
+        top: `${j.number} · ${mine.name}`,
+        main: [{ text: ctx.journey?.for ? `Did ${ctx.journey.for} get in?` : "Did you get in?" }],
+        chip: { cls: "accent", text: "Tell Track" },
+        detail: [end.lastSeen?.at ? `Last report ${clockDay(end.lastSeen.at)}${end.lastSeen.kmLeft ? `, ${end.lastSeen.kmLeft} km out` : ""}` : "Not reported since"],
+        progress: kmDone / kmTotal,
+        live: false,
+        ask: true,
+        spoken: `Train ${j.number}: its arrival at ${mine.name} wasn't reported. Open it to tell Track how it went.`,
+        updatedAt: j.status.checkedAt || new Date().toISOString(),
+      }
+    : {
+        mode: "train",
+        top: `${j.number} · ${mine.name}`,
+        main: [mineTime ? { time: mineTime, tz: IST } : { text: "--:--" }, { soft: ` · ${whenText}` }],
+        chip: phase === "arrived" || mine.passed ? { cls: "ok", text: "Arrived" } : islandChip,
+        detail: islandDetail,
+        progress: phase === "not_started" ? null : mine.passed ? 1 : kmDone / kmTotal,
+        live: phase === "running" && !mine.passed,
+        spoken: `Train ${j.number}. ${mine.name} at ${clock(mineTime)}, ${whenText}.${islandChip ? ` ${islandChip.text}.` : ""} ${islandDetail.join(". ")}`,
+        updatedAt: j.status.checkedAt || new Date().toISOString(),
+      };
+  // When this trip is over for you, and anything showing it (the island) should let it go
+  island.until = past ? new Date().toISOString() : end.until;
 
   return { node, map, currentRow, share, island, anchor: hero, weather: mine.lat != null ? [{ lat: mine.lat, lon: mine.lon, apply: addWeather }] : [] };
 }
+
+/** The name of whoever's trip this is, when it isn't yours. */
+const who = (ctx) => ctx?.journey?.for || null;
 
 /** "~" for a projected time; nothing for a real or timetable one. */
 const approx = (s, which) => (!s.actual?.[which] && s.est?.[which]?.hi >= 3 ? "~" : "");
@@ -561,6 +604,9 @@ export function trainCadence(run, stopCode) {
   if (j.status?.phase === "arrived") return { ms: 0, text: "Journey complete" };
   const mine = halts.find((s) => s.code === stopCode) || halts.at(-1);
   if (mine.passed) return { ms: 0, text: "You've reached your stop" };
+  const end = runEnd(run, mine.code);
+  if (end.over) return { ms: 0, text: "Not reported, and no longer expected to be" };
+  if (end.state === "unreported") return { ms: 15 * 60000, text: "every 15 min, in case the railway reports it late" };
   const eta = Date.parse(bestArr(mine) || bestDep(mine) || 0);
   const left = eta - Date.now();
   const halting = j.status?.phase === "running" && j.position?.state === "at";

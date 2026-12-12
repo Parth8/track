@@ -149,6 +149,7 @@ export function createIsland({ onOpen, onPin } = {}) {
     const old = d.updatedAt && Date.now() - Date.parse(d.updatedAt) > 3 * 60000;
     el.dataset.mode = d.mode;
     el.classList.toggle("live", !!d.live && !old);
+    el.classList.toggle("ask", !!d.ask); // waiting for you to say how the trip ended
     if (glyphMode !== d.mode) {
       glyph.replaceChildren(svg(d.mode === "flight" ? icons.plane : icons.trainFront));
       glyphMode = d.mode;

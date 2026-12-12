@@ -1,3 +1,4 @@
+import { isOnTime, ON_TIME_STAT } from "./util.js";
 // What the numbers say, in plain words. Rules stated here, no model, nothing leaves the phone.
 // Every insight names the data it rests on ("the last 12 days"), so it can be checked.
 //
@@ -7,7 +8,7 @@
 //                            the worst it has been
 //   travelInsights(trips)    from your saved trips: by month, on time, routes, distance
 
-const ON_TIME = 15; // the airline industry's line; trains use the same for "late"
+const ON_TIME = ON_TIME_STAT; // for percentages only: "within 15 min" (one trip's "on time" is isOnTime)
 
 const sorted = (xs) => [...xs].sort((a, b) => a - b);
 export function quantile(xs, q) {
@@ -23,7 +24,7 @@ const median = (xs) => quantile(xs, 0.5);
 /** "on time", "12 min late", "1h 5m late", "8 min early" */
 export function lateText(min) {
   if (min == null) return "";
-  if (Math.abs(min) <= 5) return "on time";
+  if (isOnTime(min)) return "on time";
   const a = Math.abs(min);
   const t = a >= 60 ? `${Math.floor(a / 60)}h${a % 60 ? ` ${a % 60}m` : ""}` : `${a} min`;
   return `${t} ${min > 0 ? "late" : "early"}`;
@@ -92,7 +93,7 @@ export function flightInsights(f) {
     else if (g <= -5) points.push({ tone: "late", icon: "plane", text: `Usually loses about ${-g} more min by landing: busy skies or a long taxi in.` });
     const landed = flown.filter((r) => Number.isFinite(r.arrDelay));
     const onArr = landed.filter((r) => r.arrDelay <= ON_TIME).length;
-    points.push({ tone: onArr / landed.length >= 0.7 ? "good" : "fair", icon: "check", text: `Landed on time ${onArr} of ${landed.length} days.` });
+    points.push({ tone: onArr / landed.length >= 0.7 ? "good" : "fair", icon: "check", text: `Landed within 15 min of schedule ${onArr} of ${landed.length} days.` });
   }
 
   // The plane: the same type most days?
@@ -116,13 +117,13 @@ export function flightInsights(f) {
     low: lo,
     high: hi,
     forecast: range,
-    headline: `${rel.words}: left on time ${rel.onTime} of ${flown.length} days`,
+    headline: `${rel.words}: left within 15 min ${rel.onTime} of ${flown.length} days`,
     points,
     basis: `From the last ${rows.length} days of this flight`,
   };
 }
 
-const delayToneOf = (min) => (min == null ? "none" : min <= 5 ? "good" : min <= 15 ? "fair" : min <= 45 ? "late" : "bad");
+const delayToneOf = (min) => (min == null ? "none" : min < 5 ? "good" : min <= 15 ? "fair" : min <= 45 ? "late" : "bad");
 
 /** Least squares slope of y on x. */
 function slope(pts) {

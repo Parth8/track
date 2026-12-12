@@ -1,7 +1,7 @@
 // My trips: the list (Upcoming, Past, All) of trains and flights, swipe left to delete with Undo,
 // a trip's details, and the sheet for adding or editing one. Everything stays on this device.
 
-import { h, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion } from "./util.js";
+import { h, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion, LATE_FROM } from "./util.js";
 import { icons } from "./icons.js";
 import { api, ApiError } from "./api.js";
 import { tripLink } from "./links.js";
@@ -459,8 +459,9 @@ function bookingHead(b) {
 /** How it went, as a chip: "42 min late", "On time", "5 min early". */
 function resultChip(r) {
   if (!r || !Number.isFinite(r.arrDelay)) return null;
-  if (r.arrDelay >= 10) return { cls: "late", text: `${fmtMin(r.arrDelay)} late` };
-  if (r.arrDelay <= -3) return { cls: "early", text: `${fmtMin(-r.arrDelay)} early` };
+  // The same words as the trip page: under 5 minutes either way is on time
+  if (r.arrDelay >= LATE_FROM) return { cls: "late", text: `${fmtMin(r.arrDelay)} late` };
+  if (r.arrDelay <= -LATE_FROM) return { cls: "early", text: `${fmtMin(-r.arrDelay)} early` };
   return { cls: "ok", text: "On time" };
 }
 
@@ -528,7 +529,8 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
         h("span", { class: `jc-for${j.for ? "" : " mine"}` }, avatar(j.for || null, { size: "xs", label: false }), j.for ? `${j.for}'s trip` : "Your trip"),
         h("span", { class: "jc-route" }, h("b", { text: shortPlace(j.from.name) }), h("span", { class: "jc-arrow", text: " to " }), h("b", { text: shortPlace(j.to.name) })),
         h("span", { class: "jc-train" }, fl ? svg(icons.plane) : svg(icons.trainFront), h("span", { class: "tn", text: fl ? flightNo(j.no) : j.no }), ` ${j.name}`),
-        tripFacts({ ms: tripMin(j) > 0 ? tripMin(j) * 60000 : null, overnight: dayShift(arr, bd, tzTo(j)) > 0 }),
+        // A past trip shows its real times, so its real length too (the timetable's goes with planned times)
+        tripFacts({ ms: past && r?.travelMin > 0 ? r.travelMin * 60000 : tripMin(j) > 0 ? tripMin(j) * 60000 : null, overnight: dayShift(arr, bd, tzTo(j)) > 0 }),
         seatLine || bkChip || j.notes
           ? h(
               "span",
@@ -609,7 +611,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
         `${st.count} trip${st.count > 1 ? "s" : ""}`,
         st.km ? `${st.km.toLocaleString("en-IN")} km on rails` : null,
         st.kmAir ? `${st.kmAir.toLocaleString("en-IN")} km in the air` : null,
-        st.recorded ? `${st.onTime} of ${st.recorded} on time` : null,
+        st.recorded ? `${st.onTime} of ${st.recorded} within 15 min` : null,
         st.medianDelay != null && st.recorded >= 3 ? (st.medianDelay >= 10 ? `usually ${fmtMin(st.medianDelay)} late` : "usually on time") : null,
       ].filter(Boolean);
       nodes.push(h("p", { class: "jn-stats" }, bits.map((b) => h("span", { text: b }))));
@@ -929,7 +931,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         const chip = resultChip(r);
         const diff = r.travelMin != null && r.schedMin != null ? r.travelMin - r.schedMin : null;
         const tiles = [
-          chip ? ["Arrived", chip.text, r.arrActual ? `at ${clock(r.arrActual)}` : null, chip.cls] : null,
+          chip ? ["Arrived", chip.text, r.arrActual ? `at ${clock(r.arrActual)}${r.arrByYou ? (j.for ? `, as ${j.for} told Track` : ", as you told Track") : ""}` : null, chip.cls] : null,
           r.travelMin != null ? ["On board", duration(r.travelMin * 60000), diff == null ? null : Math.abs(diff) < 5 ? "as the timetable says" : `${fmtMin(Math.abs(diff))} ${diff > 0 ? "longer" : "shorter"} than the timetable's ${duration(r.schedMin * 60000)}`] : null,
           Number.isFinite(r.depDelay) ? ["Left", Math.abs(r.depDelay) < 3 ? "On time" : `${fmtMin(Math.abs(r.depDelay))} ${r.depDelay > 0 ? "late" : "early"}`, r.depActual ? `at ${clock(r.depActual)}` : null] : null,
           r.km ? ["Distance", `${r.km.toLocaleString("en-IN")} km`, r.travelMin ? `${Math.round((r.km / r.travelMin) * 60)} km/h on average` : null] : null,
@@ -937,7 +939,11 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         nodes.push(
           h("p", { class: "sheet-label", text: "How it ran" }),
           h("div", { class: "jn-tiles" }, tiles.map(([l, v, s, cls]) => h("div", { class: `jn-tile${cls ? ` ${cls}` : ""}` }, h("span", { text: l }), h("strong", { text: v }), s ? h("small", { text: s }) : null))),
-          !r.complete ? h("p", { class: "jn-fine", text: "Recorded while the trip was on. The final arrival wasn't reported in time." }) : null,
+          !r.complete ? h("p", { class: "jn-fine", text: r.arrActual ? "Recorded while the trip was on." : "Recorded while the trip was on. The railway never reported it getting in." }) : null,
+          // Not reported in: you can say how it ended, while the run can still be opened
+          !r.arrActual && r.depActual && isTrackable(j) && !isFlight(j)
+            ? h("button", { type: "button", class: "ended-go in-sheet", on: { click: () => (detail.d.close(), navigate({ m: "train", no: j.no, d: j.startDate, s: j.stopOverride?.code || j.to.code })) } }, j.for ? `Did ${j.for} get in? Tell Track` : "Did you get in? Tell Track", svg(icons.next))
+            : null,
           runTimeline(r)
         );
       } else {

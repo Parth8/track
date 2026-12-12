@@ -89,7 +89,16 @@ export function journeysSize() {
 
 /* ---------------- time ---------------- */
 
-const endOf = (j) => Date.parse(j.result?.arrActual || j.arr);
+/**
+ * When you got (or get) in: the reported arrival, else the timetable plus the delay last known
+ * for your stop, so a train running three hours late isn't filed as past while you're on it.
+ */
+const endOf = (j) => {
+  const at = j.result?.arrActual || j.told?.arr?.at;
+  if (at) return Date.parse(at);
+  const late = Number.isFinite(j.result?.arrDelay) ? Math.max(0, j.result.arrDelay) : 0;
+  return Date.parse(j.arr) + late * 60000;
+};
 /** "past" once you've arrived (an hour after, to be safe), otherwise "upcoming". */
 export const isPast = (j, now = Date.now()) => endOf(j) + 60 * 60000 < now;
 export const isFlight = (j) => j?.kind === "flight";
@@ -167,6 +176,7 @@ export function resultFrom(j, data) {
     toPf: b.platform || null,
     stations: stationsBetween(stops, j.from.code, j.to.code),
     complete: !!(depActual && arrActual),
+    arrByYou: b.by === "you" || undefined,
     recordedAt: new Date().toISOString(),
   };
 }
@@ -275,7 +285,7 @@ export function pastStats(keep = () => true) {
   const km = past.filter((j) => !isFlight(j)).reduce((n, j) => n + kmOf(j), 0);
   const kmAir = past.filter(isFlight).reduce((n, j) => n + kmOf(j), 0);
   const delays = past.map((j) => j.result?.arrDelay).filter((d) => Number.isFinite(d));
-  const onTime = delays.filter((d) => d < 10).length;
+  const onTime = delays.filter((d) => d <= 15).length; // "within 15 min", as the You screen says
   return {
     count: past.length,
     km: Math.round(km),
