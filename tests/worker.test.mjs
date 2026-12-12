@@ -531,7 +531,10 @@ test("before take-off, one board refresh brings everyone's flights from that air
   assert.equal(b.body.status.via, "board");
   assert.equal(paid().length, 1, "the second flight came free from the same board");
   const hoursAway = (Date.parse(a.body.departure.sched) - Date.now()) / 3600000;
-  assert.equal(a.body.status.windowMin, hoursAway > 24 ? 720 : hoursAway > 6 ? 180 : hoursAway > 2 ? 60 : 30, "checked less often the further away it is");
+  // The agreed pattern, never past the start of the next stage
+  const stageMin = (h, every, next) => Math.max(1, Math.min(every, Math.round((h - next) * 60)));
+  const want = hoursAway > 12 ? stageMin(hoursAway, 720, 12) : hoursAway > 6 ? stageMin(hoursAway, 180, 6) : hoursAway > 2 ? stageMin(hoursAway, 60, 2) : hoursAway > 0.5 ? stageMin(hoursAway, 30, 0.5) : 10;
+  assert.ok(Math.abs(a.body.status.windowMin - want) <= 1, `checked less often the further away it is: ${a.body.status.windowMin} vs ${want}`);
 });
 
 test("one flight gets at most a few paid refreshes a day; refreshing doesn't count against the visitor", async () => {
@@ -1300,7 +1303,7 @@ test("flightaware page: a flight two days off is read every 6 hours, not every m
     const a = await get(`/api/flight?no=6E6254&date=2026-11-20`, { with: e });
     assert.equal(a.status, 200);
     assert.equal(a.body.status.source, "flightaware-page");
-    assert.equal(a.body.status.windowMin, 720, "every 12 hours when over a day away, as agreed");
+    assert.equal(a.body.status.windowMin, 720, "every 12 hours when over 12 hours away, as agreed");
     caches.default.expire("fapage/IGO6254"); // even with the page's own minute gone
     Date.now = () => Date.parse("2026-11-19T01:20:00Z");
     const b = await get(`/api/flight?no=6E6254&date=2026-11-20`, { with: e });

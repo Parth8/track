@@ -266,7 +266,7 @@ Current conditions, hourly forecast and sunrise and sunset for the next few days
 | Data | Fresh for | Notes |
 |---|---|---|
 | Train status | 15 s at the Worker | The page checks every 12 min while your stop is over 2 h away, every 8 min at 1 to 2 h, every 5 min within the hour or while it's halting, and stops once it arrives. The refresh button always fetches the latest |
-| Flight details (paid) | 12 h when over a day away, 3 h at 6 to 24 h, 1 h at 2 to 6 h, 30 min in the last 2 h; none in the air; one check about 15 min after landing (for the belt), then kept for a day | Before take-off, a refresh re-reads the airport's whole departure board, updating every flight from there for everyone. At most 8 paid refreshes per flight a day |
+| Flight details (paid, and FlightAware's free page before take-off) | 12 h when over 12 h away, 3 h at 6 to 12 h, 1 h at 2 to 6 h, 30 min from 2 h to 30 min, 10 min in the last 30 min (never past the start of the next stage); in the air only free live positions; one check about 15 min after landing (for the belt), then kept for a day. The app checks on the same pattern | Before take-off, a refresh re-reads the airport's whole departure board, updating every flight from there for everyone. At most 8 paid refreshes per flight a day |
 | Flight position and landing estimate | live, every 30 s on screen | Free community receivers; the landing time in the air comes from live speed and distance left |
 | Live aircraft position | 20 s | Free, so looked up on every refresh |
 | Weather | 15 min | |
@@ -305,7 +305,7 @@ Current conditions, hourly forecast and sunrise and sunset for the next few days
    Without it, flight search shows "almost ready" and flight tracking runs unguarded.
 
    **How the budget stretches.** Each AeroDataBox call costs 2 units; the free plan has 400 a month. Paid calls are the last resort:
-   1. A copy already fetched (paid, or free from FlightAware's page) is reused for as long as the flight's stage allows: 12 hours when it's over a day away, 3 hours at 6 to 24 hours, 1 hour at 2 to 6 hours, 30 minutes in the last 2 hours. The app checks on the same pattern.
+   1. A copy already fetched (paid, or free from FlightAware's page) is reused for as long as the flight's stage allows: 12 hours when it's over 12 hours away, 3 hours at 6 to 12 hours, 1 hour at 2 to 6 hours, 30 minutes from 2 hours to 30 minutes, 10 minutes in the last 30 minutes. The app checks on the same pattern.
    2. A flight known to be in the air is kept current on free live positions (adsb.lol, adsb.fi) instead of a paid refresh.
    3. A departure board fetched for a search (hundreds of flights in one call) answers tracking for any flight on it.
    4. Otherwise a paid call, if today's share of the month and the visitor's daily share allow it.

@@ -1667,12 +1667,15 @@ function flightTtl(f) {
     case "air":
       return 15 * 60; // the schedule copy; positions keep it current for free (see flightRoute)
     default: {
+      // The agreed pattern: over 12 h away every 12 h, 6 to 12 h every 3 h, 2 to 6 h hourly, then
+      // every 30 min, and every 10 min in the last half hour. A copy never outlives its stage.
       const until = dep - now;
-      if (until > 24 * 3600000) return 12 * 3600;
-      if (until > 6 * 3600000) return 3 * 3600;
-      if (until > 2 * 3600000) return 3600;
-      // The last two hours: every 30 min, as agreed (FlightAware's paid estimates every 15)
-      return f.status.source === "flightaware" ? 15 * 60 : 30 * 60;
+      const step = (s, next) => Math.max(60, Math.min(s, Math.round((until - next) / 1000)));
+      if (until > 12 * 3600000) return step(12 * 3600, 12 * 3600000);
+      if (until > 6 * 3600000) return step(3 * 3600, 6 * 3600000);
+      if (until > 2 * 3600000) return step(3600, 2 * 3600000);
+      if (until > 30 * 60000) return step(30 * 60, 30 * 60000);
+      return 10 * 60;
     }
   }
 }
