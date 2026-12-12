@@ -945,6 +945,7 @@ function paintHomeJourney(opts = {}) {
       if (st) {
         liveStage = st.stage || null;
         count.textContent = liveStage || untilText(j.dep);
+        if (liveStage && liveChip.textContent === liveStage) liveChip.hidden = true; // said once is enough
       }
       // The pass shows the times that will really happen, as the island and the trip page do:
       // the real or expected time when it's 5 min or more off the plan, the plan beside it
