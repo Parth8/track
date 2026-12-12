@@ -98,6 +98,31 @@ export async function removePass(id) {
   };
 }
 
+/**
+ * Passes for a backup file: only what's needed to bring each back (the barcode's text, its kind,
+ * whose it is). The picture of the code is drawn again when it's restored.
+ */
+export async function passesForBackup() {
+  const seen = new Map();
+  for (const p of await allPasses()) if (!seen.has(p.raw)) seen.set(p.raw, { raw: p.raw, format: p.format, who: p.who ?? null });
+  return [...seen.values()];
+}
+
+/** Remove every pass (Delete all trips); returns the records, to put back for Undo. */
+export async function clearPasses() {
+  const all = await allPasses();
+  await tx("readwrite", (s) => s.clear());
+  changed();
+  return all;
+}
+
+/** Put records back exactly as they were (Undo). */
+export async function restorePasses(recs) {
+  if (!recs?.length) return;
+  await tx("readwrite", (s) => recs.forEach((r) => s.put(r)));
+  changed();
+}
+
 /** Which flights have passes: a Set of "FLIGHT|DATE", for drawing badges without awaiting each. */
 export async function passKeys() {
   return new Set((await allPasses()).map((p) => `${p.flight}|${p.date}`));

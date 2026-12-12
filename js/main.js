@@ -27,7 +27,7 @@ import { createFlightResults, flightRouteRange } from "./flight-finder.js";
 import { createIsland } from "./island.js";
 import { withTravellerReports, untellArrival } from "./run-end.js";
 import { openAddPass, openWallet } from "./wallet.js";
-import { passesFor, onPassesChange } from "./passes.js";
+import { passesFor, onPassesChange, passesForBackup, clearPasses, restorePasses, savePasses } from "./passes.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
 import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane } from "./journeys.js";
 
@@ -607,7 +607,8 @@ function paintMe() {
 }
 
 $("#data-export").addEventListener("click", async () => {
-  const text = exportJourneys();
+  // Trips, and boarding passes (their barcodes' text: the pictures are drawn again on import)
+  const text = exportJourneys({ passes: await passesForBackup().catch(() => []) });
   const name = `track-trips-${today()}.json`;
   const file = new File([text], name, { type: "application/json" });
   try {
@@ -629,8 +630,11 @@ $("#data-import-file").addEventListener("change", async (e) => {
   if (!f) return;
   if (f.size > 2_000_000) return toast("That file is too big to be a Track export.");
   try {
-    const r = importJourneys(await f.text());
-    toast(r.added ? `Imported ${r.added} trip${r.added === 1 ? "" : "s"}${r.skipped ? `, skipped ${r.skipped}` : ""}` : "No trips found in that file");
+    const text = await f.text();
+    const r = importJourneys(text);
+    const passes = await importPasses(text).catch(() => 0);
+    const what = [r.added ? `${r.added} trip${r.added === 1 ? "" : "s"}` : null, passes ? `${passes} boarding pass${passes === 1 ? "" : "es"}` : null].filter(Boolean).join(" and ");
+    toast(what ? `Imported ${what}${r.skipped ? `, skipped ${r.skipped}` : ""}` : "No trips found in that file");
   } catch (err) {
     toast(err.message);
   }
@@ -641,8 +645,34 @@ $("#data-clear").addEventListener("click", () => {
   if (!confirm(`Delete all ${n} trip${n === 1 ? "" : "s"} from this phone?`)) return;
   const backup = exportJourneys();
   clearJourneys();
-  toast(`Deleted ${n} trip${n === 1 ? "" : "s"}`, { label: "Undo", run: () => importJourneys(backup) });
+  // Their boarding passes go too (nothing personal left behind); Undo brings both back
+  clearPasses()
+    .catch(() => [])
+    .then((passes) => toast(`Deleted ${n} trip${n === 1 ? "" : "s"}`, { label: "Undo", run: () => (importJourneys(backup), restorePasses(passes)) }));
 });
+
+/** Boarding passes from a backup file: each barcode read again and its picture redrawn. */
+async function importPasses(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return 0;
+  }
+  const list = Array.isArray(data?.passes) ? data.passes.filter((p) => p && typeof p.raw === "string") : [];
+  if (!list.length) return 0;
+  const { parseBcbp } = await import("./bcbp.js");
+  const { drawBarcode } = await import("./pass-scan.js");
+  let n = 0;
+  for (const p of list.slice(0, 100)) {
+    const parsed = parseBcbp(p.raw);
+    if (!parsed) continue;
+    const img = await drawBarcode(parsed.raw, p.format).catch(() => null);
+    await savePasses(parsed, { format: p.format || "qr_code", img, who: typeof p.who === "string" ? p.who : null });
+    n++;
+  }
+  return n;
+}
 
 /** You: what your saved trips add up to. */
 function paintProfile() {
@@ -753,6 +783,8 @@ $("#journeys-back").addEventListener("click", (e) => {
   e.preventDefault();
   navigate({ m: current().mode || "train" });
 });
+// A pass added or removed anywhere: Today's Boarding pass button follows
+onPassesChange(() => !views.home.hidden && paintHomeJourney());
 onJourneysChange(() => {
   paintHomeJourney();
   syncJourneyEntry();
@@ -2269,6 +2301,15 @@ async function load({ silent = false, manual = false } = {}) {
       const finished = (s.mode === "train" && phase === "arrived") || (s.mode === "flight" && phase === "cancelled");
       const every = s.data ? MODES[s.mode].refreshMs(s.data, s.stop) : 0;
       if (s.data && !finished && every && !s.data.status?.planned && !s.data.status?.past) s.timer = setTimeout(() => load({ silent: true }), every);
+      // A planned day (a train's run hasn't started, a flight more than two days off) isn't checked,
+      // but a page left open overnight shouldn't stay on the timetable when the day comes: look
+      // again just after live status opens for it (midnight in India on the day for a train, two
+      // days before for a flight), never sooner than an hour from now.
+      else if (s.data?.status?.planned && !s.data.status.past) {
+        const opens = Date.parse(`${s.mode === "train" ? s.date || today() : addDays(s.date || today(), -2)}T00:01:00+05:30`);
+        const wait = Math.max(60 * 60000, opens - Date.now());
+        if (wait < 3 * 86400000) s.timer = setTimeout(() => load({ silent: true }), Math.min(wait, 2 ** 31 - 1));
+      }
     }
   }
 }

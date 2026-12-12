@@ -610,8 +610,8 @@ export function connection(a, b) {
 /* ---------------- your data: export, import, delete ---------------- */
 
 /** Every saved trip, as a file's contents. */
-export function exportJourneys() {
-  return JSON.stringify({ app: "Track", version: 1, exportedAt: new Date().toISOString(), journeys: loadJourneys() }, null, 2);
+export function exportJourneys(extra = {}) {
+  return JSON.stringify({ app: "Track", version: 1, exportedAt: new Date().toISOString(), journeys: loadJourneys(), ...extra }, null, 2);
 }
 
 /**
