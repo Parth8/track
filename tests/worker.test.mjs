@@ -1281,6 +1281,37 @@ test("flightaware page: a flight that doesn't operate that day is a plain 'not f
   }
 });
 
+test("flightaware page: a flight two days off is read every 6 hours, not every minute, and never paid for", async () => {
+  // AI 2621 on 12 Dec 2026, 1d 20h before it left, said "checked every 1 min at this stage", and
+  // the app checked every 2 min. The free page's copy now lasts by how far off the flight is.
+  const pre = readFileSync(new URL("./fixtures/fa-page-pre.html", import.meta.url), "utf8");
+  let pageReads = 0;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    calls.push(u);
+    if (u.includes("flightaware.com/live/flight/IGO6254")) return (pageReads++, new Response(pre));
+    return new Response(null, { status: 204 });
+  };
+  const realNow = Date.now;
+  Date.now = () => Date.parse("2026-11-19T01:00:00Z"); // 6E 6254 on the 20th leaves at 17:00 UTC: 40 hours on
+  try {
+    caches.default.expire("fapage/IGO6254");
+    const e = flightEnv();
+    const a = await get(`/api/flight?no=6E6254&date=2026-11-20`, { with: e });
+    assert.equal(a.status, 200);
+    assert.equal(a.body.status.source, "flightaware-page");
+    assert.equal(a.body.status.windowMin, 360, "every 6 hours a day or more out");
+    caches.default.expire("fapage/IGO6254"); // even with the page's own minute gone
+    Date.now = () => Date.parse("2026-11-19T01:20:00Z");
+    const b = await get(`/api/flight?no=6E6254&date=2026-11-20`, { with: e });
+    assert.equal(b.status, 200);
+    assert.equal(pageReads, 1, "the copy answers: no second read of the page");
+    assert.ok(!calls.some((u) => u.includes("aerodatabox")), "and nothing paid");
+  } finally {
+    Date.now = realNow;
+  }
+});
+
 /* ---------- planes ---------- */
 
 test("planes: registrations are told apart from flight numbers", () => {

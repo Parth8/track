@@ -692,9 +692,15 @@ async function flightRoute(url, env, ctx, request) {
   const fresh = url.searchParams.get("fresh") === "1";
   let flight = null;
   let liveDone = false;
+  // A copy from FlightAware's page that's still fresh for its stage (see flightTtl) is the answer:
+  // no reading the page again, and never a paid lookup because the page was slow this time.
+  if (!fresh) {
+    const hit = await cacheGet(key).catch(() => null);
+    if (hit?.data?.status?.source === "flightaware-page") flight = hit.data;
+  }
   // First, free and fresh: FlightAware's public page, read on demand (a minute's cache shared by
   // everyone, Refresh can ask again after 15 s). Paid sources are only for when it can't answer.
-  if (env.FA_PAGE !== "off" && Math.abs(daysBetween(today, date)) <= 2) {
+  if (!flight && env.FA_PAGE !== "off" && Math.abs(daysBetween(today, date)) <= 2) {
     try {
       flight = await fromFaPage(ctx, raw, date, fresh, env);
     } catch (err) {
@@ -1647,9 +1653,19 @@ async function rememberAirports(env, list) {
  */
 function flightTtl(f) {
   const now = Date.now();
-  // Read free from FlightAware's page: a minute, like the page itself (ten after landing)
-  if (f.status?.source === "flightaware-page") return f.status.phase === "landed" ? 600 : FA_PAGE_TTL_S;
   const dep = Date.parse(f.departure.revised || f.departure.sched || 0);
+  // Read free from FlightAware's page. Free isn't a reason to read it every minute for a flight
+  // two days away (it was, and the app took "every 1 min" at its word): by how far off it is,
+  // down to the page's own minute in the last two hours and in the air; ten minutes after landing.
+  if (f.status?.source === "flightaware-page") {
+    if (f.status.phase === "landed") return 600;
+    if (f.status.phase !== "pre") return FA_PAGE_TTL_S;
+    const until = dep - now;
+    if (until > 24 * 3600000) return 6 * 3600;
+    if (until > 6 * 3600000) return 3600;
+    if (until > 2 * 3600000) return 15 * 60;
+    return FA_PAGE_TTL_S;
+  }
   switch (f.status.phase) {
     case "landed":
       return 24 * 3600;

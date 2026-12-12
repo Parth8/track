@@ -91,16 +91,11 @@ const MODES = {
     dateHelp: "Local date at the airport the flight leaves from. Don't know the number? Use From and to above.",
     cta: "Track flight",
     range: () => pickRange(today()), // any day; dates.js says what each one can show
-    // Before take-off every 2 min (every minute in the last hour); in the air every 5 min; after
-    // landing every 5 min for half an hour, for the belt; then it's done.
-    refreshMs: (data) => {
-      const ph = data?.status?.phase;
-      if (ph === "air") return 300000;
-      if (ph === "cancelled") return 0;
-      if (ph === "landed") return Date.now() - Date.parse(data.arrival?.actual || data.arrival?.revised || data.arrival?.sched || 0) < 30 * 60000 ? 300000 : 0;
-      const dep = Date.parse(data?.departure?.revised || data?.departure?.sched || 0);
-      return dep && dep - Date.now() < 3600000 ? 60000 : 120000;
-    },
+    // How often to check, by how far off it is (nothing changes for a flight two days away):
+    // a day or more out every 6 hours, then hourly, every 15 min within 6 hours, every 5 min within
+    // 2 hours, every 2 min in the last hour (gates, boarding). In the air every 5 min; after landing
+    // every 5 min for half an hour, for the belt; then it's done. A planned day doesn't refresh.
+    refreshMs: (data) => flightCadence(data).ms,
     route: {
       dateQ: "When do you fly?",
       dateHelp: "Local date at the airport you leave from.",
@@ -109,6 +104,22 @@ const MODES = {
     },
   },
 };
+/** How often a flight's screen checks for news, and how to say it. One rule for the app and its note. */
+function flightCadence(data, now = Date.now()) {
+  const ph = data?.status?.phase;
+  const M = 60000;
+  if (data?.status?.planned || data?.status?.past || ph === "cancelled") return { ms: 0, text: null };
+  if (ph === "air") return { ms: 5 * M, text: "every 5 min" };
+  if (ph === "landed") return now - Date.parse(data.arrival?.actual || data.arrival?.revised || data.arrival?.sched || 0) < 30 * M ? { ms: 5 * M, text: "every 5 min, for the belt" } : { ms: 0, text: null };
+  const dep = Date.parse(data?.departure?.revised || data?.departure?.sched || 0);
+  const until = dep ? dep - now : Infinity;
+  if (until > 24 * 60 * M) return { ms: 6 * 60 * M, text: "every 6 hours while it's a day or more away" };
+  if (until > 6 * 60 * M) return { ms: 60 * M, text: "every hour while it's over 6 hours away" };
+  if (until > 2 * 60 * M) return { ms: 15 * M, text: "every 15 min while it's over 2 hours away" };
+  if (until > 60 * M) return { ms: 5 * M, text: "every 5 min in the 2 hours before" };
+  return { ms: 2 * M, text: "every 2 min in the last hour" };
+}
+
 const BY_LABEL = { train: ["Train number", "Find your train by"], flight: ["Flight number", "Find your flight by"] };
 
 /* ------------------------------------------------------------------ */
@@ -2479,9 +2490,10 @@ function freshNote(s) {
     const fresh = d.position?.source === "live" && Date.now() - Date.parse(d.position.at || 0) < 15 * 60000;
     line = !fresh && Number.isFinite(due) && Date.now() > due + 30 * 60000 ? "Checking every 5 min for a landing report" : "Following the plane. Its position and times update every 5 minutes";
   }
-  else if (d.status.phase === "pre" && d.status.windowMin) {
-    const every = d.status.windowMin >= 60 ? `${Math.round(d.status.windowMin / 60)} hour${d.status.windowMin >= 120 ? "s" : ""}` : `${d.status.windowMin} min`;
-    line = `Flight details checked ${d.status.checkedAt ? ago(d.status.checkedAt) : "recently"}, every ${every} at this stage`;
+  else if (d.status.phase === "pre") {
+    // The same rule the screen refreshes by, so the words match what happens
+    const c = flightCadence(d);
+    if (c.ms) line = `Flight details checked ${d.status.checkedAt ? ago(d.status.checkedAt) : "recently"}, ${c.text}`;
   } else if (d.status.phase === "landed") line = "Landed. These details are final";
   if (!line) return document.createDocumentFragment();
 

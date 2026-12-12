@@ -605,6 +605,11 @@ export function trainCadence(run, stopCode) {
   if (j.status?.phase === "arrived") return { ms: 0, text: "Journey complete" };
   const mine = halts.find((s) => s.code === stopCode) || halts.at(-1);
   if (mine.passed) return { ms: 0, text: "You've reached your stop" };
+  // Hours before it starts, nothing moves: check calmly until it's close to leaving
+  if (j.status?.phase === "not_started") {
+    const leaves = Date.parse(bestDep(halts[0]) || 0) - Date.now();
+    if (leaves > 2 * 3600000) return { ms: 30 * 60000, text: "every 30 min until it's 2 hours from leaving" };
+  }
   const end = runEnd(run, mine.code);
   if (end.over) return { ms: 0, text: "Not reported, and no longer expected to be" };
   if (end.state === "unreported") return { ms: 15 * 60000, text: "every 15 min, in case the railway reports it late" };
