@@ -1300,7 +1300,7 @@ test("flightaware page: a flight two days off is read every 6 hours, not every m
     const a = await get(`/api/flight?no=6E6254&date=2026-11-20`, { with: e });
     assert.equal(a.status, 200);
     assert.equal(a.body.status.source, "flightaware-page");
-    assert.equal(a.body.status.windowMin, 360, "every 6 hours a day or more out");
+    assert.equal(a.body.status.windowMin, 720, "every 12 hours when over a day away, as agreed");
     caches.default.expire("fapage/IGO6254"); // even with the page's own minute gone
     Date.now = () => Date.parse("2026-11-19T01:20:00Z");
     const b = await get(`/api/flight?no=6E6254&date=2026-11-20`, { with: e });

@@ -1654,18 +1654,10 @@ async function rememberAirports(env, list) {
 function flightTtl(f) {
   const now = Date.now();
   const dep = Date.parse(f.departure.revised || f.departure.sched || 0);
-  // Read free from FlightAware's page. Free isn't a reason to read it every minute for a flight
-  // two days away (it was, and the app took "every 1 min" at its word): by how far off it is,
-  // down to the page's own minute in the last two hours and in the air; ten minutes after landing.
-  if (f.status?.source === "flightaware-page") {
-    if (f.status.phase === "landed") return 600;
-    if (f.status.phase !== "pre") return FA_PAGE_TTL_S;
-    const until = dep - now;
-    if (until > 24 * 3600000) return 6 * 3600;
-    if (until > 6 * 3600000) return 3600;
-    if (until > 2 * 3600000) return 15 * 60;
-    return FA_PAGE_TTL_S;
-  }
+  // Read free from FlightAware's page: before take-off, the same agreed pattern as a paid copy
+  // (below; free isn't a reason to read it every minute for a flight two days away, as it was).
+  // In the air, the page's own minute; ten minutes after landing.
+  if (f.status?.source === "flightaware-page" && f.status.phase !== "pre") return f.status.phase === "landed" ? 600 : FA_PAGE_TTL_S;
   switch (f.status.phase) {
     case "landed":
       return 24 * 3600;
@@ -1679,7 +1671,7 @@ function flightTtl(f) {
       if (until > 24 * 3600000) return 12 * 3600;
       if (until > 6 * 3600000) return 3 * 3600;
       if (until > 2 * 3600000) return 3600;
-      // FlightAware's estimates move with the inbound plane, so they're worth checking more often.
+      // The last two hours: every 30 min, as agreed (FlightAware's paid estimates every 15)
       return f.status.source === "flightaware" ? 15 * 60 : 30 * 60;
     }
   }

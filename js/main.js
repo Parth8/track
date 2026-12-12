@@ -91,10 +91,7 @@ const MODES = {
     dateHelp: "Local date at the airport the flight leaves from. Don't know the number? Use From and to above.",
     cta: "Track flight",
     range: () => pickRange(today()), // any day; dates.js says what each one can show
-    // How often to check, by how far off it is (nothing changes for a flight two days away):
-    // a day or more out every 6 hours, then hourly, every 15 min within 6 hours, every 5 min within
-    // 2 hours, every 2 min in the last hour (gates, boarding). In the air every 5 min; after landing
-    // every 5 min for half an hour, for the belt; then it's done. A planned day doesn't refresh.
+    // How often to check: the agreed pattern (README, "Freshness and caching"), see flightCadence.
     refreshMs: (data) => flightCadence(data).ms,
     route: {
       dateQ: "When do you fly?",
@@ -104,20 +101,29 @@ const MODES = {
     },
   },
 };
-/** How often a flight's screen checks for news, and how to say it. One rule for the app and its note. */
+/**
+ * How often a flight's screen checks for news, and how to say it: the pattern agreed for Track
+ * (README, "Freshness and caching"), the same one the data service keeps its copies by.
+ *   over a day away: every 12 hours · 6 to 24 hours: every 3 hours · 2 to 6 hours: every hour
+ *   the last 2 hours: every 30 min · in the air: free positions only (every 5 min on screen)
+ *   after landing: one check about 15 min later, for the belt, then none
+ * One rule for the refresh and its note, so the words always match what happens.
+ */
 function flightCadence(data, now = Date.now()) {
   const ph = data?.status?.phase;
   const M = 60000;
   if (data?.status?.planned || data?.status?.past || ph === "cancelled") return { ms: 0, text: null };
-  if (ph === "air") return { ms: 5 * M, text: "every 5 min" };
-  if (ph === "landed") return now - Date.parse(data.arrival?.actual || data.arrival?.revised || data.arrival?.sched || 0) < 30 * M ? { ms: 5 * M, text: "every 5 min, for the belt" } : { ms: 0, text: null };
+  if (ph === "air") return { ms: 5 * M, text: "every 5 min, from free live positions" };
+  if (ph === "landed") {
+    const belt = Date.parse(data.arrival?.actual || data.arrival?.revised || data.arrival?.sched || 0) + 15 * M - now;
+    return belt > 0 ? { ms: Math.max(M, belt), text: "once more about 15 min after landing, for the belt" } : { ms: 0, text: null };
+  }
   const dep = Date.parse(data?.departure?.revised || data?.departure?.sched || 0);
   const until = dep ? dep - now : Infinity;
-  if (until > 24 * 60 * M) return { ms: 6 * 60 * M, text: "every 6 hours while it's a day or more away" };
-  if (until > 6 * 60 * M) return { ms: 60 * M, text: "every hour while it's over 6 hours away" };
-  if (until > 2 * 60 * M) return { ms: 15 * M, text: "every 15 min while it's over 2 hours away" };
-  if (until > 60 * M) return { ms: 5 * M, text: "every 5 min in the 2 hours before" };
-  return { ms: 2 * M, text: "every 2 min in the last hour" };
+  if (until > 24 * 60 * M) return { ms: 12 * 60 * M, text: "every 12 hours while it's over a day away" };
+  if (until > 6 * 60 * M) return { ms: 3 * 60 * M, text: "every 3 hours while it's 6 to 24 hours away" };
+  if (until > 2 * 60 * M) return { ms: 60 * M, text: "every hour while it's 2 to 6 hours away" };
+  return { ms: 30 * M, text: "every 30 min in the last 2 hours" };
 }
 
 const BY_LABEL = { train: ["Train number", "Find your train by"], flight: ["Flight number", "Find your flight by"] };

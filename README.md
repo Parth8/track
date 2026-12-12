@@ -305,7 +305,7 @@ Current conditions, hourly forecast and sunrise and sunset for the next few days
    Without it, flight search shows "almost ready" and flight tracking runs unguarded.
 
    **How the budget stretches.** Each AeroDataBox call costs 2 units; the free plan has 400 a month. Paid calls are the last resort:
-   1. A copy someone already paid for is reused, for as long as the flight's phase allows (12 hours when it's more than a day away, 2 hours when 3 to 24 hours away, 10 minutes near departure).
+   1. A copy already fetched (paid, or free from FlightAware's page) is reused for as long as the flight's stage allows: 12 hours when it's over a day away, 3 hours at 6 to 24 hours, 1 hour at 2 to 6 hours, 30 minutes in the last 2 hours. The app checks on the same pattern.
    2. A flight known to be in the air is kept current on free live positions (adsb.lol, adsb.fi) instead of a paid refresh.
    3. A departure board fetched for a search (hundreds of flights in one call) answers tracking for any flight on it.
    4. Otherwise a paid call, if today's share of the month and the visitor's daily share allow it.
