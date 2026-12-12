@@ -103,3 +103,20 @@ test("a past train trip keeps every halt between your stations, as it ran", () =
   assert.equal(kept.stations.length, 16);
   assert.ok(JSON.stringify(kept.stations).length < 4000);
 });
+
+test("the same train for two people is two trips; the same one saved again is one", async () => {
+  store.clear();
+  const { loadJourneys } = await import("../js/journeys.js");
+  const train = { no: "20703", name: "Vande Bharat", startDate: "2026-12-14", from: { code: "KCG", name: "Kacheguda" }, to: { code: "YPR", name: "Yesvantpur" }, dep: "2026-12-14T00:15:00Z", arr: "2026-12-14T08:30:00Z" };
+  addJourney({ ...train });
+  addJourney({ ...train, for: "Mum" });
+  addJourney({ ...train, for: "Dad" });
+  assert.deepEqual(loadJourneys().map((j) => j.for || null), [null, "Mum", "Dad"], "yours, Mum's and Dad's, side by side");
+  addJourney({ ...train, for: "mum", seat: "41" });
+  assert.equal(loadJourneys().length, 3, "Mum's again (any case) updates hers");
+  assert.equal(loadJourneys().find((j) => j.for?.toLowerCase() === "mum").seat, "41");
+  // samePlane: one type spelt two ways isn't a swap
+  const { samePlane } = await import("../js/journeys.js");
+  assert.equal(samePlane("Airbus A320neo", "Airbus A320 NEO"), true);
+  assert.equal(samePlane("Airbus A320neo", "Airbus A321neo"), false);
+});

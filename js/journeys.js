@@ -42,8 +42,10 @@ const changed = () => listeners.forEach((fn) => fn());
 
 export function addJourney(j) {
   const list = loadJourneys();
-  // The same train, day and stations is the same trip: update it rather than keep two.
-  const dupe = list.find((x) => x.no === j.no && x.startDate === j.startDate && x.from.code === j.from.code && x.to.code === j.to.code);
+  // The same train, day and stations for the same person is the same trip: update it rather than
+  // keep two. Someone else on that train (Mum and Dad together, or you and them) is their own trip.
+  const whose = (x) => String(x.for || "").trim().toLowerCase();
+  const dupe = list.find((x) => x.no === j.no && x.startDate === j.startDate && x.from.code === j.from.code && x.to.code === j.to.code && whose(x) === whose(j));
   const entry = { ...(dupe || {}), ...j, id: dupe?.id || `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, createdAt: dupe?.createdAt || new Date().toISOString() };
   const next = dupe ? list.map((x) => (x.id === dupe.id ? entry : x)) : [...list, entry];
   const ok = saveAll(next);
