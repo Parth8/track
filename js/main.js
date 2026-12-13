@@ -652,6 +652,25 @@ $("#data-clear").addEventListener("click", () => {
     .then((passes) => toast(`Deleted ${n} trip${n === 1 ? "" : "s"}`, { label: "Undo", run: () => (importJourneys(backup), restorePasses(passes)) }));
 });
 
+/**
+ * Works with no signal (sw.js): register the service worker, then tell it every file this page
+ * loaded, so one visit is enough to open offline next time. Told again when the app is put away,
+ * to include anything loaded since (the wallet's files, a map).
+ */
+function keepForOffline() {
+  if (!("serviceWorker" in navigator) || location.protocol !== "https:") return;
+  const tell = async () => {
+    const reg = await navigator.serviceWorker.ready.catch(() => null);
+    const keep = [location.href.split("#")[0], ...performance.getEntriesByType("resource").map((e) => e.name)].filter((u) => u.startsWith(location.origin) && !/\/api\//.test(u));
+    reg?.active?.postMessage({ keep: [...new Set(keep)] });
+  };
+  navigator.serviceWorker
+    .register(new URL("../sw.js", import.meta.url), { scope: new URL("../", import.meta.url).pathname })
+    .then(tell)
+    .catch(() => {});
+  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && tell());
+}
+
 /** Boarding passes from a backup file: each barcode read again and its picture redrawn. */
 async function importPasses(text) {
   let data;
@@ -1677,13 +1696,15 @@ async function refreshPinned(force = false) {
   }
   pinFetchedAt = Date.now();
   const p = pinned;
+  // The same trip still pinned? (Saving a fresh copy replaces the object, so compare the trip.)
+  const still = () => !!pinned && pinned.mode === p.mode && pinned.no === p.no && pinned.date === p.date;
   let done = false;
   try {
     const data = await api(`/api/${p.mode}`, { no: p.no, date: p.date }, { timeout: 25000, retries: 0 });
     lastPinData = data;
     const view = p.mode === "train" ? renderTrain(data, { stop: p.stop, journey: journeysForRun(p.no, p.date)[0] || null, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} }) : renderFlight(data);
-    if (pinned !== p) return;
-    savePin({ ...p, island: view.island });
+    if (!still()) return;
+    savePin({ ...pinned, island: view.island });
     done = p.mode === "train" ? data.status?.phase === "arrived" || pinOver(pinned) : !MODES.flight.refreshMs(data) || pinOver(pinned);
     syncIsland();
   } catch {
@@ -1691,7 +1712,7 @@ async function refreshPinned(force = false) {
   }
   // The same pace as the journey's own screen.
   const every = p.mode === "train" ? lastPinData && trainCadence(lastPinData, p.stop).ms : lastPinData && MODES.flight.refreshMs(lastPinData);
-  if (pinned === p && !done && every) pinTimer = setTimeout(() => refreshPinned(true), every);
+  if (still() && !done && every) pinTimer = setTimeout(() => refreshPinned(true), every);
 }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
@@ -1902,7 +1923,7 @@ route();
   fillUpcoming();
   checkForUpdate();
   // Works with no signal: boarding passes and saved trips open at the gate (see sw.js)
-  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register(new URL("../sw.js", import.meta.url), { scope: new URL("../", import.meta.url).pathname }).catch(() => {});
+  keepForOffline();
   if (movedAway()) moveHome();
   autoPinToday();
   checkDueBookings((m) => toast(m)).then((n) => n && (paintHomeJourney(), !views.journeys.hidden && journeysView.paint()));

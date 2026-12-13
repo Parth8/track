@@ -234,8 +234,9 @@ export async function openWallet({ flight, date, startId = null, toast = () => {
   document.body.append(d);
 
   // Live details for the flight (gate, terminal, time), when it's within a day
-  const live = trip ? await liveStatus(trip).catch(() => null) : null;
-  const depIso = live?.dep || trip?.dep || null;
+  // The pass opens at once from this phone; the live gate, terminal and time fill in after
+  // (at security, on a slow network, nothing may wait for the network)
+  const depIso = trip?.dep || null;
   const tz = trip?.depTz || IST;
 
   const card = (p, i) => {
@@ -264,9 +265,10 @@ export async function openWallet({ flight, date, startId = null, toast = () => {
         h(
           "div",
           { class: "wl-fields head" },
-          field("Departs", depIso && trip?.from.code === p.from ? clock(depIso, tz) : null),
-          field("Gate", live?.gate || (trip?.from.code === p.from ? "Later" : null)),
-          field("Terminal", live?.terminal || trip?.terminal || null)
+          // (live details belong to the saved flight's own departure: only that pass gets them)
+          field("Departs", depIso && trip?.from.code === p.from ? clock(depIso, tz) : null, trip?.from.code === p.from ? "f-dep" : ""),
+          field("Gate", trip?.gate || (trip?.from.code === p.from ? "Later" : null), trip?.from.code === p.from ? "f-gate" : ""),
+          field("Terminal", trip?.terminal || null, trip?.from.code === p.from ? "f-term" : "")
         )
       ),
       h(
@@ -292,4 +294,14 @@ export async function openWallet({ flight, date, startId = null, toast = () => {
   track.scrollLeft = at * track.clientWidth;
   mark();
   keepAwake(true);
+  if (trip)
+    liveStatus(trip)
+      .then((live) => {
+        if (!live || !d.isConnected) return;
+        const set = (cls, v) => v && d.querySelectorAll(`.${cls} b`).forEach((b) => b.textContent !== String(v) && ((b.textContent = v), b.closest(".wl-field").classList.add("fresh")));
+        set("f-dep", live.dep ? clock(live.dep, tz) : null);
+        set("f-gate", live.gate);
+        set("f-term", live.terminal);
+      })
+      .catch(() => {});
 }
