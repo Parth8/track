@@ -56,8 +56,8 @@ export async function passesFor(flight, date) {
 }
 
 /** Save the passes read from one barcode (one per flight on it). Returns the records. */
-export async function savePasses(parsed, { format, img, who = null }) {
-  const now = new Date().toISOString();
+export async function savePasses(parsed, { format, img, who = null, addedAt = null }) {
+  const now = addedAt || new Date().toISOString();
   const recs = parsed.legs.map((l, i) => ({
     id: `${l.flight}-${l.date}-${l.seq || ""}-${parsed.nameRaw}`.replace(/[^A-Za-z0-9-]+/g, "_"),
     flight: l.flight,
@@ -104,7 +104,8 @@ export async function removePass(id) {
  */
 export async function passesForBackup() {
   const seen = new Map();
-  for (const p of await allPasses()) if (!seen.has(p.raw)) seen.set(p.raw, { raw: p.raw, format: p.format, who: p.who ?? null });
+  // addedAt: a barcode has the day of the year but not the year, so a restore reads it as of then
+  for (const p of await allPasses()) if (!seen.has(p.raw)) seen.set(p.raw, { raw: p.raw, format: p.format, who: p.who ?? null, addedAt: p.addedAt || null });
   return [...seen.values()];
 }
 

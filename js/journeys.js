@@ -177,7 +177,7 @@ export const stopOf = (j) => (j.stopOverride?.code && j.stopOverride.code !== j.
 export const boardDay = (j) => new Intl.DateTimeFormat("en-CA", { timeZone: (j.kind === "flight" && j.depTz) || IST }).format(new Date(j.dep));
 
 /** Travel day: you board today, or within 6 hours (a trip just after midnight), or it's on its way. */
-export const isTravelDay = (j, now = Date.now()) => isTrackable(j) && !isPast(j, now) && (boardDay(j) === todayIn(IST) || Date.parse(j.dep) - now < 6 * 3600000);
+export const isTravelDay = (j, now = Date.now()) => isTrackable(j) && !isPast(j, now) && (boardDay(j) === todayIn((j.kind === "flight" && j.depTz) || IST) || Date.parse(j.dep) - now < 6 * 3600000);
 
 /**
  * The day-of window: from 8 hours before you board until half an hour after the train leaves
@@ -258,8 +258,11 @@ export function stationsBetween(stops, fromCode, toCode) {
 export const journeysForRun = (no, startDate) => loadJourneys().filter((j) => j.no === no && j.startDate === startDate);
 
 /** Keep the record for any saved journey on this run, once there's something to keep. */
+/** Only live data can change a trip: a planned day is another day's timetable, a past one is history. */
+const liveData = (d) => !!d && !d.status?.planned && !d.status?.past;
+
 export function recordRun(no, startDate, data) {
-  for (const j of journeysForRun(no, startDate)) noteChanges(j, runSnapshot(j, data));
+  if (liveData(data)) for (const j of journeysForRun(no, startDate)) noteChanges(j, runSnapshot(j, data));
   for (const j of journeysForRun(no, startDate)) {
     if (j.result?.complete && j.result.stations) continue;
     const r = resultFrom(j, data);
@@ -299,7 +302,7 @@ export const flightTrips = (number, date) => loadJourneys().filter((j) => isFlig
 
 /** Keep how a saved flight went, once it has left: gate and landing times against the plan. */
 export function recordFlight(f) {
-  if (f?.number) for (const j of flightTrips(f.number, f.date)) noteChanges(j, flightSnapshot(f));
+  if (f?.number && liveData(f)) for (const j of flightTrips(f.number, f.date)) noteChanges(j, flightSnapshot(f));
   if (!f?.number || !["air", "landed"].includes(f.status?.phase)) return;
   for (const j of flightTrips(f.number, f.date)) {
     if (j.result?.complete) continue;

@@ -136,3 +136,14 @@ test("an overnight trip saved with its arrival on the wrong day arrives the next
   const fine = { ...night, arr: "2026-12-14T23:40:00Z" };
   assert.equal(arrivesAfter(fine), fine);
 });
+
+test("a planned day (another day's timetable) never logs a change; the real day starts the log", async () => {
+  store.clear();
+  const { loadJourneys, recordFlight } = await import("../js/journeys.js");
+  const trip = { id: "f1", kind: "flight", no: "6E1234", startDate: "2026-12-20", from: { code: "DEL", name: "Delhi" }, to: { code: "BOM", name: "Mumbai" }, dep: "2026-12-20T03:00:00Z", arr: "2026-12-20T05:10:00Z", depTz: "Asia/Kolkata", arrTz: "Asia/Kolkata" };
+  store.set("journeys", JSON.stringify([trip]));
+  const planned = { number: "6E 1234", date: "2026-12-20", departure: { code: "DEL", sched: trip.dep, revised: trip.dep, gate: null, terminal: "2" }, arrival: { code: "BOM", sched: trip.arr, revised: trip.arr, belt: null }, aircraft: { model: "Airbus A321neo" }, status: { phase: "pre", planned: true } };
+  recordFlight(planned);
+  recordFlight({ ...planned, departure: { ...planned.departure, terminal: "1", gate: "42" }, aircraft: { model: "Airbus A320neo" }, status: { phase: "pre" } });
+  assert.deepEqual(loadJourneys()[0].changes || [], [], "no plane or terminal swap that never happened");
+});

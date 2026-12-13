@@ -360,7 +360,9 @@ export async function liveStatus(j, now = Date.now()) {
   if (hit && now - hit.at < LIVE_MS) return hit.value;
   let value = null;
   // "On time" means what it does everywhere (under 5 min, see util.js); later says its minutes
-  const step = (d, small = LATE_FROM, big = 15) => (d == null || d < small ? { cls: "ok", text: "On time" } : { cls: d <= big ? "late" : "bad", text: `${fmtMin(d)} late` });
+  // On time is under 5 min either way; early is said as early, not passed off as on time
+  const step = (d, small = LATE_FROM, big = 15) =>
+    d == null || Math.abs(d) < small ? { cls: "ok", text: "On time" } : d < 0 ? { cls: "ok", text: `${fmtMin(-d)} early` } : { cls: d <= big ? "late" : "bad", text: `${fmtMin(d)} late` };
   if (isFlight(j)) {
     const f = await sharedRun("flight", j.no, j.startDate);
     if (f) {

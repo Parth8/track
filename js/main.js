@@ -33,6 +33,9 @@ import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } 
 import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane } from "./journeys.js";
 
 const today = () => todayIn(IST);
+// A flight's date is the local date where it leaves. Before we know the airport, the phone's own
+// date is the best guess (the same as India's for anyone there; London's for someone in London).
+const phoneToday = () => new Intl.DateTimeFormat("en-CA").format(new Date());
 let badDateSaid = ""; // the link whose bad date route() has already explained
 const THEME_ICON = { light: "themeLight", dark: "themeDark", auto: "themeAuto" };
 const CHAI_URL = "https://buymeacoffee.com/parth8"; // swap for your UPI link later
@@ -261,7 +264,7 @@ omni.addEventListener("submit", (e) => {
   omniIn.blur();
   if (q.kind === "pnr") return journeySheets.openAdd(null, { kind: "train", pnr: q.pnr });
   if (q.kind === "train") return navigate({ m: "train", no: q.no, d: today() });
-  if (q.kind === "flight") return navigate({ m: "flight", no: q.no, d: today() });
+  if (q.kind === "flight") return navigate({ m: "flight", no: q.no, d: phoneToday() });
   navigate({ m: "flight", reg: q.reg });
 });
 // The examples under the box fill it in
@@ -658,10 +661,12 @@ async function importPasses(text) {
   const { drawBarcode } = await import("./pass-scan.js");
   let n = 0;
   for (const p of list.slice(0, 100)) {
-    const parsed = parseBcbp(p.raw);
+    // Read as of when it was first added, so an older pass keeps its year
+    const then = Date.parse(p.addedAt || "");
+    const parsed = parseBcbp(p.raw, Number.isFinite(then) && then <= Date.now() ? then : Date.now());
     if (!parsed) continue;
     const img = await drawBarcode(parsed.raw, p.format).catch(() => null);
-    await savePasses(parsed, { format: p.format || "qr_code", img, who: typeof p.who === "string" ? p.who : null });
+    await savePasses(parsed, { format: p.format || "qr_code", img, who: typeof p.who === "string" ? p.who : null, addedAt: Number.isFinite(then) && then <= Date.now() ? new Date(then).toISOString() : null });
     n++;
   }
   return n;
@@ -2221,7 +2226,8 @@ function setupSearch(r) {
 
   const [min, max] = cfg.range();
   const wanted = carry?.date || r.date;
-  const start = wanted && wanted >= min && wanted <= max ? wanted : today() > max ? max : today();
+  const here = r.mode === "flight" ? phoneToday() : today();
+  const start = wanted && wanted >= min && wanted <= max ? wanted : here > max ? max : here < min ? min : here;
   const readout = (v) => {
     $("#date-long").textContent = longDate(v);
     $("#date-rel").textContent = relativeDay(v, today());
@@ -2323,6 +2329,10 @@ function showLoader(s) {
 async function load({ silent = false, manual = false } = {}) {
   const s = session;
   if (!s) return;
+  // Newest wins: an older check that answers late (an auto refresh while you tapped Refresh)
+  // neither paints over the newer data nor schedules a second timer.
+  const seq = (s.seq = (s.seq || 0) + 1);
+  const current = () => session === s && s.seq === seq;
   clearTimeout(s.timer);
   clearInterval(s.retryTick);
   const btn = $("#status-refresh");
@@ -2335,10 +2345,10 @@ async function load({ silent = false, manual = false } = {}) {
     // A tap on Refresh asks the source again (trains and flights), not just our shared copy
     const params = { no: s.no, date: s.date || today(), fresh: manual ? "1" : null };
     const data = await fetchStatus(s, params);
-    if (session !== s) return;
+    if (!current()) return;
     if (s.loader) {
       await s.loader.finish();
-      if (session !== s) return;
+      if (!current()) return;
       s.loader.destroy();
       s.loader = null;
     }
@@ -2348,14 +2358,14 @@ async function load({ silent = false, manual = false } = {}) {
     paint();
     if (manual) toast("Updated just now");
   } catch (err) {
-    if (session !== s) return;
+    if (!current()) return;
     s.loader?.destroy();
     s.loader = null;
     s.error = err;
     if (s.data) showRefreshProblem(err, manual || !silent);
     else paintError(err);
   } finally {
-    if (session === s) {
+    if (current()) {
       btn.classList.remove("spinning");
       btn.removeAttribute("aria-busy");
       const phase = s.data?.status?.phase;
@@ -2895,8 +2905,12 @@ function mountWhenVisible(s, spec) {
   const start = async () => {
     try {
       const { mountMap } = await import("./map.js");
-      if (s.inSheet ? s.stopped : session !== s) return;
-      s.mapCtl = await mountMap(s.mapEl, spec.opts);
+      const gone = () => (s.inSheet ? s.stopped : session !== s);
+      if (gone()) return;
+      const ctl = await mountMap(s.mapEl, spec.opts);
+      // Left while the map was loading: don't leave a live map behind
+      if (gone()) return ctl?.destroy?.();
+      s.mapCtl = ctl;
     } catch (e) {
       console.warn("map failed", e);
       s.mapEl.replaceChildren(h("p", { class: "map-note", text: "The map could not load. Everything else is up to date." }));

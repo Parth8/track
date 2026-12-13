@@ -25,6 +25,8 @@
 // Every stop ahead gets `est: { arr, dep }`, each { lo, hi, likely } in minutes late, and its
 // expected times set from `likely`. Stops already passed keep their actual times, untouched.
 
+import { LATE_FROM } from "./util.js";
+
 const MIN_HALT = 2; // minutes: about the shortest stop a train makes at a scheduled halt
 // The share of scheduled running time a late train can make up between stops. Set from a real
 // run (12785, 6 Nov 2026): 27 min late at Yelahanka was projected 13 min late at KSR Bengaluru,
@@ -159,9 +161,9 @@ export function estText(e) {
   if (!e) return null;
   if (e.due) return "due now, not reported yet";
   if (e.unreported) return "not reported";
-  if (e.hi < 3) return "on time";
+  if (e.hi < LATE_FROM) return "on time";
   if (e.hi - e.lo < 3) return `~${e.likely}m late`;
   // A range this wide (a stop many hours away) says nothing useful: the likely figure does
-  if (e.hi - e.lo > 45) return e.likely < 3 ? "on time" : `~${e.likely}m late`;
+  if (e.hi - e.lo > 45) return e.likely < LATE_FROM ? "on time" : `~${e.likely}m late`;
   return `${e.lo}–${e.hi}m late`;
 }

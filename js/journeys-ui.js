@@ -358,7 +358,7 @@ export function tripMessage(j) {
 
   if (isPast(j)) {
     const r = j.result;
-    const how = r && Number.isFinite(r.arrDelay) ? (Math.abs(r.arrDelay) < 5 ? ", right on time" : r.arrDelay > 0 ? `, ${fmtMin(r.arrDelay)} late` : `, ${fmtMin(-r.arrDelay)} early`) : "";
+    const how = r && Number.isFinite(r.arrDelay) ? (Math.abs(r.arrDelay) < LATE_FROM ? ", right on time" : r.arrDelay > 0 ? `, ${fmtMin(r.arrDelay)} late` : `, ${fmtMin(-r.arrDelay)} early`) : "";
     return `${icon} ${who ? `${who} made it` : "Made it"} from ${from} to ${to} on ${ride}${how}. Here's how the trip went:`;
   }
   if (isLiveNow(j)) {
@@ -518,7 +518,8 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
     const dep = (past && r?.depActual) || j.dep;
     const arr = (past && r?.arrActual) || j.arr;
     const bd = boardDate(j);
-    const [wd, dd, mm] = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: IST })
+    // The day you board, at the station or airport you board at (a 1 AM London flight is that day in London)
+    const [wd, dd, mm] = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: tzFrom(j) })
       .formatToParts(new Date(j.dep))
       .filter((p) => p.type !== "literal")
       .map((p) => p.value);
@@ -528,7 +529,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
     const pax = j.booking?.passengers?.length || 0;
     const seatLine = [seatText(j), pax > 1 ? `${pax} travellers` : null].filter(Boolean).join(" · ");
     const fl = isFlight(j);
-    const spoken = `${fl ? `Flight ${flightNo(j.no)}` : j.no} ${j.name}, ${longDate(bd)}. ${j.from.name} at ${clock(dep)} to ${j.to.name} at ${clock(arr)}.${chip ? ` ${chip.text}.` : ""}${bkChip ? ` Booking ${bkChip.text}.` : ""}${seatLine ? ` ${seatLine}.` : ""} ${isTrackable(j) && !past ? "Opens live status." : "Opens details."}`;
+    const spoken = `${fl ? `Flight ${flightNo(j.no)}` : j.no} ${j.name}, ${longDate(bd)}. ${j.from.name} at ${clock(dep, tzFrom(j))} to ${j.to.name} at ${clock(arr, tzTo(j))}.${chip ? ` ${chip.text}.` : ""}${bkChip ? ` Booking ${bkChip.text}.` : ""}${seatLine ? ` ${seatLine}.` : ""} ${isTrackable(j) && !past ? "Opens live status." : "Opens details."}`;
 
     const face = h(
       "button",
@@ -654,7 +655,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
       // Grouped by month, the way a diary reads.
       const groups = new Map();
       for (const j of list) {
-        const k = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: IST }).format(new Date(j.dep));
+        const k = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: tzFrom(j) }).format(new Date(j.dep));
         if (!groups.has(k)) groups.set(k, []);
         groups.get(k).push(j);
       }
@@ -779,7 +780,7 @@ function tripWhoLine(j) {
 /* ---------------- a past trip, station by station ---------------- */
 
 const lateCls = (d) => (!Number.isFinite(d) ? "" : d >= 30 ? "bad" : d >= 5 ? "late" : "ok");
-const lateText = (d) => (!Number.isFinite(d) ? "No report" : Math.abs(d) < 5 ? "On time" : `${fmtMin(Math.abs(d))} ${d > 0 ? "late" : "early"}`);
+const lateText = (d) => (!Number.isFinite(d) ? "No report" : Math.abs(d) < LATE_FROM ? "On time" : `${fmtMin(Math.abs(d))} ${d > 0 ? "late" : "early"}`);
 
 /** How the delay grew or shrank along the way: one small line, a dot per halt. */
 function delayLine(st) {
@@ -949,8 +950,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         const diff = r.travelMin != null && r.schedMin != null ? r.travelMin - r.schedMin : null;
         const tiles = [
           chip ? ["Arrived", chip.text, r.arrActual ? `at ${clock(r.arrActual)}${r.arrByYou ? (j.for ? `, as ${j.for} told Track` : ", as you told Track") : ""}` : null, chip.cls] : null,
-          r.travelMin != null ? ["On board", duration(r.travelMin * 60000), diff == null ? null : Math.abs(diff) < 5 ? "as the timetable says" : `${fmtMin(Math.abs(diff))} ${diff > 0 ? "longer" : "shorter"} than the timetable's ${duration(r.schedMin * 60000)}`] : null,
-          Number.isFinite(r.depDelay) ? ["Left", Math.abs(r.depDelay) < 3 ? "On time" : `${fmtMin(Math.abs(r.depDelay))} ${r.depDelay > 0 ? "late" : "early"}`, r.depActual ? `at ${clock(r.depActual)}` : null] : null,
+          r.travelMin != null ? ["On board", duration(r.travelMin * 60000), diff == null ? null : Math.abs(diff) < LATE_FROM ? "as the timetable says" : `${fmtMin(Math.abs(diff))} ${diff > 0 ? "longer" : "shorter"} than the timetable's ${duration(r.schedMin * 60000)}`] : null,
+          Number.isFinite(r.depDelay) ? ["Left", Math.abs(r.depDelay) < LATE_FROM ? "On time" : `${fmtMin(Math.abs(r.depDelay))} ${r.depDelay > 0 ? "late" : "early"}`, r.depActual ? `at ${clock(r.depActual)}` : null] : null,
           r.km ? ["Distance", `${r.km.toLocaleString("en-IN")} km`, r.travelMin ? `${Math.round((r.km / r.travelMin) * 60)} km/h on average` : null] : null,
         ].filter(Boolean);
         nodes.push(
@@ -1159,7 +1160,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         const tiles = [
           chip ? ["Arrived", chip.text, r.arrActual ? `at ${clock(r.arrActual, tzTo(j))}` : null, chip.cls] : null,
           r.travelMin != null ? ["Gate to gate", duration(r.travelMin * 60000), r.schedMin ? `planned ${duration(r.schedMin * 60000)}` : null] : null,
-          Number.isFinite(r.depDelay) ? ["Left", Math.abs(r.depDelay) < 3 ? "On time" : `${fmtMin(Math.abs(r.depDelay))} ${r.depDelay > 0 ? "late" : "early"}`, r.depActual ? `at ${clock(r.depActual, tzFrom(j))}` : null] : null,
+          Number.isFinite(r.depDelay) ? ["Left", Math.abs(r.depDelay) < LATE_FROM ? "On time" : `${fmtMin(Math.abs(r.depDelay))} ${r.depDelay > 0 ? "late" : "early"}`, r.depActual ? `at ${clock(r.depActual, tzFrom(j))}` : null] : null,
           r.km ? ["Distance", `${r.km.toLocaleString("en-IN")} km`, null] : null,
         ].filter(Boolean);
         nodes.push(

@@ -1021,9 +1021,11 @@ export function renderFlight(f) {
   // Countdowns tick every 20 s until the next refresh replaces this screen.
   if (ticks.length) {
     let seen = false;
+    let unseen = 0;
     const timer = setInterval(() => {
+      // Off screen: stop once it has left, or if it was never shown (a render just for the island)
       if (!node.isConnected) {
-        if (seen) clearInterval(timer);
+        if (seen || ++unseen >= 2) clearInterval(timer);
         return;
       }
       seen = true;
