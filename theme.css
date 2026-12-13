@@ -733,7 +733,13 @@ dialog::backdrop {
 }
 
 /* ---------- The live boarding pass ---------- */
+/* One column, never wider than the card: the train name shortens, the chip and the arrow stay in */
+:root[data-platform] .home-jn.hero .hj-foot {
+  grid-template-columns: minmax(0, 1fr);
+}
 .hj-foot-row .hj-live {
+  flex: none;
+  white-space: nowrap;
   margin-left: auto;
   font-size: 12px;
   padding: 3px 9px;

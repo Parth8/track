@@ -377,6 +377,9 @@ export async function liveStatus(j, now = Date.now()) {
         stage: ph === "landed" ? "Landed" : quiet ? "Not reported" : ph === "air" ? "On its way" : ph === "cancelled" ? "Cancelled" : null,
         gate: f.departure?.gate || null,
         terminal: f.departure?.terminal || null,
+        // after landing, what you look for: the belt and the arrival terminal
+        belt: arr.belt || null,
+        arrTerminal: arr.terminal || null,
         dep: f.departure?.actual || f.departure?.revised || f.departure?.sched || null,
         // The same landing time as the flight's page and island
         arr: (ph === "landed" && (arr.actual || arr.revised)) || (ph === "air" && arr.liveEta) || arr.revised || arr.sched || null,
@@ -418,6 +421,8 @@ export async function liveStatus(j, now = Date.now()) {
           : null, // not left yet: the countdown stays
         platform: a?.platform || null,
         dep: pa ? pa.actual?.dep || pa.expected?.dep || pa.sched?.dep : a ? a.expected?.dep || a.actual?.dep || a.sched?.dep : null,
+        // a projected departure (no report at your station yet) is a guess: "~" on the pass
+        depSoft: !!pa && !pa.actual?.dep && !!pa.est?.dep,
         arr: arrAt,
         arrSoft: !pb?.actual?.arr,
       };

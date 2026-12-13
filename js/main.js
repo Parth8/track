@@ -889,7 +889,8 @@ function paintHomeJourney(opts = {}) {
   const to = fl ? j.to : stopOf(j);
   const mins = j.schedMin ?? (j.arr ? Math.round((Date.parse(j.arr) - Date.parse(j.dep)) / 60000) : null);
   // Before it leaves: the countdown. Then what's true: on its way, arrived (live data sharpens it below)
-  const stageText = () => ({ onway: "On its way", arrived: fl ? "Landed" : "Arrived", unreported: "Not reported" })[tripStage(j)] || untilText(j.dep);
+  const stageText = () => ({ onway: "On its way", arrived: fl ? "Landed" : "Arrived", unreported: "Not reported" })[tripStage(j)] || untilText(depFor);
+  let depFor = j.dep; // the departure the countdown is to: the plan, until live data says otherwise
   const count = h("span", { class: "hj-count tn", text: stageText() });
   let liveStage = null;
   const click = (x) => (e) => {
@@ -1004,10 +1005,12 @@ function paintHomeJourney(opts = {}) {
         liveChip.textContent = st.chip.text;
         liveChip.hidden = false;
       }
-      // What's actually happening beats the clock: not left yet, on its way, arrived, not reported
+      // What's actually happening beats the clock: not left yet, on its way, arrived, not reported.
+      // Before it leaves, the countdown is to the time it will really leave (as the island's is).
       if (st) {
         liveStage = st.stage || null;
-        count.textContent = liveStage || untilText(j.dep);
+        if (st.dep) depFor = st.dep;
+        count.textContent = liveStage || untilText(depFor);
         if (liveStage && liveChip.textContent === liveStage) liveChip.hidden = true; // said once is enough
       }
       // The pass shows the times that will really happen, as the island and the trip page do:
@@ -1024,7 +1027,7 @@ function paintHomeJourney(opts = {}) {
         return true;
       };
       if (st) {
-        const a = moveTime("from", st.dep, false, j.depTz);
+        const a = moveTime("from", st.dep, !!st.depSoft, j.depTz);
         const b = (fl || to.code === j.to.code) && moveTime("to", st.arr, st.arrSoft, j.arrTz);
         const dur = slot.querySelector(".hj-dur");
         if ((a || b) && dur && st.dep && st.arr) {
@@ -1032,21 +1035,55 @@ function paintHomeJourney(opts = {}) {
           if (m > 0) dur.textContent = `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
         }
       }
-      const setField = (k, v) => {
-        const b = v && slot.querySelector(`.hj-field[data-k="${k}"] b`);
-        if (b && b.textContent !== String(v)) {
+      // Live details on the pass: updated where shown, added when there's room (the platform, the
+      // terminal). After landing: the belt and arrival terminal take the gate's place.
+      const fieldsBox = slot.querySelector(".hj-fields");
+      const setField = (k, v, label = k) => {
+        if (!v) return;
+        let box = slot.querySelector(`.hj-field[data-k="${k}"]`);
+        if (!box && fieldsBox && fieldsBox.children.length < 4) fieldsBox.append((box = h("span", { class: "hj-field", "data-k": k }, h("small", { text: label }), h("b", { class: "tn" }))));
+        const b = box?.querySelector("b");
+        if (!b) return;
+        box.querySelector("small").textContent = label;
+        if (b.textContent !== String(v)) {
           b.textContent = v;
-          b.closest(".hj-field").classList.add("fresh");
+          box.classList.add("fresh");
         }
       };
-      if (st) (setField("Gate", st.gate), setField("Terminal", st.terminal), setField("Platform", st.platform));
-      const dep = st?.dep || j.dep;
-      if (!live && Date.parse(dep) > Date.now()) {
+      if (st?.stage === "Landed") (setField("Gate", st.belt || "Later", "Belt"), setField("Terminal", st.arrTerminal));
+      else if (st) (setField("Gate", st.gate), setField("Terminal", st.terminal), setField("Platform", st.platform));
+      // When to leave: until it leaves (then "Leave now"), worked out from the timetable time. A
+      // train or flight running late can make time up, so the plan is the safe time to go for.
+      const plan = j.dep;
+      const onWay = ["On its way", "Arrived", "Landed", "Not reported", "Cancelled"].includes(liveStage) || tripStage(j) !== "ahead";
+      // Someone else's trip: what you need is when to leave to meet them where they get off
+      const meet = j.for && (fl || to.code === j.to.code) ? st?.arr || j.arr : null;
+      if (meet && !["Arrived", "Landed", "Not reported", "Cancelled"].includes(liveStage) && Date.parse(meet) > Date.now()) {
+        const go = travelMin();
+        // off a plane takes a while (bags, the walk out); off a train, be on the platform as it comes in
+        const wait = fl ? 20 : 0;
+        const at = new Date(Date.parse(meet) + (wait - go) * 60000).toISOString();
+        const late = Date.parse(at) < Date.now();
+        const guess = !!st?.arrSoft && Math.abs(Date.parse(meet) - Date.parse(j.arr)) >= LATE_FROM * 60000;
+        leave.replaceChildren(
+          svg(icons.clock),
+          h("b", {}, late ? "Leave now" : [`Leave by ${guess ? "~" : ""}`, timeNode(at, j.arrTz || IST)], ` to meet ${j.for}`),
+          h("small", { text: `${go} min to get to ${place(to.name)}${fl ? ", and about 20 min for them to come out" : ", there as it gets in"}.${guess ? " It's running late; check again before you go." : ""}` })
+        );
+        leave.classList.toggle("now", late);
+        leave.hidden = false;
+      } else if (!onWay && !j.for && Date.parse(plan) > Date.now()) {
         const early = await arriveEarlyMin(j);
         const go = travelMin();
-        const at = new Date(Date.parse(dep) - (early + go) * 60000).toISOString();
+        const at = new Date(Date.parse(plan) - (early + go) * 60000).toISOString();
         const late = Date.parse(at) < Date.now();
-        leave.replaceChildren(svg(icons.clock), h("b", {}, late ? "Leave now" : ["Leave by ", timeNode(at, j.depTz || IST)]), h("small", { text: `${go} min to get there + ${early >= 60 ? `${early / 60} h` : `${early} min`} early${fl ? `, as airlines suggest for ${early === 180 ? "international" : "domestic"} flights` : ""}.` }));
+        const behind = st?.dep && Date.parse(st.dep) - Date.parse(plan) >= LATE_FROM * 60000 ? Math.round((Date.parse(st.dep) - Date.parse(plan)) / 60000) : 0;
+        const why = `${go} min to get there + ${early >= 60 ? `${early / 60} h` : `${early} min`} early${fl ? `, as airlines suggest for ${early === 180 ? "international" : "domestic"} flights` : ""}.`;
+        leave.replaceChildren(
+          svg(icons.clock),
+          h("b", {}, late ? "Leave now" : ["Leave by ", timeNode(at, j.depTz || IST)]),
+          h("small", { text: behind ? `${why} It's running about ${fmtMin(behind)} late, but ${fl ? "flights" : "trains"} can make time up: go by the planned time.` : why })
+        );
         leave.classList.toggle("now", late);
         leave.hidden = false;
       }
