@@ -120,3 +120,19 @@ test("the same train for two people is two trips; the same one saved again is on
   assert.equal(samePlane("Airbus A320neo", "Airbus A320 NEO"), true);
   assert.equal(samePlane("Airbus A320neo", "Airbus A321neo"), false);
 });
+
+test("an overnight trip saved with its arrival on the wrong day arrives the next morning", async () => {
+  store.clear();
+  const { loadJourneys, arrivesAfter } = await import("../js/journeys.js");
+  // 23:40 IST to 05:10 IST, saved with both on the same day
+  const night = { no: "12786", name: "Kacheguda Express", startDate: "2026-12-14", from: { code: "SBC", name: "Bengaluru" }, to: { code: "KCG", name: "Kacheguda" }, dep: "2026-12-14T18:10:00Z", arr: "2026-12-13T23:40:00Z" };
+  const saved = addJourney({ ...night });
+  assert.equal(saved.arr, "2026-12-14T23:40:00.000Z", "rolled to the next day");
+  assert.equal(arrivesAfter({ ...night, schedMin: 330 }).arr, "2026-12-14T23:40:00.000Z", "the journey time wins when known");
+  // already stored wrong by an older version: read back right
+  store.set("journeys", JSON.stringify([{ ...night, id: "old1" }]));
+  assert.ok(Date.parse(loadJourneys()[0].arr) > Date.parse(night.dep));
+  // a normal trip is left alone, the same object
+  const fine = { ...night, arr: "2026-12-14T23:40:00Z" };
+  assert.equal(arrivesAfter(fine), fine);
+});

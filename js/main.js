@@ -1358,7 +1358,14 @@ async function updateApp() {
     const here = location.origin;
     const files = new Set([location.pathname, `${location.pathname.replace(/[^/]*$/, "")}manifest.webmanifest`]);
     for (const e of performance.getEntriesByType("resource")) if (e.name.startsWith(here) && !/\/api\//.test(e.name)) files.add(e.name);
-    await Promise.all([...files].map((u) => fetch(u, { cache: "reload" }).catch(() => null)));
+    const got = await Promise.all([...files].map((u) => fetch(u, { cache: "reload" }).then((r) => r.ok, () => false)));
+    // No signal: keep the offline copy, or the next launch has nothing to open
+    if (!got[0]) {
+      btn.classList.remove("spinning");
+      btn.disabled = false;
+      toast("No connection on this phone. Update when you're back online.");
+      return;
+    }
     if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k);
     for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) await r.unregister();
   } catch {
@@ -1370,13 +1377,18 @@ $("#app-refresh").addEventListener("click", updateApp);
 $("#p-version").textContent = `Track ${VERSION}`;
 
 /** Is there a newer Track on the site than the one running here? Then say so, once. */
+let updateSaid = null;
+let updateLooked = 0;
 async function checkForUpdate() {
+  updateLooked = Date.now();
   try {
     const text = await fetch(new URL("./js/version.js", location.href), { cache: "no-store" }).then((r) => (r.ok ? r.text() : ""));
     const latest = /VERSION\s*=\s*"([^"]+)"/.exec(text)?.[1];
     if (!latest || latest === VERSION) return;
     $("#app-refresh").classList.add("has-update");
     $("#p-version").textContent = `Track ${VERSION} · ${latest} is ready`;
+    if (updateSaid === latest) return;
+    updateSaid = latest;
     toast("A newer Track is ready.", { label: "Update", run: updateApp });
   } catch {
     /* offline: check next time */
@@ -1728,6 +1740,8 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
   refreshPinned();
   autoPinToday();
+  // A home-screen app can sit open for days: look for a newer Track now and then
+  if (Date.now() - updateLooked > 6 * 3600000) checkForUpdate();
 });
 
 /**

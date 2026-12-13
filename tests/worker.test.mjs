@@ -104,6 +104,19 @@ test("works out the date each run started, from the day you board", async () => 
   assert.equal(daily.arr, `${addDays(date, 1)}T09:55:00+05:30`);
 });
 
+test("an overnight run with its arrival day missing still arrives after it leaves", async () => {
+  const body = fixture("between-kcg-ap.json");
+  const row = body.train_between_stations.find((t) => t.train_number === "12785");
+  const noDay = { ...row, to_day: 0 };
+  serve("from=KCG&to=AP", { ...body, train_between_stations: [noDay] });
+  const date = istToday();
+  const { body: got } = await get(`/api/between?from=KCG&to=AP&date=${date}`);
+  const t = got.trains.find((x) => x.number === "12785");
+  assert.ok(Date.parse(t.arr) > Date.parse(t.dep), "arrives after it leaves");
+  assert.equal(t.arr, `${addDays(date, 1)}T09:55:00+05:30`, "the next morning");
+  assert.match(t.arr, /\+05:30$/);
+});
+
 test("keeps nearby stations the timetable suggests, so the page can say so", async () => {
   serve("from=KCG&to=AP", fixture("between-kcg-ap.json"));
   const { body } = await get(`/api/between?from=KCG&to=AP&date=${istToday()}`);

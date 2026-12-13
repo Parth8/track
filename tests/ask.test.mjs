@@ -117,3 +117,28 @@ test("following: a name picks that person's trips; 'my' picks yours", async () =
   const b = await answer("my next flight", d);
   assert.match(b.text, /^Your next flight is 6E 6254/);
 });
+
+test("when does Mum's train arrive: the arrival at her station, not the departure", async () => {
+  const mums = { id: "m2", no: "20703", name: "Vande Bharat Express", for: "Mum", startDate: "2026-12-11", from: { code: "KCG", name: "Kacheguda" }, to: { code: "YPR", name: "Yesvantpur Jn" }, dep: "2026-12-11T00:15:00Z", arr: "2026-12-11T08:30:00Z" };
+  const notYet = async (no, date) => ({
+    number: no, name: "Vande Bharat Express", date, status: { phase: "not_started", delayMin: null },
+    stops: [
+      { code: "KCG", name: "Kacheguda", halts: true, sched: { dep: "2026-12-11T00:15:00Z" } },
+      { code: "YPR", name: "Yesvantpur Jn", halts: true, sched: { arr: "2026-12-11T08:30:00Z" }, expected: {} },
+    ],
+  });
+  const d = { ...deps(), journeys: [mums, ...journeys], train: notYet };
+  const a = await answer("when does Mum's train arrive", d);
+  assert.match(a.text, /Mum boards at Kacheguda at 5:45 AM/);
+  assert.match(a.text, /The timetable has it reaching Yesvantpur Jn at 2:00 PM\.$/);
+  assert.equal(a.chips[1], "When's Mum's next trip?");
+  // the same question, other words
+  for (const q of ["when will mum's train get in", "what time is mum's train due", "when does mum reach"]) {
+    const x = await answer(q, d);
+    assert.match(x.text, /Yesvantpur Jn at 2:00 PM/, q);
+  }
+  // no live data at all: the saved trip still answers with the arrival
+  const off = { ...d, train: async () => { throw new Error("offline"); } };
+  const o = await answer("when does Mum's train arrive", off);
+  assert.match(o.text, /^No connection on this phone, so no live status\. By the timetable, Mum's train 20703 leaves Kacheguda at 5:45 AM and is due in Yesvantpur Jn at 2:00 PM, Friday 11 December\.$/);
+});

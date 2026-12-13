@@ -2146,7 +2146,15 @@ function normaliseBetween(from, to, date, body) {
     // The run started fromDay days before the day you board.
     const startDate = addDays(date, -fromDay);
     const dep = istIso(startDate, fromDay * 1440 + depMin);
-    const arr = istIso(startDate, toDay * 1440 + arrMin);
+    let arr = istIso(startDate, toDay * 1440 + arrMin);
+    // An overnight run whose arrival day is missing would arrive before it leaves: use the
+    // journey time if the timetable gives one, else the next day the clock time comes round.
+    if (Date.parse(arr) <= Date.parse(dep)) {
+      const dur = num(t.duration_min);
+      let at = dur > 0 ? Date.parse(dep) + dur * 60000 : Date.parse(arr);
+      while (at <= Date.parse(dep)) at += 1440 * 60000;
+      arr = istIso(startDate, (at - Date.parse(`${startDate}T00:00:00+05:30`)) / 60000);
+    }
     const b = base(t);
     if (b.from.code !== from) b.from.nearKm = nearKm(t.from_distance_text);
     if (b.to.code !== to) b.to.nearKm = nearKm(t.to_distance_text);

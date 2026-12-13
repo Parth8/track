@@ -21,7 +21,7 @@ const MAX = 300; // a few hundred trips is about 150 KB, far under what a browse
 export function loadJourneys() {
   try {
     const list = JSON.parse(localStorage.getItem(KEY) || "[]");
-    return Array.isArray(list) ? list.filter((j) => j && j.id && j.no && j.dep).map(onlyReported) : [];
+    return Array.isArray(list) ? list.filter((j) => j && j.id && j.no && j.dep).map((j) => onlyReported(arrivesAfter(j))) : [];
   } catch {
     return [];
   }
@@ -35,6 +35,19 @@ function onlyReported(j) {
   const r = j.result;
   if (!r || (r.arrActual || r.arrDelay == null) && (r.depActual || r.depDelay == null)) return j;
   return { ...j, result: { ...r, arrDelay: r.arrActual ? r.arrDelay : null, depDelay: r.depActual ? r.depDelay : null } };
+}
+
+/**
+ * An overnight trip saved with its arrival on the wrong day (a timetable that left the day out)
+ * would arrive before it leaves and count as over before it starts: put it on the right day.
+ */
+export function arrivesAfter(j) {
+  const dep = Date.parse(j.dep);
+  let arr = Date.parse(j.arr);
+  if (!Number.isFinite(dep) || !Number.isFinite(arr) || arr > dep) return j;
+  arr = j.schedMin > 0 ? dep + j.schedMin * 60000 : arr;
+  while (arr <= dep) arr += 86400000;
+  return { ...j, arr: new Date(arr).toISOString() };
 }
 
 function saveAll(list) {
@@ -56,7 +69,7 @@ export function addJourney(j) {
   // keep two. Someone else on that train (Mum and Dad together, or you and them) is their own trip.
   const whose = (x) => String(x.for || "").trim().toLowerCase();
   const dupe = list.find((x) => x.no === j.no && x.startDate === j.startDate && x.from.code === j.from.code && x.to.code === j.to.code && whose(x) === whose(j));
-  const entry = { ...(dupe || {}), ...j, id: dupe?.id || `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, createdAt: dupe?.createdAt || new Date().toISOString() };
+  const entry = { ...(dupe || {}), ...arrivesAfter(j), id: dupe?.id || `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, createdAt: dupe?.createdAt || new Date().toISOString() };
   const next = dupe ? list.map((x) => (x.id === dupe.id ? entry : x)) : [...list, entry];
   const ok = saveAll(next);
   if (ok) changed();
