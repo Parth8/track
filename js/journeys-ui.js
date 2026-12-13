@@ -400,7 +400,9 @@ function tripPass(j) {
       ? (r && resultChip(r)) || { cls: "ok", text: fl ? "Landed" : "Arrived" }
       : stage === "onway"
         ? { cls: "ok", text: "On its way" }
-        : { cls: "info", text: d <= 0 ? "Today" : d === 1 ? "Tomorrow" : `In ${d} days` };
+        : stage === "unreported"
+          ? { cls: "info", text: "Arrival not reported" }
+          : { cls: "info", text: d <= 0 ? "Today" : d === 1 ? "Tomorrow" : `In ${d} days` };
   const mins = tripMin(j);
   const sleeper = !["CC", "EC", "2S", "EA", "EV"].includes(j.cls || "");
   return {
@@ -478,6 +480,7 @@ function resultChip(r) {
 /** When it is, in words: "Live now", "Today", "Tomorrow", "In 5 days". */
 function whenChip(j) {
   const stage = tripStage(j);
+  if (stage === "unreported") return { cls: "info", text: "Not reported" };
   if (stage === "onway") return { cls: "accent live", text: "On its way" };
   if (stage === "arrived") return { cls: "ok", text: isFlight(j) ? "Landed" : "Arrived" };
   const d = daysUntil(boardDate(j));
@@ -510,7 +513,8 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
     // Got in (or past): the card shows how it really went
     const past = isPast(j) || tripStage(j) === "arrived";
     const r = j.result;
-    const chip = past ? resultChip(r) : whenChip(j);
+    // A past trip that left but was never reported getting in says so (not "on time")
+    const chip = past ? resultChip(r) || (r?.depActual && !r.arrActual ? { cls: "info", text: "Arrival not reported" } : null) : whenChip(j);
     const dep = (past && r?.depActual) || j.dep;
     const arr = (past && r?.arrActual) || j.arr;
     const bd = boardDate(j);

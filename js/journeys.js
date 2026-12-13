@@ -21,10 +21,20 @@ const MAX = 300; // a few hundred trips is about 150 KB, far under what a browse
 export function loadJourneys() {
   try {
     const list = JSON.parse(localStorage.getItem(KEY) || "[]");
-    return Array.isArray(list) ? list.filter((j) => j && j.id && j.no && j.dep) : [];
+    return Array.isArray(list) ? list.filter((j) => j && j.id && j.no && j.dep).map(onlyReported) : [];
   } catch {
     return [];
   }
+}
+
+/**
+ * A delay without the time it happened is a forecast, not a record (older versions kept the
+ * railway's "0 min late" for a stop it never reported). Readers only ever see reported delays.
+ */
+function onlyReported(j) {
+  const r = j.result;
+  if (!r || (r.arrActual || r.arrDelay == null) && (r.depActual || r.depDelay == null)) return j;
+  return { ...j, result: { ...r, arrDelay: r.arrActual ? r.arrDelay : null, depDelay: r.depActual ? r.depDelay : null } };
 }
 
 function saveAll(list) {
@@ -98,9 +108,14 @@ export function journeysSize() {
 const endOf = (j) => {
   const at = j.result?.arrActual || j.told?.arr?.at;
   if (at) return Date.parse(at);
-  const late = Number.isFinite(j.result?.arrDelay) ? Math.max(0, j.result.arrDelay) : 0;
-  return Date.parse(j.arr) + late * 60000;
+  // Not in yet: the later of the timetable and the latest expected arrival seen at your stop
+  // (a train 3 hours late, a delayed flight), so it isn't filed as past while you're on it
+  const seen = Date.parse(j.lastSeen?.arr || "");
+  return Math.max(Date.parse(j.arr), Number.isFinite(seen) ? seen : 0);
 };
+
+/** A delay that was really reported (an actual time exists), else null: never a forecast. */
+export const reportedArrDelay = (r) => (r?.arrActual && Number.isFinite(r.arrDelay) ? r.arrDelay : null);
 /** "past" once you've arrived (an hour after, to be safe), otherwise "upcoming". */
 export const isPast = (j, now = Date.now()) => endOf(j) + 60 * 60000 < now;
 export const isFlight = (j) => j?.kind === "flight";
@@ -124,6 +139,8 @@ export function tripStage(j, now = Date.now()) {
   const inAt = j.result?.arrActual || j.told?.arr?.at;
   if (inAt) return now < Date.parse(inAt) + 60 * 60000 ? "arrived" : "past";
   if (isPast(j, now)) return "past";
+  // It left, it should have got in half an hour ago, and nobody has said it did
+  if (j.result?.depActual && now > endOf(j) + 30 * 60000) return "unreported";
   // Left: it's been reported leaving, or it's half an hour past its time (nothing says otherwise)
   if (j.result?.depActual) return now >= Date.parse(j.result.depActual) ? "onway" : "ahead";
   return now >= Date.parse(j.dep) + 30 * 60000 ? "onway" : "ahead";
@@ -171,7 +188,8 @@ export function nextJourney(days = 7) {
 export function resultFrom(j, data) {
   const stops = data?.stops || [];
   const a = stops.find((s) => s.code === j.from.code);
-  const b = stops.find((s) => s.code === j.to.code);
+  // Where you get off: the stop you picked, or the ticket's
+  const b = stops.find((s) => s.code === stopOf(j).code) || stops.find((s) => s.code === j.to.code);
   if (!a || !b) return null;
   const depSched = a.sched.dep || a.sched.arr;
   const arrSched = b.sched.arr || b.sched.dep;
@@ -183,14 +201,16 @@ export function resultFrom(j, data) {
     depActual,
     arrSched,
     arrActual,
-    depDelay: a.delay.dep ?? mins(depSched, depActual),
-    arrDelay: b.delay.arr ?? mins(arrSched, arrActual),
+    // Delays only from times that really happened (a forecast "0 min late" isn't "on time")
+    depDelay: depActual ? (a.delay.dep ?? mins(depSched, depActual)) : null,
+    arrDelay: arrActual ? (b.delay.arr ?? mins(arrSched, arrActual)) : null,
+    stopCode: b.code,
     travelMin: mins(depActual, arrActual),
     schedMin: mins(depSched, arrSched),
     km: b.km != null && a.km != null ? Math.round(b.km - a.km) : j.km ?? null,
     fromPf: a.platform || null,
     toPf: b.platform || null,
-    stations: stationsBetween(stops, j.from.code, j.to.code),
+    stations: stationsBetween(stops, j.from.code, b.code),
     complete: !!(depActual && arrActual),
     arrByYou: b.by === "you" || undefined,
     recordedAt: new Date().toISOString(),
@@ -300,7 +320,7 @@ export function pastStats(keep = () => true) {
   const kmOf = (j) => j.result?.km ?? j.km ?? 0;
   const km = past.filter((j) => !isFlight(j)).reduce((n, j) => n + kmOf(j), 0);
   const kmAir = past.filter(isFlight).reduce((n, j) => n + kmOf(j), 0);
-  const delays = past.map((j) => j.result?.arrDelay).filter((d) => Number.isFinite(d));
+  const delays = past.map((j) => reportedArrDelay(j.result)).filter((d) => Number.isFinite(d));
   const onTime = delays.filter((d) => d <= 15).length; // "within 15 min", as the You screen says
   return {
     count: past.length,
@@ -535,6 +555,7 @@ export function runSnapshot(j, data) {
   const b = halts.find((x) => x.code === stopOf(j).code);
   const t = (x, k) => (x ? x.actual?.[k] || x.expected?.[k] || x.sched?.[k] || null : null);
   return {
+    stop: b?.code || null, // which stop the arrival facts are for (see noteChanges)
     dep: t(a, "dep"),
     arr: t(b, "arr"),
     platform: a?.platform || null,
@@ -559,6 +580,14 @@ export function noteChanges(j, snap, now = Date.now()) {
   const seen = { ...(j.lastSeen || {}) };
   const found = [];
   let dirty = false;
+  // You changed where you get off: the arrival facts are for another stop now. They start again
+  // from what's seen there; that's not a change on the railway's side.
+  if (snap.stop && seen.stop && snap.stop !== seen.stop) {
+    delete seen.arr;
+    delete seen.toPlatform;
+    seen.stop = snap.stop;
+    dirty = true;
+  }
   for (const [key, value] of Object.entries(snap)) {
     if (value == null) continue;
     const was = seen[key];

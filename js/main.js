@@ -18,7 +18,7 @@ import "./platform.js";
 import { insightCard } from "./insight-ui.js";
 import { travelInsights } from "./insights.js";
 import { answer } from "./ask.js";
-import { arrivalPlace, arrivalWeather, liveStatus, arriveEarlyMin, travelMin, describeChange, forgetLive } from "./know.js";
+import { arrivalPlace, arrivalWeather, liveStatus, arriveEarlyMin, travelMin, describeChange, forgetLive, sharedRun } from "./know.js";
 import { monthBars, splitBar } from "./charts.js";
 import { installWay, installPlace, appleGuide, canOpenSafari, onInstallChange, promptInstall } from "./install.js";
 import { guideArt } from "./guide.js";
@@ -26,6 +26,7 @@ import { createRoutePanel, createResults, routeRange } from "./finder.js";
 import { createFlightResults, flightRouteRange } from "./flight-finder.js";
 import { createIsland } from "./island.js";
 import { withTravellerReports, untellArrival } from "./run-end.js";
+import { flightCadence } from "./cadence.js";
 import { openAddPass, openWallet } from "./wallet.js";
 import { passesFor, onPassesChange, passesForBackup, clearPasses, restorePasses, savePasses } from "./passes.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
@@ -104,34 +105,6 @@ const MODES = {
     },
   },
 };
-/**
- * How often a flight's screen checks for news, and how to say it: the pattern agreed for Track
- * (README, "Freshness and caching"), the same one the data service keeps its copies by.
- *   over 12 hours away: every 12 hours · 6 to 12 hours: every 3 hours · 2 to 6 hours: every hour
- *   30 min to 2 hours: every 30 min · the last 30 min: every 10 min
- *   in the air: free positions only (every 5 min on screen)
- *   after landing: one check about 15 min later, for the belt, then none
- * One rule for the refresh and its note, so the words always match what happens.
- */
-function flightCadence(data, now = Date.now()) {
-  const ph = data?.status?.phase;
-  const M = 60000;
-  if (data?.status?.planned || data?.status?.past || ph === "cancelled") return { ms: 0, text: null };
-  if (ph === "air") return { ms: 5 * M, text: "every 5 min, from free live positions" };
-  if (ph === "landed") {
-    const belt = Date.parse(data.arrival?.actual || data.arrival?.revised || data.arrival?.sched || 0) + 15 * M - now;
-    return belt > 0 ? { ms: Math.max(M, belt), text: "once more about 15 min after landing, for the belt" } : { ms: 0, text: null };
-  }
-  const dep = Date.parse(data?.departure?.revised || data?.departure?.sched || 0);
-  const until = dep ? dep - now : Infinity;
-  // Never sleep past the next step: a 12-hour wait that would end 3 hours before take-off is cut short
-  const step = (ms, next, text) => ({ ms: Math.max(M, Math.min(ms, until - next)), text });
-  if (until > 12 * 60 * M) return step(12 * 60 * M, 12 * 60 * M, "every 12 hours while it's over 12 hours away");
-  if (until > 6 * 60 * M) return step(3 * 60 * M, 6 * 60 * M, "every 3 hours while it's 6 to 12 hours away");
-  if (until > 2 * 60 * M) return step(60 * M, 2 * 60 * M, "every hour while it's 2 to 6 hours away");
-  if (until > 30 * M) return step(30 * M, 30 * M, "every 30 min in the last 2 hours");
-  return { ms: 10 * M, text: "every 10 min in the last half hour" };
-}
 
 const BY_LABEL = { train: ["Train number", "Find your train by"], flight: ["Flight number", "Find your flight by"] };
 
@@ -916,7 +889,7 @@ function paintHomeJourney(opts = {}) {
   const to = fl ? j.to : stopOf(j);
   const mins = j.schedMin ?? (j.arr ? Math.round((Date.parse(j.arr) - Date.parse(j.dep)) / 60000) : null);
   // Before it leaves: the countdown. Then what's true: on its way, arrived (live data sharpens it below)
-  const stageText = () => ({ onway: "On its way", arrived: fl ? "Landed" : "Arrived" })[tripStage(j)] || untilText(j.dep);
+  const stageText = () => ({ onway: "On its way", arrived: fl ? "Landed" : "Arrived", unreported: "Not reported" })[tripStage(j)] || untilText(j.dep);
   const count = h("span", { class: "hj-count tn", text: stageText() });
   let liveStage = null;
   const click = (x) => (e) => {
@@ -1104,7 +1077,7 @@ async function fillUpcoming() {
       .filter((j) => !j.filledAt || now - Date.parse(j.filledAt) > 6 * 3600e3)
       .slice(0, 3);
     for (const j of due) {
-      const f = await api("/api/flight", { no: j.no, date: j.startDate }, { timeout: 20000, retries: 0 }).catch(() => null);
+      const f = await sharedRun("flight", j.no, j.startDate);
       if (f?.departure?.sched) {
         recordFlight(f);
         updateJourney(j.id, {
@@ -1581,7 +1554,7 @@ async function recordFinished() {
       const k = `${j.no}/${j.startDate}`;
       if (seen.has(k)) continue;
       seen.add(k);
-      const data = await api("/api/train", { no: j.no, date: j.startDate }, { timeout: 25000, retries: 0 }).catch(() => null);
+      const data = await sharedRun("train", j.no, j.startDate);
       if (data) recordRun(j.no, j.startDate, data);
     }
   } finally {
@@ -1744,15 +1717,17 @@ let autoPinTried = 0;
 async function autoPinToday() {
   if (pinned || autoPinning || document.hidden || Date.now() - autoPinTried < 120000) return;
   const off = autoPinOff();
-  const j = sortedJourneys("upcoming").find((x) => isTravelDay(x) && !off.includes(x.id));
+  // (not a trip that's waiting for you to say how it ended: that's asked, not pinned)
+  const j = sortedJourneys("upcoming").find((x) => isTravelDay(x) && !off.includes(x.id) && tripStage(x) !== "unreported");
   if (!j) return;
   autoPinning = true;
   autoPinTried = Date.now();
   try {
     const fl = isFlight(j);
     const data = fl
-      ? await api("/api/flight", { no: j.no, date: j.startDate }, { timeout: 25000, retries: 0 })
-      : await api("/api/train", { no: j.no, date: j.startDate }, { timeout: 25000, retries: 0 });
+      ? await sharedRun("flight", j.no, j.startDate)
+      : await sharedRun("train", j.no, j.startDate);
+    if (!data) return; // no live data yet: try again next time the app comes up
     const view = fl ? renderFlight(data) : renderTrain(data, { stop: stopOf(j).code, journey: j, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} });
     if (pinned || !view.island) return;
     if (view.island.until && Date.now() > Date.parse(view.island.until)) return void dismissAutoPin(j.id); // already over

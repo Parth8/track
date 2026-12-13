@@ -20,6 +20,7 @@ import { runEnd } from "./run-end.js";
 import { flightInsights, lateText } from "./insights.js";
 import { delayBars } from "./charts.js";
 import { nowDelay, projectRun } from "./projection.js";
+import { flightCadence } from "./cadence.js";
 
 const GAP_MS = 700; // between requests to the same service
 const memo = new Map(); // per session: key → { at, value }
@@ -29,10 +30,37 @@ const KEEP_MS = 20 * 60000;
 
 async function cached(key, fn) {
   const hit = memo.get(key);
-  if (hit && Date.now() - hit.at < KEEP_MS) return hit.value;
-  const value = await fn();
-  memo.set(key, { at: Date.now(), value });
-  return value;
+  if (hit && (hit.pending || Date.now() - hit.at < KEEP_MS)) return hit.promise;
+  // The promise is kept from the start, so two asks at once share one request
+  const entry = { at: Date.now(), pending: true };
+  entry.promise = Promise.resolve()
+    .then(fn)
+    .finally(() => ((entry.pending = false), (entry.at = Date.now())));
+  memo.set(key, entry);
+  return entry.promise;
+}
+
+/**
+ * One request per train or flight run, shared by everything that needs it at the same moment
+ * (Today's pass, the auto-pin, the trip's record), and kept as long as that run's agreed check
+ * pattern says (README "Freshness and caching"): a flight two days off isn't asked again every
+ * time Today redraws.
+ */
+const runs = new Map();
+export function sharedRun(kind, no, date, { force = false } = {}) {
+  const k = `${kind}|${no}|${date}`;
+  const hit = runs.get(k);
+  if (!force && hit && (hit.pending || Date.now() - hit.at < hit.ttl)) return hit.promise;
+  const entry = { at: Date.now(), ttl: LIVE_MS, pending: true };
+  entry.promise = api(`/api/${kind}`, { no, date }, { timeout: kind === "flight" ? 20000 : 15000, retries: 0 })
+    .then((d) => {
+      entry.ttl = kind === "flight" ? Math.max(60000, flightCadence(d).ms || LIVE_MS) : LIVE_MS;
+      return d;
+    })
+    .catch(() => ((entry.ttl = 60000), null))
+    .finally(() => ((entry.pending = false), (entry.at = Date.now())));
+  runs.set(k, entry);
+  return entry.promise;
 }
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -326,14 +354,15 @@ export async function liveStatus(j, now = Date.now()) {
   const ended = isPast(j, now); // reported in, or past its expected time (not just the timetable's)
   if (ahead > 24 * 3600000 || ended) return null;
   const today = todayIn(IST);
-  const key = `live|${j.no}|${j.startDate}`;
+  // Per trip, not per train: two people on one train get off at different stops
+  const key = `live|${j.no}|${j.startDate}|${j.from.code}|${stopOf(j).code}`;
   const hit = memo.get(key);
   if (hit && now - hit.at < LIVE_MS) return hit.value;
   let value = null;
   // "On time" means what it does everywhere (under 5 min, see util.js); later says its minutes
   const step = (d, small = LATE_FROM, big = 15) => (d == null || d < small ? { cls: "ok", text: "On time" } : { cls: d <= big ? "late" : "bad", text: `${fmtMin(d)} late` });
   if (isFlight(j)) {
-    const f = await api("/api/flight", { no: j.no, date: j.startDate }, { timeout: 20000, retries: 0 }).catch(() => null);
+    const f = await sharedRun("flight", j.no, j.startDate);
     if (f) {
       recordFlight(f);
       const ph = f.status?.phase;
@@ -355,7 +384,7 @@ export async function liveStatus(j, now = Date.now()) {
       };
     }
   } else if (j.startDate <= today) {
-    const run = await api("/api/train", { no: j.no, date: j.startDate }, { timeout: 15000, retries: 0 }).catch(() => null);
+    const run = await sharedRun("train", j.no, j.startDate);
     if (run) {
       recordRun(j.no, j.startDate, run);
       const snapHalts = (run.stops || []).filter((x) => x.halts);
