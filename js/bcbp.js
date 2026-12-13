@@ -67,7 +67,8 @@ const CABINS = { F: "First", A: "First", P: "First", J: "Business", C: "Business
  */
 export function parseBcbp(text, now = Date.now()) {
   const s = String(text || "").replace(/\r?\n$/, "");
-  if (!/^M[1-9]/.test(s) || s.length < 60) return null;
+  // A real pass is a few hundred characters at most; junk that happens to start with "M1" isn't one
+  if (!/^M[1-9]/.test(s) || s.length < 60 || s.length > 1200) return null;
   const legsCount = Number(s[1]);
   const nameRaw = s.slice(2, 22);
   const eticket = s[22] === "E";
@@ -100,7 +101,12 @@ export function parseBcbp(text, now = Date.now()) {
       const d = unique.slice(3, 7);
       if (/^\d{4}$/.test(d)) issued = d;
     }
-    if (!/^[A-Z]{3}$/.test(leg.from) || !/^[A-Z]{3}$/.test(leg.to) || !/^[A-Z0-9]{2,3}$/.test(leg.carrier)) return null;
+    // Every field in its own shape: letters for airports, digits for the flight and the day of the
+    // year, a letter for the cabin, a sensible booking reference. Anything else isn't a pass.
+    const raw = f;
+    if (!/^[A-Z]{3}$/.test(leg.from) || !/^[A-Z]{3}$/.test(leg.to) || leg.from === leg.to || !/^[A-Z0-9]{2,3}$/.test(leg.carrier)) return null;
+    if (!/^\d{1,4}[A-Z]?\s*$/.test(raw.slice(16, 21).replace(/^\s+/, "")) || !/^\d{3}$/.test(raw.slice(21, 24))) return null;
+    if (!/^[A-Z0-9]{5,7}$/.test(leg.pnr) || (leg.cabinCode && !/^[A-Z]$/.test(leg.cabinCode))) return null;
     legs.push(leg);
   }
   if (!legs.length) return null;

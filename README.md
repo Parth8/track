@@ -131,7 +131,7 @@ fonts/                Fraunces, Plus Jakarta Sans and Caveat (self-hosted)
 
 ## Worker API contract
 
-All routes are `GET`. Responses are JSON. Errors look like `{ "error": "code", "message": "Human sentence." }`.
+All routes are `GET`, except `POST /api/short`. Responses are JSON. Errors look like `{ "error": "code", "message": "Human sentence." }`.
 
 ### `GET /api/train?no=12786&date=2026-09-29`
 | Param | Rule |
@@ -250,6 +250,26 @@ Built from the origin's departure board (AeroDataBox FIDS) in two 12-hour slots.
 
 ### `GET /api/weather?lat=17.39&lon=78.50`
 Current conditions, hourly forecast and sunrise and sunset for the next few days, in the location's own time zone.
+
+### `POST /api/short` and `GET /api/short?id=<id>` (short links for journeys and trips)
+Makes `https://trackapp.dev/j/<id>` links. `POST` (the one non-`GET` route) needs an allowed `Origin`, and `OPTIONS` preflight answers `GET, POST, OPTIONS` with `Content-Type` allowed for allowed origins only. Needs the `QUOTA` KV binding.
+
+`POST` body (JSON, at most 8 KB): `{ "kind": "journey" | "trip", "data": { ... } }`. The Worker refuses, and never silently strips:
+- more than 20 items in any array, a string over 300 characters, nesting deeper than 6 levels, over 50 keys in an object: `400 bad_request`
+- any key named `pnr`, `bookingCode`, `booking`, `passengers` or `notes` anywhere in `data` (any letter case): `400 bad_request`. The client must remove personal data first.
+- a body over 8 KB: `413 too_large`
+- more than 30 links a day per visitor (hashed address and day, as for flight lookups): `429 short_limit`
+- no `QUOTA` binding: `503 short_links_off`. The client falls back to a link that carries the data itself (`https://trackapp.dev/j#trackj1.g.<gzip>`).
+
+Success is `201`:
+```json
+{ "id": "Ab3xY9Z", "url": "https://trackapp.dev/j/Ab3xY9Z", "expires": "ISO, 400 days out" }
+```
+`id` is 7 base62 characters from crypto random (retried on a clash). It is stored as `short/<id>` with a 400 day `expirationTtl`; `url` uses `SITE_URL`.
+
+`GET /api/short?id=Ab3xY9Z` answers `200 { "kind": "journey", "data": { ... }, "created": "ISO" }` with `Cache-Control: public, max-age=300`. A malformed, unknown or expired id is `404 { "error": "not_found", "message": "This link has expired or never existed." }`. Without `QUOTA` it is `503 short_links_off`.
+
+The site's 404 page turns `/j/<id>` into `./?v=journey&s=<id>` and `/j#<fragment>` into `./?v=journey#<fragment>`.
 
 ### Error codes
 | Code | Status | Meaning |

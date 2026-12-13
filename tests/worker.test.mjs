@@ -1389,3 +1389,105 @@ test("share links: live words for previews, escaped, and a redirect only into Tr
   assert.match(html, /<meta property="og:title" content="Flight 6E 6254">/);
   assert.match(html, /url=https:\/\/trackapp\.dev\/\?m=flight&amp;no=6E6254&amp;d=2027-03-01/);
 });
+
+/* ---------- /api/short: short links for journeys and trips ---------- */
+
+async function shortCall(method, path, { body, origin = ORIGIN, kv, ipAddr = `10.1.0.${ip}`, extra = {}, headers = {} } = {}) {
+  const e = { ...env, ...(kv === null ? {} : { QUOTA: kv || globalThis.__shortKV }), ...extra };
+  const res = await worker.fetch(
+    new Request(`https://journey-api.example${path}`, {
+      method,
+      headers: { "CF-Connecting-IP": ipAddr, ...(origin ? { Origin: origin } : {}), ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers },
+      body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
+    }),
+    e,
+    ctx
+  );
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null, headers: res.headers };
+}
+const journey = { kind: "journey", data: { title: "Delhi to Goa", legs: [{ mode: "train", no: "12723", date: "2026-12-20" }, { mode: "flight", no: "6E6254", date: "2026-12-21" }] } };
+
+beforeEach(() => {
+  globalThis.__shortKV = new MemoryKV();
+});
+
+test("short links: create then get round trip", async () => {
+  const made = await shortCall("POST", "/api/short", { body: journey });
+  assert.equal(made.status, 201);
+  assert.match(made.body.id, /^[0-9A-Za-z]{7}$/);
+  assert.equal(made.body.url, `https://trackapp.dev/j/${made.body.id}`);
+  assert.ok(Date.parse(made.body.expires) > Date.now() + 399 * 86400e3);
+  assert.equal(made.headers.get("Access-Control-Allow-Origin"), ORIGIN);
+  assert.ok(globalThis.__shortKV.map.has(`short/${made.body.id}`));
+  const got = await shortCall("GET", `/api/short?id=${made.body.id}`);
+  assert.equal(got.status, 200);
+  assert.deepEqual(got.body.data, journey.data);
+  assert.equal(got.body.kind, "journey");
+  assert.ok(got.body.created);
+  assert.equal(got.headers.get("Cache-Control"), "public, max-age=300");
+  // SITE_URL is honoured, and a trip works too
+  const trip = await shortCall("POST", "/api/short", { body: { kind: "trip", data: { mode: "train", no: "12723" } }, extra: { SITE_URL: "https://example.org/track" } });
+  assert.equal(trip.body.url, `https://example.org/track/j/${trip.body.id}`);
+});
+
+test("short links: size, shape and personal data are refused, nothing stripped", async () => {
+  const big = await shortCall("POST", "/api/short", { body: { kind: "trip", data: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`k${i}`, "c".repeat(299)])) } });
+  assert.equal(big.status, 413);
+  const long = await shortCall("POST", "/api/short", { body: { kind: "trip", data: { s: "x".repeat(301) } } });
+  assert.equal(long.status, 400);
+  const many = await shortCall("POST", "/api/short", { body: { kind: "journey", data: { legs: Array.from({ length: 21 }, () => 1) } } });
+  assert.equal(many.status, 400);
+  let deep = { v: 1 };
+  for (let i = 0; i < 10; i++) deep = { d: deep };
+  assert.equal((await shortCall("POST", "/api/short", { body: { kind: "trip", data: deep } })).status, 400);
+  for (const bad of [{ kind: "nope", data: {} }, { kind: "trip" }, { kind: "trip", data: [] }, []]) assert.equal((await shortCall("POST", "/api/short", { body: bad })).status, 400);
+  assert.equal((await shortCall("POST", "/api/short", { body: "{not json" })).status, 400);
+  for (const key of ["pnr", "bookingCode", "booking", "passengers", "notes", "PNR"]) {
+    const r = await shortCall("POST", "/api/short", { body: { kind: "journey", data: { legs: [{ mode: "train", deep: { [key]: "x" } }] } } });
+    assert.equal(r.status, 400, key);
+    assert.match(r.body.message, /Personal details/);
+  }
+  assert.equal(globalThis.__shortKV.puts, 0, "nothing was stored");
+});
+
+test("short links: 30 a day per visitor, then a clear 429", async () => {
+  const who = "10.2.0.1";
+  for (let i = 0; i < 30; i++) assert.equal((await shortCall("POST", "/api/short", { body: journey, ipAddr: who, extra: { LIMITER: { limit: async () => ({ success: true }) } } })).status, 201, `#${i}`);
+  const over = await shortCall("POST", "/api/short", { body: journey, ipAddr: who, extra: { LIMITER: { limit: async () => ({ success: true }) } } });
+  assert.equal(over.status, 429);
+  assert.equal(over.body.error, "short_limit");
+  assert.match(over.body.message, /30 short links today/);
+  // someone else is unaffected
+  assert.equal((await shortCall("POST", "/api/short", { body: journey, ipAddr: "10.2.0.2" })).status, 201);
+});
+
+test("short links: bad or unknown ids are 404", async () => {
+  for (const id of ["", "abc", "toolongid1", "ab/cdef", "Zz9Zz9Z"]) {
+    const r = await shortCall("GET", `/api/short?id=${encodeURIComponent(id)}`);
+    assert.equal(r.status, 404, id);
+    assert.deepEqual(r.body, { error: "not_found", message: "This link has expired or never existed." });
+  }
+});
+
+test("short links: without the KV store, POST says short_links_off", async () => {
+  const r = await shortCall("POST", "/api/short", { body: journey, kv: null });
+  assert.equal(r.status, 503);
+  assert.equal(r.body.error, "short_links_off");
+  assert.ok(r.body.message);
+});
+
+test("short links: CORS preflight for allowed origins only; other origins can't call", async () => {
+  const ok = await worker.fetch(new Request("https://journey-api.example/api/short", { method: "OPTIONS", headers: { Origin: ORIGIN, "Access-Control-Request-Method": "POST" } }), env, ctx);
+  assert.equal(ok.status, 204);
+  assert.equal(ok.headers.get("Access-Control-Allow-Origin"), ORIGIN);
+  assert.match(ok.headers.get("Access-Control-Allow-Methods"), /POST/);
+  assert.match(ok.headers.get("Access-Control-Allow-Headers"), /Content-Type/i);
+  const no = await worker.fetch(new Request("https://journey-api.example/api/short", { method: "OPTIONS", headers: { Origin: "https://evil.example", "Access-Control-Request-Method": "POST" } }), env, ctx);
+  assert.equal(no.headers.get("Access-Control-Allow-Origin"), null);
+  const post = await shortCall("POST", "/api/short", { body: journey, origin: "https://evil.example" });
+  assert.equal(post.status, 403);
+  assert.equal(post.headers.get("Access-Control-Allow-Origin"), null);
+  // POST still isn't allowed on other routes
+  assert.equal((await shortCall("POST", "/api/train", { body: {} })).status, 405);
+});

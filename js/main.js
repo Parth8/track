@@ -6,7 +6,7 @@ import { installSheetDrag } from "./sheet-drag.js";
 import { VERSION } from "./version.js";
 import { HOME, movedAway, packAll, unpack, applyParcel, isParcel } from "./move.js";
 import { avatar, myPhoto, setMyPhoto, setPerson, personPhoto, photoInput, canPickContact, pickContacts, peopleBook, removePerson, importContactFiles } from "./people.js";
-import { pickRange, dayHint, dayKind } from "./dates.js";
+import { pickRange, dayHint, dayKind, EARLIEST, LATEST_DAYS } from "./dates.js";
 import { createDateField } from "./datefield.js";
 import { createLoader } from "./loader.js";
 import { renderShareImage } from "./share-card.js";
@@ -32,6 +32,7 @@ import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } 
 import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane } from "./journeys.js";
 
 const today = () => todayIn(IST);
+let badDateSaid = ""; // the link whose bad date route() has already explained
 const THEME_ICON = { light: "themeLight", dark: "themeDark", auto: "themeAuto" };
 const CHAI_URL = "https://buymeacoffee.com/parth8"; // swap for your UPI link later
 const INSTALL_NOTE = { home: "add the app to your home screen", dock: "add the app to your Dock", desktop: "install the app" };
@@ -1471,7 +1472,7 @@ function sharedCard(s) {
   }
   const safari = onIPhone() && !inHomeScreenApp();
   const save = (who) => {
-    addJourney(tripFromPage(s, who));
+    if (!addJourney(tripFromPage(s, who))) return toast("Couldn't save on this phone. Storage may be full or blocked.");
     navigator.vibrate?.(8);
     toast(who ? `Added to your trips as ${who}'s trip` : "Added to your trips");
     card.replaceWith(sharedCard(s));
@@ -1983,6 +1984,13 @@ function isReg(v) {
   return /^[A-Z0-9]{1,3}-[A-Z0-9]{1,5}$/.test(r) || /^N\d{1,5}[A-Z]{0,2}$/.test(r) || /^[A-Z][A-Z0-9]{3,6}$/.test(r);
 }
 
+function okDate(d) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return "";
+  const t = Date.parse(`${d}T00:00:00Z`);
+  if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== d) return ""; // 2026-02-31
+  return d >= EARLIEST && d <= addDays(today(), LATEST_DAYS) ? d : "";
+}
+
 function current() {
   const p = new URLSearchParams(location.search);
   const m = p.get("m");
@@ -1990,7 +1998,10 @@ function current() {
   return {
     mode: m === "train" || m === "flight" ? m : null,
     no: (p.get("no") || "").toUpperCase(),
-    date: p.get("d") || "",
+    // A day the app can show (a real date, from 1990 to a year ahead); anything else (a mangled
+    // or hand-edited link) falls back to today, and route() says so
+    date: okDate(p.get("d")),
+    badDate: !!p.get("d") && !okDate(p.get("d")),
     stop: (p.get("s") || "").toUpperCase(),
     by: p.get("by") === "route" ? "route" : "number",
     from: code("from"),
@@ -2021,6 +2032,10 @@ function backToSearch() {
 
 function route(opts = {}) {
   const r = current();
+  if (r.badDate && badDateSaid !== location.search) {
+    badDateSaid = location.search;
+    setTimeout(() => toast("That link's date didn't look right, so this is today."), 300);
+  }
   const isResults = !!(r.mode && r.from && r.to && r.by !== "route");
   const target = !r.mode ? r.page || "home" : r.no || r.reg ? "status" : r.view === "journeys" ? "journeys" : isResults ? "results" : "search";
   const from = lastTarget;

@@ -15,7 +15,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /** The app's home, wherever it's served: "https://trackapp.dev/" */
 export function appBase(href = globalThis.location?.href || "https://trackapp.dev/") {
   const u = new URL(href);
-  const path = u.pathname.replace(/\/(t|f)\/[^/]*\/?$/, "/").replace(/[^/]*$/, "");
+  const path = u.pathname.replace(/\/(t|f|j)\/[^/]*\/?$/, "/").replace(/[^/]*$/, "");
   return `${u.origin}${path}`;
 }
 
@@ -56,4 +56,93 @@ export function readTripPath(pathname, today) {
 export function appUrl({ mode, no, date, stop }, base = appBase()) {
   const q = new URLSearchParams({ m: mode, no, d: date, ...(stop ? { s: stop } : {}) });
   return `${base}?${q}`;
+}
+
+/* ---------- Journeys: short links, and the no-server fallback ---------- */
+
+const API_BASE = () => (globalThis.document?.querySelector('meta[name="api-base"]')?.content || "").replace(/\/$/, "");
+
+const toB64u = (bytes) => {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+const fromB64u = (text) => {
+  const b64 = text.replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+};
+async function pipe(bytes, stream) {
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+}
+
+/** obj -> "trackj1.g.<base64url gzip JSON>" ("trackj1.p.<base64url JSON>" where gzip isn't available) */
+export async function packShare(obj) {
+  const raw = new TextEncoder().encode(JSON.stringify(obj));
+  if (typeof CompressionStream === "function") {
+    try {
+      return `trackj1.g.${toB64u(await pipe(raw, new CompressionStream("gzip")))}`;
+    } catch {
+      /* fall through to plain */
+    }
+  }
+  return `trackj1.p.${toB64u(raw)}`;
+}
+
+/** The reverse of packShare: the object, or null for anything that isn't one of ours. */
+export async function unpackShare(text) {
+  try {
+    const m = /^trackj1\.([gp])\.([A-Za-z0-9_-]+)$/.exec(String(text || "").trim().replace(/^#/, ""));
+    if (!m) return null;
+    let bytes = fromB64u(m[2]);
+    if (m[1] === "g") bytes = await pipe(bytes, new DecompressionStream("gzip"));
+    const obj = JSON.parse(new TextDecoder().decode(bytes));
+    return obj && typeof obj === "object" ? obj : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A link for a journey or trip. kind: "journey" | "trip". Tries the Worker for a short link
+ * (https://trackapp.dev/j/Ab3xY9Z); on any failure, or offline, the whole thing travels in the
+ * link itself. Never throws.
+ */
+export async function shortLink(kind, data) {
+  try {
+    const base = API_BASE();
+    if (base && !base.includes("YOUR-") && globalThis.navigator?.onLine !== false) {
+      const res = await fetch(`${base}/api/short`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, data }),
+        signal: globalThis.AbortSignal?.timeout?.(8000),
+      });
+      if (res.ok) {
+        const j = await res.json();
+        if (j && typeof j.id === "string" && /^[0-9A-Za-z]{7}$/.test(j.id)) return { url: `${shareBase()}j/${j.id}`, short: true };
+      }
+    }
+  } catch {
+    /* fall back below */
+  }
+  try {
+    return { url: `${shareBase()}j#${await packShare({ kind, data })}`, short: false };
+  } catch {
+    return { url: `${shareBase()}j`, short: false };
+  }
+}
+
+/** The journey or trip behind a short id, or null (expired, unknown, offline). */
+export async function fetchShort(id) {
+  try {
+    const base = API_BASE();
+    if (!base || !/^[0-9A-Za-z]{7}$/.test(String(id))) return null;
+    const res = await fetch(`${base}/api/short?id=${encodeURIComponent(id)}`);
+    if (!res.ok) return null;
+    const j = await res.json();
+    return j && j.kind && j.data ? { kind: j.kind, data: j.data } : null;
+  } catch {
+    return null;
+  }
 }

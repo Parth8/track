@@ -99,3 +99,13 @@ function dayOfYearOf(iso) {
   const d = Date.parse(`${iso}T00:00:00Z`);
   return Math.round((d - Date.parse(`${iso.slice(0, 4)}-01-01T00:00:00Z`)) / 86400000) + 1;
 }
+
+test("junk that starts like a pass isn't one", () => {
+  assert.equal(parseBcbp("M1" + "A".repeat(5000)), null, "too long, and nothing in its place");
+  assert.equal(parseBcbp("M1" + "A".repeat(80)), null, "letters where the flight number and day go");
+  const leg = { pnr: "AB12CD", from: "BOM", to: "DEL", carrier: "AI", number: "2621", day: 345, seat: "012A", seq: "44" };
+  const good = makeBcbp({ legs: [leg] });
+  assert.ok(parseBcbp(good), "a well-formed pass reads");
+  assert.equal(parseBcbp(makeBcbp({ legs: [{ ...leg, to: "BOM" }] })), null, "from and to the same airport");
+  assert.equal(parseBcbp(good.slice(0, 44) + "3X5" + good.slice(47)), null, "a day of the year with a letter in it");
+});

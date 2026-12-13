@@ -1,7 +1,7 @@
 /**
  * Journey API: one Cloudflare Worker for the train and flight tracker.
  *
- * Routes (GET only):
+ * Routes (GET, plus POST /api/short):
  *   /api/health
  *   /api/train?no=12786&date=2026-09-29
  *   /api/flight?no=6E6252&date=2026-09-29
@@ -87,14 +87,20 @@ export default {
       : {};
 
     if (request.method === "OPTIONS") {
+      const short = url.pathname === "/api/short";
       return new Response(null, {
         status: 204,
-        headers: { ...cors, "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "86400" },
+        headers: {
+          ...cors,
+          "Access-Control-Allow-Methods": short ? "GET, POST, OPTIONS" : "GET",
+          ...(short ? { "Access-Control-Allow-Headers": "Content-Type" } : {}),
+          "Access-Control-Max-Age": "86400",
+        },
       });
     }
 
     try {
-      if (request.method !== "GET") throw new ApiError(405, "method_not_allowed", "Only GET is supported.");
+      if (request.method !== "GET" && !(request.method === "POST" && url.pathname === "/api/short")) throw new ApiError(405, "method_not_allowed", "Only GET is supported.");
       if (url.pathname === "/api/health") return reply({ ok: true, time: new Date().toISOString(), share: true }, 200, cors, 0, env);
 
       // Share links: a page link previews read (WhatsApp, iMessage, Slack), with the trip's live
@@ -132,6 +138,8 @@ export default {
           return reply(await dayOfRoute(url, ctx, env), 200, cors, 60, env);
         case "/api/coaches":
           return reply(await coachesRoute(url, ctx), 200, cors, 3600, env);
+        case "/api/short":
+          return await shortRoute(request, url, env, cors);
         case "/api/pnr":
           return reply(await pnrRoute(url, ctx, env), 200, cors, 0, env); // personal: never kept by the browser or a proxy
         default:
@@ -3522,4 +3530,117 @@ async function sharePage(url, env, ctx, request) {
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eee8dc;font:16px system-ui,sans-serif;color:#302e2d}a{display:block;max-width:340px;margin:24px;padding:22px;border-radius:22px;background:#3c4d3a;color:#f8f7f3;text-decoration:none}b{display:block;font-size:22px;color:#e3bd90;margin-bottom:6px}</style>
 </head><body><a href="${esc(app)}"><b>${esc(words.title)}</b>${esc(words.line)}<br><br>Open on Track →</a><script>location.replace(${JSON.stringify(app).replace(/</g, "\\u003c")})</script></body></html>`;
   return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=60", Vary: "User-Agent", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Short links for journeys and trips: POST/GET /api/short             */
+/* ------------------------------------------------------------------ */
+
+const SHORT = { maxBytes: 8 * 1024, maxItems: 20, maxString: 300, maxDepth: 6, perDay: 30, ttlDays: 400, idLen: 7 };
+const SHORT_KINDS = ["journey", "trip"];
+// Personal details: the client must strip these; the server refuses rather than strips.
+const SHORT_FORBIDDEN = new Set(["pnr", "bookingcode", "booking", "passengers", "notes"]);
+const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+/** 7 characters of base62 from crypto random (rejection sampling, so no modulo bias). */
+export function shortId() {
+  let out = "";
+  while (out.length < SHORT.idLen) {
+    for (const b of crypto.getRandomValues(new Uint8Array(16))) {
+      if (b < 248 && out.length < SHORT.idLen) out += BASE62[b % 62];
+    }
+  }
+  return out;
+}
+
+/** Throws a 400 naming the problem if `data` isn't acceptable. Nothing is stripped or fixed. */
+export function checkShortData(value, depth = 0) {
+  const bad = (m) => new ApiError(400, "bad_request", m);
+  if (depth > SHORT.maxDepth) throw bad("The shared data is nested too deeply.");
+  if (value === null || typeof value === "boolean") return;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw bad("Numbers must be finite.");
+    return;
+  }
+  if (typeof value === "string") {
+    if (value.length > SHORT.maxString) throw bad(`Text is limited to ${SHORT.maxString} characters.`);
+    return;
+  }
+  if (Array.isArray(value)) {
+    if (value.length > SHORT.maxItems) throw bad(`At most ${SHORT.maxItems} legs or trips can be shared.`);
+    for (const v of value) checkShortData(v, depth + 1);
+    return;
+  }
+  if (typeof value === "object") {
+    const keys = Object.keys(value);
+    if (keys.length > 50) throw bad("Too many fields.");
+    for (const k of keys) {
+      if (SHORT_FORBIDDEN.has(k.toLowerCase())) throw bad(`Personal details ("${k}") can't be put in a share link. Remove them before sending.`);
+      if (k.length > SHORT.maxString) throw bad("A field name is too long.");
+      checkShortData(value[k], depth + 1);
+    }
+    return;
+  }
+  throw bad("The shared data must be plain JSON.");
+}
+
+async function shortRoute(request, url, env, cors) {
+  const kv = env.QUOTA;
+  if (!kv || typeof kv.get !== "function" || typeof kv.put !== "function")
+    throw new ApiError(503, "short_links_off", "Short links aren't switched on here. The long link still works.");
+  const site = (env.SITE_URL || SITE_DEFAULT).replace(/\/?$/, "/");
+
+  if (request.method === "GET") {
+    const id = url.searchParams.get("id") || "";
+    const notFound = new ApiError(404, "not_found", "This link has expired or never existed.");
+    if (!/^[0-9A-Za-z]{7}$/.test(id)) throw notFound;
+    let rec = null;
+    try {
+      rec = JSON.parse((await kv.get(`short/${id}`)) || "null");
+    } catch {
+      rec = null;
+    }
+    if (!rec || !SHORT_KINDS.includes(rec.kind)) throw notFound;
+    const res = reply({ kind: rec.kind, data: rec.data, created: rec.created }, 200, cors, 0, env);
+    if (res.status === 200) res.headers.set("Cache-Control", "public, max-age=300");
+    return res;
+  }
+
+  // POST: at most 8 KB
+  const declared = Number(request.headers.get("Content-Length"));
+  const tooBig = new ApiError(413, "too_large", "That's too big to share as a short link (8 KB at most).");
+  if (declared > SHORT.maxBytes) throw tooBig;
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > SHORT.maxBytes) throw tooBig;
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new ApiError(400, "bad_request", "The body must be JSON.");
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new ApiError(400, "bad_request", "The body must be an object.");
+  if (!SHORT_KINDS.includes(body.kind)) throw new ApiError(400, "bad_request", 'kind must be "journey" or "trip".');
+  if (!body.data || typeof body.data !== "object" || Array.isArray(body.data)) throw new ApiError(400, "bad_request", "data must be an object.");
+  checkShortData(body.data);
+
+  // At most 30 new links a day per visitor
+  const vk = await visitorKey(request);
+  const rateKey = vk ? vk.replace(/^visitor\//, "shortrate/") : null;
+  let made = 0;
+  if (rateKey) {
+    made = Number(await kv.get(rateKey)) || 0;
+    if (made >= SHORT.perDay) throw new ApiError(429, "short_limit", `You've made ${SHORT.perDay} short links today, which is the daily limit. Try again tomorrow, or share the long link.`);
+  }
+
+  let id = null;
+  for (let i = 0; i < 6 && !id; i++) {
+    const tryId = shortId();
+    if ((await kv.get(`short/${tryId}`)) === null) id = tryId;
+  }
+  if (!id) throw new ApiError(503, "try_again", "Couldn't make a link just now. Try again.");
+  const now = Date.now();
+  await kv.put(`short/${id}`, JSON.stringify({ kind: body.kind, data: body.data, created: new Date(now).toISOString() }), { expirationTtl: SHORT.ttlDays * 86400 });
+  if (rateKey) await kv.put(rateKey, String(made + 1), { expirationTtl: 2 * 86400 });
+  return reply({ id, url: `${site}j/${id}`, expires: new Date(now + SHORT.ttlDays * 86400e3).toISOString() }, 201, cors, 0, env);
 }

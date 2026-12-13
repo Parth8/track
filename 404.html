@@ -23,6 +23,23 @@
   <a id="go" href="./"><b>Track</b><span id="say">Opening Track…</span></a>
   <script type="module">
     const path = location.pathname;
+    // Journey links: /j/<id> (a short link) or /j#<packed journey> (no-server link) open the journey view.
+    const jm = /^(.*\/)j(?:\/([^/]*))?\/?$/.exec(path);
+    if (jm) {
+      let home = `${location.origin}${jm[1]}`;
+      try {
+        const { HOME } = await import(`${home}js/move.js`);
+        if (HOME && new URL(HOME).origin !== location.origin) home = HOME;
+      } catch {
+        /* stay on this site */
+      }
+      const id = /^[0-9A-Za-z]{7}$/.test(jm[2] || "") ? jm[2] : null;
+      const frag = location.hash.length > 1 ? location.hash : "";
+      const to = id ? `${home}?v=journey&s=${id}` : `${home}?v=journey${frag}`;
+      document.getElementById("go").href = to;
+      document.getElementById("say").textContent = "Opening journey…";
+      location.replace(to);
+    } else {
     const isTrip = /\/(t|f)\/[^/]*\/?$/.test(path);
     const base = `${location.origin}${path.replace(/\/(t|f)\/[^/]*\/?$/, "/").replace(/[^/]*$/, "")}`;
     // Track's home here: the project folder on github.io, or the root of its own domain
@@ -40,6 +57,7 @@
       location.replace(to);
     } catch {
       location.replace(home);
+    }
     }
   </script>
 </body>
