@@ -4,7 +4,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import worker, { shareWords, isPreviewBot, extractPnr, trackOf, airportDelaysOf, faPageData, faPageFlight, faPageInbound, boardRow, icaoFromSearch, cleanReg, regGuesses, tailFlights } from "../worker/worker.js";
+import worker, { findByPosition, shareWords, isPreviewBot, extractPnr, trackOf, airportDelaysOf, faPageData, faPageFlight, faPageInbound, boardRow, icaoFromSearch, cleanReg, regGuesses, tailFlights } from "../worker/worker.js";
 import { fidsAnswer, flightAnswer, MemoryKV } from "./fids.mjs";
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
@@ -1534,4 +1534,35 @@ test("places by name for journey legs: OpenStreetMap results, near you first, no
   assert.deepEqual(body.places, [{ name: "Vidhana Soudha", label: "Vidhana Soudha, Bengaluru, Karnataka", lat: 12.9797, lon: 77.5913, kind: "station" }]);
   assert.match(asked, /lat=13\.0&lon=77\.6/, "where you are, rounded to about 10 km");
   assert.equal((await get("/api/place?q=ab")).status, 400);
+});
+
+test("a plane with a coded callsign is found by position only when every check agrees", async () => {
+  // AI 2621 broadcasts as AIC7BN; FlightAware's fix is 25 s old. Made-up nearby traffic.
+  const flight = {
+    callsign: "AIC2621", date: "2026-12-14", departure: { code: "BOM" }, arrival: { code: "BLR" },
+    position: { lat: 18.5869, lon: 72.7028, altFt: 20200, speedKmh: 750, trackDeg: 143, ageSec: 25, source: "reported" },
+  };
+  const plane = (flight, r, lat, lon, track, alt) => ({ hex: "801408", flight: `${flight}  `, r, t: "A20N", lat, lon, track, alt_baro: alt, gs: 410, seen_pos: 1 });
+  const run = async (ac, routes) => {
+    globalThis.caches = { default: new MemoryCache() };
+    globalThis.fetch = async (url) => {
+      const u = String(url);
+      if (u.includes("/v2/point/")) return new Response(JSON.stringify({ ac }));
+      const cs = u.split("/").pop();
+      const r = routes[cs];
+      return new Response(JSON.stringify({ response: r ? { flightroute: { origin: { iata_code: r[0] }, destination: { iata_code: r[1] } } } : "unknown callsign" }));
+    };
+    return findByPosition({ waitUntil: () => {} }, flight);
+  };
+  const ours = plane("AIC7BN", "VT-TQA", 18.5533, 72.731, 141, 20925);
+  // One Air India plane on this route, where FlightAware says: that's the plane
+  const hit = await run([ours, plane("IGO141K", "VT-IRW", 18.6, 72.7, 140, 20000)], { AIC7BN: ["BOM", "BLR"] });
+  assert.equal(hit.reg, "VT-TQA");
+  assert.equal(hit.hex, "801408");
+  // The route database says it flies elsewhere: no plane
+  assert.equal(await run([ours], { AIC7BN: ["BOM", "DEL"] }), null);
+  // Flying the other way: no plane
+  assert.equal(await run([{ ...ours, track: 320 }], { AIC7BN: ["BOM", "BLR"] }), null);
+  // Two planes that both pass: no guessing between them
+  assert.equal(await run([ours, { ...ours, flight: "AIC5RQ", r: "VT-TQH", hex: "801409" }], { AIC7BN: ["BOM", "BLR"], AIC5RQ: ["BOM", "BLR"] }), null);
 });

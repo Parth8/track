@@ -802,7 +802,17 @@ async function flightRoute(url, env, ctx, request) {
   const depRef = Date.parse(flight.departure.revised || flight.departure.sched || 0);
   const wantLive = !liveDone && (flight.status.phase === "air" || (flight.status.phase === "pre" && Date.now() > depRef - 20 * 60000));
   if (wantLive) {
-    const live = await livePosition(ctx, flight).catch(() => null);
+    // A plane identified earlier today by position (see findByPosition): look it up by its own address
+    const known = await idGet(`acfor/${raw}/${date}`);
+    if (known?.hex && !flight.aircraft?.hex) flight.aircraft = { ...(flight.aircraft || {}), hex: known.hex, reg: flight.aircraft?.reg || known.reg, regFrom: flight.aircraft?.reg ? flight.aircraft.regFrom : "position" };
+    let live = await livePosition(ctx, flight).catch(() => null);
+    if (!live && !known && flight.status.phase === "air") {
+      live = await findByPosition(ctx, flight).catch(() => null);
+      if (live?.hex) {
+        ctx.waitUntil(idPut(`acfor/${raw}/${date}`, { hex: live.hex, reg: live.reg }, 18 * 3600));
+        if (live.reg && !flight.aircraft?.reg) flight.aircraft = { ...(flight.aircraft || {}), reg: live.reg, regFrom: "position" };
+      }
+    }
     if (live) {
       flight.position = live;
       // The transponder knows the actual plane: its registration, and its exact type
@@ -2049,6 +2059,75 @@ async function livePosition(ctx, flight) {
   });
   ctx.waitUntil(cache.put(key, new Response(JSON.stringify({ pos }), { headers: { "Cache-Control": "max-age=20" } })));
   return pos;
+}
+
+const idGet = async (name) => (await (await caches.default.match(cacheKey(name)))?.json().catch(() => null)) || null;
+const idPut = (name, data, seconds) => caches.default.put(cacheKey(name), new Response(JSON.stringify(data), { headers: { "Cache-Control": `max-age=${seconds}` } }));
+
+/**
+ * Some airlines broadcast coded callsigns (Air India's AI 2621 flies as AIC7BN, not AIC2621), so
+ * a callsign search never finds them. Find the plane at FlightAware's reported spot instead, and
+ * accept it only when every check agrees: the same airline; the route database (adsbdb) says that
+ * callsign flies this very route; it is where FlightAware's fix says (allowing for the fix's age)
+ * and heading the same way; and it is the only plane that passes. Anything less: no plane, no guess.
+ */
+export async function findByPosition(ctx, flight) {
+  const p = flight.position;
+  const icao = String(flight.callsign || "").slice(0, 3);
+  const from = flight.departure?.code;
+  const to = flight.arrival?.code;
+  if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lon) || !/^[A-Z]{3}$/.test(icao) || !from || !to) return null;
+  const tried = `byspot/${flight.callsign}/${flight.date}`;
+  if (await idGet(tried)) return null; // looked a moment ago and found nothing certain
+  const reachKm = Math.min(150, ((p.speedKmh || 900) * (p.ageSec ?? 60)) / 3600 + 25);
+  const res = await fetch(`https://api.adsb.lol/v2/point/${p.lat.toFixed(4)}/${p.lon.toFixed(4)}/${Math.ceil(reachKm / 1.852)}`, {
+    headers: { "User-Agent": "journey-tracker/1.0", Accept: "application/json" },
+    signal: AbortSignal.timeout(3500),
+  });
+  const list = res.ok ? (await res.json())?.ac || [] : [];
+  const angle = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+  const near = list.filter((a) => {
+    const cs = String(a.flight || "").trim().toUpperCase();
+    if (!cs.startsWith(icao) || a.lat == null || a.lon == null || (a.seen_pos ?? a.seen ?? 0) > 120) return false;
+    if (haversineKm(p.lat, p.lon, a.lat, a.lon) > reachKm) return false;
+    if (Number.isFinite(p.trackDeg) && Number.isFinite(a.track) && angle(p.trackDeg, a.track) > 30) return false;
+    if (Number.isFinite(p.altFt) && typeof a.alt_baro === "number" && Math.abs(p.altFt - a.alt_baro) > 8000) return false;
+    return true;
+  });
+  const routeOf = async (cs) => {
+    const hit = await idGet(`csroute/${cs}`);
+    if (hit) return hit;
+    const r = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(cs)}`, { headers: { "User-Agent": "journey-tracker/1.0" }, signal: AbortSignal.timeout(3500) }).catch(() => null);
+    const fr = r?.ok ? (await r.json().catch(() => null))?.response?.flightroute : null;
+    const out = { from: fr?.origin?.iata_code || null, to: fr?.destination?.iata_code || null };
+    ctx.waitUntil(idPut(`csroute/${cs}`, out, 6 * 3600));
+    return out;
+  };
+  const sure = [];
+  for (const a of near.slice(0, 5)) {
+    const r = await routeOf(String(a.flight).trim().toUpperCase());
+    if (r.from === from && r.to === to) sure.push(a);
+  }
+  if (sure.length !== 1) {
+    ctx.waitUntil(idPut(tried, { none: true }, 120));
+    return null;
+  }
+  const ac = sure[0];
+  const age = Math.round(ac.seen_pos ?? ac.seen ?? 0);
+  return {
+    lat: ac.lat,
+    lon: ac.lon,
+    altFt: typeof ac.alt_baro === "number" ? ac.alt_baro : typeof ac.alt_geom === "number" ? ac.alt_geom : null,
+    speedKmh: ac.gs != null ? Math.round(ac.gs * 1.852) : null,
+    trackDeg: ac.track ?? ac.true_heading ?? null,
+    at: new Date(Date.now() - age * 1000).toISOString(),
+    ageSec: age,
+    source: "live",
+    via: "adsb.lol",
+    hex: typeof ac.hex === "string" && /^[0-9a-f]{6}$/i.test(ac.hex) ? ac.hex.toLowerCase() : null, // "~" ids are not a plane's own address
+    reg: typeof ac.r === "string" && ac.r.trim() ? ac.r.trim().toUpperCase() : null,
+    typeCode: typeof ac.t === "string" && ac.t.trim() ? ac.t.trim().toUpperCase() : null,
+  };
 }
 
 async function lookup(provider, path, value) {

@@ -597,12 +597,15 @@ export function renderFlight(f, ctx = {}) {
     ];
     regSlot.append(
       reg
-        ? h("p", { class: "plane-facts" }, "Tonight's plane: ", h("strong", { class: "tn", text: reg }), ". ", h("a", { class: "plane-link", href: `?m=flight&reg=${reg}`, text: `See ${reg} and its day ›` }))
+        ? h("p", { class: "plane-facts" }, "The plane on this flight: ", h("strong", { class: "tn", text: reg }), ". ", h("a", { class: "plane-link", href: `?m=flight&reg=${reg}`, text: `See ${reg} and its day ›` }))
         : h("p", { class: "plane-facts", text: "The airline picks the exact plane on the day. Its registration, photo and where it's been show here once it's assigned." })
     );
     blocks.plane = fold("plane", "Your plane", [maker, modelName ? modelName.replace(new RegExp(`^${maker} `), "") : null, reg].filter(Boolean).join(" · "), body, true);
     blocks.plane.classList.add("plane-sec");
     if (swapped) blocks.banner.append(sub(`Plane changed: now ${modelName}, was ${trip.aircraft}.`));
+    // Said plainly when the plane was matched by position rather than named by the flight's source
+    const howFound = f.aircraft?.regFrom === "position" ? h("p", { class: "plane-facts", text: `Found from its transponder: the one ${f.airline?.name || "airline"} plane at FlightAware's position for this flight that flies ${dep.code} to ${arr.code}.` }) : null;
+    if (howFound) regSlot.append(howFound.cloneNode(true));
     if (reg)
       plane = {
         reg,
@@ -611,7 +614,8 @@ export function renderFlight(f, ctx = {}) {
           const facts = [a.variant ? `exact model ${a.variant}` : null, a.owner ? `owned by ${a.owner}` : null].filter(Boolean).join(", ");
           regSlot.replaceChildren(
             planePhoto(a.photo, a.reg) || "",
-            h("p", { class: "plane-facts" }, "Tonight's plane: ", h("strong", { class: "tn", text: a.reg }), facts ? `, ${facts}.` : ".", " ", h("a", { class: "plane-link", href: `?m=flight&reg=${a.reg}`, text: `See ${a.reg} and its day ›` }))
+            h("p", { class: "plane-facts" }, "The plane on this flight: ", h("strong", { class: "tn", text: a.reg }), facts ? `, ${facts}.` : ".", " ", h("a", { class: "plane-link", href: `?m=flight&reg=${a.reg}`, text: `See ${a.reg} and its day ›` })),
+            howFound || ""
           );
         },
       };
