@@ -1504,3 +1504,15 @@ test("short links: CORS preflight for allowed origins only; other origins can't 
   // POST still isn't allowed on other routes
   assert.equal((await shortCall("POST", "/api/train", { body: {} })).status, 405);
 });
+
+test("an unknown train number says so at once, not that live data is slow", async () => {
+  upstream.set("railyatri.in/live-train-status/12786", () => new Response('<script>{"buildId":"b1"}</script>', { status: 200 }));
+  upstream.set("_next/data/", () => new Response("not found", { status: 404 }));
+  upstream.set("enquiry.indianrail.gov.in", () => new Promise(() => {})); // NTES: never answers from here
+  const t0 = Date.now();
+  const { status, body } = await get(`/api/train?no=99999&date=${istToday()}`);
+  assert.equal(status, 404);
+  assert.equal(body.error, "not_found");
+  assert.match(body.message, /no train 99999\. Check the 5-digit number/);
+  assert.ok(Date.now() - t0 < 2000, "doesn't wait on NTES");
+});

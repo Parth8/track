@@ -311,6 +311,8 @@ export function recentRunsCard({ no, date, stopCode, stopName }) {
       const out = [];
       for (const n of [1, 2, 3]) {
         const d = addDays(date, -n);
+        // The live source keeps 3 days: an older day can only fail, so it isn't asked for
+        if (d < addDays(todayIn(IST), -3)) continue;
         const run = await cached(`train|${no}|${d}`, () => api("/api/train", { no, date: d }, { timeout: 15000, retries: 0 }).catch(() => null));
         const x = run && run.status?.phase !== "not_started" ? delayOnRun(run, stopCode) : null;
         if (x) out.push({ date: d, ...x });

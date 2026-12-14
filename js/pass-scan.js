@@ -52,7 +52,7 @@ async function native() {
 const ZX_NAME = { QR_CODE: "qr_code", AZTEC: "aztec", PDF_417: "pdf417", DATA_MATRIX: "data_matrix" };
 
 /** Read every barcode on a canvas: [{ text, format }]. */
-async function readCanvas(canvas) {
+async function readCanvas(canvas, { quick = false } = {}) {
   const out = [];
   const n = await native();
   if (n) {
@@ -82,6 +82,36 @@ async function readCanvas(canvas) {
     }
     return null;
   };
+  // The camera: you hold the code inside the frame, so only the middle of the picture, scaled
+  // down, with one binarizer. A frame then takes tens of milliseconds, not over a second.
+  if (quick) {
+    const W0 = canvas.width;
+    const H0 = canvas.height;
+    const side = Math.round(Math.min(W0, H0) * 0.8);
+    // The middle square (QR, Aztec), then a wide band across the middle (PDF417 is long and flat)
+    const areas = [
+      [Math.round((W0 - side) / 2), Math.round((H0 - side) / 2), side, side],
+      [Math.round(W0 * 0.04), Math.round(H0 * 0.25), Math.round(W0 * 0.92), Math.round(H0 * 0.5)],
+    ];
+    for (const [x, y, w, h] of areas) {
+      const k = Math.min(1, 1000 / Math.max(w, h));
+      const tw = Math.max(1, Math.round(w * k));
+      const th = Math.max(1, Math.round(h * k));
+      const c2 = document.createElement("canvas");
+      c2.width = tw;
+      c2.height = th;
+      const x2 = c2.getContext("2d", { willReadFrequently: true });
+      x2.drawImage(canvas, x, y, w, h, 0, 0, tw, th);
+      const lum = new ZX.RGBLuminanceSource(toLuma(x2.getImageData(0, 0, tw, th).data, tw, th), tw, th);
+      try {
+        const r = reader.decode(new ZX.BinaryBitmap(new ZX.HybridBinarizer(lum)), hints);
+        return [{ text: r.getText(), format: ZX_NAME[ZX.BarcodeFormat[r.getBarcodeFormat()]] || "qr_code" }];
+      } catch {
+        /* the next area */
+      }
+    }
+    return [];
+  }
   // The whole picture, then smaller (a big screenshot reads better scaled down), then each half
   // (a pass with two codes, or a code that's a small part of an email)
   const W = canvas.width;
@@ -281,12 +311,15 @@ export async function scanCamera(video, onFound) {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       canvas.getContext("2d", { willReadFrequently: true }).drawImage(video, 0, 0);
-      const found = (await readCanvas(canvas).catch(() => [])).map((c) => ({ ...c, parsed: parseBcbp(c.text) })).find((c) => c.parsed);
+      const t0 = performance.now();
+      const found = (await readCanvas(canvas, { quick: true }).catch(() => [])).map((c) => ({ ...c, parsed: parseBcbp(c.text) })).find((c) => c.parsed);
       if (found && live) {
         stop();
         onFound(found);
         return;
       }
+      // A slow phone: look less often, so the page keeps up with your hand
+      return void setTimeout(tick, Math.max(250, (performance.now() - t0) * 2));
     }
     setTimeout(tick, 250);
   };
@@ -313,3 +346,6 @@ export async function drawBarcode(text, format = "qr_code") {
   B.toCanvas(canvas, { bcid, text, scale: bcid === "pdf417" ? 3 : 6, ...(bcid === "pdf417" ? { columns: 6, rowmult: 2 } : {}), paddingwidth: 0, paddingheight: 0, backgroundcolor: "FFFFFF" });
   return canvas.toDataURL("image/png");
 }
+
+/** One camera frame, read the camera's quick way (for tests, and anything else holding a frame). */
+export const readFrame = (canvas) => readCanvas(canvas, { quick: true });

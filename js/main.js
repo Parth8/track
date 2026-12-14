@@ -1398,6 +1398,21 @@ async function updateApp() {
   location.reload();
 }
 $("#app-refresh").addEventListener("click", updateApp);
+
+// The page from one release and its code from another (a file kept offline answered when the
+// network didn't): reload once, fresh, rather than run a mix. updateApp keeps the offline copy if
+// it can't reach the site.
+{
+  const pageVersion = document.querySelector('meta[name="app-version"]')?.content;
+  let tried = false;
+  try {
+    tried = sessionStorage.getItem("version-mix") === pageVersion;
+    if (pageVersion && pageVersion !== VERSION && !tried) sessionStorage.setItem("version-mix", pageVersion);
+  } catch {
+    tried = true; // no session storage: never risk a reload loop
+  }
+  if (pageVersion && pageVersion !== VERSION && !tried) updateApp();
+}
 $("#p-version").textContent = `Track ${VERSION}`;
 
 /** Is there a newer Track on the site than the one running here? Then say so, once. */
@@ -2095,10 +2110,16 @@ function syncThemeUI() {
 /* ------------------------------------------------------------------ */
 
 /** A plane's registration (VT-IIK, A6-EUA, N784AV, or VTIIK typed without its dash), never a flight number. */
+// Countries' aircraft registration prefixes (ICAO nationality marks), longest first so "A6"
+// wins. Typed without a hyphen, a registration has to start with a two- or three-character one, so
+// an ordinary word ("hello", "delhi") isn't taken for a plane; one-letter marks need the hyphen (G-EUUA).
+const REG_PREFIXES = "A9C A4O 4X 4R 5Y 5H 5N 6Y 7T 9A 9H 9K 9M 9N 9V A2 A6 A7 AP CC CN CS CX D2 EC EI EK EP ER ES ET EW EX EY EZ HA HB HC HK HL HP HR HS HZ JA JY LN LV LX LY LZ OB OD OE OH OK OM OO OY P4 PH PK PP PR PS PT PZ RA RP S2 S5 S7 SE SP SU SX TC TF TG TS TU UK UN UR V5 V8 VH VN VP VQ VT XA XU YA YI YK YL YR YU YV ZK ZS".split(" ");
 function isReg(v) {
   const r = String(v || "").toUpperCase();
   if (r.length < 4 || r.length > 8 || /^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(r)) return false;
-  return /^[A-Z0-9]{1,3}-[A-Z0-9]{1,5}$/.test(r) || /^N\d{1,5}[A-Z]{0,2}$/.test(r) || /^[A-Z][A-Z0-9]{3,6}$/.test(r);
+  if (/^[A-Z0-9]{1,3}-[A-Z0-9]{1,5}$/.test(r) || /^N\d{1,5}[A-Z]{0,2}$/.test(r)) return true;
+  const p = REG_PREFIXES.find((x) => r.startsWith(x));
+  return !!p && /^[A-Z0-9]{2,5}$/.test(r.slice(p.length)) && /[A-Z]/.test(r.slice(p.length));
 }
 
 function okDate(d) {
@@ -3163,6 +3184,14 @@ function describe(err, s) {
         icon: icons.signal,
         title: "The connection is too slow right now",
         body: `Live status didn't arrive in time on this connection. Trying again by itself.${fromSaved}`,
+        retryIn: 30,
+        actions: [tryNow, edit],
+      };
+    case "bad_reply":
+      return {
+        icon: icons.signal,
+        title: "Live data came back incomplete",
+        body: `The reply was cut short or missing parts, so there's nothing reliable to show yet. Trying again by itself.${fromSaved}`,
         retryIn: 30,
         actions: [tryNow, edit],
       };

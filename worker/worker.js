@@ -337,6 +337,8 @@ async function trainRoute(url, ctx) {
         if (journey) return journey;
         failures.push(`${source.name}: no data`);
       } catch (err) {
+        // No such train: say so now, rather than wait on NTES (which doesn't answer from here)
+        if (err instanceof ApiError && err.code === "unknown_train") throw new ApiError(404, "not_found", `There's no train ${no}. Check the 5-digit number on your ticket.`);
         if (err instanceof ApiError && err.status === 404) failures.push(`${source.name}: not found`);
         else failures.push(`${source.name}: ${err.message}`);
       }
@@ -372,14 +374,15 @@ async function railYatriJson(no, offset) {
     if (!res.ok) throw new Error(`status ${res.status}`);
     return res.json();
   }
-  throw new Error("json route unavailable");
+  // Still 404 with a fresh build id: RailYatri has no such train
+  throw new ApiError(404, "unknown_train", "Unknown train.");
 }
 
 async function fromRailYatri(no, date, offset) {
   const data = await railYatriJson(no, offset);
   const lts = data?.pageProps?.ltsData;
   const tt = data?.pageProps?.timeTableData?.[0];
-  if (!tt?.route?.length) throw new ApiError(404, "not_found", "Unknown train.");
+  if (!tt?.route?.length) throw new ApiError(404, "unknown_train", "Unknown train.");
   if (lts?.train_start_date && lts.train_start_date !== date) return null; // asked for another run
   return normaliseRailYatri(no, date, lts || {}, tt);
 }

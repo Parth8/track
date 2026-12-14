@@ -14,6 +14,14 @@ export class ApiError extends Error {
  * GET a Worker route with a hard timeout and one retry on network or 5xx errors.
  * The Worker already retries upstream, so one extra attempt here is enough.
  */
+/** Does a train or flight reply have what the screens draw from? (Other routes aren't checked.) */
+function wellFormed(path, b) {
+  if (!b || typeof b !== "object") return false;
+  if (path === "/api/train") return !!b.number && Array.isArray(b.stops) && b.stops.length > 1 && !!b.status;
+  if (path === "/api/flight") return !!b.number && !!b.departure && !!b.arrival && !!b.status;
+  return true;
+}
+
 export async function api(path, params = {}, { timeout = 20000, retries = 1 } = {}) {
   if (!BASE || BASE.includes("YOUR-")) throw new ApiError("not_configured", "The API address is not set in index.html yet.");
   const url = new URL(BASE + path);
@@ -26,6 +34,8 @@ export async function api(path, params = {}, { timeout = 20000, retries = 1 } = 
     try {
       const res = await fetch(url, { signal: ctrl.signal, credentials: "omit", referrerPolicy: "no-referrer" });
       const body = await res.json().catch(() => ({}));
+      // A reply cut short or missing what every screen needs is an error, not an empty journey
+      if (res.ok && !wellFormed(path, body)) throw new ApiError("bad_reply", "Live data came back incomplete.", 502);
       if (res.ok) {
         if (path === "/api/flight" || path === "/api/aircraft") return withCities(body);
         // What travellers told Track about this run (where they got off, stations passed while it
