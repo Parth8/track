@@ -17,8 +17,14 @@ const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0
 
 /** The opener page (404.html), answered as a page that exists. */
 async function opener(request, env) {
-  const res = await env.ASSETS.fetch(new Request(new URL("/404.html", request.url), request));
-  return new Response(res.body, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
+  // "/404" (Cloudflare redirects "/404.html" to it, with an empty body); follow one redirect anyway
+  let res = await env.ASSETS.fetch(new URL("/404", request.url));
+  if (res.status >= 300 && res.status < 400 && res.headers.get("Location")) res = await env.ASSETS.fetch(new URL(res.headers.get("Location"), request.url));
+  const headers = new Headers(res.headers); // keeps its encoding and length as served
+  headers.set("Content-Type", "text/html; charset=utf-8");
+  headers.set("Cache-Control", "public, max-age=300");
+  headers.set("Referrer-Policy", "no-referrer");
+  return new Response(res.body, { status: 200, headers });
 }
 
 /** A small preview page: title, words, picture, and a way through for anyone who lands on it. */

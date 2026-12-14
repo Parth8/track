@@ -2,7 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handle } from "../site/worker.js";
 
-const env = { ASSETS: { fetch: async () => new Response("<html>opener</html>", { status: 404 }) } };
+// Like Cloudflare: /404.html redirects to /404 with an empty body; /404 serves the page
+const env = {
+  ASSETS: {
+    fetch: async (u) => {
+      const path = new URL(u.url || u).pathname;
+      if (path === "/404.html") return new Response(null, { status: 307, headers: { Location: "/404" } });
+      return new Response("<html>opener</html>", { status: 404 });
+    },
+  },
+};
 const req = (path, ua) => new Request(`https://trackapp.dev${path}`, { headers: { "User-Agent": ua } });
 const PERSON = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1";
 const WHATSAPP = "WhatsApp/2.24.1 A";
