@@ -129,10 +129,20 @@ function manageBooking(j) {
       href,
       target: "_blank",
       rel: "noopener noreferrer",
-      on: { click: () => j.bookingCode && navigator.clipboard?.writeText(j.bookingCode).catch(() => {}) },
+      on: {
+        click: (e) => {
+          if (!j.bookingCode) return;
+          // Say whether it worked, right where you tapped
+          const note = e.currentTarget.querySelector("small");
+          const said = (t) => note && (note.textContent = t);
+          (navigator.clipboard?.writeText(j.bookingCode) || Promise.reject())
+            .then(() => said(`Copied ${j.bookingCode}. Paste it on ${airline}'s page.`))
+            .catch(() => said(`Couldn't copy. The booking code is ${j.bookingCode}.`));
+        },
+      },
     },
     svg(icons.ticket),
-    h("span", {}, h("b", { text: `Your booking on ${airline}'s site` }), h("small", { text: j.bookingCode ? `Copies ${j.bookingCode} to paste in. Seats, bags and check-in are there; airlines don't share booking status anywhere else.` : "Check-in, seats and bags. Add your booking code above to have it ready to paste." })),
+    h("span", {}, h("b", { text: `${j.for ? `${j.for}'s` : "Your"} booking on ${airline}'s site` }), h("small", { text: j.bookingCode ? `Copies ${j.bookingCode} to paste in. Seats, bags and check-in are there; airlines don't share booking status anywhere else.` : "Check-in, seats and bags. Add your booking code above to have it ready to paste." })),
     svg(icons.next)
   );
 }

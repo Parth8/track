@@ -7,7 +7,7 @@
   <!-- 1. Your Worker address. Edit here AND in connect-src below if it changes. -->
   <meta name="api-base" content="https://journey-api.8parthaggarwal1999.workers.dev">
   <!-- Must match js/version.js: a page and code from two releases notice it and reload once -->
-  <meta name="app-version" content="2026.12.14.13">
+  <meta name="app-version" content="2026.12.14.14">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://t.plnspttrs.net; font-src 'self'; connect-src 'self' https://journey-api.8parthaggarwal1999.workers.dev https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="no-referrer">
 
@@ -21,7 +21,7 @@
 <meta property="og:description" content="Live train + flight status. No ads, no cookies, no sign-ups, and no tracking. Built out of pure spite for pop-ups.">
 <meta property="og:url" content="https://trackapp.dev/">
 <link rel="canonical" href="https://trackapp.dev/">
-<meta property="og:image" content="https://trackapp.dev/Track.png">
+<meta property="og:image" content="https://trackapp.dev/Track.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -29,7 +29,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Track: is my train late? Probably. Ads? Never.">
 <meta name="twitter:description" content="Live train + flight status. No ads, no cookies, no sign-ups, and no tracking. Built out of pure spite for pop-ups.">
-<meta name="twitter:image" content="https://trackapp.dev/Track.png">
+<meta name="twitter:image" content="https://trackapp.dev/Track.jpg">
   <meta name="theme-color" content="#eee8dc">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
 
@@ -128,8 +128,8 @@
 
       <p class="section-label">Your data</p>
       <div class="x-list">
-        <button type="button" class="x-row" id="data-export"><span class="x-icon" data-icon="share"></span><span class="x-text"><strong>Export your trips</strong><small>A file with every trip and its record, to keep or move to another phone</small></span><span class="x-chev" data-icon="next"></span></button>
-        <label class="x-row" for="data-import-file"><span class="x-icon" data-icon="plus"></span><span class="x-text"><strong>Import trips</strong><small>From a file you exported. Trips you already have are kept.</small></span><span class="x-chev" data-icon="next"></span><input type="file" id="data-import-file" accept="application/json,.json" class="sr-only"></label>
+        <button type="button" class="x-row" id="data-export"><span class="x-icon" data-icon="share"></span><span class="x-text"><strong>Export your data</strong><small>Trips, boarding passes, journeys, people and settings, in one file to keep or move to another phone</small></span><span class="x-chev" data-icon="next"></span></button>
+        <label class="x-row" for="data-import-file"><span class="x-icon" data-icon="plus"></span><span class="x-text"><strong>Import from a file</strong><small>From a file you exported. What's already on this phone is kept.</small></span><span class="x-chev" data-icon="next"></span><input type="file" id="data-import-file" accept="application/json,.json" class="sr-only"></label>
         <button type="button" class="x-row danger" id="data-clear"><span class="x-icon" data-icon="trash"></span><span class="x-text"><strong>Delete all trips</strong><small>From this phone. There's no copy anywhere else.</small></span></button>
       </div>
 

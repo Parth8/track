@@ -1263,7 +1263,7 @@ await test("shared trips: a link someone sent opens with Add to my trips; on an 
   // In Safari on an iPhone: the first button copies the trip for the app on the Home Screen
   await p.goto(`${SITE}?m=train&no=12785&d=2026-11-05&s=BNC&shared=1`);
   await p.locator(".shared-card").waitFor();
-  await p.locator(".shared-card .cta", { hasText: "Open in my Track app" }).click();
+  await p.locator(".shared-card .cta", { hasText: "Copy for my Track app" }).click();
   assert.equal(await p.evaluate(() => window.__copied), `${SITE}t/12785-5Nov-BNC`);
   assert.match(await p.locator(".shared-card").textContent(), /Open Track from your Home Screen/);
   // The app: the link pasted into Today's box opens the trip, ready to add

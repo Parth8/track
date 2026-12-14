@@ -590,7 +590,18 @@ function paintMe() {
 $("#data-export").addEventListener("click", async () => {
   // Trips, and boarding passes (their barcodes' text: the pictures are drawn again on import)
   const { loadPlans } = await import("./plans.js");
-  const text = exportJourneys({ passes: await passesForBackup().catch(() => []), plans: loadPlans() });
+  // Everything that's yours on this phone: trips, passes, journeys, people (with photos), your
+  // name and photo, and how Track looks
+  const keep = {};
+  for (const k of ["people", "myName", "myPhoto", "theme", "clock"]) {
+    try {
+      const v = localStorage.getItem(k);
+      if (v != null) keep[k] = v;
+    } catch {
+      /* skip what can't be read */
+    }
+  }
+  const text = exportJourneys({ passes: await passesForBackup().catch(() => []), plans: loadPlans(), settings: keep });
   const name = `track-trips-${today()}.json`;
   const file = new File([text], name, { type: "application/json" });
   try {
@@ -610,18 +621,29 @@ $("#data-import-file").addEventListener("change", async (e) => {
   const f = e.target.files?.[0];
   e.target.value = "";
   if (!f) return;
-  if (f.size > 2_000_000) return toast("That file is too big to be a Track export.");
+  if (f.size > 12_000_000) return toast("That file is too big to be a Track export.");
   try {
     const text = await f.text();
     const r = importJourneys(text);
     const passes = await importPasses(text).catch(() => 0);
     let plans = 0;
+    let people = 0;
     try {
-      plans = (await import("./plans.js")).importPlans(JSON.parse(text)?.plans);
+      const data = JSON.parse(text);
+      plans = (await import("./plans.js")).importPlans(data?.plans);
+      // People merged by name (the ones on this phone win); name, photo and looks only if unset here
+      const st = data?.settings && typeof data.settings === "object" ? data.settings : {};
+      if (typeof st.people === "string") {
+        const here = JSON.parse(localStorage.getItem("people") || "{}");
+        const came = JSON.parse(st.people) || {};
+        people = Object.keys(came).filter((k) => !(k in here)).length;
+        localStorage.setItem("people", JSON.stringify({ ...came, ...here }));
+      }
+      for (const k of ["myName", "myPhoto", "theme", "clock"]) if (typeof st[k] === "string" && localStorage.getItem(k) == null) localStorage.setItem(k, st[k]);
     } catch {
-      /* no journeys in it */
+      /* nothing more in it */
     }
-    const what = [r.added ? `${r.added} trip${r.added === 1 ? "" : "s"}` : null, plans ? `${plans} journey${plans === 1 ? "" : "s"}` : null, passes ? `${passes} boarding pass${passes === 1 ? "" : "es"}` : null].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1");
+    const what = [r.added ? `${r.added} trip${r.added === 1 ? "" : "s"}` : null, plans ? `${plans} journey${plans === 1 ? "" : "s"}` : null, people ? `${people} ${people === 1 ? "person" : "people"}` : null, passes ? `${passes} boarding pass${passes === 1 ? "" : "es"}` : null].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1");
     toast(what ? `Imported ${what}${r.skipped ? `, skipped ${r.skipped}` : ""}` : "No trips found in that file");
   } catch (err) {
     toast(err.message);
@@ -1483,7 +1505,9 @@ async function moveHome() {
   const to = new URL(`${location.search}`, HOME);
   if (onIPhone() && inHomeScreenApp()) return showMoveCard(parcel);
   // A browser tab, or Android (where the new app shares Chrome's storage): carry it in the link
-  location.replace(parcel && parcel.length < 1_500_000 ? `${to.href}#${parcel}` : to.href);
+  // Too much to carry in a link (lots of photos): the card with a copy and paste, not a silent loss
+  if (!parcel || parcel.length >= 1_500_000) return showMoveCard(parcel);
+  location.replace(`${to.href}#${parcel}`);
 }
 
 /** The old iPhone home-screen app: three steps, one copy. */
@@ -1494,7 +1518,7 @@ function showMoveCard(parcel) {
       await navigator.clipboard.writeText(parcel);
       btn.replaceChildren(svg(icons.check || icons.ticket), "Copied");
     } catch {
-      toast("Couldn't copy. Use You, Export your trips, then Import them in the new Track.");
+      toast("Couldn't copy. Use You, Export your data, then Import from a file in the new Track.");
     }
   };
   const btn = h("button", { type: "button", class: "cta", on: { click: copy } }, svg(icons.ticket), "Copy my trips");
@@ -1507,11 +1531,11 @@ function showMoveCard(parcel) {
     h(
       "ol",
       { class: "shared-steps" },
-      h("li", { text: parcel ? "Tap Copy my trips." : "In You, tap Export your trips." }),
-      h("li", {}, "Open ", h("b", { text: host }), " in Safari, then Share, Add to Home Screen."),
-      h("li", { text: parcel ? "Open the new Track, tap the search box on Today and paste." : "In the new Track, open You and tap Import trips." })
+      h("li", { text: parcel ? "Tap Copy my trips." : "In You, tap Export your data." }),
+      onIPhone() ? h("li", {}, "Open ", h("b", { text: host }), " in Safari, then Share, Add to Home Screen.") : h("li", {}, "Open ", h("b", { text: host }), " in this browser."),
+      h("li", { text: parcel ? "Open the new Track, tap the search box on Today and paste." : "In the new Track, open You and tap Import from a file." })
     ),
-    h("p", { class: "shared-small", text: "Then you can delete this old icon. Trips, people, photos and settings all come along." })
+    h("p", { class: "shared-small", text: parcel ? "Then you can delete this old icon. Trips, people, photos and settings all come along." : "Then you can delete this old icon. The file brings your trips, boarding passes and journeys." })
   );
   $("#view-home").prepend(card);
 }
@@ -1560,6 +1584,7 @@ function sharedCard(s) {
   const have = sharedSaved(s);
   const kicker = h("p", { class: "shared-kicker" }, svg(icons.share), "Shared with you");
   const safari = onIPhone() && !inHomeScreenApp();
+  const hasTrips = sortedJourneys("all").length > 0;
   const save = (who) => {
     if (!addJourney(tripFromPage(s, who))) return toast("Couldn't save on this phone. Storage may be full or blocked.");
     navigator.vibrate?.(8);
@@ -1633,8 +1658,10 @@ function sharedCard(s) {
     h(
       "div",
       { class: "shared-actions" },
-      safari ? h("button", { type: "button", class: "cta", on: { click: copyForApp } }, svg(icons.ticket), "Open in my Track app") : null,
-      h("button", { type: "button", class: safari ? "cta secondary" : "cta", on: { click: ask } }, svg(icons.plus), safari ? "Add it here in Safari" : "Add to my trips")
+      // It copies (an iPhone can't open the home-screen app from a page), so it says so; with no
+      // trips in this browser yet, keeping it here comes first
+      safari ? h("button", { type: "button", class: hasTrips ? "cta" : "cta secondary", on: { click: copyForApp } }, svg(icons.ticket), "Copy for my Track app") : null,
+      h("button", { type: "button", class: safari && hasTrips ? "cta secondary" : "cta", on: { click: ask } }, svg(icons.plus), safari ? `Add it here in ${/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent) ? "this browser" : "Safari"}` : "Add to my trips")
     )
   );
   return card;
@@ -3361,10 +3388,14 @@ function installSteps(root) {
     h("strong", { text: onHome ? "Keep Track one tap away" : "Keep Track one click away" }),
     h("p", {
       text: onHome
-        ? "It opens full-screen from your home screen, just like an app. No app store, nothing to update, and still no ads."
-        : "It opens in its own window, just like an app. No app store, nothing to update, and still no ads.",
+        ? "It opens full-screen from your home screen, just like an app. No app store, it updates itself, and still no ads."
+        : "It opens in its own window, just like an app. No app store, it updates itself, and still no ads.",
     }),
     how,
+    // An iPhone keeps the home-screen app's storage apart from Safari's: say so before it surprises anyone
+    way === "ios" && sortedJourneys("all").length
+      ? h("p", { class: "install-note", text: "On iPhone the home-screen Track keeps its own storage: trips saved here stay here. To bring them, use Export your data in You, then Import from a file in the new app." })
+      : null,
   ].filter(Boolean);
 }
 

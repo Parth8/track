@@ -514,10 +514,14 @@ const icsText = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;
 /** A calendar event for the trip, with a reminder 3 hours before, to open in any calendar app. */
 export function journeyIcs(j, link) {
   const fl = isFlight(j);
+  const end = fl ? j.to : stopOf(j); // where you get off, not where the train ends
+  const theirs = j.for ? `For ${j.for}: ` : "";
+  // No arrival saved: an end from the timetable's length, else none (never 1970)
+  const endAt = j.arr || (j.schedMin > 0 ? new Date(Date.parse(j.dep) + j.schedMin * 60000).toISOString() : null);
   const seat = [j.cls, j.coach, j.seat].filter(Boolean).join(" · ");
   const lines = [
     fl ? `Flight ${j.no.replace(/^([A-Z0-9]{2})(\d)/, "$1 $2")} ${j.name || ""}`.trim() : `Train ${j.no} ${j.name || ""}`.trim(),
-    `${j.from.name} (${j.from.code}) to ${j.to.name} (${j.to.code})`,
+    `${j.from.name} (${j.from.code}) to ${end.name} (${end.code})`,
     seat ? `Seat: ${seat}` : null,
     j.pnr ? `PNR: ${j.pnr}` : null,
     j.bookingCode ? `Booking code: ${j.bookingCode}` : null,
@@ -532,8 +536,8 @@ export function journeyIcs(j, link) {
     `UID:${j.id}@track`,
     `DTSTAMP:${icsTime(new Date().toISOString())}`,
     `DTSTART:${icsTime(j.dep)}`,
-    `DTEND:${icsTime(j.arr)}`,
-    `SUMMARY:${icsText(`${fl ? "✈️" : "🚆"} ${j.no} ${j.from.code} → ${j.to.code}`)}`,
+    endAt ? `DTEND:${icsTime(endAt)}` : null,
+    `SUMMARY:${icsText(`${theirs}${fl ? "✈️" : "🚆"} ${j.no} ${j.from.code} → ${end.code}`)}`,
     `LOCATION:${icsText(fl ? `${j.from.name} airport (${j.from.code})` : `${j.from.name} railway station`)}`,
     `DESCRIPTION:${icsText(lines.join("\n"))}`,
     "BEGIN:VALARM",
@@ -543,7 +547,27 @@ export function journeyIcs(j, link) {
     "END:VALARM",
     "END:VEVENT",
     "END:VCALENDAR",
-  ].join("\r\n");
+  ]
+    .filter(Boolean)
+    .map(foldIcs)
+    .join("\r\n");
+}
+
+/** Calendar lines longer than 75 bytes go on as continuation lines (a space first), as the format asks. */
+function foldIcs(line) {
+  const enc = new TextEncoder();
+  if (enc.encode(line).length <= 75) return line;
+  const out = [];
+  let cur = "";
+  for (const ch of line) {
+    if (enc.encode(cur + ch).length > (out.length ? 74 : 75)) {
+      out.push(cur);
+      cur = "";
+    }
+    cur += ch;
+  }
+  out.push(cur);
+  return out.join("\r\n ");
 }
 
 /* ---------------- what changed ---------------- */
