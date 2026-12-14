@@ -375,7 +375,7 @@ export async function liveStatus(j, now = Date.now()) {
       const due = Date.parse(arr.liveEta || arr.revised || arr.sched || "");
       const fresh = f.position?.source === "live" && now - Date.parse(f.position.at || 0) < 15 * 60000;
       const quiet = ph === "air" && !fresh && Number.isFinite(due) && now > due + 30 * 60000;
-      const chip = ph === "cancelled" ? { cls: "bad", text: "Cancelled" } : quiet ? { cls: "info", text: "Not reported" } : ph === "air" ? { cls: "ok", text: "In the air" } : ph === "landed" ? step(f.status?.delayArr) : step(f.status?.delayDep);
+      const chip = ph === "cancelled" ? { cls: "bad", text: "Cancelled" } : quiet ? { cls: "info", text: "Not reported" } : ph === "air" ? ((f.status?.delayArr ?? 0) >= LATE_FROM ? step(f.status.delayArr) : { cls: "ok", text: "In the air" }) : ph === "landed" ? step(f.status?.delayArr) : step(f.status?.delayDep);
       value = {
         chip,
         stage: ph === "landed" ? "Landed" : quiet ? "Not reported" : ph === "air" ? "On its way" : ph === "cancelled" ? "Cancelled" : null,

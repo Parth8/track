@@ -163,7 +163,7 @@ export const isOnTime = (min) => Number.isFinite(min) && Math.abs(min) < LATE_FR
 
 export function delayChip(min) {
   if (min == null) return null;
-  if (min >= LATE_FROM) return { cls: "late", text: `Late ${fmtMin(min)}` };
+  if (min >= LATE_FROM) return { cls: "late", text: `${fmtMin(min)} late` };
   if (min <= -LATE_FROM) return { cls: "early", text: `${fmtMin(-min)} early` };
   return { cls: "ok", text: "On time" };
 }

@@ -1,4 +1,4 @@
-import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, fmtMin, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
+import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, fmtMin, LATE_FROM, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
 import { icons, weatherLook, bodyType } from "./icons.js";
 import { endBadge, tripFacts, signal } from "./marks.js";
 import { zoneChip, zoneName, offsetMin, tzHintSeen, deviceZone } from "./tz.js";
@@ -927,9 +927,9 @@ export function renderFlight(f, ctx = {}) {
         : unreported
           ? { cls: "info", text: "Landing not reported" }
         : phase === "landed"
-          ? { cls: (f.status.delayArr ?? 0) >= 15 ? "late" : "ok", text: (f.status.delayArr ?? 0) >= 5 ? `Landed ${fmtMin(f.status.delayArr)} late` : "Landed" }
+          ? landedChip(f.status.delayArr)
           : phase === "air"
-            ? { cls: "ok", text: "In the air" }
+            ? (f.status.delayArr ?? 0) >= LATE_FROM ? delayChip(f.status.delayArr) : { cls: "ok", text: "In the air" }
             : f.status.delayDep != null && f.status.delayDep >= 5
               ? { cls: f.status.delayDep >= 30 ? "bad" : "late", text: `${fmtMin(f.status.delayDep)} late` }
               : reported0
@@ -991,7 +991,7 @@ export function renderFlight(f, ctx = {}) {
     island = {
       top: route,
       main: [{ text: unreported ? "Due " : "Landed " }, timeAt(arrTime, arrTz)],
-      chip: unreported ? { cls: "info", text: "Not reported" } : { cls: "ok", text: "Landed" },
+      chip: unreported ? { cls: "info", text: "Not reported" } : landedChip(f.status.delayArr),
       detail: [arr.belt ? `Belt ${arr.belt}` : null, arr.terminal ? `Terminal ${arr.terminal}` : null].filter(Boolean),
       progress: 1,
     };
@@ -1182,4 +1182,9 @@ function mineCard(f) {
     slot("seat", icons.seat, "Seat", "e.g. 14C"),
     h("p", { class: "fm-private" }, h("span", { text: "Kept on this phone only." }), tripBtn())
   );
+}
+
+/** Landed, and how late when it was: the same words and colours as every other delay chip */
+function landedChip(d) {
+  return (d ?? 0) >= LATE_FROM ? { ...delayChip(d), text: `Landed ${fmtMin(d)} late` } : { cls: "ok", text: "Landed" };
 }
