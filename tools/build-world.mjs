@@ -35,6 +35,17 @@ function clean(points, ring) {
     if (!last || last[0] !== p[0] || last[1] !== p[1]) out.push(p);
   }
   if (ring && out.length > 1 && out[0][0] === out.at(-1)[0] && out[0][1] === out.at(-1)[1]) out.pop();
+  // Across the date line (Chukotka, Fiji) keep going past 180° rather than jumping back to -180°,
+  // which would draw a line across the whole world. The map draws the overhang again at the far edge.
+  let shift = 0;
+  for (let i = 1; i < out.length; i++) {
+    const step = out[i][0] + shift - out[i - 1][0];
+    if (step > 180 * TENTH) shift -= 360 * TENTH;
+    else if (step < -180 * TENTH) shift += 360 * TENTH;
+    out[i] = [out[i][0] + shift, out[i][1]];
+  }
+  const mean = out.reduce((s, p) => s + p[0], 0) / out.length;
+  if (Math.abs(mean) > 180 * TENTH) for (const p of out) p[0] -= Math.sign(mean) * 360 * TENTH;
   // Drop points that sit on the straight line between their neighbours: they draw nothing.
   for (let i = out.length - 2; i >= 1; i--) {
     const [a, b, c] = [out[i - 1], out[i], out[i + 1]];

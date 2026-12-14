@@ -33,6 +33,9 @@ import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } 
 import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane } from "./journeys.js";
 
 const today = () => todayIn(IST);
+// Journeys (plan-ui.js), loaded the first time the tab opens; declared here because route() runs early
+let plansView = null;
+let plansLoading = null;
 // A flight's date is the local date where it leaves. Before we know the airport, the phone's own
 // date is the best guess (the same as India's for anyone there; London's for someone in London).
 const phoneToday = () => new Intl.DateTimeFormat("en-CA").format(new Date());
@@ -115,7 +118,7 @@ const BY_LABEL = { train: ["Train number", "Find your train by"], flight: ["Flig
 /* Elements                                                            */
 /* ------------------------------------------------------------------ */
 
-const views = { ask: $("#view-ask"), home: $("#view-home"), search: $("#view-search"), status: $("#view-status"), results: $("#view-results"), journeys: $("#view-journeys"), profile: $("#view-profile") };
+const views = { ask: $("#view-ask"), home: $("#view-home"), search: $("#view-search"), status: $("#view-status"), results: $("#view-results"), journeys: $("#view-journeys"), plans: $("#view-plans"), profile: $("#view-profile") };
 const form = $("#search-form");
 const qInput = $("#q");
 const qError = $("#q-error");
@@ -124,8 +127,8 @@ const toastEl = $("#toast");
 const jumpBtn = $("#jump");
 const sources = $("#sources");
 // Tabs are the top level; a train, flight or list of results opens on top of one.
-const TABS = ["home", "journeys", "search", "profile"];
-const DEPTH = { home: 0, journeys: 0, search: 0, profile: 0, ask: 1, results: 1, status: 2 };
+const TABS = ["home", "journeys", "plans", "search", "profile"];
+const DEPTH = { home: 0, journeys: 0, plans: 0, search: 0, profile: 0, ask: 1, results: 1, status: 2 };
 let lastTarget = null;
 let activeTab = "home";
 let lastMode = "train";
@@ -585,7 +588,8 @@ function paintMe() {
 
 $("#data-export").addEventListener("click", async () => {
   // Trips, and boarding passes (their barcodes' text: the pictures are drawn again on import)
-  const text = exportJourneys({ passes: await passesForBackup().catch(() => []) });
+  const { loadPlans } = await import("./plans.js");
+  const text = exportJourneys({ passes: await passesForBackup().catch(() => []), plans: loadPlans() });
   const name = `track-trips-${today()}.json`;
   const file = new File([text], name, { type: "application/json" });
   try {
@@ -610,7 +614,13 @@ $("#data-import-file").addEventListener("change", async (e) => {
     const text = await f.text();
     const r = importJourneys(text);
     const passes = await importPasses(text).catch(() => 0);
-    const what = [r.added ? `${r.added} trip${r.added === 1 ? "" : "s"}` : null, passes ? `${passes} boarding pass${passes === 1 ? "" : "es"}` : null].filter(Boolean).join(" and ");
+    let plans = 0;
+    try {
+      plans = (await import("./plans.js")).importPlans(JSON.parse(text)?.plans);
+    } catch {
+      /* no journeys in it */
+    }
+    const what = [r.added ? `${r.added} trip${r.added === 1 ? "" : "s"}` : null, plans ? `${plans} journey${plans === 1 ? "" : "s"}` : null, passes ? `${passes} boarding pass${passes === 1 ? "" : "es"}` : null].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1");
     toast(what ? `Imported ${what}${r.skipped ? `, skipped ${r.skipped}` : ""}` : "No trips found in that file");
   } catch (err) {
     toast(err.message);
@@ -2099,7 +2109,13 @@ function current() {
     time: /^\d{2}:\d{2}$/.test(p.get("t") || "") ? p.get("t") : "",
     view: (m === "train" || m === "flight") && p.get("v") === "journeys" ? "journeys" : null,
     reg: m === "flight" && isReg(p.get("reg") || "") ? (p.get("reg") || "").toUpperCase() : "",
-    page: !m && ["profile", "ask"].includes(p.get("v")) ? p.get("v") : null,
+    // Journeys: the list, one of yours (id), or one someone shared (?v=journey&s=<short id>, or the
+    // whole journey after #)
+    page: !m && ["profile", "ask", "plans"].includes(p.get("v")) ? p.get("v") : !m && p.get("v") === "journey" ? "plans" : null,
+    id: /^[a-z0-9]{4,24}$/i.test(p.get("id") || "") ? p.get("id") : null,
+    add: p.get("add") === "1" ? "1" : null,
+    s: !m && p.get("v") === "journey" ? (/^[0-9A-Za-z]{7}$/.test(p.get("s") || "") ? p.get("s") : null) : null,
+    hash: !m && p.get("v") === "journey" && /^#?trackj1\./.test(location.hash) ? location.hash.slice(1) : null,
     q: p.get("q") || "",
     shared: p.get("shared") === "1",
   };
@@ -2140,6 +2156,7 @@ function route(opts = {}) {
     document.body.dataset.view = target;
     syncTabs(r);
     if (target !== "status") stopSession();
+    if (target !== "plans") plansView?.leave();
     let scrollTo = 0;
     if (target === "search") setupSearch(r);
     if (target === "status") openStatus(r);
@@ -2165,6 +2182,7 @@ function route(opts = {}) {
       document.title = "You · Track";
       paintProfile();
     }
+    if (target === "plans") openPlans(r);
     if (!opts.keepFocus) views[target].querySelector("[data-focus]")?.focus({ preventScroll: true });
     window.scrollTo({ top: scrollTo, behavior: "instant" });
     syncIsland();
@@ -2187,6 +2205,32 @@ function route(opts = {}) {
   // already changed by then, so there's nothing to do but tidy up.
   t.ready.catch(() => {});
   t.finished.catch(() => {}).finally(() => delete document.documentElement.dataset.nav);
+}
+
+/** Journeys: loaded the first time you open the tab (the map and planner aren't needed on Today). */
+async function openPlans(r) {
+  if (!plansView) {
+    plansLoading ||= import("./plan-ui.js").then(({ createPlansView }) =>
+      createPlansView({
+        root: views.plans,
+        navigate,
+        toast: (m, a) => toast(m, a),
+        tripById: journeyById,
+        allTrips: () => sortedJourneys("all"),
+        tripStage,
+        openTrip: (j) => journeySheets.openDetail(j.id),
+        openAddTrip: (kind, then) => journeySheets.openAdd(null, { kind, then }),
+      })
+    );
+    try {
+      plansView = await plansLoading;
+    } catch {
+      plansLoading = null;
+      views.plans.replaceChildren(h("p", { class: "pl-note", text: "Journeys couldn't load. Check your connection and try again." }));
+      return;
+    }
+  }
+  if (lastTarget === "plans") plansView.open(r);
 }
 
 /** The tab bar: which tab you're in, and where Search and Trips take you. */

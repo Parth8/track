@@ -170,7 +170,7 @@ export function delayChip(min) {
 
 export function fmtMin(m) {
   m = Math.abs(Math.round(m));
-  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+  return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`;
 }
 
 /** Offset in minutes of a time zone at a given instant. */

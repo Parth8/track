@@ -1299,7 +1299,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
               if (!saved) return void ((ferr.textContent = "Couldn't save on this device. Storage may be full or blocked."), (ferr.hidden = false));
               add.d.close();
               toast(editingJ ? "Trip updated" : "Saved to My trips");
-              onSaved?.();
+              onSaved?.(editingJ ? null : saved);
+              if (!editingJ) saidSaved(saved);
             },
           },
         },
@@ -1833,6 +1834,12 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
   /* ---------------- add and edit ---------------- */
 
   let fieldsMade = null;
+  let onceSaved = null;
+  const saidSaved = (j) => {
+    const fn = onceSaved;
+    onceSaved = null;
+    if (fn && j) fn(j);
+  };
   let editing = null; // journey id while editing
   let chosen = null; // the train picked in step 1
 
@@ -2086,6 +2093,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
             add.d.close();
             toast(editing ? "Journey updated" : "Saved to My trips");
             onSaved?.(editing ? null : ok);
+            if (!editing) saidSaved(ok);
           },
         },
       },
@@ -2133,8 +2141,9 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
   }
 
   /** Add: from scratch, or from a train picked in route search. */
-  function openAdd(train = null, { kind = "train", pnr = null } = {}) {
+  function openAdd(train = null, { kind = "train", pnr = null, then = null } = {}) {
     editing = null;
+    onceSaved = then; // a journey adding a leg: it gets the trip this saves, once
     fieldsMade = { fromResults: !!train };
     if (train) {
       chosen = train;
@@ -2154,6 +2163,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
   }
 
   function openEdit(jid) {
+    onceSaved = null;
     editing = jid;
     fieldsMade = { fromResults: true };
     if (isFlight(journeyById(jid))) stepFlight();

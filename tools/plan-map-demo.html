@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <!-- The app's own policy, so the map is tried under the same rules it ships with -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Journey map demo</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <script src="../js/theme.js"></script>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../platforms.css">
+  <link rel="stylesheet" href="../flavour.css">
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="stylesheet" href="../plan.css">
+  <link rel="stylesheet" href="plan-map-demo.css">
+  <script type="module" src="plan-map-demo.js"></script>
+</head>
+<body data-mode="home">
+  <main class="demo">
+    <h1>Journey map</h1>
+    <p class="demo-note">Drag, pinch, scroll or double-tap inside a map. Tap a pill. <a href="?theme=light">Light</a> · <a href="?theme=dark">Dark</a> · <a href="?theme=auto">Device</a></p>
+    <section>
+      <h2>In the city</h2>
+      <p>Cab, then the metro, across Bengaluru. You're on the metro.</p>
+      <div class="demo-map" id="city"></div>
+    </section>
+    <section>
+      <h2>Across India</h2>
+      <p>Train 20703 from Kacheguda, then a flight from Bengaluru to Delhi.</p>
+      <div class="demo-map" id="india"></div>
+    </section>
+    <section>
+      <h2>Abroad</h2>
+      <p>Delhi to Dubai, then on to London.</p>
+      <div class="demo-map" id="world"></div>
+    </section>
+    <p class="demo-log" id="log" aria-live="polite"></p>
+  </main>
+</body>
+</html>

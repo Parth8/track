@@ -1,0 +1,1018 @@
+/* ================================================================
+   The journey planner's map (js/plan-map.js): a small hand-drawn
+   paper map. Linked after theme.css. Colours only from Track's
+   palette (Mercury, card, ink, Lunar Green, Brown, Sand, Neutral,
+   Coffee, Nutmeg), as tints and opacities.
+   Give the map's container a height; it has a floor of 220px.
+   ================================================================ */
+
+.pmap {
+  --pm-paper: #eee8dc;
+  --pm-land: rgba(222, 211, 181, 0.62);
+  --pm-coast: rgba(165, 121, 86, 0.78);
+  --pm-halo: rgba(165, 121, 86, 0.11);
+  --pm-border: rgba(165, 121, 86, 0.5);
+  --pm-grid: rgba(165, 121, 86, 0.42);
+  --pm-done: #3c4d3a;
+  --pm-now: #743b30;
+  --pm-now-halo: rgba(227, 189, 144, 0.62);
+  --pm-next: #675547;
+  --pm-later: rgba(165, 121, 86, 0.9);
+  --pm-text: #302e2d;
+  --pm-text-halo: rgba(238, 232, 220, 0.94);
+  --pm-dot: #302e2d;
+  --pm-pill: #fbfbf9;
+  --pm-pill-text: #302e2d;
+  --pm-pill-line: rgba(103, 85, 71, 0.2);
+  --pm-pill-shadow: 0 1px 1.5px rgba(48, 46, 45, 0.12), 0 4px 10px -5px rgba(48, 46, 45, 0.3);
+  --pm-now-pill: #302e2d;
+  --pm-now-pill-text: #fbfbf9;
+  --pm-now-pill-icon: #e3bd90;
+  --pm-done-pill: rgba(251, 251, 249, 0.82);
+  --pm-later-text: #675547;
+  --pm-rose: #a57956;
+  --pm-me: #e3bd90;
+  --pm-me-ring: #302e2d;
+  --pm-me-rim: rgba(251, 251, 249, 0.95);
+  --pm-me-acc: rgba(227, 189, 144, 0.3);
+  --pm-me-acc-line: rgba(165, 121, 86, 0.5);
+  --pm-btn: rgba(251, 251, 249, 0.94);
+  --pm-frame: rgba(165, 121, 86, 0.32);
+  /* Paper: Mercury, a shade darker toward the rim, like a sheet that's been handled */
+  --pm-rim: radial-gradient(ellipse 75% 70% at 50% 48%, rgba(165, 121, 86, 0) 60%, rgba(165, 121, 86, 0.13) 100%);
+
+  position: relative;
+  overflow: hidden;
+  min-height: 220px;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  overscroll-behavior: contain;
+  isolation: isolate;
+  color: var(--pm-text);
+  background: var(--pm-rim), var(--pm-paper);
+  cursor: grab;
+}
+.pmap:active {
+  cursor: grabbing;
+}
+.pmap:focus-visible {
+  outline: 2px solid var(--pm-next);
+  outline-offset: -2px;
+}
+
+.pm-frame {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+/* A fine neat-line inside the edge, as printed maps have */
+.pm-frame::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid var(--pm-frame);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.pm-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: inherit;
+}
+.pm-world path {
+  vector-effect: non-scaling-stroke;
+}
+.pm-halo {
+  fill: none;
+  stroke: var(--pm-halo);
+  stroke-width: 7;
+  stroke-linejoin: round;
+}
+.pm-land {
+  fill: var(--pm-land);
+  fill-rule: evenodd;
+  stroke: var(--pm-coast);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+.pm-borders {
+  fill: none;
+  stroke: var(--pm-border);
+  stroke-width: 0.7;
+  stroke-dasharray: 3 2.4;
+  stroke-linejoin: round;
+}
+.pm-grid {
+  fill: none;
+  stroke: var(--pm-grid);
+  stroke-width: 1.15;
+  stroke-dasharray: 0 5.5;
+  stroke-linecap: round;
+}
+
+/* Legs: solid when done, dashed while still to come, the one under way inked heavier */
+.pm-leg,
+.pm-leg-halo {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pm-leg {
+  stroke-width: 2.3;
+}
+.pm-leg.is-done {
+  stroke: var(--pm-done);
+}
+.pm-leg.is-now {
+  stroke: var(--pm-now);
+  stroke-width: 3.1;
+}
+.pm-leg-halo {
+  stroke: var(--pm-now-halo);
+  stroke-width: 9;
+}
+.pm-leg.is-next {
+  stroke: var(--pm-next);
+  stroke-dasharray: 7 5;
+}
+.pm-leg.is-later {
+  stroke: var(--pm-later);
+  stroke-width: 2;
+  stroke-dasharray: 4 5;
+}
+.pm-leg.m-walk {
+  stroke-width: 1.7;
+}
+
+.pm-leader {
+  stroke: var(--pm-next);
+  stroke-width: 1;
+  stroke-dasharray: 1.5 2.5;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+/* Places */
+.pm-place circle {
+  fill: var(--pm-dot);
+  stroke: var(--pm-paper);
+  stroke-width: 2;
+}
+.pm-place.approx circle {
+  fill: var(--pm-paper);
+  stroke: var(--pm-dot);
+  stroke-width: 1.6;
+}
+.pm-place text {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  fill: var(--pm-text);
+  paint-order: stroke;
+  stroke: var(--pm-text-halo);
+  stroke-width: 3.2px;
+  stroke-linejoin: round;
+}
+.pm-place.end text {
+  font-weight: 760;
+}
+
+/* You */
+.pm-me-acc {
+  fill: var(--pm-me-acc);
+  stroke: var(--pm-me-acc-line);
+  stroke-width: 1;
+}
+.pm-me-rim {
+  fill: var(--pm-me-rim);
+}
+.pm-me-dot {
+  fill: var(--pm-me);
+  stroke: var(--pm-me-ring);
+  stroke-width: 2.4;
+}
+.pm-me-pulse {
+  fill: var(--pm-me);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pm-pulse 2.6s ease-out infinite;
+}
+@keyframes pm-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  75%,
+  100% {
+    transform: scale(2.7);
+    opacity: 0;
+  }
+}
+
+/* Pills: a leg's mode and its short label, at the middle of the leg */
+.pm-pills {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pmap .pm-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 24px;
+  min-height: 0;
+  min-width: 0;
+  max-width: 170px;
+  margin: 0;
+  padding: 0 9px 0 7px;
+  border: 1px solid var(--pm-pill-line);
+  border-radius: 999px;
+  background: var(--pm-pill);
+  color: var(--pm-pill-text);
+  box-shadow: var(--pm-pill-shadow);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  text-transform: none;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  will-change: transform;
+  -webkit-tap-highlight-color: transparent;
+  transition: none;
+}
+/* A bigger target than it looks */
+.pmap .pm-pill::before {
+  content: "";
+  position: absolute;
+  inset: -5px -1px;
+}
+.pmap .pm-pill:focus-visible {
+  outline: 2px solid var(--pm-now);
+  outline-offset: 2px;
+}
+.pm-pill .pm-ico {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+}
+.pm-pill .pm-ico svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+.pm-pill .pm-ico.m-flight svg {
+  transform: rotate(45deg);
+}
+.pm-pill .pm-txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+/* Zoomed far out, a pill folds to its icon (its aria-label still says it all) */
+.pmap .pm-pill.is-mini {
+  width: 24px;
+  padding: 0;
+  justify-content: center;
+}
+.pm-pill.is-mini .pm-txt {
+  display: none;
+}
+.pmap .pm-pill.is-now {
+  border-color: transparent;
+  background: var(--pm-now-pill);
+  color: var(--pm-now-pill-text);
+}
+.pm-pill.is-now .pm-ico {
+  color: var(--pm-now-pill-icon);
+}
+.pmap .pm-pill.is-done {
+  background: var(--pm-done-pill);
+  color: var(--pm-done);
+}
+.pmap .pm-pill.is-later {
+  color: var(--pm-later-text);
+}
+
+/* Corner furniture: a compass rose, a scale, and the Fit and Me buttons */
+.pm-rose {
+  position: absolute;
+  top: 11px;
+  left: 12px;
+  width: 27px;
+  height: 30px;
+  color: var(--pm-rose);
+  pointer-events: none;
+}
+.pm-rose svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.pm-rose text {
+  font-family: inherit;
+}
+.pm-scale {
+  position: absolute;
+  left: 14px;
+  bottom: 15px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pm-next);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+.pm-scale[hidden] {
+  display: none;
+}
+.pm-scale i {
+  display: block;
+  box-sizing: border-box;
+  height: 5px;
+  border: 1px solid currentColor;
+  background: repeating-linear-gradient(90deg, currentColor 0 25%, transparent 25% 50%);
+  opacity: 0.8;
+}
+.pm-ctrl {
+  position: absolute;
+  right: 11px;
+  bottom: 11px;
+  display: flex;
+  gap: 6px;
+}
+.pmap .pm-btn {
+  position: relative;
+  box-sizing: border-box;
+  height: 28px;
+  min-height: 0;
+  min-width: 38px;
+  margin: 0;
+  padding: 0 11px;
+  border: 1px solid var(--pm-pill-line);
+  border-radius: 999px;
+  background: var(--pm-btn);
+  color: var(--pm-text);
+  box-shadow: var(--pm-pill-shadow);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 750;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pmap .pm-btn::before {
+  content: "";
+  position: absolute;
+  inset: -7px -3px;
+}
+.pmap .pm-btn[hidden] {
+  display: none;
+}
+.pmap .pm-btn:focus-visible {
+  outline: 2px solid var(--pm-now);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .pmap .pm-btn:hover,
+  .pmap .pm-pill:hover {
+    border-color: var(--pm-next);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-me-pulse {
+    animation: none;
+  }
+}
+
+/* Dark: ink paper, land a lighter ink, lines in sand and neutral */
+:root[data-theme="dark"] .pmap {
+  --pm-paper: #302e2d;
+  --pm-land: rgba(238, 232, 220, 0.075);
+  --pm-coast: rgba(227, 189, 144, 0.42);
+  --pm-halo: rgba(227, 189, 144, 0.06);
+  --pm-border: rgba(222, 211, 181, 0.26);
+  --pm-grid: rgba(222, 211, 181, 0.24);
+  --pm-done: rgba(222, 211, 181, 0.7);
+  --pm-now: #e3bd90;
+  --pm-now-halo: rgba(227, 189, 144, 0.2);
+  --pm-next: rgba(222, 211, 181, 0.88);
+  --pm-later: rgba(222, 211, 181, 0.52);
+  --pm-text: #eee8dc;
+  --pm-text-halo: rgba(48, 46, 45, 0.92);
+  --pm-dot: #ded3b5;
+  --pm-pill: #474442;
+  --pm-pill-text: #eee8dc;
+  --pm-pill-line: rgba(222, 211, 181, 0.16);
+  --pm-pill-shadow: 0 1px 1.5px rgba(26, 25, 24, 0.4), 0 4px 10px -5px rgba(26, 25, 24, 0.6);
+  --pm-now-pill: #e3bd90;
+  --pm-now-pill-text: #302e2d;
+  --pm-now-pill-icon: #302e2d;
+  --pm-done-pill: rgba(71, 68, 66, 0.86);
+  --pm-later-text: rgba(222, 211, 181, 0.82);
+  --pm-rose: rgba(227, 189, 144, 0.62);
+  --pm-me: #e3bd90;
+  --pm-me-ring: #302e2d;
+  --pm-me-rim: #eee8dc;
+  --pm-me-acc: rgba(227, 189, 144, 0.13);
+  --pm-me-acc-line: rgba(227, 189, 144, 0.38);
+  --pm-btn: rgba(71, 68, 66, 0.95);
+  --pm-frame: rgba(227, 189, 144, 0.18);
+  --pm-rim: radial-gradient(ellipse 75% 70% at 50% 48%, rgba(238, 232, 220, 0.035) 0%, rgba(238, 232, 220, 0) 70%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .pmap {
+    --pm-paper: #302e2d;
+    --pm-land: rgba(238, 232, 220, 0.075);
+    --pm-coast: rgba(227, 189, 144, 0.42);
+    --pm-halo: rgba(227, 189, 144, 0.06);
+    --pm-border: rgba(222, 211, 181, 0.26);
+    --pm-grid: rgba(222, 211, 181, 0.24);
+    --pm-done: rgba(222, 211, 181, 0.7);
+    --pm-now: #e3bd90;
+    --pm-now-halo: rgba(227, 189, 144, 0.2);
+    --pm-next: rgba(222, 211, 181, 0.88);
+    --pm-later: rgba(222, 211, 181, 0.52);
+    --pm-text: #eee8dc;
+    --pm-text-halo: rgba(48, 46, 45, 0.92);
+    --pm-dot: #ded3b5;
+    --pm-pill: #474442;
+    --pm-pill-text: #eee8dc;
+    --pm-pill-line: rgba(222, 211, 181, 0.16);
+    --pm-pill-shadow: 0 1px 1.5px rgba(26, 25, 24, 0.4), 0 4px 10px -5px rgba(26, 25, 24, 0.6);
+    --pm-now-pill: #e3bd90;
+    --pm-now-pill-text: #302e2d;
+    --pm-now-pill-icon: #302e2d;
+    --pm-done-pill: rgba(71, 68, 66, 0.86);
+    --pm-later-text: rgba(222, 211, 181, 0.82);
+    --pm-rose: rgba(227, 189, 144, 0.62);
+    --pm-me: #e3bd90;
+    --pm-me-ring: #302e2d;
+    --pm-me-rim: #eee8dc;
+    --pm-me-acc: rgba(227, 189, 144, 0.13);
+    --pm-me-acc-line: rgba(227, 189, 144, 0.38);
+    --pm-btn: rgba(71, 68, 66, 0.95);
+    --pm-frame: rgba(227, 189, 144, 0.18);
+    --pm-rim: radial-gradient(ellipse 75% 70% at 50% 48%, rgba(238, 232, 220, 0.035) 0%, rgba(238, 232, 220, 0) 70%);
+  }
+}
+
+/* ================================================================== */
+/* Journeys: the list, one journey, its legs, and the leg sheet         */
+/* ================================================================== */
+.pl-cards {
+  display: grid;
+  gap: 10px;
+}
+.pl-card {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--radius-lg, 22px);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pl-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.pl-card-top b {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pl-card-route {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pl-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.pl-card-next {
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px solid var(--hair);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.pl-modes {
+  display: inline-flex;
+  gap: 4px;
+}
+.pl-mode {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: color-mix(in srgb, #a57956 16%, transparent);
+  color: #675547;
+  font-style: normal;
+}
+.pl-mode svg {
+  width: 15px;
+  height: 15px;
+}
+.pl-mode.m-train,
+.pl-dot.m-train {
+  background: color-mix(in srgb, #3c4d3a 16%, transparent);
+  color: #3c4d3a;
+}
+.pl-mode.m-flight,
+.pl-dot.m-flight {
+  background: color-mix(in srgb, #e3bd90 40%, transparent);
+  color: #675547;
+}
+:root[data-theme="dark"] .pl-mode,
+:root[data-theme="dark"] .pl-dot,
+:root[data-theme="dark"] .pl-mode.m-train,
+:root[data-theme="dark"] .pl-dot.m-train {
+  color: #e3bd90;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pl-mode,
+  :root:not([data-theme="light"]) .pl-dot,
+  :root:not([data-theme="light"]) .pl-mode.m-train,
+  :root:not([data-theme="light"]) .pl-dot.m-train {
+    color: #e3bd90;
+  }
+}
+
+/* The offer: trips that join up */
+.pl-offer {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg, 22px);
+  background: color-mix(in srgb, #e3bd90 30%, var(--card));
+  color: var(--ink);
+}
+.pl-offer-k {
+  margin: 0;
+  color: #675547;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+:root[data-theme="dark"] .pl-offer-k {
+  color: #e3bd90;
+}
+.pl-offer-t {
+  margin: 0;
+  font-weight: 800;
+}
+.pl-offer-t small {
+  color: var(--muted);
+  font-weight: 650;
+}
+.pl-offer-acts,
+.pl-actions,
+.pl-sheet-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pl-actions {
+  margin-top: 16px;
+}
+.pl-sheet-acts {
+  margin-top: 14px;
+}
+.pl-sheet-acts > * {
+  flex: 1 1 100%;
+}
+.cta.danger-soft {
+  color: #743b30;
+}
+:root[data-theme="dark"] .cta.danger-soft {
+  color: color-mix(in srgb, #743b30 30%, #eee8dc);
+}
+
+.pl-empty {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 18px;
+  border-radius: var(--radius-lg, 22px);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.pl-empty h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.pl-empty p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.pl-empty-ic {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: color-mix(in srgb, #3c4d3a 14%, transparent);
+  color: #3c4d3a;
+}
+.pl-empty-ic svg {
+  width: 24px;
+  height: 24px;
+}
+.pl-note {
+  margin: 8px 2px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.pl-lead {
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* One journey */
+.pl-head {
+  display: grid;
+  gap: 2px;
+}
+.pl-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 4px 0 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.pl-back svg {
+  width: 18px;
+  height: 18px;
+}
+.pl-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.pl-title {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.pl-name-input {
+  flex: 1;
+  font-size: 22px;
+  font-weight: 800;
+}
+.pl-map {
+  height: min(52vh, 380px);
+  margin-top: 10px;
+}
+.pl-map-foot {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 8px;
+}
+.pl-follow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.pl-follow svg {
+  width: 16px;
+  height: 16px;
+}
+.pl-follow[aria-pressed="true"] {
+  border-color: transparent;
+  background: #3c4d3a;
+  color: #eee8dc;
+}
+.pl-shared {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, #e3bd90 30%, var(--card));
+  font-size: 14px;
+  font-weight: 650;
+}
+.pl-now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.pl-now.on {
+  background: color-mix(in srgb, #e3bd90 34%, var(--card));
+}
+.pl-now > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.pl-now small {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.pl-now b {
+  font-size: 15.5px;
+}
+.pl-now span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Legs, on a line, with what lies between them */
+.pl-legs {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pl-legs::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 17px;
+  border-left: 2px dashed color-mix(in srgb, #a57956 45%, transparent);
+}
+.pl-leg {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.pl-dot {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 0 0 3px var(--paper), var(--shadow);
+  color: #675547;
+}
+.pl-dot svg {
+  width: 18px;
+  height: 18px;
+}
+.pl-leg.s-now .pl-dot {
+  background: #e3bd90;
+  color: #302e2d;
+}
+.pl-leg.s-done .pl-dot {
+  opacity: 0.6;
+}
+.pl-leg-main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pl-leg.s-done .pl-leg-main {
+  opacity: 0.75;
+}
+.pl-leg-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pl-leg-top b {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pl-leg-route {
+  font-size: 14px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.pl-leg-time {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.pl-between {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: 46px;
+  padding: 6px 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.pl-between.tight {
+  color: #a57956;
+}
+.pl-between.short,
+.pl-between.overlap {
+  color: #743b30;
+}
+.pl-between.gap {
+  padding: 8px 12px;
+  border: 1.5px dashed color-mix(in srgb, #a57956 55%, transparent);
+  border-radius: 14px;
+  color: var(--ink-soft);
+}
+:root[data-theme="dark"] .pl-between.short,
+:root[data-theme="dark"] .pl-between.overlap {
+  color: color-mix(in srgb, #743b30 30%, #eee8dc);
+}
+:root[data-theme="dark"] .pl-between.tight {
+  color: #e3bd90;
+}
+
+/* The leg sheet: pick a trip, or a way to go */
+.pl-picks {
+  display: grid;
+  gap: 6px;
+}
+.pl-pick,
+.pl-modebtn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pl-pick span {
+  display: grid;
+  min-width: 0;
+}
+.pl-pick small {
+  overflow: hidden;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pl-modes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.pl-modebtn {
+  font-weight: 750;
+}
+.pl-seg {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.pl-seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+}
+.pl-seg svg {
+  width: 16px;
+  height: 16px;
+}
+.pl-field {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+.pl-field[hidden] {
+  display: none;
+}
+.pl-field-k {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.pl-field-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 0;
+}
+.pl-place-note {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.pl-when {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 8px;
+}
+.pl-when .jn-input {
+  width: 100%;
+  min-width: 0;
+}
+.pl-loading {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  padding: 60px 0;
+  color: var(--muted);
+}
+.pl-map {
+  overflow: hidden;
+  border-radius: var(--radius-lg, 20px);
+  box-shadow: var(--shadow);
+}

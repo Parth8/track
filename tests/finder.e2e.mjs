@@ -1588,13 +1588,13 @@ await test("today: one box opens a train, a flight, a plane or a PNR, and explai
   assert.deepEqual(p.errors, []);
 });
 
-await test("tabs: Today, Trips, Search and You, each with its own screen and the right tab lit", async () => {
+await test("tabs: Today, Trips, Journeys, Search and You, each with its own screen and the right tab lit", async () => {
   const p = await page();
   await p.goto(SITE);
   await settle(p);
   const lit = () => p.locator('#tabbar [aria-current="page"]').getAttribute("data-tab");
   assert.equal(await lit(), "home");
-  for (const [tab, view] of [["journeys", "#view-journeys"], ["search", "#view-search"], ["profile", "#view-profile"], ["home", "#view-home"]]) {
+  for (const [tab, view] of [["journeys", "#view-journeys"], ["plans", "#view-plans"], ["search", "#view-search"], ["profile", "#view-profile"], ["home", "#view-home"]]) {
     await p.locator(`#tabbar [data-tab="${tab}"]`).click();
     await settle(p, 500);
     assert.equal(await p.locator(view).isVisible(), true, tab);
@@ -1615,7 +1615,7 @@ await test("tabs: Today, Trips, Search and You, each with its own screen and the
   await settle(p, 500);
   assert.equal(await p.locator("#view-search").isVisible(), true);
   assert.equal(await p.locator("#x-plane").isVisible(), true);
-  assert.equal(await p.locator("#tabbar [data-tab]").count(), 4);
+  assert.equal(await p.locator("#tabbar [data-tab]").count(), 5);
   // A train opened from Today keeps Today lit; Back returns there
   await p.goto(SITE);
   await settle(p);
@@ -1980,6 +1980,62 @@ await test("boarding passes: read from a picture, filed with the flight, shown f
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+await test("journeys: trips that connect become one journey, a missing link is added, and it's shared without any PNR", async () => {
+  const p = await page();
+  const day = addDays(istToday(), 5);
+  const trips = [
+    { id: "jt1", no: "20703", name: "Vande Bharat Express", startDate: day, from: { code: "KCG", name: "Kacheguda" }, to: { code: "YPR", name: "Yesvantpur Jn" }, dep: `${day}T00:15:00Z`, arr: `${day}T08:30:00Z`, pnr: "1234567890" },
+    { id: "jt2", kind: "flight", no: "6E2131", name: "IndiGo", startDate: day, from: { code: "BLR", name: "Bengaluru" }, to: { code: "DEL", name: "Delhi" }, dep: `${day}T11:00:00Z`, arr: `${day}T13:50:00Z`, depTz: "Asia/Kolkata", arrTz: "Asia/Kolkata", bookingCode: "Q7XK2P" },
+  ];
+  await p.addInitScript((list) => localStorage.getItem("journeys") || localStorage.setItem("journeys", JSON.stringify(list)), trips);
+  await p.goto(`${SITE}?v=plans`);
+  await settle(p, 800);
+  assert.match(await p.locator(".pl-offer").innerText(), /Train 20703, then Flight 6E2131/);
+  await p.getByRole("button", { name: "Make them one journey" }).click();
+  await settle(p, 1200);
+  assert.match(await p.locator(".pl-title").innerText(), /Kacheguda to Delhi/);
+  // Yesvantpur and the airport aren't one place: the journey asks how you get between them
+  assert.match(await p.locator(".pl-between.gap").innerText(), /From Yesvantpur Jn to Bengaluru.*how will you get there\?/);
+  await p.locator(".pl-between.gap").getByRole("button", { name: "Add it" }).click();
+  await settle(p, 500);
+  const [dep, arr] = await p.evaluate(({ a, b }) => [a, b].map((iso) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso))), { a: `${day}T08:45:00Z`, b: `${day}T09:45:00Z` });
+  await p.locator("dialog[open] input[type=time]").first().fill(dep);
+  await p.locator("dialog[open] input[type=time]").nth(1).fill(arr);
+  await p.getByRole("button", { name: "Add to journey" }).click();
+  await settle(p, 800);
+  const legs = await p.locator(".pl-legs").innerText();
+  assert.match(legs, /15m to change at Yesvantpur Jn/);
+  assert.match(legs, /1h 15m to change at Bengaluru: tight/);
+  assert.equal(await p.locator(".pl-leg").count(), 3);
+  // Share: the link carries the journey, never the PNR or booking code
+  await p.evaluate(() => {
+    navigator.share = undefined;
+    window.__copied = null;
+    navigator.clipboard.writeText = async (t) => void (window.__copied = t);
+  });
+  await p.getByRole("button", { name: "Share journey" }).click();
+  await settle(p, 1200);
+  const copied = await p.evaluate(() => window.__copied);
+  const url = copied.split(" ").pop();
+  const inside = await p.evaluate(async (hash) => JSON.stringify(await (await import("./js/links.js")).unpackShare(hash)), url.split("#")[1]);
+  assert.ok(!/1234567890|Q7XK2P|pnr|bookingCode/.test(inside), inside);
+  // Someone opens it: they see it, and can save it as their own
+  const q = await page();
+  await q.goto(`${SITE}?v=journey#${url.split("#")[1]}`);
+  await settle(q, 1500);
+  assert.match(await q.locator(".pl-shared").innerText(), /shared this journey with you/);
+  assert.equal(await q.locator(".pl-leg").count(), 3);
+  await q.getByRole("button", { name: "Save to my journeys" }).click();
+  await settle(q, 800);
+  assert.match(new URL(q.url()).search, /v=plans&id=/);
+  assert.equal(await q.evaluate(() => JSON.parse(localStorage.getItem("plans")).length), 1);
+  // Back on the first phone, Back goes to the list, which shows the journey
+  await p.goBack();
+  await settle(p, 800);
+  assert.match(await p.locator(".pl-card").first().innerText(), /Kacheguda to Delhi/);
+});
+
 
 await browser.close();
 const failed = results.filter(([s]) => s !== "ok").length;

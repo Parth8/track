@@ -44,6 +44,7 @@
   <link rel="stylesheet" href="platforms.css">
   <link rel="stylesheet" href="flavour.css">
   <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="plan.css">
   <script type="module" src="js/main.js"></script>
 </head>
 <body data-mode="home">
@@ -260,6 +261,8 @@
     </section>
 
     <!-- ============ My trips ============ -->
+    <section id="view-plans" class="view" hidden aria-labelledby="plans-title"></section>
+
     <section id="view-journeys" class="view" hidden aria-labelledby="journeys-title">
       <div class="topbar">
         <a class="icon-btn" id="journeys-back" href="?m=train" aria-label="Back" data-icon="back"></a>
@@ -291,6 +294,7 @@
   <nav class="tabbar" id="tabbar" aria-label="Main">
     <a class="tab" href="./" data-tab="home"><span class="tab-ic" data-icon="home"></span><span>Today</span></a>
     <a class="tab" href="?m=train&amp;v=journeys" data-tab="journeys"><span class="tab-ic" data-icon="ticket"></span><span>Trips</span><i class="tab-badge" id="tab-trips-badge" hidden></i></a>
+    <a class="tab" href="?v=plans" data-tab="plans"><span class="tab-ic" data-icon="route"></span><span>Journeys</span></a>
     <a class="tab" href="?m=train" data-tab="search"><span class="tab-ic" data-icon="search"></span><span>Search</span></a>
     <a class="tab" href="?v=profile" data-tab="profile"><span class="tab-ic" data-icon="user"></span><span>You</span></a>
   </nav>

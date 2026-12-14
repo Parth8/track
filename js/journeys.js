@@ -3,6 +3,7 @@
 // number, date, airports, times, booking code, seat and notes. Past ones keep a small record of how the run actually went, taken from the live
 // tracker while it can still see that run (the tracker covers the last 4 days).
 
+import { rememberStations } from "./plans.js";
 import { addDays, todayIn, IST } from "./util.js";
 
 const KEY = "journeys";
@@ -262,6 +263,7 @@ export const journeysForRun = (no, startDate) => loadJourneys().filter((j) => j.
 const liveData = (d) => !!d && !d.status?.planned && !d.status?.past;
 
 export function recordRun(no, startDate, data) {
+  rememberStations(data?.stops); // the journey map places stations from runs Track has read
   if (liveData(data)) for (const j of journeysForRun(no, startDate)) noteChanges(j, runSnapshot(j, data));
   for (const j of journeysForRun(no, startDate)) {
     if (j.result?.complete && j.result.stations) continue;
