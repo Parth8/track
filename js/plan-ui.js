@@ -28,7 +28,7 @@ import {
   onPlansChange,
 } from "./plans.js";
 import { shortLink, fetchShort, unpackShare } from "./links.js";
-import { deviceZone, zoneCity } from "./tz.js";
+import { deviceZone, zoneCity, offsetMin } from "./tz.js";
 
 const LOCAL_MODES = ["bus", "car", "metro", "ferry", "walk", "other"];
 const NOUN = { train: "train", flight: "flight", bus: "bus", car: "ride", metro: "metro", ferry: "ferry", walk: "walk", other: "leg" };
@@ -462,7 +462,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     let mode = pre.mode || "car";
     const legs = resolved(plan);
     const last = legs.filter((l) => l.arr || l.dep).at(-1);
-    const tz = editing?.tz || deviceZone();
+    let tz = editing?.tz || deviceZone();
     let from = pre.from || (!editing && last ? last.to : null);
     let to = pre.to || null;
     sheet.title.textContent = editing ? `Edit ${NOUN[mode]}` : "Add a leg";
@@ -527,10 +527,33 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
       h("label", { class: "pl-field" }, h("span", { class: "pl-field-k", text: "Leaves" }), depT),
       h("label", { class: "pl-field" }, h("span", { class: "pl-field-k", text: "Gets there" }), arrT)
     );
-    const tzNote = h("p", { class: "pl-note", text: `Times in ${zoneWord(tz)} time, this phone's.` });
+    // Times are where the leg is: the phone's zone to start with, any other to choose (a cab in
+    // London planned from India)
+    const zones = (() => {
+      try {
+        return Intl.supportedValuesOf("timeZone");
+      } catch {
+        return [];
+      }
+    })();
+    const here = deviceZone();
+    const zoneSel = h(
+      "select",
+      { class: "jn-input pl-zone", "aria-label": "Time zone for these times", on: { change: (e) => (tz = e.target.value) } },
+      [...new Set([here, "Asia/Kolkata", tz, ...zones])].map((z) => h("option", { value: z, selected: z === tz || undefined, text: sameZone(z, here) ? `${zoneWord(z)} time (this phone)` : `${zoneWord(z)} time${z.includes("/") ? ` · ${z.split("/")[0]}` : ""}` }))
+    );
+    const tzNote = h("label", { class: "pl-field" }, h("span", { class: "pl-field-k", text: "Times in" }), zoneSel);
 
     // This phone's clock reads "2026-12-11T08:45" in its own zone, which is the zone we store
-    const iso = (d, t) => (d && t ? new Date(`${d}T${t}`).toISOString() : null);
+    // A day and a clock time in the chosen zone, as a moment (the offset found at that moment, twice
+    // over, so a time near a clock change lands right)
+    const iso = (d, t) => {
+      if (!d || !t) return null;
+      const wall = Date.parse(`${d}T${t}:00Z`);
+      let at = wall - offsetMin(new Date(wall).toISOString(), tz) * 60000;
+      at = wall - offsetMin(new Date(at).toISOString(), tz) * 60000;
+      return new Date(at).toISOString();
+    };
     const save = h(
       "button",
       {
