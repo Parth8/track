@@ -1345,6 +1345,11 @@ function bindFlap(hero, deck, at) {
     "touchstart",
     (e) => {
       if (e.touches.length !== 1 || hero.dataset.flipping) return (g = null);
+      // The flip is at the perforation: a swipe from there down flips the pass; one on its top
+      // half scrolls the page as anywhere else does
+      const r = hero.getBoundingClientRect();
+      const perf = hero.querySelector(".hj-foot")?.getBoundingClientRect().top ?? r.top + r.height / 2;
+      if (e.touches[0].clientY < perf - 24) return (g = null);
       g = { x0: e.touches[0].clientX, y0: e.touches[0].clientY, flap: null, dir: 0, hist: [] };
     },
     { passive: true }
