@@ -3893,3 +3893,181 @@ dialog.wallet::backdrop {
   font-weight: 700;
   letter-spacing: 0;
 }
+
+/* ==================================================================== */
+/* One set of values (from a measured audit of every screen):             */
+/*   page cards: radius 24, padding 16, 12 apart; nested cards: radius 16  */
+/*   chips 24 high, 12/700; pill buttons and suggestion chips 36 high      */
+/*   buttons 52 high, 17/700; round icon buttons 44; page gutter 20        */
+/* ==================================================================== */
+:root {
+  --r-card: 24px;
+  --r-nest: 16px;
+  --pad-card: 16px;
+  --gap-card: 12px;
+  --h-chip: 24px;
+  --h-pill: 36px;
+  --h-cta: 52px;
+  --h-icon: 44px;
+}
+
+/* The train page's "Save to My trips": a pill like the others, not a giant icon */
+.save-run .pill-btn {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  height: var(--h-pill);
+  padding: 0 14px;
+}
+.save-run .pill-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+/* Page cards */
+:root[data-platform] .hj-pass,
+:root[data-platform] .x-card,
+:root[data-platform] .x-list,
+:root[data-platform] .p-stat,
+:root[data-platform] .insight,
+:root[data-platform] .me-card,
+:root[data-platform] .jn-entry-wrap,
+:root[data-platform] .ask-body,
+:root[data-platform] #ask-entry,
+:root[data-platform] .now-card,
+:root[data-platform] .home-plan,
+:root[data-platform] .pl-card,
+:root[data-platform] .first-trip,
+:root[data-platform] .pl-map {
+  border-radius: var(--r-card) !important;
+}
+/* Cards inside cards and sheets */
+:root[data-platform] .jn-pass,
+:root[data-platform] .kn-tile,
+:root[data-platform] .in-chart,
+:root[data-platform] .pl-leg-main,
+:root[data-platform] .pl-now {
+  border-radius: var(--r-nest) !important;
+}
+/* One inner padding */
+:root[data-platform] .home-plan,
+:root[data-platform] .jn-pass,
+:root[data-platform] .jcard,
+:root[data-platform] .pl-card,
+:root[data-platform] .ask-entry,
+:root[data-platform] .x-card,
+:root[data-platform] .insight,
+:root[data-platform] .first-trip {
+  padding: var(--pad-card) !important;
+}
+:root[data-platform] .hero-card {
+  padding: 18px var(--pad-card) var(--pad-card) !important;
+}
+/* One gap between stacked cards */
+:root[data-platform] .pl-cards,
+:root[data-platform] .jn-list,
+:root[data-platform] .gtk-list {
+  gap: var(--gap-card) !important;
+}
+#omni-error + #home-ended:empty + #home-journey:empty + #home-plan:empty + .ask-entry,
+.home-plan,
+.first-trip {
+  margin-top: var(--gap-card) !important;
+}
+
+/* Chips: one height, one type */
+:root[data-platform] .chip,
+:root[data-platform] .chip.small,
+:root[data-platform] .isl-chip {
+  min-height: var(--h-chip) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  display: inline-flex;
+  align-items: center;
+}
+:root[data-platform] .chip.small {
+  padding: 0 9px !important;
+}
+:root[data-platform] .isl-chip {
+  height: var(--h-chip) !important;
+}
+/* Trip cards on narrow phones: the chip goes under the times rather than past the edge */
+.jc-top {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.jc-top .chip {
+  max-width: 100%;
+}
+
+/* Suggestion chips and small pill buttons */
+:root[data-platform] .ask-chip,
+:root[data-platform] #omni-hint span,
+:root[data-platform] .jn-copy,
+:root[data-platform] .fresh-why,
+:root[data-platform] .toast-act {
+  min-height: var(--h-pill) !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  border-radius: 999px !important;
+}
+:root[data-platform] .fresh-why,
+:root[data-platform] .jn-copy {
+  padding: 0 14px !important;
+}
+
+/* Buttons */
+:root[data-platform] .cta.secondary {
+  font-size: 17px;
+  font-weight: 700;
+}
+:root[data-platform] .jn-delete {
+  min-height: var(--h-cta) !important;
+  border-radius: 999px !important;
+  font-size: 17px !important;
+  font-weight: 700 !important;
+}
+/* Round icon buttons */
+:root[data-platform] .app-refresh,
+:root[data-platform] .omni-go,
+:root[data-platform] .ask-send,
+:root[data-platform] .x-go {
+  width: var(--h-icon) !important;
+  height: var(--h-icon) !important;
+  min-width: var(--h-icon) !important;
+}
+
+/* Section headings: one gutter */
+:root[data-platform] .jn-month {
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.link-quiet {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+
+/* Today's pass fields: four don't fit a narrow phone in a row, so they wrap */
+.hj-fields {
+  grid-auto-flow: row !important;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)) !important;
+  row-gap: 8px;
+}
+/* The narrowest phones: the four example chips on one row */
+@media (max-width: 359px) {
+  :root[data-platform] #omni-hint {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  :root[data-platform] #omni-hint span {
+    padding: 0 10px !important;
+    font-size: 13px !important;
+  }
+}

@@ -277,7 +277,7 @@ for (const ex of document.querySelectorAll("#omni-hint span")) {
   ex.tabIndex = 0;
   const fill = () => {
     omniIn.value = ex.textContent === "PNR" ? "" : ex.textContent;
-    omniIn.placeholder = ex.textContent === "PNR" ? "Your 10-digit PNR" : "Train, flight, PNR or plane";
+    omniIn.placeholder = ex.textContent === "PNR" ? "Your 10-digit PNR" : "Train, flight or PNR";
     omniIn.focus();
   };
   ex.addEventListener("click", fill);
