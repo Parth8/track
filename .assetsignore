@@ -2,6 +2,7 @@
 .git
 .github
 worker
+site
 tests
 tools
 node_modules
