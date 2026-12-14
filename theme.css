@@ -4128,3 +4128,29 @@ dialog.wallet::backdrop {
   font-size: 15.5px !important;
   font-weight: 700 !important;
 }
+/* The row under the pass: Boarding pass and All my trips, one size, on one line */
+.home-pass-row {
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+:root[data-platform] .home-pass-row > .home-jn-all,
+:root[data-platform] .home-pass-row > .home-pass-btn {
+  box-sizing: border-box;
+  height: var(--h-icon) !important;
+  min-height: var(--h-icon) !important;
+  margin: 0 !important;
+  padding: 0 16px !important;
+  font-size: 15.5px !important;
+  font-weight: 800 !important;
+}
+:root[data-platform] .home-pass-row > .home-jn-all {
+  box-shadow: none !important;
+  border: 1px solid var(--hair);
+}
+/* A heading that takes focus when a sheet opens (for screen readers) shows no ring */
+.sheet h2[tabindex="-1"]:focus,
+.sheet h2[tabindex="-1"]:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
