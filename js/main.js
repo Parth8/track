@@ -1792,7 +1792,7 @@ async function autoPinToday() {
     savePin(fl ? { mode: "flight", no: j.no, date: j.startDate, island: view.island, auto: j.id } : { mode: "train", no: j.no, date: j.startDate, stop: stopOf(j).code, island: view.island, auto: j.id });
     syncIsland();
     refreshPinned();
-    toast(`Your ${fl ? "flight" : ""}${fl ? " " : ""}${j.no} is pinned to the top for today's trip`, { label: "Unpin", run: () => togglePin("pinned") });
+    toast(`${j.for ? `${j.for}'s` : "Your"} ${fl ? "flight " : ""}${j.no} is pinned to the top for today's trip`, { label: "Unpin", run: () => togglePin("pinned") });
   } catch {
     /* no live data yet: try again next time the app comes up */
   } finally {
@@ -3419,7 +3419,13 @@ shareSheet.addEventListener("click", (e) => {
 
 let toastTimer;
 /** A short message at the top. With an action (like Undo), it stays a little longer and can be tapped. */
+let toastAt = 0;
 function toast(message, action = null) {
+  // One message at a time, each up long enough to read: a second one that comes straight after
+  // (saved, then pinned) waits its turn instead of wiping the first
+  const wait = toastEl.classList.contains("show") ? toastAt + 2600 - Date.now() : 0;
+  if (wait > 0) return void setTimeout(() => toast(message, action), wait);
+  toastAt = Date.now();
   // An open sheet sits in the browser's top layer, above the page: show the toast inside it,
   // or it would be hidden behind the sheet.
   const host = [...document.querySelectorAll("dialog[open]")].at(-1) || document.body;

@@ -87,6 +87,7 @@ export function openAddPass({ trip = null, toast = () => {}, onSaved = () => {} 
   });
 
   function reading(text) {
+    err.hidden = true; // an earlier "no code found" doesn't belong under a pass that reads
     body.replaceChildren(h("div", { class: "wl-reading", role: "status" }, h("span", { class: "spinner", "aria-hidden": "true" }), h("p", { text })));
   }
 
@@ -120,6 +121,7 @@ export function openAddPass({ trip = null, toast = () => {}, onSaved = () => {} 
   }
 
   function review(pass, img, source) {
+    err.hidden = true;
     const p = pass.parsed;
     const leg = p.legs[0];
     title.textContent = p.legs.length > 1 ? `${p.legs.length} flights on this pass` : "Is this right?";

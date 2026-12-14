@@ -162,7 +162,9 @@ export function createIsland({ onOpen, onPin } = {}) {
     ringBar.style.strokeDashoffset = `${RING * (1 - (p ?? 0))}`;
     orbit.style.setProperty("--a", `${p == null ? 45 : p * 360}deg`);
     main.setAttribute("aria-label", `${d.spoken}${old ? ` Updated ${ago(d.updatedAt)}.` : ""} ${mode === "pinned" ? "Open this journey." : "Back to the top."}`);
-    swap(top, [d.top, old ? h("span", { class: "isl-age", text: ` · ${ago(d.updatedAt)}` }) : null].filter(Boolean), animate);
+    el.classList.toggle("stale", !!old && Date.now() - Date.parse(d.updatedAt) > 20 * 60000);
+    // The name shortens first; how old it is always shows
+    swap(top, [h("span", { class: "isl-top-text", text: d.top }), old ? h("span", { class: "isl-age", text: `· ${ago(d.updatedAt)}` }) : null].filter(Boolean), animate);
     swap(mainLine, d.main.map(segment), animate);
     chip.hidden = !d.chip;
     chip.className = `isl-chip ${d.chip?.cls || ""}`;

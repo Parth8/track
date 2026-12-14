@@ -139,7 +139,8 @@ export function ago(iso) {
   if (mins < 1) return "just now";
   if (mins < 60) return `${mins} min ago`;
   const hrs = Math.floor(mins / 60);
-  return hrs < 24 ? `${hrs}h ${mins % 60}m ago` : `${Math.floor(hrs / 24)} days ago`;
+  const days = Math.floor(hrs / 24);
+  return hrs < 24 ? `${hrs}h ${mins % 60}m ago` : days === 1 ? "a day ago" : `${days} days ago`;
 }
 
 export function relativeDay(isoDate, today) {

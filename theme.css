@@ -3766,3 +3766,25 @@ dialog.wallet::backdrop {
 .jcard-del {
   color: #eee8dc;
 }
+
+/* The island's top line: the trip shortens, its age never does; old data looks old */
+.isl-top {
+  display: flex;
+  min-width: 0;
+}
+.isl-top-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.isl-age {
+  flex: none;
+  margin-left: 0.3em;
+  color: #e3bd90;
+}
+.island.stale .isl-main {
+  opacity: 0.72;
+}
+.island.mini .isl-top {
+  display: flex !important;
+}
