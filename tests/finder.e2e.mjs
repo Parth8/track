@@ -1580,7 +1580,9 @@ await test("today: one box opens a train, a flight, a plane or a PNR, and explai
   await p.keyboard.press("Enter");
   await settle(p, 600);
   assert.deepEqual([params(p).m, params(p).reg], ["flight", "VT-IIK"]);
-  // A PNR opens Add a trip and reads the booking
+  // A PNR opens Add a trip and reads the booking (held here: the live PNR service would move the
+  // sheet on, sooner or later, and this checks only that it opened with the number in it)
+  await p.route("**/api/pnr**", () => {});
   await p.goto(SITE);
   await p.locator("#omni-q").fill("1234567890");
   await p.keyboard.press("Enter");
