@@ -730,11 +730,11 @@ await test("journeys: save a train from route results with its seat and PNR", as
   await sheet.locator("#jn-coach").fill("b2");
   await sheet.locator("#jn-seat").fill("34 lb");
   await sheet.locator("#jn-pnr").fill("123");
-  await sheet.locator(".cta", { hasText: "Save journey" }).click();
+  await sheet.locator(".cta", { hasText: "Save trip" }).click();
   assert.match(await sheet.locator(".field-error").textContent(), /10 digits/, "a short PNR is caught");
   await sheet.locator("#jn-pnr").fill("4521879345");
   await sheet.locator("#jn-notes").fill("Mum picks up at Howrah");
-  await sheet.locator(".cta", { hasText: "Save journey" }).click();
+  await sheet.locator(".cta", { hasText: "Save trip" }).click();
   await settle(p, 300);
   assert.match(await p.locator("#toast").textContent(), /Saved to My trips/);
   assert.match(await p.locator('li[data-no="12314"] .tc-save').textContent(), /Saved/);
@@ -764,7 +764,7 @@ await test("journeys: swipe left to delete, with Undo", async () => {
   await p.goto(`${SITE}?m=train&from=NDLS&to=HWH&d=${d}`);
   await settle(p, 900);
   await p.locator('li[data-no="12302"] .tc-save').click();
-  await p.locator("#journey-add .cta", { hasText: "Save journey" }).click();
+  await p.locator("#journey-add .cta", { hasText: "Save trip" }).click();
   await p.goto(`${SITE}?m=train&v=journeys`);
   await settle(p, 600);
   const card = p.locator(".jcard");
@@ -814,7 +814,7 @@ await test("journeys: add one from scratch by stations and day", async () => {
   await sheet.locator(".jn-pick button").first().waitFor();
   await sheet.locator(".jn-pick button").first().click();
   assert.match(await sheet.locator(".jn-summary").textContent(), /12786/);
-  await sheet.locator(".cta", { hasText: "Save journey" }).click();
+  await sheet.locator(".cta", { hasText: "Save trip" }).click();
   await settle(p, 500);
   assert.equal(await p.locator(".jcard").count(), 1, "the list updates straight away");
   assert.deepEqual(p.errors, []);
@@ -892,7 +892,7 @@ await test("journeys: a PNR fills in the whole trip, and every passenger on it",
   assert.equal(await sheet.locator(".jn-pax-row").count(), 2);
   assert.match(await sheet.locator(".jn-pax-row").nth(1).textContent(), /Waitlist 4/);
   assert.match(await sheet.locator(".jn-bk-head").textContent(), /WL 4.*Chart not prepared yet/);
-  await sheet.locator(".cta", { hasText: "Save journey" }).click();
+  await sheet.locator(".cta", { hasText: "Save trip" }).click();
   await settle(p, 500);
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem("journeys")));
   assert.deepEqual([saved[0].no, saved[0].from.code, saved[0].to.code, saved[0].pnrLinked, saved[0].booking.passengers.length], ["12786", "SBC", "KCG", true, 2]);
@@ -926,7 +926,7 @@ await test("journeys: on the platform, find your coach and your berth, and name 
   await sheet.locator("#jn-pnr-find").fill("1234567890");
   await sheet.locator(".cta", { hasText: "Fill in from PNR" }).click();
   await sheet.locator(".jn-summary").waitFor();
-  await sheet.locator(".cta", { hasText: "Save journey" }).click();
+  await sheet.locator(".cta", { hasText: "Save trip" }).click();
   await settle(p, 400);
   await p.locator(".jcard").click();
   const det = p.locator("#journey-detail");
@@ -1083,7 +1083,7 @@ await test("journeys: the way in shows your next trip, and adds one from a PNR",
   await p.locator("#jn-pnr-find").fill("1234567890");
   await p.locator("#journey-add .cta", { hasText: "Fill in from PNR" }).click();
   await p.locator("#journey-add .jn-summary").waitFor();
-  await p.locator("#journey-add .cta", { hasText: "Save journey" }).click();
+  await p.locator("#journey-add .cta", { hasText: "Save trip" }).click();
   await settle(p, 400);
   assert.equal(await p.locator("#jn-entry-count").textContent(), "1");
   assert.match(await p.locator("#jn-entry-sub").textContent(), /^Next: \w{3},? \d+ \w{3} · SBC → KCG · B3 59 UB$/);
@@ -1679,6 +1679,7 @@ await test("explore and you: look up a plane, open the converter, see your trave
   await p.locator("#x-tz").click();
   await p.locator(".tz-sheet[open]").waitFor();
   await p.keyboard.press("Escape");
+  await settle(p, 300); // the sheet's history entry comes off first
   // You: the trips add up, and the badge on Trips counts what's coming
   await p.goto(`${SITE}?v=profile`);
   await settle(p);
@@ -1691,7 +1692,7 @@ await test("explore and you: look up a plane, open the converter, see your trave
   // Settings work from here as from the menu
   await p.locator('#view-profile .theme-seg [data-theme="dark"]').click();
   assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), "dark");
-  assert.equal(await p.locator('#menu .theme-seg [data-theme="dark"]').getAttribute("aria-checked"), "true");
+  assert.equal(await p.locator('#view-profile .theme-seg [data-theme="dark"]').getAttribute("aria-checked"), "true");
   await p.locator('#view-profile .clock-seg [data-clock="24"]').click();
   assert.equal(await p.evaluate(() => document.documentElement.dataset.clock), "24");
   // Today leads with the next trip
@@ -1843,7 +1844,7 @@ await test("a run the railway stops reporting: ask, let go of the island, and th
   assert.match(await p.locator(".ended-card").textContent(), /Did you reach Yesvantpur Jn \(Bengaluru\)\?/);
   await p.locator(".ended-go").click();
   await p.locator(".tell").waitFor();
-  assert.equal((await p.locator(".hero-time").textContent()).replace(/\s+/g, ""), "~2:00PM");
+  assert.equal((await p.locator(".hero-time").textContent()).replace(/\s+/g, ""), "Expected~2:00PM", "the expected time, stepped back once it went unreported");
   assert.match(await p.locator(".hero-when").textContent(), /Fri 11 Dec.*Not reported/);
   assert.match(await p.locator(".hero-card").textContent(), /8h 15m/, "not 30h 20m");
   assert.match(await p.locator(".now-card").textContent(), /3 km before Yesvantpur Jn \(Bengaluru\), at 1:43 PM yesterday/);

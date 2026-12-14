@@ -7,7 +7,7 @@
   <!-- 1. Your Worker address. Edit here AND in connect-src below if it changes. -->
   <meta name="api-base" content="https://journey-api.8parthaggarwal1999.workers.dev">
   <!-- Must match js/version.js: a page and code from two releases notice it and reload once -->
-  <meta name="app-version" content="2026.12.14.12">
+  <meta name="app-version" content="2026.12.14.13">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://t.plnspttrs.net; font-src 'self'; connect-src 'self' https://journey-api.8parthaggarwal1999.workers.dev https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="no-referrer">
 
@@ -88,7 +88,7 @@
     <section id="view-ask" class="view" hidden aria-labelledby="ask-title">
       <div class="topbar">
         <a class="icon-btn" id="ask-back" href="./" aria-label="Back" data-icon="back"></a>
-        <div class="topbar-title"><strong id="ask-title" tabindex="-1" data-focus>Ask Track</strong><span>Your trips and live data, answered on this phone</span></div>
+        <div class="topbar-title"><strong id="ask-title" role="heading" aria-level="1" tabindex="-1" data-focus>Ask Track</strong><span>Your trips and live data, answered on this phone</span></div>
         <button type="button" class="icon-btn" id="ask-clear" aria-label="Clear this conversation" data-icon="trash"></button>
       </div>
       <ol class="ask-log" id="ask-log" aria-live="polite" aria-label="Conversation"></ol>
@@ -255,7 +255,7 @@
       <div class="topbar">
         <a class="icon-btn" id="results-back" href="./" aria-label="Change search" data-icon="back"></a>
         <div class="topbar-title">
-          <strong id="results-title" tabindex="-1" data-focus></strong>
+          <strong id="results-title" role="heading" aria-level="1" tabindex="-1" data-focus></strong>
           <span id="results-sub"></span>
         </div>
         <button type="button" class="icon-btn" id="results-swap" aria-label="Show the return journey" data-icon="swap"></button>
@@ -269,8 +269,8 @@
     <section id="view-journeys" class="view" hidden aria-labelledby="journeys-title">
       <div class="topbar">
         <a class="icon-btn" id="journeys-back" href="?m=train" aria-label="Back" data-icon="back"></a>
-        <div class="topbar-title"><strong id="journeys-title" tabindex="-1" data-focus>My trips</strong><span>Trains and flights</span></div>
-        <button type="button" class="icon-btn" id="journeys-add" aria-label="Add a journey" data-icon="plus"></button>
+        <div class="topbar-title"><strong id="journeys-title" role="heading" aria-level="1" tabindex="-1" data-focus>My trips</strong><span>Trains and flights</span></div>
+        <button type="button" class="icon-btn" id="journeys-add" aria-label="Add a trip" data-icon="plus"></button>
       </div>
       <div id="journeys-root"></div>
     </section>
@@ -280,7 +280,7 @@
       <div class="topbar">
         <a class="icon-btn" id="status-back" href="./" aria-label="Back to search" data-icon="back"></a>
         <div class="topbar-title">
-          <strong id="status-title" tabindex="-1" data-focus></strong>
+          <strong id="status-title" role="heading" aria-level="1" tabindex="-1" data-focus></strong>
           <span id="status-sub"></span>
         </div>
         <span class="tb-group">
@@ -322,31 +322,6 @@
     </div>
   </dialog>
 
-  <!-- ============ Settings menu (top right) ============ -->
-  <dialog class="menu" id="menu" aria-labelledby="menu-title">
-    <div class="menu-inner">
-      <div class="menu-head">
-        <h2 class="display" id="menu-title">Settings</h2>
-        <button type="button" class="icon-btn" id="menu-close" aria-label="Close" data-icon="close"></button>
-      </div>
-      <p class="sheet-label" id="appearance-label">Appearance</p>
-      <div class="segmented theme-seg" id="theme-seg" role="radiogroup" aria-labelledby="appearance-label">
-        <button type="button" role="radio" data-theme="light">Light</button>
-        <button type="button" role="radio" data-theme="dark">Dark</button>
-        <button type="button" role="radio" data-theme="auto">Device</button>
-      </div>
-      <p class="sheet-label" id="clock-label">Clock</p>
-      <div class="segmented two clock-seg" id="clock-seg" role="radiogroup" aria-labelledby="clock-label">
-        <button type="button" role="radio" data-clock="12" aria-label="12-hour, like 4:30 PM"><span>4:30</span><small>PM</small></button>
-        <button type="button" role="radio" data-clock="24" aria-label="24-hour, like 16:30"><span>16:30</span></button>
-      </div>
-      <div class="menu-links">
-        <button type="button" class="menu-link" data-open="sources"><span data-icon="info"></span>Sources and credits<span class="menu-go" data-icon="next"></span></button>
-      </div>
-      <p class="menu-note">Saved on this device only.</p>
-    </div>
-  </dialog>
-
   <!-- ============ Sources and credits ============ -->
   <dialog class="sheet" id="sources" aria-labelledby="sources-title">
     <div class="sheet-inner">
@@ -378,7 +353,7 @@
       <p class="sheet-label">How fresh is it?</p>
       <p>Live data costs us a little every time we check, so Track checks at a calm pace and speeds up when it matters: as a train nears your stop, and in the hours before a flight leaves. A plane in the air is followed live for free. Keeping it gentle is how Track stays free, with no ads, for everyone.</p>
       <p>Not affiliated with Indian Railways, any airline, or the providers above. Times can be wrong, so confirm at the station or with your airline.</p>
-      <p>The only things this site keeps on your device are your appearance and clock choices, a journey you pin, and trips you save in My trips. A PNR leaves your device only when you ask for its booking status: it goes through Track's server to look the booking up, and isn't logged or stored there. Public PNR status shows seats, not names. No accounts, no cookies, no history.</p>
+      <p>The only things this site keeps on your device are your appearance and clock choices, a trip you pin, trips you save in Trips, and journeys you plan in Journeys. A PNR leaves your device only when you ask for its booking status: it goes through Track's server to look the booking up, and isn't logged or stored there. Public PNR status shows seats, not names. No accounts, no cookies, no history.</p>
       <p>Track is free and has no ads. If you'd like to help with running costs, you can <a href="https://buymeacoffee.com/parth8" rel="noopener noreferrer" target="_blank">chip in for a chai</a>.</p>
     </div>
   </dialog>

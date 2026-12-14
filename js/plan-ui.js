@@ -226,7 +226,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const now = Date.now();
     const states = legStates(legs, now);
     const sum = planSummary({ legs }, now);
-    document.title = `${plan.name} · Journeys`;
+    document.title = `${plan.name} · Journeys · Track`;
 
     const back = h("button", { type: "button", class: "pl-back", on: { click: () => navigate({ v: "plans" }) } }, svg(icons.back), "Journeys");
     const title = h("h1", { class: "display pl-title", id: "plan-title", tabindex: "-1", "data-focus": "", text: plan.name });

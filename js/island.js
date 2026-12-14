@@ -48,6 +48,7 @@ export function createIsland({ onOpen, onPin } = {}) {
   const main = h("button", { type: "button", class: "isl-open" }, h("span", { class: "isl-row" }, icon, h("span", { class: "isl-text" }, top, mainLine), chip), detail);
   const pin = h("button", { type: "button", class: "isl-pin", "aria-pressed": "false", "aria-label": "Pin to the top" }, svg(icons.pin));
   const el = h("div", { class: "island", "aria-hidden": "true" }, main, pin);
+  el.inert = true; // hidden: nothing in it can be reached by Tab or a screen reader until it shows
   let mode = "off"; // off | scroll | pinned
   // One rule on every screen: the island is a compact pill; a tap opens it over the page (the
   // page underneath doesn't move, as with the iPhone's own island); any scroll, swipe or tap
@@ -198,6 +199,7 @@ export function createIsland({ onOpen, onPin } = {}) {
     visible = on;
     el.classList.toggle("show", on);
     el.setAttribute("aria-hidden", String(!on));
+    el.inert = !on;
     for (const b of [main, pin]) b.tabIndex = on ? 0 : -1;
     measure();
   }

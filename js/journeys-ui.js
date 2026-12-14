@@ -529,7 +529,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
     const pax = j.booking?.passengers?.length || 0;
     const seatLine = [seatText(j), pax > 1 ? `${pax} travellers` : null].filter(Boolean).join(" · ");
     const fl = isFlight(j);
-    const spoken = `${fl ? `Flight ${flightNo(j.no)}` : j.no} ${j.name}, ${longDate(bd)}. ${j.from.name} at ${clock(dep, tzFrom(j))} to ${j.to.name} at ${clock(arr, tzTo(j))}.${chip ? ` ${chip.text}.` : ""}${bkChip ? ` Booking ${bkChip.text}.` : ""}${seatLine ? ` ${seatLine}.` : ""} ${isTrackable(j) && !past ? "Opens live status." : "Opens details."}`;
+    const spoken = `${fl ? `Flight ${flightNo(j.no)}` : j.no} ${j.name}, ${longDate(bd)}. ${j.from.name} at ${clock(dep, tzFrom(j))} to ${j.to.name} at ${clock(arr, tzTo(j))}.${chip ? ` ${chip.text}.` : ""}${bkChip ? ` Booking ${bkChip.text}.` : ""}${seatLine ? ` ${seatLine}.` : ""} ${isTrackable(j) && !past ? "Opens live status." : "Opens details."} Press Delete to remove it.`;
 
     const face = h(
       "button",
@@ -569,6 +569,10 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
       sheets.openDetail(j.id); // live status opens inside, so the booking stays one place
     });
     swipeToDelete(li, face, () => remove(j, li));
+    // The keyboard's way to the same thing: Delete (or Backspace) on a card, with Undo
+    face.addEventListener("keydown", (e) => {
+      if (e.key === "Delete" || e.key === "Backspace") (e.preventDefault(), remove(j, li));
+    });
     return li;
   }
 
@@ -1083,7 +1087,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           },
         },
         svg(icons.trash),
-        "Delete journey"
+        "Delete trip"
       )
     );
     nodes.push(h("div", { class: "jn-actions" }, actions));
@@ -2043,7 +2047,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
   function stepDetails() {
     const j = editing ? journeyById(editing) : chosen;
     if (!j) return;
-    add.title.textContent = editing ? "Edit journey" : "Your booking";
+    add.title.textContent = editing ? "Edit trip" : "Your booking";
     const bd = boardDate(j);
     const classes = (j.classes?.length ? j.classes : ["SL", "3A", "2A", "1A", "CC", "2S"]).filter((c) => CLASS_NAMES[c]);
     let cls = j.cls || null;
@@ -2091,14 +2095,14 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
             const ok = editing ? updateJourney(editing, details) : addJourney({ ...chosen, ...details });
             if (!ok) return void ((err.textContent = "Couldn't save on this device. Its storage may be full or switched off."), (err.hidden = false));
             add.d.close();
-            toast(editing ? "Journey updated" : "Saved to My trips");
+            toast(editing ? "Trip updated" : "Saved to My trips");
             onSaved?.(editing ? null : ok);
             if (!editing) saidSaved(ok);
           },
         },
       },
       svg(icons.bookmark),
-      editing ? "Save changes" : "Save journey"
+      editing ? "Save changes" : "Save trip"
     );
 
     fill(add.body, 

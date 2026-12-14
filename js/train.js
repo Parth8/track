@@ -117,7 +117,8 @@ export function renderTrain(run, ctx) {
     h(
       "div",
       { class: "hero-time-row" },
-      h("p", { class: "hero-time", "data-k": "hero-time" }, mineTime && (mineEst?.hi >= 3 || unreported) ? h("span", { class: "t-approx", "aria-label": "around", text: "~" }) : null, mineTime ? timeNode(mineTime) : "--:--"),
+      // Not reported: the expected time is history, not the news, so it steps back
+      h("p", { class: `hero-time${unreported ? " is-stale" : ""}`, "data-k": "hero-time" }, unreported ? h("small", { class: "hero-time-k", text: "Expected " }) : null, mineTime && (mineEst?.hi >= 3 || unreported) ? h("span", { class: "t-approx", "aria-label": "around", text: "~" }) : null, mineTime ? timeNode(mineTime) : "--:--"),
       h(
         "div",
         { class: "hero-when" },

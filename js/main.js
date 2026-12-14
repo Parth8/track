@@ -932,6 +932,22 @@ function paintHomeJourney(opts = {}) {
   const slot = opts.into || $("#home-journey");
   if (!preview) clearInterval(homeTick);
   const first = nextJourney(7);
+  // Nothing saved yet: Today's first job is to get a trip on it
+  if (!first && !preview && !sortedJourneys("all").length)
+    return slot.replaceChildren(
+      h(
+        "section",
+        { class: "first-trip", "aria-labelledby": "first-trip-title" },
+        h("h2", { id: "first-trip-title", text: "Save your first trip" }),
+        h("p", { text: "Today then shows it as a pass: live times, the platform or gate, and for flights, your boarding pass." }),
+        h(
+          "div",
+          { class: "first-trip-acts" },
+          h("button", { type: "button", class: "cta", on: { click: () => journeySheets.openAdd(null, { kind: "train" }) } }, svg(icons.trainFront), "Add a train"),
+          h("button", { type: "button", class: "cta secondary", on: { click: () => journeySheets.openAdd(null, { kind: "flight" }) } }, svg(icons.plane), "Add a flight")
+        )
+      )
+    );
   if (!first) return slot.replaceChildren();
   const deck = [first, ...sortedJourneys("upcoming").filter((x) => x.id !== first.id && Date.parse(x.dep) - Date.now() < 30 * 86400000)].slice(0, 6);
   const at = Math.max(0, deck.findIndex((x) => x.id === (opts.front ?? homeFront)));
@@ -1900,33 +1916,10 @@ document.addEventListener("click", (e) => {
   const opener = e.target.closest("[data-open='sources']");
   if (opener) {
     e.preventDefault();
-    if (menu.open) menu.close();
     sources.showModal();
   }
 });
 
-/* Settings menu: the button at the top right of home and search opens it beside itself. */
-const menu = $("#menu");
-let menuOpener = null;
-for (const btn of document.querySelectorAll(".menu-btn")) {
-  btn.addEventListener("click", () => {
-    menuOpener = btn;
-    const r = btn.getBoundingClientRect();
-    menu.style.setProperty("--menu-top", `${Math.round(r.bottom + 8)}px`);
-    menu.style.setProperty("--menu-right", `${Math.max(12, Math.round(window.innerWidth - r.right))}px`);
-    btn.setAttribute("aria-expanded", "true");
-    menu.showModal();
-    menu.querySelector('.theme-seg [aria-checked="true"]')?.focus();
-  });
-}
-$("#menu-close").addEventListener("click", () => menu.close());
-menu.addEventListener("click", (e) => {
-  if (e.target === menu) menu.close(); // a tap outside the panel
-});
-menu.addEventListener("close", () => {
-  menuOpener?.setAttribute("aria-expanded", "false");
-  if (!sources.open) menuOpener?.focus({ preventScroll: true });
-});
 $("#sources-close").addEventListener("click", () => sources.close());
 sources.addEventListener("click", (e) => {
   if (e.target === sources) sources.close();
@@ -1941,6 +1934,14 @@ let ownBack = 0;
 const showModal = HTMLDialogElement.prototype.showModal;
 HTMLDialogElement.prototype.showModal = function () {
   showModal.call(this);
+  // A sheet starts on its heading, not on a close button that's hidden on touch screens
+  if (document.activeElement?.matches?.('.sheet-head .icon-btn[aria-label="Close"]')) {
+    const title = this.querySelector(".sheet-head h2, h2");
+    if (title) {
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+    }
+  }
   if (sheetStack.some((x) => x.d === this)) return;
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   sheetStack.push({ d: this, id });
@@ -1959,9 +1960,15 @@ HTMLDialogElement.prototype.showModal = function () {
     { once: true }
   );
 };
+let navAfterBack = null; // a navigation that came while a sheet's own Back was still on its way
 window.addEventListener("popstate", () => {
   if (ownBack) {
     ownBack--;
+    if (!ownBack && navAfterBack) {
+      const [params, opts] = navAfterBack;
+      navAfterBack = null;
+      navigate(params, opts);
+    }
     return;
   }
   const top = sheetStack.pop();
@@ -2161,6 +2168,9 @@ function current() {
 }
 
 function navigate(params, opts = {}) {
+  // A sheet just closed and its history entry is still being taken off: go once that's done,
+  // or the Back would undo this navigation
+  if (ownBack) return void (navAfterBack = [params, opts]);
   const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v));
   const qs = new URLSearchParams(clean).toString();
   if (!views.results.hidden) resultsBy[document.body.dataset.mode]?.leave(window.scrollY); // so Back lands where you were
@@ -2205,16 +2215,16 @@ function route(opts = {}) {
       scrollTo = resultsBy[r.mode].open({ ...r, date: validRouteDate(r.date, r.mode) }, { pop: opts.pop });
     }
     if (target === "home") {
-      document.title = "Track a train or flight";
+      document.title = "Track · Today";
       paintHomeJourney();
     }
     if (target === "journeys") {
-      document.title = "My trips";
+      document.title = "Trips · Track";
       journeysView.open();
       recordFinished();
     }
     if (target === "ask") {
-      document.title = "Ask Track";
+      document.title = "Ask · Track";
       askView.open(r.q);
     }
     if (target === "profile") {
@@ -2306,7 +2316,7 @@ function setupSearch(r) {
   $("#date-help").textContent = cfg.dateHelp;
   $("#cta-text").textContent = cfg.cta;
 
-  document.title = byRoute ? (r.mode === "flight" ? "Find flights between airports" : "Find trains between stations") : r.mode === "flight" ? "Track a flight" : "Track a train";
+  document.title = `${byRoute ? (r.mode === "flight" ? "Flights between airports" : "Trains between stations") : r.mode === "flight" ? "Find a flight" : "Find a train"} · Track`;
   byToggle.hidden = !MODES[r.mode]?.route;
   $("#jn-entry-wrap").hidden = !r.mode; // My trips holds trains and flights, so it's on both
   syncJourneyEntry();
@@ -2386,7 +2396,7 @@ async function openPlane(r) {
   $("#status-share").hidden = true;
   $("#status-title").textContent = r.reg;
   $("#status-sub").textContent = "Aircraft";
-  document.title = `Plane ${r.reg}`;
+  document.title = `Plane ${r.reg} · Track`;
   statusRoot.setAttribute("aria-busy", "true");
   statusRoot.replaceChildren(h("div", { class: "jn-live-skel", "aria-hidden": "true" }, h("span", { class: "skel", vars: { width: "100%", height: "220px" } }), h("span", { class: "skel", vars: { width: "70%", height: "26px" } }), h("span", { class: "skel", vars: { width: "100%", height: "160px" } })));
   try {
@@ -2715,7 +2725,7 @@ function paint() {
   if (before.size) window.scrollTo({ top: scrollY, behavior: "instant" });
 
   $("#status-sub").textContent = s.mode === "train" ? s.data.name : `${s.data.departure.code} to ${s.data.arrival.code}`;
-  document.title = (s.mode === "train" ? `${s.no} ${s.data.name || ""}` : `${s.data.number} ${s.data.departure?.code}-${s.data.arrival?.code}`).trim();
+  document.title = `${(s.mode === "train" ? `${s.no} ${s.data.name || ""}` : `${s.data.number} ${s.data.departure?.code}-${s.data.arrival?.code}`).trim()} · Track`;
 
   for (const w of view.weather || []) weatherAt(w.lat, w.lon).then(w.apply).catch(() => {});
     for (const w of view.airwx || []) airportWeather(w.icao).then(w.apply).catch(() => {});
@@ -2888,7 +2898,7 @@ function mountLive(el, j) {
     return h(
       "div",
       { class: "jn-live-fresh" },
-      h("p", {}, h("b", { text: `Checked ${clockLocal(s.loadedAt)}` }), h("span", { text: next ? ` · next check in ${next} min` : s.data?.status?.phase === "arrived" ? " · journey complete" : " · no more checks" })),
+      h("p", {}, h("b", { text: `Checked ${clockLocal(s.loadedAt)}` }), h("span", { text: next ? ` · next check in ${next} min` : s.data?.status?.phase === "arrived" ? " · trip complete" : " · no more checks" })),
       btn
     );
   }
