@@ -4071,3 +4071,18 @@ dialog.wallet::backdrop {
     font-size: 13px !important;
   }
 }
+/* Page titles on the same 20 px gutter as everything under them */
+.home-head,
+.page-head {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+/* The last cards off the 16 px padding */
+:root[data-platform] .now-card,
+:root[data-platform] .card.gtk-item {
+  padding: var(--pad-card) !important;
+}
+/* Segmented controls: one label size */
+:root[data-platform] .ms-tab {
+  font-size: 13.5px !important;
+}

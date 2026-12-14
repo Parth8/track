@@ -1090,3 +1090,45 @@
   height: 18px;
   color: var(--muted);
 }
+
+/* Place suggestions under a field */
+.pl-sugg {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-nest, 16px);
+  background: var(--card);
+}
+.pl-sugg[hidden] {
+  display: none;
+}
+.pl-sugg-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.pl-sugg-btn:hover,
+.pl-sugg-btn:focus-visible {
+  background: color-mix(in srgb, #e3bd90 22%, transparent);
+}
+.pl-sugg-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: #675547;
+}

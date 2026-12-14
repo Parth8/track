@@ -54,7 +54,7 @@
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 " +
   "(KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36";
-const TTL = { train: 15, flight: 90, weather: 900, timetable: 43200, between: 21600, seats: 600, pnr: 300, coaches: 86400, stale: 21600 };
+const TTL = { place: 604800, train: 15, flight: 90, weather: 900, timetable: 43200, between: 21600, seats: 600, pnr: 300, coaches: 86400, stale: 21600 };
 const TRAIN_FRESH_FLOOR_MS = 5000; // a manual refresh re-fetches unless the copy is under 5 s old
 const ADB_HOSTS = new Set(["aerodatabox.p.rapidapi.com"]);
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -122,6 +122,8 @@ export default {
           return reply(await trainRoute(url, ctx), 200, cors, TTL.train, env);
         case "/api/flight":
           return reply(await flightRoute(url, env, ctx, request), 200, cors, TTL.flight, env);
+        case "/api/place":
+          return reply(await placeRoute(url, ctx), 200, cors, 86400, env);
         case "/api/weather":
           return reply(await weatherRoute(url, ctx), 200, cors, TTL.weather, env);
         case "/api/aircraft":
@@ -2372,6 +2374,37 @@ function normaliseSeats(q, body) {
 /* ------------------------------------------------------------------ */
 /* Weather                                                             */
 /* ------------------------------------------------------------------ */
+
+/**
+ * Places by name, for a journey's legs: a street, a landmark, a metro station, a hotel. From
+ * Photon (photon.komoot.io), which searches OpenStreetMap's data (© OpenStreetMap contributors,
+ * ODbL). near=lat,lon puts places near there first; it's rounded to about 10 km and not kept.
+ * → { places: [{ name, label, lat, lon, kind }] }
+ */
+async function placeRoute(url, ctx) {
+  const q = String(url.searchParams.get("q") || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (q.length < 3) throw new ApiError(400, "invalid_place", "Type at least 3 letters of the place.");
+  const near = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(url.searchParams.get("near") || "");
+  const bias = near ? `&lat=${Number(near[1]).toFixed(1)}&lon=${Number(near[2]).toFixed(1)}` : "";
+  return cached(ctx, `place/${encodeURIComponent(q.toLowerCase())}${bias}`, TTL.place, async () => {
+    const res = await getWithRetry(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&lang=en${bias}`, { headers: { "User-Agent": UA } });
+    if (!res.ok) throw new Error(`places ${res.status}`);
+    const body = await res.json();
+    const seen = new Set();
+    const places = [];
+    for (const f of body?.features || []) {
+      const [lon, lat] = f?.geometry?.coordinates || [];
+      const p = f?.properties || {};
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || !p.name) continue;
+      const where = [p.district || p.locality, p.city || p.county, p.state, p.country].filter((x, i, a) => x && x !== p.name && a.indexOf(x) === i);
+      const label = [p.name, ...where.slice(0, 2)].join(", ");
+      if (seen.has(label)) continue;
+      seen.add(label);
+      places.push({ name: String(p.name).slice(0, 80), label: label.slice(0, 120), lat: +lat.toFixed(5), lon: +lon.toFixed(5), kind: p.osm_value || p.type || null });
+    }
+    return { places: places.slice(0, 5) };
+  });
+}
 
 async function weatherRoute(url, ctx) {
   const lat = parseFloat(url.searchParams.get("lat"));

@@ -1123,7 +1123,7 @@ await test("tracker: the stops after yours fold behind a chevron, and open again
   await p.goto(`${SITE}?m=train&no=12785&d=2026-11-05&s=AP`);
   await p.locator(".hero-card").waitFor();
   assert.equal(await p.locator(".tl-fold.later").count(), 0);
-  assert.match(await p.getByText("10 min halt at KSR Bengaluru").locator("..").textContent(), /Around ~\d{1,2}:\d{2} [AP]M/);
+  assert.match(await p.getByText("10 min halt at KSR Bengaluru").locator("..").textContent(), /Due ~\d{1,2}:\d{2} [AP]M, by the timetable/);
   assert.deepEqual(p.errors, []);
 });
 

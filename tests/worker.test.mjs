@@ -1516,3 +1516,22 @@ test("an unknown train number says so at once, not that live data is slow", asyn
   assert.match(body.message, /no train 99999\. Check the 5-digit number/);
   assert.ok(Date.now() - t0 < 2000, "doesn't wait on NTES");
 });
+
+test("places by name for journey legs: OpenStreetMap results, near you first, no junk", async () => {
+  let asked = "";
+  upstream.set("photon.komoot.io", () => {
+    return new Response(JSON.stringify({ features: [
+      { geometry: { coordinates: [77.5913, 12.9797] }, properties: { name: "Vidhana Soudha", city: "Bengaluru", state: "Karnataka", country: "India", osm_value: "station" } },
+      { geometry: { coordinates: [77.5913, 12.9797] }, properties: { name: "Vidhana Soudha", city: "Bengaluru", state: "Karnataka", country: "India", osm_value: "attraction" } },
+      { geometry: { coordinates: [null, 1] }, properties: { name: "Broken" } },
+    ] }), { status: 200, headers: { "Content-Type": "application/json" } });
+  });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, o) => ((asked = String(u)), realFetch(u, o));
+  const { status, body } = await get("/api/place?q=vidhana%20soudha&near=12.97,77.6");
+  globalThis.fetch = realFetch;
+  assert.equal(status, 200);
+  assert.deepEqual(body.places, [{ name: "Vidhana Soudha", label: "Vidhana Soudha, Bengaluru, Karnataka", lat: 12.9797, lon: 77.5913, kind: "station" }]);
+  assert.match(asked, /lat=13\.0&lon=77\.6/, "where you are, rounded to about 10 km");
+  assert.equal((await get("/api/place?q=ab")).status, 400);
+});

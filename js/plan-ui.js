@@ -29,6 +29,7 @@ import {
 } from "./plans.js";
 import { shortLink, fetchShort, unpackShare } from "./links.js";
 import { deviceZone, zoneCity, offsetMin } from "./tz.js";
+import { api } from "./api.js";
 
 const LOCAL_MODES = ["bus", "car", "metro", "ferry", "walk", "other"];
 const NOUN = { train: "train", flight: "flight", bus: "bus", car: "ride", metro: "metro", ferry: "ferry", walk: "walk", other: "leg" };
@@ -478,11 +479,64 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const placeField = (label, place, set, { here = false } = {}) => {
       const input = h("input", { class: "jn-input", type: "text", value: place?.name || "", placeholder: "A place, station or airport", autocomplete: "off", "aria-label": label, maxlength: "80" });
       const note = h("small", { class: "pl-place-note", text: place && Number.isFinite(place.lat) ? "On the map" : "" });
+      // Suggestions from OpenStreetMap as you type (online), near where this leg already is
+      const sugg = h("ul", { class: "pl-sugg", role: "listbox", "aria-label": `${label}: places`, hidden: true });
+      let timer = null;
+      let asked = "";
+      const near = () => {
+        const p = [from, to, ...resolved(plan).map((l) => l.to)].find((x) => x && x !== place && Number.isFinite(x.lat));
+        return p ? `${p.lat.toFixed(2)},${p.lon.toFixed(2)}` : null;
+      };
+      const suggest = async (q) => {
+        if (q.length < 3 || navigator.onLine === false) return void (sugg.hidden = true);
+        asked = q;
+        const got = await api("/api/place", { q, near: near() }, { timeout: 8000, retries: 0 }).catch(() => null);
+        if (asked !== q || !got?.places?.length) return void (sugg.hidden = !got?.places?.length ? true : sugg.hidden);
+        sugg.replaceChildren(
+          ...got.places.map((pl) =>
+            h(
+              "li",
+              {},
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "pl-sugg-btn",
+                  role: "option",
+                  on: {
+                    click: () => {
+                      picked = pl.name;
+                      input.value = pl.name;
+                      set({ name: pl.name, lat: pl.lat, lon: pl.lon });
+                      note.textContent = `On the map: ${pl.label}`;
+                      sugg.hidden = true;
+                    },
+                  },
+                },
+                svg(icons.pin),
+                h("span", { text: pl.label })
+              )
+            )
+          )
+        );
+        sugg.hidden = false;
+      };
       input.addEventListener("input", () => {
+        picked = null;
         set({ name: input.value.trim() });
         note.textContent = "";
+        clearTimeout(timer);
+        timer = setTimeout(() => suggest(input.value.trim()), 350);
       });
-      input.addEventListener("change", async () => set(await placeFromText(input.value, note)));
+      // Leaving the field: place what was typed (a station or airport this phone knows), unless a
+      // suggestion was just picked, or the text changed again while it was looked up
+      let picked = null;
+      input.addEventListener("change", async () => {
+        const text = input.value;
+        if (picked && text === picked) return;
+        const got = await placeFromText(text, note);
+        if (input.value === text && !(picked && text === picked)) set(got);
+      });
       const hereBtn = here
         ? h(
             "button",
@@ -507,7 +561,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
             "Use where I am"
           )
         : null;
-      return h("label", { class: "pl-field" }, h("span", { class: "pl-field-k", text: label }), input, h("span", { class: "pl-field-foot" }, note, hereBtn));
+      return h("label", { class: "pl-field" }, h("span", { class: "pl-field-k", text: label }), input, sugg, h("span", { class: "pl-field-foot" }, note, hereBtn));
     };
     const fromBox = placeField("From", from, (p) => (from = p), { here: true });
     const toBox = placeField("To", to, (p) => (to = p));
@@ -515,7 +569,8 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const lineWrap = h("label", { class: "pl-field", hidden: mode === "walk" }, h("span", { class: "pl-field-k", text: "Details (optional)" }), line);
 
     const startIso = editing?.dep || pre.dep || null;
-    const dayVal = startIso ? dayKey(startIso, tz) : todayIn(tz);
+    const lastEnd = !editing && last ? last.arr || last.dep : null;
+    const dayVal = startIso ? dayKey(startIso, tz) : lastEnd ? dayKey(lastEnd, tz) : todayIn(tz);
     const hm = (iso) => (iso ? new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso)) : "");
     const day = h("input", { class: "jn-input", type: "date", value: dayVal, min: addDays(todayIn(tz), -365), max: addDays(todayIn(tz), 400), "aria-label": "Day" });
     const depT = h("input", { class: "jn-input", type: "time", value: hm(editing?.dep || pre.dep), "aria-label": "Leaves at" });

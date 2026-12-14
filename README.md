@@ -267,6 +267,12 @@ Built from the origin's departure board (AeroDataBox FIDS) in two 12-hour slots.
 ### `GET /api/weather?lat=17.39&lon=78.50`
 Current conditions, hourly forecast and sunrise and sunset for the next few days, in the location's own time zone.
 
+### `GET /api/place?q=vidhana%20soudha&near=12.97,77.60`
+Places by name for a journey's legs (a street, a landmark, a metro station, a hotel), from Photon, which searches OpenStreetMap data (© OpenStreetMap contributors, ODbL). `near` puts places near there first; the Worker rounds it to about 10 km and doesn't keep it. Fewer than 3 letters is `400 invalid_place`. Cached a week per query.
+```json
+{ "places": [{ "name": "Vidhana Soudha", "label": "Vidhana Soudha, Bengaluru, Karnataka", "lat": 12.9797, "lon": 77.5913, "kind": "station" }] }
+```
+
 ### `POST /api/short` and `GET /api/short?id=<id>` (short links for journeys and trips)
 Makes `https://trackapp.dev/j/<id>` links. `POST` (the one non-`GET` route) needs an allowed `Origin`, and `OPTIONS` preflight answers `GET, POST, OPTIONS` with `Content-Type` allowed for allowed origins only. Needs the `QUOTA` KV binding.
 
