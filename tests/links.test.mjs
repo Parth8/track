@@ -28,3 +28,12 @@ test("a short link opens the trip it was made for, in the nearest year", () => {
   for (const bad of ["/track/x/20703-11Dec", "/track/t/2070-11Dec", "/track/t/20703-32Dec", "/track/t/20703-11Foo", "/track/f/6E-1Dec", "/track/about"]) assert.equal(readTripPath(bad, "2026-12-08"), null, bad);
   assert.equal(readTripPath("/track/t/12345-29Feb", "2027-03-01")?.date, "2028-02-29");
 });
+
+test("a train link can say where they board along the way, and older links still read", () => {
+  const base = "https://trackapp.dev/";
+  assert.equal(tripLink({ mode: "train", no: "12785", date: "2026-11-05", stop: "MYS", board: "SBC" }, base), "https://trackapp.dev/t/12785-5Nov-SBC-MYS");
+  assert.equal(tripLink({ mode: "train", no: "12785", date: "2026-11-05", stop: "MYS", board: "MYS" }, base), "https://trackapp.dev/t/12785-5Nov-MYS", "boarding where you get off says nothing");
+  assert.deepEqual(readTripPath("/t/12785-5Nov-SBC-MYS", "2026-11-01"), { mode: "train", no: "12785", date: "2026-11-05", stop: "MYS", board: "SBC" });
+  assert.deepEqual(readTripPath("/t/12785-5Nov-MYS", "2026-11-01"), { mode: "train", no: "12785", date: "2026-11-05", stop: "MYS" });
+  assert.equal(appUrl({ mode: "train", no: "12785", date: "2026-11-05", stop: "MYS", board: "SBC" }, base), "https://trackapp.dev/?m=train&no=12785&d=2026-11-05&s=MYS&b=SBC");
+});

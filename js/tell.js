@@ -64,7 +64,7 @@ export function tellCard({ run, stop, journey, end, onSaved }) {
         h("button", { type: "button", class: "tell-choice yes", on: { click: arrived } }, h("span", { class: "tell-ic" }, svg(icons.check)), h("span", {}, h("b", { text: who ? `Yes, ${who} got in` : "Yes, I got in" }), h("small", { text: `At ${stop.name} or elsewhere` }))),
         // Only when there's a station between the last report and yours to say it passed
         mineIdx > lastIdx + 1
-          ? h("button", { type: "button", class: "tell-choice", on: { click: onBoard } }, h("span", { class: "tell-ic" }, svg(icons.trainFront)), h("span", {}, h("b", { text: "Still on board" }), h("small", { text: "Tell us where the train is" })))
+          ? h("button", { type: "button", class: "tell-choice", on: { click: onBoard } }, h("span", { class: "tell-ic" }, svg(icons.trainFront)), h("span", {}, h("b", { text: who ? `${who} is still on board` : "Still on board" }), h("small", { text: "Tell Track where the train is" })))
           : null
       )
     );

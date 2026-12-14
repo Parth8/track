@@ -874,7 +874,7 @@ function paintEnded(now = Date.now()) {
           { class: "ended-text" },
           h("p", { class: "ended-top tn", text: `${j.no} · ${j.from.code} → ${stop.code} · ${dayLabel(j.dep)}` }),
           h("p", { class: "ended-q", text: j.for ? `Did ${j.for} reach ${stop.name}?` : `Did you reach ${stop.name}?` }),
-          h("p", { class: "ended-sub", text: "The railway never reported it getting in. Your answer completes the trip, your stats and its history." }),
+          h("p", { class: "ended-sub", text: j.for ? "The railway never reported it getting in. Your answer completes the trip and its history." : "The railway never reported it getting in. Your answer completes the trip, your stats and its history." }),
           h(
             "div",
             { class: "ended-actions" },
@@ -1493,7 +1493,8 @@ const inHomeScreenApp = () => matchMedia("(display-mode: standalone)").matches |
 
 function sharedSaved(s) {
   const no = String(s.no).replace(/\s+/g, "");
-  return s.mode === "flight" ? flightTrips(no, s.date)[0] : sortedJourneys("all").find((j) => !isFlight(j) && j.no === no && j.startDate === s.date);
+  // The same trip: same train, day and stop (you on the train and Mum getting off elsewhere are two)
+  return s.mode === "flight" ? flightTrips(no, s.date)[0] : sortedJourneys("all").find((j) => !isFlight(j) && j.no === no && j.startDate === s.date && (!s.stop || stopOf(j).code === s.stop));
 }
 
 /** The trip on this page, as a saved trip: whose it is, from the live data. */
@@ -1501,7 +1502,8 @@ function tripFromPage(s, who) {
   const d = s.data;
   if (s.mode === "flight") return flightJourney(d, { for: who || null });
   const halts = d.stops.filter((x) => x.halts);
-  const origin = halts[0];
+  // Where they board, when the link says (it was shared from a trip boarding along the way)
+  const origin = halts.find((x) => x.code === s.board) || halts[0];
   const stop = halts.find((x) => x.code === s.stop) || halts.at(-1);
   return {
     no: d.number,
@@ -1509,7 +1511,7 @@ function tripFromPage(s, who) {
     startDate: s.date,
     from: { code: origin.code, name: origin.name },
     to: { code: stop.code, name: stop.name },
-    dep: origin.sched.dep,
+    dep: origin.sched.dep || origin.sched.arr,
     arr: stop.sched.arr || stop.sched.dep,
     km: Number.isFinite(stop.km) && Number.isFinite(origin.km) ? Math.round(stop.km - origin.km) : null,
     for: who || null,
@@ -1520,15 +1522,6 @@ function sharedCard(s) {
   const card = h("div", { class: "shared-card", role: "region", "aria-label": "Shared with you" });
   const have = sharedSaved(s);
   const kicker = h("p", { class: "shared-kicker" }, svg(icons.share), "Shared with you");
-  if (have) {
-    put(
-      card,
-      kicker,
-      h("p", { class: "shared-text" }, h("b", { text: have.for ? `In your trips, as ${have.for}'s trip.` : "In your trips." }), " It fills in live, on its own."),
-      h("div", { class: "shared-actions" }, h("button", { type: "button", class: "cta secondary", on: { click: () => navigate({ m: s.mode, v: "journeys" }) } }, "See my trips"))
-    );
-    return card;
-  }
   const safari = onIPhone() && !inHomeScreenApp();
   const save = (who) => {
     if (!addJourney(tripFromPage(s, who))) return toast("Couldn't save on this phone. Storage may be full or blocked.");
@@ -1557,8 +1550,23 @@ function sharedCard(s) {
     );
     if (!known.length) input.focus({ preventScroll: true });
   };
+  if (have) {
+    put(
+      card,
+      kicker,
+      h("p", { class: "shared-text" }, h("b", { text: have.for ? `In your trips, as ${have.for}'s trip.` : "In your trips." }), " It fills in live, on its own."),
+      h(
+        "div",
+        { class: "shared-actions" },
+        h("button", { type: "button", class: "cta secondary", on: { click: () => navigate({ m: s.mode, v: "journeys" }) } }, "See my trips"),
+        // Two of you on the same train to the same stop: theirs is a trip of its own
+        h("button", { type: "button", class: "cta secondary", on: { click: () => ask() } }, "Add it for someone else")
+      )
+    );
+    return card;
+  }
   const copyForApp = async () => {
-    const link = tripLink({ mode: s.mode, no: s.no, date: s.date, stop: s.mode === "train" ? s.stop || null : null });
+    const link = tripLink({ mode: s.mode, no: s.no, date: s.date, stop: s.mode === "train" ? s.stop || null : null, board: s.mode === "train" ? s.board || null : null });
     let ok = false;
     try {
       await navigator.clipboard.writeText(link);
@@ -1742,7 +1750,7 @@ async function refreshPinned(force = false) {
   try {
     const data = await api(`/api/${p.mode}`, { no: p.no, date: p.date }, { timeout: 25000, retries: 0 });
     lastPinData = data;
-    const view = p.mode === "train" ? renderTrain(data, { stop: p.stop, journey: journeysForRun(p.no, p.date)[0] || null, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} }) : renderFlight(data);
+    const view = p.mode === "train" ? renderTrain(data, { stop: p.stop, journey: journeysForRun(p.no, p.date)[0] || null, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} }) : renderFlight(data, { journey: flightTrips(p.no, p.date)[0] || null });
     if (!still()) return;
     savePin({ ...pinned, island: view.island });
     done = p.mode === "train" ? data.status?.phase === "arrived" || pinOver(pinned) : !MODES.flight.refreshMs(data) || pinOver(pinned);
@@ -1797,7 +1805,7 @@ async function autoPinToday() {
       ? await sharedRun("flight", j.no, j.startDate)
       : await sharedRun("train", j.no, j.startDate);
     if (!data) return; // no live data yet: try again next time the app comes up
-    const view = fl ? renderFlight(data) : renderTrain(data, { stop: stopOf(j).code, journey: j, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} });
+    const view = fl ? renderFlight(data, { journey: j }) : renderTrain(data, { stop: stopOf(j).code, journey: j, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} });
     if (pinned || !view.island) return;
     if (view.island.until && Date.now() > Date.parse(view.island.until)) return void dismissAutoPin(j.id); // already over
     lastPinData = data;
@@ -2106,6 +2114,7 @@ function current() {
     date: okDate(p.get("d")),
     badDate: !!p.get("d") && !okDate(p.get("d")),
     stop: (p.get("s") || "").toUpperCase(),
+    board: /^[A-Za-z]{1,5}$/.test(p.get("b") || "") ? p.get("b").toUpperCase() : "",
     by: p.get("by") === "route" ? "route" : "number",
     from: code("from"),
     to: code("to"),
@@ -2616,7 +2625,7 @@ function paint() {
             paint();
           },
         })
-      : renderFlight(s.data);
+      : renderFlight(s.data, { journey: flightTrips(s.no, s.date || today())[0] || null });
 
   // Keep one live map across refreshes so it never flickers.
   if (view.map) {
@@ -2880,7 +2889,7 @@ function mountFlightLive(el, j) {
   const s = { stopped: false, timer: null, data: null, mapEl: null, mapCtl: null, loadedAt: 0, nextAt: 0, busy: false };
   const draw = () => {
     if (!s.data) return;
-    const view = renderFlight(s.data);
+    const view = renderFlight(s.data, { journey: flightTrips(s.no, s.date || today())[0] || null });
     if (view.map) {
       if (s.mapEl) {
         view.map.el.replaceWith(s.mapEl);
@@ -3410,7 +3419,7 @@ function withTrip(sh, s) {
 async function share() {
   const s = session;
   const r = current();
-  const urlP = Promise.resolve(r.no && !r.reg ? tripLink({ mode: r.mode, no: r.no, date: r.date || today(), stop: r.mode === "train" ? r.stop || null : null }) : location.href);
+  const urlP = Promise.resolve(r.no && !r.reg ? tripLink({ mode: r.mode, no: r.no, date: r.date || today(), stop: r.mode === "train" ? r.stop || null : null, board: r.mode === "train" ? r.board || sharedSaved(r)?.from?.code || null : null }) : location.href);
   // The words go on the clipboard as well, started while the tap still counts: some apps keep
   // only the picture when a share has one.
   const copied = s?.share?.text ? copyLater(urlP.then((u) => `${s.share.text} ${u}`)) : Promise.resolve(false);

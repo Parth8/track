@@ -42,6 +42,12 @@ export function renderTrain(run, ctx) {
   const mineDelay = (mineIsOrigin ? mine.delay.dep : mine.delay.arr) ?? (mine.passed ? null : j.status.delayMin);
   const mineEst = !mine.passed && !unreported ? (mineIsOrigin ? mine.est?.dep : mine.est?.arr) : null; // a range, not a promise
   const until = mineTime ? Date.parse(mineTime) - Date.now() : null;
+  // Boarding along the way (or at the start): until the train leaves there, that station's time
+  // and platform are what you need, so they come first
+  const boardStop = ctx.journey && !past && !unreported ? halts.find((s) => s.code === ctx.journey.from?.code) : null;
+  const boarding = boardStop && boardStop !== mine && !boardStop.passed && !boardStop.actual?.dep ? boardStop : null;
+  const boardTime = boarding ? bestDep(boarding) : null;
+  const boardUntil = boardTime ? Date.parse(boardTime) - Date.now() : null;
 
   let whenText;
   if (past) whenText = "Timetable times";
@@ -69,7 +75,7 @@ export function renderTrain(run, ctx) {
     const how = dc.cls === "ok" ? "on time" : dc.cls === "late" ? `${fmtMin(mineDelay)} late` : `${fmtMin(mineDelay)} early`;
     chips.push({ cls: dc.cls, text: mine.passed ? `${mineIsOrigin ? "Left" : "Arrived"} ${how}` : `Expected ${how}` });
   }
-  if (byYou) chips.push({ cls: "info", text: who(ctx) ? `${who(ctx)} told Track` : "You told Track" });
+  if (byYou) chips.push({ cls: "info", text: "You told Track" }); // whoever answers on this phone is you
 
   const lastPassedIdx = halts.reduce((acc, s, i) => (s.passed ? i : acc), -1);
   // Never behind a station it's already been reported at (a station report can be newer than the position)
@@ -77,13 +83,30 @@ export function renderTrain(run, ctx) {
   const kmDone = Math.round(Math.max(0, Math.min(Math.max(pos.kmDone || 0, passedKm), pos.kmTotal || dest.km)));
   const kmTotal = pos.kmTotal || dest.km || 1;
 
+  const boardRow = boarding
+    ? h(
+        "div",
+        { class: "board-row", role: "group", "aria-label": `${who(ctx) ? `${who(ctx)} boards` : "You board"} at ${boarding.name}${boardTime ? `, ${clock(boardTime)}` : ""}${boarding.platform ? `, platform ${boarding.platform}` : ""}` },
+        h("span", { class: "board-k", "aria-hidden": "true" }, who(ctx) ? `${who(ctx)} boards at` : "You board at"),
+        h("b", { class: "board-name", "aria-hidden": "true", text: boarding.name }),
+        h(
+          "span",
+          { class: "board-when", "aria-hidden": "true" },
+          boardTime ? h("span", { class: "board-time" }, approx(boarding, "dep") ? h("span", { class: "t-approx", text: "~" }) : null, timeNode(boardTime)) : null,
+          boarding.platform ? h("span", { class: "board-pf", text: `${boarding.platformUsual ? "PF usually" : "PF"} ${boarding.platform}` }) : null,
+          h("span", { class: "board-in", text: boardUntil > 0 ? `Leaves in ${duration(boardUntil)}` : "Due to leave" })
+        )
+      )
+    : null;
+
   const hero = h(
     "section",
     { class: "card hero-card", "aria-labelledby": "hero-place" },
+    boardRow,
     h(
       "div",
       { class: "hero-row" },
-      h("span", { class: "eyebrow-pin" }, svg(icons.pin), mineIsOrigin ? "Your start" : "Your stop"),
+      h("span", { class: "eyebrow-pin" }, svg(icons.pin), who(ctx) ? `${who(ctx)}'s ${mineIsOrigin ? "start" : "stop"}` : mineIsOrigin ? "Your start" : "Your stop"),
       // Picked a different stop from the ticket's: say so, with a way back.
       ctx.ticketStop && ctx.ticketStop.code !== mine.code && ctx.onResetStop
         ? h("button", { type: "button", class: "pill-btn hero-ticket", "aria-label": `Use your ticket's stop, ${ctx.ticketStop.name}`, on: { click: () => ctx.onResetStop() } }, `Ticket: ${ctx.ticketStop.code} · Use it`)
@@ -105,13 +128,17 @@ export function renderTrain(run, ctx) {
       )
     ),
     h("div", { class: "hero-chips" }, chips.map((c) => h("span", { class: `chip ${c.cls}`, text: c.text }))),
-    !mineIsOrigin
-      ? tripFacts({
-          lead: `From ${origin.name}`,
-          ms: mineTime && bestDep(origin) ? Date.parse(mineTime) - Date.parse(bestDep(origin)) : null,
-          km: Number.isFinite(mine.km) && Number.isFinite(origin.km) ? mine.km - origin.km : null,
-          overnight: !!(mineTime && bestDep(origin) && dateKey(mineTime) !== dateKey(bestDep(origin))),
-        })
+    // Your ride: from where you board (a saved trip), else from where the train starts
+    !mineIsOrigin && (boardStop || origin) !== mine
+      ? (() => {
+          const from = boardStop || origin;
+          return tripFacts({
+            lead: `From ${from.name}`,
+            ms: mineTime && bestDep(from) ? Date.parse(mineTime) - Date.parse(bestDep(from)) : null,
+            km: Number.isFinite(mine.km) && Number.isFinite(from.km) ? mine.km - from.km : null,
+            overnight: !!(mineTime && bestDep(from) && dateKey(mineTime) !== dateKey(bestDep(from))),
+          });
+        })()
       : null,
     h(
       "p",
@@ -493,7 +520,8 @@ export function renderTrain(run, ctx) {
   const islandDetail = [];
   if (phase === "running" && atStop && atStop !== mine) islandDetail.push(`Halting at ${atStop.name}${atStop.platform ? `, PF ${atStop.platform}` : ""}`);
   else if (phase === "running" && nextStop && nextStop !== mine) islandDetail.push(`Next: ${nextStop.name}, ${nextStop.est?.arr?.due ? "due now" : `${approx(nextStop, "arr")}${clock(bestArr(nextStop))}`}`);
-  if (!mine.passed && mine.platform) islandDetail.push(mine.platformUsual ? `Usually PF ${mine.platform} at ${mine.name}` : `PF ${mine.platform} at ${mine.name}`);
+  const pfStop = boarding || mine;
+  if (!pfStop.passed && pfStop.platform) islandDetail.push(pfStop.platformUsual ? `Usually PF ${pfStop.platform} at ${pfStop.name}` : `PF ${pfStop.platform} at ${pfStop.name}`);
   const islandChip =
     mineEst?.due
       ? { cls: "late", text: "Due now" }
@@ -520,14 +548,19 @@ export function renderTrain(run, ctx) {
       }
     : {
         mode: "train",
-        top: `${j.number} · ${mine.name}`,
+        // Not on board yet: the island counts down to boarding, at the station you board at
+        top: `${who(ctx) ? `${who(ctx)} · ` : ""}${boarding ? `${j.number} · board at ${boarding.name}` : `${j.number} · ${mine.name}`}`,
         // "~" on an expected time, as on the trip page and the pass
-        main: [mineTime ? { time: mineTime, tz: IST, approx: !!(mineEst?.hi >= 3) } : { text: "--:--" }, { soft: ` · ${whenText}` }],
+        main: boarding
+          ? [boardTime ? { time: boardTime, tz: IST, approx: !!approx(boarding, "dep") } : { text: "--:--" }, { soft: ` · ${boardUntil > 0 ? `Leaves in ${duration(boardUntil)}` : "Due to leave"}` }]
+          : [mineTime ? { time: mineTime, tz: IST, approx: !!(mineEst?.hi >= 3) } : { text: "--:--" }, { soft: ` · ${whenText}` }],
         chip: phase === "arrived" || mine.passed ? { cls: "ok", text: "Arrived" } : islandChip,
         detail: islandDetail,
         progress: phase === "not_started" ? null : mine.passed ? 1 : kmDone / kmTotal,
         live: phase === "running" && !mine.passed,
-        spoken: `Train ${j.number}. ${mine.name} at ${clock(mineTime)}, ${whenText}.${islandChip ? ` ${islandChip.text}.` : ""} ${islandDetail.join(". ")}`,
+        spoken: boarding
+          ? `Train ${j.number}. Board at ${boarding.name}, ${clock(boardTime)}, ${boardUntil > 0 ? `leaves in ${duration(boardUntil)}` : "due to leave"}.${islandChip ? ` ${islandChip.text}.` : ""} ${islandDetail.join(". ")}`
+          : `Train ${j.number}. ${mine.name} at ${clock(mineTime)}, ${whenText}.${islandChip ? ` ${islandChip.text}.` : ""} ${islandDetail.join(". ")}`,
         updatedAt: j.status.checkedAt || new Date().toISOString(),
       };
   // When this trip is over for you, and anything showing it (the island) should let it go

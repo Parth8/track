@@ -22,17 +22,22 @@ export function appBase(href = globalThis.location?.href || "https://trackapp.de
 /** Where shared links point: always Track's own address, except a copy running on this computer. */
 export const shareBase = () => (HOME && !/^(localhost|127\.0\.0\.1)$/.test(globalThis.location?.hostname || "") ? HOME : appBase());
 
-/** { mode, no, date: "2026-12-11", stop } -> "https://.../track/t/20703-11Dec-YPR" */
-export function tripLink({ mode, no, date, stop = null }, base = shareBase()) {
+/**
+ * { mode, no, date: "2026-12-11", stop, board } -> "https://.../track/t/20703-11Dec-YPR", or with
+ * where they board along the way, "…/t/20703-11Dec-SBC-YPR" (board, then stop)
+ */
+export function tripLink({ mode, no, date, stop = null, board = null }, base = shareBase()) {
   const [, m, d] = date.split("-").map(Number);
   const day = `${d}${MONTHS[m - 1]}`;
   const code = String(no).toUpperCase().replace(/\s+/g, "");
-  return `${base}${mode === "flight" ? "f" : "t"}/${code}-${day}${stop && mode !== "flight" ? `-${String(stop).toUpperCase()}` : ""}`;
+  const train = mode !== "flight";
+  const via = train && stop && board && board !== stop ? `-${String(board).toUpperCase()}` : "";
+  return `${base}${train ? "t" : "f"}/${code}-${day}${stop && train ? `${via}-${String(stop).toUpperCase()}` : ""}`;
 }
 
 /** A link's path back to the trip, or null. today: "2026-12-08", for the year. */
 export function readTripPath(pathname, today) {
-  const m = /\/(t|f)\/([A-Za-z0-9]{2,8})-(\d{1,2})([A-Za-z]{3})(?:-([A-Za-z]{1,5}))?\/?$/.exec(pathname || "");
+  const m = /\/(t|f)\/([A-Za-z0-9]{2,8})-(\d{1,2})([A-Za-z]{3})(?:-([A-Za-z]{1,5}))?(?:-([A-Za-z]{1,5}))?\/?$/.exec(pathname || "");
   if (!m) return null;
   const month = MONTHS.findIndex((x) => x.toLowerCase() === m[4].toLowerCase());
   const day = Number(m[3]);
@@ -49,12 +54,14 @@ export function readTripPath(pathname, today) {
   const mode = m[1] === "f" ? "flight" : "train";
   const no = m[2].toUpperCase();
   if (mode === "train" ? !/^\d{5}$/.test(no) : !/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(no)) return null;
-  return { mode, no, date, stop: mode === "train" && m[5] ? m[5].toUpperCase() : null };
+  // One code is the stop; two are where they board, then the stop
+  const [board, stop] = m[6] ? [m[5], m[6]] : [null, m[5]];
+  return { mode, no, date, stop: mode === "train" && stop ? stop.toUpperCase() : null, ...(mode === "train" && board ? { board: board.toUpperCase() } : {}) };
 }
 
 /** The app's own address for a trip: what the short link opens. */
-export function appUrl({ mode, no, date, stop }, base = appBase()) {
-  const q = new URLSearchParams({ m: mode, no, d: date, ...(stop ? { s: stop } : {}) });
+export function appUrl({ mode, no, date, stop, board }, base = appBase()) {
+  const q = new URLSearchParams({ m: mode, no, d: date, ...(stop ? { s: stop } : {}), ...(board ? { b: board } : {}) });
   return `${base}?${q}`;
 }
 

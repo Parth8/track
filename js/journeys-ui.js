@@ -325,7 +325,7 @@ export function shareTrip(j, toast) {
   const fl = isFlight(j);
   const stop = fl ? j.to : stopOf(j);
   // A short link on Track's own address: https://trackapp.dev/t/20703-11Dec-YPR
-  const urlP = Promise.resolve(tripLink({ mode: fl ? "flight" : "train", no: j.no, date: j.startDate, stop: fl ? null : stop.code }));
+  const urlP = Promise.resolve(tripLink({ mode: fl ? "flight" : "train", no: j.no, date: j.startDate, stop: fl ? null : stop.code, board: fl ? null : j.from.code }));
   const text = tripMessage(j);
   const title = fl ? `Flight ${flightNo(j.no)} to ${shortPlace(stop.name)}` : `Train ${j.no} to ${shortPlace(stop.name)}`;
   // Started now, while the tap still counts, so the words are on the clipboard too: some apps
@@ -949,7 +949,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         const chip = resultChip(r);
         const diff = r.travelMin != null && r.schedMin != null ? r.travelMin - r.schedMin : null;
         const tiles = [
-          chip ? ["Arrived", chip.text, r.arrActual ? `at ${clock(r.arrActual)}${r.arrByYou ? (j.for ? `, as ${j.for} told Track` : ", as you told Track") : ""}` : null, chip.cls] : null,
+          chip ? ["Arrived", chip.text, r.arrActual ? `at ${clock(r.arrActual)}${r.arrByYou ? ", as you told Track" : ""}` : null, chip.cls] : null,
           r.travelMin != null ? ["On board", duration(r.travelMin * 60000), diff == null ? null : Math.abs(diff) < LATE_FROM ? "as the timetable says" : `${fmtMin(Math.abs(diff))} ${diff > 0 ? "longer" : "shorter"} than the timetable's ${duration(r.schedMin * 60000)}`] : null,
           Number.isFinite(r.depDelay) ? ["Left", Math.abs(r.depDelay) < LATE_FROM ? "On time" : `${fmtMin(Math.abs(r.depDelay))} ${r.depDelay > 0 ? "late" : "early"}`, r.depActual ? `at ${clock(r.depActual)}` : null] : null,
           r.km ? ["Distance", `${r.km.toLocaleString("en-IN")} km`, r.travelMin ? `${Math.round((r.km / r.travelMin) * 60)} km/h on average` : null] : null,
@@ -981,7 +981,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       );
     }
 
-    nodes.push(h("p", { class: "sheet-label", text: "Your booking" }));
+    nodes.push(h("p", { class: "sheet-label", text: j.for ? `${j.for}'s booking` : "Your booking" }));
     const checkNow = async (btn) => {
       btn.disabled = true;
       btn.classList.add("spinning");
@@ -1217,7 +1217,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     fillPasses();
     nodes.push(h("p", { class: "sheet-label", text: "Boarding pass" }), passBox);
     nodes.push(
-      h("p", { class: "sheet-label", text: "Your booking" }),
+      h("p", { class: "sheet-label", text: j.for ? `${j.for}'s booking` : "Your booking" }),
       h(
         "div",
         { class: "jn-rows" },
@@ -1438,7 +1438,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     liveCtl = null;
     const panel = h("div", { class: "jn-live-panel", id: `jn-live-${j.id}`, hidden: true });
     const onway = tripStage(j) === "onway";
-    const sub = isFlight(j) ? (onway ? "On its way now · gate, delays and your plane" : "Gate, delays and your plane") : onway ? `On its way now · your stop: ${stopOf(j).name}` : `Your stop: ${stopOf(j).name}`;
+    const sub = isFlight(j) ? (onway ? "On its way now · gate, delays and your plane" : "Gate, delays and your plane") : onway ? `On its way now · ${j.for ? `${j.for}'s` : "your"} stop: ${stopOf(j).name}` : `${j.for ? `${j.for}'s` : "Your"} stop: ${stopOf(j).name}`;
     const btn = h(
       "button",
       { type: "button", class: "jn-live-btn", "aria-expanded": "false", "aria-controls": panel.id },

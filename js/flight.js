@@ -18,7 +18,7 @@ const countdown = (ms) => (ms >= 86400000 ? `${Math.floor(ms / 86400000)}d ${Mat
 // Which sections someone opened or closed, kept across refreshes.
 const openState = {};
 
-export function renderFlight(f) {
+export function renderFlight(f, ctx = {}) {
   const dep = f.departure;
   const arr = f.arrival;
   const depTz = dep.tz || "UTC";
@@ -953,7 +953,8 @@ export function renderFlight(f) {
   const now2 = Date.now();
   const timeAt = (iso, tz, soft = false) => ({ time: iso, tz, shift: dayShift(iso, baseDate, tz), soft });
   let island;
-  const route = `${f.number} · ${dep.code} → ${arr.code}`;
+  // Someone else's flight says whose it is, as the train island does
+  const route = `${ctx.journey?.for ? `${ctx.journey.for} · ` : ""}${f.number} · ${dep.code} → ${arr.code}`;
   if (phase === "pre") {
     const until = Date.parse(depTime) - now2;
     const d = f.status.delayDep;
