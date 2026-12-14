@@ -1,4 +1,4 @@
-import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM } from "./util.js";
+import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, fmtMin } from "./util.js";
 import { icons, art, buddy } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
 import { tripLink, readTripPath } from "./links.js";
@@ -1890,7 +1890,45 @@ sources.addEventListener("click", (e) => {
   if (e.target === sources) sources.close();
 });
 
-window.addEventListener("popstate", () => route({ pop: true }));
+// Back closes a sheet, the way it does in every phone app, instead of leaving the page under it.
+// Each sheet adds a history entry as it opens; closing it any other way (swipe, Escape, a button)
+// takes that entry back off, but only while it's still the current one: a button in a sheet that
+// opens another screen leaves history as that screen made it.
+const sheetStack = [];
+let ownBack = 0;
+const showModal = HTMLDialogElement.prototype.showModal;
+HTMLDialogElement.prototype.showModal = function () {
+  showModal.call(this);
+  if (sheetStack.some((x) => x.d === this)) return;
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  sheetStack.push({ d: this, id });
+  history.pushState({ ...(history.state || {}), sheet: id }, "", location.href);
+  this.addEventListener(
+    "close",
+    () => {
+      const at = sheetStack.findIndex((x) => x.d === this);
+      if (at < 0) return; // closed by Back: its entry is already gone
+      sheetStack.splice(at, 1);
+      if (history.state?.sheet === id) {
+        ownBack++;
+        history.back();
+      }
+    },
+    { once: true }
+  );
+};
+window.addEventListener("popstate", () => {
+  if (ownBack) {
+    ownBack--;
+    return;
+  }
+  const top = sheetStack.pop();
+  if (top?.d.open) return top.d.close();
+  // An entry left by a sheet that closed as it opened another screen: step over it
+  const left = history.state?.sheet;
+  if (left && !sheetStack.some((x) => x.id === left)) return history.back();
+  route({ pop: true });
+});
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && session?.data && Date.now() - session.loadedAt > (MODES[session.mode].refreshMs(session.data, session.stop) || Infinity)) load({ silent: true });
 });
