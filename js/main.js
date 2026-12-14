@@ -30,6 +30,7 @@ import { flightCadence } from "./cadence.js";
 import { openAddPass, openWallet } from "./wallet.js";
 import { passesFor, onPassesChange, passesForBackup, clearPasses, restorePasses, savePasses } from "./passes.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
+import { loadPlans, resolveLeg, planSummary, onPlansChange } from "./plans.js";
 import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane } from "./journeys.js";
 
 const today = () => todayIn(IST);
@@ -883,7 +884,43 @@ function paintEnded(now = Date.now()) {
   );
 }
 
+/**
+ * Today: a journey you're on, or one that starts within a day and a half, and its next leg. The
+ * pass above is the trip; this says where it fits (the cab after the train, the flight after that).
+ */
+function paintHomePlan() {
+  const box = $("#home-plan");
+  if (!box) return;
+  const now = Date.now();
+  const tripById = (id) => journeyById(id);
+  const live = loadPlans()
+    .map((p) => {
+      const legs = p.legs.map((l) => resolveLeg(l, tripById));
+      return { p, legs, sum: planSummary({ legs }, now) };
+    })
+    .filter(({ sum }) => sum.stage === "on" || (sum.stage === "planned" && sum.start && sum.start - now < 36 * 3600000))
+    .sort((a, b) => (a.sum.start ?? 0) - (b.sum.start ?? 0))[0];
+  if (!live || live.legs.length < 2) return put(box, null);
+  const at = live.sum.states.findIndex((s) => s === "now" || s === "next");
+  const l = at >= 0 ? live.legs[at] : null;
+  const tz = l?.tz || IST;
+  const what = l ? `${live.sum.states[at] === "now" ? "Now" : "Next"}: ${l.mode === "train" && l.no ? `Train ${l.no}` : l.mode === "flight" && l.no ? `Flight ${String(l.no).replace(/^([A-Z0-9]{2})(\d)/, "$1 $2")}` : l.line || ({ bus: "Bus", car: "Cab", metro: "Metro", ferry: "Ferry", walk: "Walk" }[l.mode] || "Leg")} to ${l.to.name}${l.dep ? `, ${clock(l.dep, tz)}` : ""}` : "";
+  put(
+    box,
+    h(
+      "a",
+      { class: "home-plan", href: `?v=plans&id=${live.p.id}`, on: { click: (e) => (e.preventDefault(), navigate({ v: "plans", id: live.p.id })) } },
+      h("span", { class: "home-plan-ic", "aria-hidden": "true" }, svg(icons.route)),
+      h("span", { class: "home-plan-txt" }, h("small", { text: `Journey · leg ${at + 1} of ${live.legs.length}` }), h("b", { text: live.p.name }), what ? h("span", { text: what }) : null),
+      h("span", { class: "x-chev", "aria-hidden": "true" }, svg(icons.next))
+    )
+  );
+}
+
+onPlansChange(() => !views.home.hidden && paintHomePlan());
+
 function paintHomeJourney(opts = {}) {
+  paintHomePlan();
   const preview = !!opts.into;
   if (!preview) paintEnded();
   // Mid-flip, a redraw would tear the flap's layers out from under it: do it once it lands

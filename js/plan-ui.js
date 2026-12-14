@@ -71,6 +71,8 @@ function legTitle(l) {
 }
 const timeIn = (iso, tz) => (iso ? clock(iso, tz || IST) : "");
 const zoneWord = (tz) => (tz === "Asia/Kolkata" || tz === "Asia/Calcutta" ? "India" : zoneCity(tz));
+// Phones name India's zone either way (Kolkata or the older Calcutta)
+const sameZone = (a, b) => a === b || zoneWord(a) === zoneWord(b);
 
 /* ================================================================== */
 
@@ -324,7 +326,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const atz = l.arrTz || tz;
     const st = l.trip ? tripStage(l.trip) : null;
     const chip = st === "onway" ? { cls: "live", text: "On its way" } : st === "arrived" || st === "past" ? { cls: "ok", text: l.mode === "flight" ? "Landed" : "Arrived" } : st === "unreported" ? { cls: "info", text: "Not reported" } : state === "done" ? { cls: "info", text: "Done" } : null;
-    const zone = tz !== deviceZone() ? ` (${zoneWord(tz)} time)` : "";
+    const zone = !sameZone(tz, deviceZone()) ? ` (${zoneWord(tz)} time)` : "";
     const times = l.dep ? `${dayShort(l.dep, tz)} · ${timeIn(l.dep, tz)}${l.arr ? ` to ${dayKey(l.arr, atz) !== dayKey(l.dep, tz) ? `${dayShort(l.arr, atz)}, ` : ""}${timeIn(l.arr, atz)}` : ""}${zone}` : "No time set";
     const open = () => openLeg(l, plan, editable, sharedId);
     return h(
@@ -403,7 +405,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
         row("To", l.to.name),
         row("Leaves", l.dep ? `${dayShort(l.dep, tz)}, ${timeIn(l.dep, tz)}` : null),
         row("Arrives", l.arr ? `${dayShort(l.arr, l.arrTz || tz)}, ${timeIn(l.arr, l.arrTz || tz)}` : null),
-        row("Times are", tz === deviceZone() ? null : `${zoneWord(tz)} time`)
+        row("Times are", sameZone(tz, deviceZone()) ? null : `${zoneWord(tz)} time`)
       ),
       h("div", { class: "pl-sheet-acts" }, acts.filter(Boolean))
     );
