@@ -784,6 +784,7 @@ const journeySheets = createJourneySheets({
   mountLive: (el, j) => mountLive(el, j),
   onSaved: () => {
     if (!views.journeys.hidden) journeysView.paint();
+    if (!views.status.hidden && session?.data) paint(); // "Save to My trips" on a train page: now saved
     if (!views.results.hidden) resultsBy.train.redraw();
     paintHomeJourney();
     syncJourneyEntry();
@@ -962,7 +963,12 @@ function paintHomeJourney(opts = {}) {
   const shown = fields.filter(([, v]) => v);
   // Something moved in the last 6 hours: say what, on the pass itself
   // (a "plane change" that's one type spelt two ways, saved before that was caught, isn't one)
-  const recent = (j.changes || []).filter((c) => Date.now() - Date.parse(c.at) < 6 * 3600000 && !(c.key === "plane" && samePlane(c.from, c.to))).at(-1) || null;
+  // What changed in the last 6 hours: the latest of each kind (a later departure isn't hidden
+  // behind a gate change), departure first, two at most; none once the trip is over
+  const ORDER = ["dep", "gate", "platform", "terminal", "arr", "plane"];
+  const latest = new Map();
+  for (const c of j.changes || []) if (Date.now() - Date.parse(c.at) < 6 * 3600000 && !(c.key === "plane" && samePlane(c.from, c.to))) latest.set(c.key, c);
+  const recents = ["arrived", "past", "unreported"].includes(tripStage(j)) ? [] : [...latest.values()].sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key)).slice(0, 2);
   const liveChip = h("span", { class: "chip hj-live", hidden: true });
   const end = (code, name, iso, tz, side) => h("span", { class: "hj-end", "data-side": side }, h("b", { class: "hj-code", text: code }), h("span", { class: "hj-city", text: place(name) }), iso ? timeNode(iso, tz || IST, { cls: "hj-time" }) : null);
   // Tucked under the front pass: the trips after it, round the deck
@@ -1000,7 +1006,7 @@ function paintHomeJourney(opts = {}) {
         "span",
         { class: "hj-foot" },
         shown.length > 1 ? h("span", { class: "hj-fields" }, shown.map(([k, v]) => h("span", { class: "hj-field", "data-k": k }, h("small", { text: k }), h("b", { class: "tn", text: v })))) : null,
-        recent ? h("span", { class: "hj-changed" }, svg(icons.info), `${describeChange(recent, j)} · ${ago(recent.at)}`) : null,
+        recents.map((c) => h("span", { class: "hj-changed" }, svg(icons.info), `${describeChange(c, j)} · ${ago(c.at)}`)),
         h(
           "span",
           { class: "hj-foot-row" },
@@ -2662,6 +2668,23 @@ function paint() {
   }
   // Opened from a shared link: offer to keep it in your trips
   if (current().shared && !s.reg) view.node.prepend(sharedCard(s));
+  // A train looked up by number, not saved: one tap to save it, with where you board and get off
+  else if (s.mode === "train" && !s.data.status?.past && !sharedSaved(s)) {
+    const halts = (s.data.stops || []).filter((x) => x.halts);
+    view.anchor?.after(
+      h(
+        "div",
+        { class: "save-run" },
+        h("span", { text: "Travelling on this train?" }),
+        h(
+          "button",
+          { type: "button", class: "pill-btn", on: { click: () => journeySheets.openAdd(null, { kind: "train", pre: { from: s.board || halts[0]?.code, to: s.stop || halts.at(-1)?.code, date: s.date || today() } }) } },
+          svg(icons.bookmark),
+          "Save to My trips"
+        )
+      )
+    );
+  }
   statusRoot.setAttribute("aria-busy", "false");
 
   for (const el of statusRoot.querySelectorAll("[data-k]")) {
@@ -2889,7 +2912,7 @@ function mountFlightLive(el, j) {
   const s = { stopped: false, timer: null, data: null, mapEl: null, mapCtl: null, loadedAt: 0, nextAt: 0, busy: false };
   const draw = () => {
     if (!s.data) return;
-    const view = renderFlight(s.data, { journey: flightTrips(s.no, s.date || today())[0] || null });
+    const view = renderFlight(s.data, { journey: j });
     if (view.map) {
       if (s.mapEl) {
         view.map.el.replaceWith(s.mapEl);
@@ -3045,7 +3068,7 @@ function describe(err, s) {
     case "too_old":
       return {
         icon: icons.calendar,
-        title: `${when} is too old to fetch`,
+        title: `${when}${date.slice(0, 4) !== today().slice(0, 4) ? ` ${date.slice(0, 4)}` : ""} is too old to fetch`,
         body: isTrain
           ? "Trains are kept for 3 days after they run, so how this one ran isn't available any more."
           : "Flights are kept for about two weeks, so how this one went isn't available any more.",
@@ -3408,11 +3431,12 @@ function withTrip(sh, s) {
   if (!j) return sh;
   const extra = { who: j.for || null, mine: !j.for, photo: j.for ? personPhoto(j.for) : myPhoto() };
   if (s.mode === "train") {
-    const fields = [j.coach ? { label: "Coach", value: j.coach } : null, j.seat ? { label: j.cls === "CC" || j.cls === "2S" || j.cls === "EC" ? "Seat" : "Berth", value: j.seat } : null, ...(sh.fields || [])].filter((x) => x?.value);
+    // Someone else's coach and seat stay off the picture, as they stay out of the message
+    const fields = [j.coach && !j.for ? { label: "Coach", value: j.coach } : null, j.seat && !j.for ? { label: j.cls === "CC" || j.cls === "2S" || j.cls === "EC" ? "Seat" : "Berth", value: j.seat } : null, ...(sh.fields || [])].filter((x) => x?.value);
     const board = j.from?.code && j.from.code !== sh.fromCode ? { fromCode: j.from.code, fromName: j.from.name.replace(/\s*\(.*\)$/, ""), fromTime: clock(j.dep) } : {};
     return { ...sh, ...extra, ...board, fields };
   }
-  const fields = [...(sh.fields || []).filter((x) => x?.value), j.seat ? { label: "Seat", value: j.seat } : null].filter(Boolean);
+  const fields = [...(sh.fields || []).filter((x) => x?.value), j.seat && !j.for ? { label: "Seat", value: j.seat } : null].filter(Boolean);
   return { ...sh, ...extra, fields };
 }
 

@@ -37,7 +37,7 @@ test("flight: cancellations count against it, and too few days say nothing", () 
   assert.equal(flightInsights({ history: history.slice(0, 3) }), null);
 });
 
-test("train: a growing delay, the worst so far, and a rough guess for your stop", () => {
+test("train: a growing delay and the worst so far, never a guess at your stop", () => {
   const stops = [0, 50, 100, 150, 200, 250, 400].map((km, i) => ({
     code: `S${i}`,
     name: `Station ${i}`,
@@ -50,7 +50,7 @@ test("train: a growing delay, the worst so far, and a rough guess for your stop"
   assert.equal(r.trend, "growing");
   assert.equal(r.now, 20);
   assert.match(r.points[0].text, /The delay is growing: about 10 min more every 100 km over the last 5 stations/);
-  assert.ok(r.points.some((p) => /would reach Station 6 about 40 min late/.test(p.text)), JSON.stringify(r.points));
+  assert.ok(!r.points.some((p) => /would reach|if it keeps/i.test(p.text)), JSON.stringify(r.points));
   assert.equal(r.nowIndex, 4);
   // Too far ahead to guess
   const far = stops.map((s, i) => (i === 6 ? { ...s, km: 900 } : s));

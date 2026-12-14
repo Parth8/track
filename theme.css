@@ -2807,11 +2807,13 @@ body {
 }
 .tell-pfs {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 6px;
 }
 .tell-pf {
-  height: 40px;
+  height: 44px;
+  min-width: 0;
+  text-align: center;
   border-radius: 12px;
   border: 1px solid rgba(238, 232, 220, 0.14);
   background: transparent;
@@ -3837,4 +3839,20 @@ dialog.wallet::backdrop {
   :root:not([data-theme="light"]) .board-k {
     color: #e3bd90;
   }
+}
+/* A train looked up by number: save it */
+.save-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 2px 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+.tell-pf-other::placeholder {
+  color: rgba(238, 232, 220, 0.6);
+  font-size: 13px;
 }

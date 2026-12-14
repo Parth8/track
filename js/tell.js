@@ -109,10 +109,19 @@ export function tellCard({ run, stop, journey, end, onSaved }) {
       options.map((s) => h("option", { value: s.code, selected: s === stop || undefined, text: s.name }))
     );
     let pf = null;
+    // 1 to 9 a tap away; any other (12, 10A) typed in the last box
+    const other = h("input", { class: "tell-pf tell-pf-other tn", type: "text", inputmode: "text", maxlength: "3", placeholder: "Other", "aria-label": "Another platform", autocapitalize: "characters" });
+    const mark = () => pfs.querySelectorAll("button.tell-pf").forEach((b, k) => b.setAttribute("aria-pressed", String(pf === k + 1)));
+    other.addEventListener("input", () => {
+      const v = other.value.trim().toUpperCase().replace(/[^0-9A-Z]/g, "");
+      other.value = v;
+      pf = v ? (/^\d+$/.test(v) ? Number(v) : v) : null;
+      mark();
+    });
     const pfs = h(
       "div",
       { class: "tell-pfs", role: "group", "aria-label": "Platform (optional)" },
-      Array.from({ length: 8 }, (_, i) =>
+      Array.from({ length: 9 }, (_, i) =>
         h("button", {
           type: "button",
           class: "tell-pf tn",
@@ -121,12 +130,14 @@ export function tellCard({ run, stop, journey, end, onSaved }) {
           on: {
             click: (e) => {
               pf = pf === i + 1 ? null : i + 1;
-              pfs.querySelectorAll(".tell-pf").forEach((b, k) => b.setAttribute("aria-pressed", String(pf === k + 1)));
+              other.value = "";
+              mark();
               e.currentTarget.blur();
             },
           },
         })
-      )
+      ),
+      other
     );
     const save = h("button", { type: "button", class: "tell-save" }, svg(icons.check), "Save arrival");
     save.addEventListener("click", () => {

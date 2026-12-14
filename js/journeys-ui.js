@@ -2141,7 +2141,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
   }
 
   /** Add: from scratch, or from a train picked in route search. */
-  function openAdd(train = null, { kind = "train", pnr = null, then = null } = {}) {
+  function openAdd(train = null, { kind = "train", pnr = null, then = null, pre = null } = {}) {
     editing = null;
     onceSaved = then; // a journey adding a leg: it gets the trip this saves, once
     fieldsMade = { fromResults: !!train };
@@ -2151,7 +2151,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     } else {
       chosen = null;
       if (kind === "flight") stepFlight();
-      else stepFind();
+      else stepFind(pre || {});
     }
     add.d.showModal();
     // A PNR typed elsewhere (the box on Today): read the booking straight away

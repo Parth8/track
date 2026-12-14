@@ -170,13 +170,7 @@ export function trainInsights(stops, stopCode = null, live = null) {
     points.push({ tone: "info", icon: "check", text: `The delay is holding steady over the last ${span}.` });
   }
   if (peak.value >= 10 && peak !== now) points.push({ tone: peak.value > now.value ? "good" : "late", icon: "clock", text: `Worst so far: ${lateText(peak.value)} at ${peak.s.name}. Now ${lateText(now.value)}.` });
-  const mine = halts.find((s) => s.code === stopCode);
-  if (mine && !mine.passed && trend !== "steady") {
-    const km = mine.km - now.s.km;
-    const guess = Math.max(-10, Math.round(now.value + (per100 * km) / 100));
-    // Only near enough for the pace to mean something: past ~400 km, too much can change
-    if (km > 20 && km <= 400) points.push({ tone: delayToneOf(guess), icon: "pin", text: `If it keeps this pace, it would reach ${mine.name} about ${lateText(guess)}. Trains often recover on the last stretch, so take this as a rough guide.` });
-  }
+  // No "if it keeps this pace" guess at your stop: the page's expected time is the one estimate
   return {
     trend,
     now: now.value,

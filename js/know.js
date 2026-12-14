@@ -382,7 +382,9 @@ export async function liveStatus(j, now = Date.now()) {
         // after landing, what you look for: the belt and the arrival terminal
         belt: arr.belt || null,
         arrTerminal: arr.terminal || null,
-        dep: f.departure?.actual || f.departure?.revised || f.departure?.sched || null,
+        // Left the gate, as the flight page and the trip's record count it (FlightAware's "actual"
+        // departure is take-off)
+        dep: f.times?.out?.actual || (f.status?.source === "flightaware" ? null : f.departure?.actual) || f.departure?.revised || f.departure?.sched || null,
         // The same landing time as the flight's page and island
         arr: (ph === "landed" && (arr.actual || arr.revised)) || (ph === "air" && arr.liveEta) || arr.revised || arr.sched || null,
         arrSoft: ph !== "landed" && !!(arr.liveEta || arr.revised),
