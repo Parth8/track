@@ -18,7 +18,7 @@ import "./platform.js";
 import { insightCard } from "./insight-ui.js";
 import { travelInsights } from "./insights.js";
 import { answer } from "./ask.js";
-import { arrivalPlace, arrivalWeather, liveStatus, arriveEarlyMin, travelMin, describeChange, forgetLive, sharedRun } from "./know.js";
+import { arrivalPlace, arrivalWeather, liveStatus, describeChange, forgetLive, sharedRun } from "./know.js";
 import { monthBars, splitBar } from "./charts.js";
 import { installWay, installPlace, appleGuide, canOpenSafari, onInstallChange, promptInstall } from "./install.js";
 import { guideArt } from "./guide.js";
@@ -964,7 +964,6 @@ function paintHomeJourney(opts = {}) {
   // (a "plane change" that's one type spelt two ways, saved before that was caught, isn't one)
   const recent = (j.changes || []).filter((c) => Date.now() - Date.parse(c.at) < 6 * 3600000 && !(c.key === "plane" && samePlane(c.from, c.to))).at(-1) || null;
   const liveChip = h("span", { class: "chip hj-live", hidden: true });
-  const leave = h("span", { class: "hj-leave", hidden: true });
   const end = (code, name, iso, tz, side) => h("span", { class: "hj-end", "data-side": side }, h("b", { class: "hj-code", text: code }), h("span", { class: "hj-city", text: place(name) }), iso ? timeNode(iso, tz || IST, { cls: "hj-time" }) : null);
   // Tucked under the front pass: the trips after it, round the deck
   const later = deck.length > 1 ? [1, 2].map((k) => deck[(at + k) % deck.length]).filter((x, k, a) => x.id !== j.id && a.findIndex((y) => y.id === x.id) === k) : [];
@@ -1002,7 +1001,6 @@ function paintHomeJourney(opts = {}) {
         { class: "hj-foot" },
         shown.length > 1 ? h("span", { class: "hj-fields" }, shown.map(([k, v]) => h("span", { class: "hj-field", "data-k": k }, h("small", { text: k }), h("b", { class: "tn", text: v })))) : null,
         recent ? h("span", { class: "hj-changed" }, svg(icons.info), `${describeChange(recent, j)} · ${ago(recent.at)}`) : null,
-        leave,
         h(
           "span",
           { class: "hj-foot-row" },
@@ -1050,7 +1048,7 @@ function paintHomeJourney(opts = {}) {
   // Swipe the front pass up (or down), or use the arrow keys, to flip through the deck
   const hero = slot.querySelector(".home-jn.hero");
   if (deck.length > 1 && hero) bindFlap(hero, deck, at);
-  // Within a day: live status, real gate or platform, and when to leave
+  // Within a day: live status, real gate or platform
   if (Date.parse(j.dep) - Date.now() < 24 * 3600000) {
     (async () => {
       const st = await liveStatus(j).catch(() => null);
@@ -1107,41 +1105,6 @@ function paintHomeJourney(opts = {}) {
       };
       if (st?.stage === "Landed") (setField("Gate", st.belt || "Later", "Belt"), setField("Terminal", st.arrTerminal));
       else if (st) (setField("Gate", st.gate), setField("Terminal", st.terminal), setField("Platform", st.platform));
-      // When to leave: until it leaves (then "Leave now"), worked out from the timetable time. A
-      // train or flight running late can make time up, so the plan is the safe time to go for.
-      const plan = j.dep;
-      const onWay = ["On its way", "Arrived", "Landed", "Not reported", "Cancelled"].includes(liveStage) || tripStage(j) !== "ahead";
-      // Someone else's trip: what you need is when to leave to meet them where they get off
-      const meet = j.for && (fl || to.code === j.to.code) ? st?.arr || j.arr : null;
-      if (meet && !["Arrived", "Landed", "Not reported", "Cancelled"].includes(liveStage) && Date.parse(meet) > Date.now()) {
-        const go = travelMin();
-        // off a plane takes a while (bags, the walk out); off a train, be on the platform as it comes in
-        const wait = fl ? 20 : 0;
-        const at = new Date(Date.parse(meet) + (wait - go) * 60000).toISOString();
-        const late = Date.parse(at) < Date.now();
-        const guess = !!st?.arrSoft && Math.abs(Date.parse(meet) - Date.parse(j.arr)) >= LATE_FROM * 60000;
-        leave.replaceChildren(
-          svg(icons.clock),
-          h("b", {}, late ? "Leave now" : [`Leave by ${guess ? "~" : ""}`, timeNode(at, j.arrTz || IST)], ` to meet ${j.for}`),
-          h("small", { text: `${go} min to get to ${place(to.name)}${fl ? ", and about 20 min for them to come out" : ", there as it gets in"}.${guess ? " It's running late; check again before you go." : ""}` })
-        );
-        leave.classList.toggle("now", late);
-        leave.hidden = false;
-      } else if (!onWay && !j.for && Date.parse(plan) > Date.now()) {
-        const early = await arriveEarlyMin(j);
-        const go = travelMin();
-        const at = new Date(Date.parse(plan) - (early + go) * 60000).toISOString();
-        const late = Date.parse(at) < Date.now();
-        const behind = st?.dep && Date.parse(st.dep) - Date.parse(plan) >= LATE_FROM * 60000 ? Math.round((Date.parse(st.dep) - Date.parse(plan)) / 60000) : 0;
-        const why = `${go} min to get there + ${early >= 60 ? `${early / 60} h` : `${early} min`} early${fl ? `, as airlines suggest for ${early === 180 ? "international" : "domestic"} flights` : ""}.`;
-        leave.replaceChildren(
-          svg(icons.clock),
-          h("b", {}, late ? "Leave now" : ["Leave by ", timeNode(at, j.depTz || IST)]),
-          h("small", { text: behind ? `${why} It's running about ${fmtMin(behind)} late, but ${fl ? "flights" : "trains"} can make time up: go by the planned time.` : why })
-        );
-        leave.classList.toggle("now", late);
-        leave.hidden = false;
-      }
     })();
   }
   // The countdown keeps itself current while Today is open

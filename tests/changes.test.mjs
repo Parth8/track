@@ -50,13 +50,13 @@ test("what changed: a train's platform and times at your stations", () => {
   assert.equal(flightSnapshot(flight({ phase: "cancelled" })).cancelled, true);
 });
 
-test("connections: same place, the right minimum for the kinds of trip, and a verdict", async () => {
+test("connections: same place, the time between them by the timetables, never a verdict", async () => {
   const { connection } = await import("../js/journeys.js");
   const train = { no: "12723", from: { code: "NDLS", name: "New Delhi" }, to: { code: "HYB", name: "Hyderabad Deccan" }, dep: "2026-12-14T00:00:00Z", arr: "2026-12-14T08:00:00Z" };
   const flight = (dep) => ({ kind: "flight", no: "6E6254", from: { code: "HYD", name: "Hyderabad" }, to: { code: "BLR", name: "Bengaluru" }, dep, arr: "2026-12-14T23:00:00Z" });
-  assert.deepEqual(connection(train, flight("2026-12-14T12:00:00Z")), { minutes: 240, need: 150, place: "Hyderabad Deccan", kinds: "train>flight", verdict: "ok" });
-  assert.equal(connection(train, flight("2026-12-14T10:40:00Z")).verdict, "tight");
-  assert.equal(connection(train, flight("2026-12-14T09:30:00Z")).verdict, "short");
+  assert.deepEqual(connection(train, flight("2026-12-14T12:00:00Z")), { minutes: 240, place: "Hyderabad Deccan", kinds: "train>flight" });
+  assert.equal(connection(train, flight("2026-12-14T10:40:00Z")).minutes, 160);
+  assert.equal("verdict" in connection(train, flight("2026-12-14T09:30:00Z")), false);
   // Somewhere else, or the next day: not a connection
   assert.equal(connection(train, { ...flight("2026-12-14T12:00:00Z"), from: { code: "BOM", name: "Mumbai" } }), null);
   assert.equal(connection(train, flight("2026-12-15T12:00:00Z")), null);

@@ -354,13 +354,9 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
       );
     }
     if (b.kind === "stay") return h("li", { class: "pl-between stay" }, h("span", { text: `${duration(b.minutes * 60000)} in ${b.place}` }));
-    const words = {
-      ok: `${fmtMin(b.minutes)} to change at ${b.place}`,
-      tight: `${fmtMin(b.minutes)} to change at ${b.place}: tight, with ${fmtMin(b.need)} the least it takes.`,
-      short: `${fmtMin(b.minutes)} to change at ${b.place}: too short. Allow at least ${fmtMin(b.need)}.`,
-      overlap: `The next leg leaves ${fmtMin(-b.minutes)} before this one gets in.`,
-    }[b.verdict];
-    return h("li", { class: `pl-between ${b.verdict}`, role: b.verdict === "ok" ? null : "note" }, h("span", { text: words }));
+    // The time between them as planned; whether it's enough depends on traffic and queues
+    if (b.overlap) return h("li", { class: "pl-between overlap", role: "note" }, h("span", { text: `By the times saved, the next leg leaves ${fmtMin(-b.minutes)} before this one gets in.` }));
+    return h("li", { class: "pl-between" }, h("span", { text: `${fmtMin(b.minutes)} at ${b.place} between legs, as planned` }));
   }
 
   /* ---------------- a leg ---------------- */

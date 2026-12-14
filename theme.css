@@ -769,41 +769,6 @@ dialog::backdrop {
   height: 16px;
   flex: none;
 }
-.hj-leave {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 8px;
-  align-items: center;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--mint) 9%, var(--card));
-}
-.hj-leave[hidden] {
-  display: none;
-}
-.hj-leave svg {
-  width: 18px;
-  height: 18px;
-  color: var(--mint);
-  grid-row: span 2;
-}
-.hj-leave b {
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--ink);
-}
-.hj-leave small {
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.35;
-}
-.hj-leave.now {
-  background: color-mix(in srgb, var(--rose-ink) 12%, var(--card));
-}
-.hj-leave.now svg,
-.hj-leave.now b {
-  color: var(--rose-ink);
-}
 
 /* ---------- What changed (trip sheets) ---------- */
 .jn-changes {
@@ -2205,11 +2170,6 @@ label.x-row {
   position: relative;
   /* one column, never wider than the screen, whatever a pass holds */
   grid-template-columns: minmax(0, 1fr);
-}
-.hj-leave small,
-.hj-changed {
-  white-space: normal !important;
-  min-width: 0;
 }
 /* With more than one trip, a finger on the pass flips it (main.js, the split-flap) */
 #home-journey .home-jn.hero.deck {
@@ -3822,4 +3782,8 @@ dialog.wallet::backdrop {
   .pm-who {
     display: none;
   }
+}
+.hj-changed {
+  white-space: normal !important;
+  min-width: 0;
 }

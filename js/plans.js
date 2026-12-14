@@ -199,23 +199,10 @@ export function samePlace(a, b) {
   return [...words(b.name)].some((w) => wa.has(w));
 }
 
-// The least time to change between two legs, by what you're getting off and onto. Train and
-// flight pairs are the same as Trips' connections; a leg that already gets you to the airport
-// still needs check-in and security (an hour), one off a flight needs bags (half an hour).
-const NEED = { "train>train": 30, "flight>flight": 75, "flight>train": 90, "train>flight": 150 };
-export function needMin(a, b) {
-  const big = (m) => m === "train" || m === "flight";
-  if (big(a) && big(b)) return NEED[`${a}>${b}`];
-  if (b === "flight") return 60;
-  if (a === "flight") return 30;
-  if (b === "train") return 15;
-  if (a === "walk" || b === "walk") return 0;
-  return 5;
-}
-
 /**
- * What lies between leg a and the next leg b:
- *  { kind: "change", minutes, need, verdict: "ok" | "tight" | "short" | "overlap", place }
+ * What lies between leg a and the next leg b, by the times you have for them (never a judgement
+ * of whether it's long enough: that depends on traffic and queues Track can't see):
+ *  { kind: "change", minutes, overlap, place }   overlap: the next leaves before this one gets in
  *  { kind: "gap", from, to, km }      the next leg starts somewhere else: how do you get there?
  *  { kind: "stay", minutes, place }   more than 12 hours: a night or more there
  *  null                              nothing to say (times missing)
@@ -227,12 +214,8 @@ export function between(a, b) {
   if (!samePlace(a.to, b.from)) return { kind: "gap", from: a.to, to: b.from, km: km(a.to, b.from), minutes };
   if (minutes == null) return null;
   const place = a.to.name;
-  if (minutes < 0) return { kind: "change", minutes, need: needMin(a.mode, b.mode), verdict: "overlap", place };
   if (minutes > 12 * 60) return { kind: "stay", minutes, place };
-  const need = needMin(a.mode, b.mode);
-  // Room to spare grows with the minimum, up to the half hour Trips uses for trains and flights
-  const spare = Math.min(30, Math.max(5, need));
-  return { kind: "change", minutes, need, verdict: minutes >= need + spare || need === 0 ? "ok" : minutes >= need ? "tight" : "short", place };
+  return { kind: "change", minutes, overlap: minutes < 0, place };
 }
 
 /**

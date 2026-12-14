@@ -57,10 +57,10 @@ export function renderFlight(f) {
   const turn = turnaround(f, now);
   const ib = f.inbound;
   const tight =
-    turn?.verdict === "late"
-      ? `Your plane is still on its way from ${ib.from.city || ib.from.code}, so expect ${t12(turn.earliest, depTz)} or later`
-      : turn?.verdict === "tight"
-        ? `Your plane reaches the gate ${t12(turn.gate.at, depTz)}, a tight turnaround`
+    turn?.verdict === "after"
+      ? `Your plane is still on its way from ${ib.from.city || ib.from.code} and is due at the gate ${t12(turn.gate.at, depTz)}, after your departure time`
+      : turn?.verdict === "close"
+        ? `Your plane reaches the gate ${t12(turn.gate.at, depTz)}, ${turn.gapMin} min before your departure`
         : null;
 
   // Distance flown and still to go: from where the plane really is when we know, else the share of time
@@ -207,7 +207,7 @@ export function renderFlight(f) {
   } else if (phase === "pre") {
     const d = f.status.delayDep;
     tone(d);
-    if (turn?.verdict === "late") banner.classList.replace("good", "warn") || banner.classList.replace("tone", "warn");
+    if (turn?.verdict === "after") banner.classList.replace("good", "warn") || banner.classList.replace("tone", "warn");
     const until = Date.parse(depTime) - now;
     const dc = delayChip(d);
     const statusWord = f.status.leftGate ? "Left the gate" : /Boarding/.test(f.status.raw) ? "Boarding now" : /GateClosed/.test(f.status.raw) ? "Gate closed" : null;
@@ -229,10 +229,10 @@ export function renderFlight(f) {
     // The one thing that most affects this departure, in a sentence
     const at = t12(depTime, depTz);
     let context = null;
-    if (turn?.verdict === "late") context = `Your plane ${ibWhere}, so expect ${t12(turn.earliest, depTz)} or later.`;
-    else if (turn?.verdict === "tight") context = `Your plane ${ibWhere} and reaches the gate ${t12(turn.gate.at, depTz)}, a tight turnaround.`;
+    if (turn?.verdict === "after") context = `Your plane ${ibWhere} and is due at the gate ${t12(turn.gate.at, depTz)}, after the ${at} departure time.`;
+    else if (turn?.verdict === "close") context = `Your plane ${ibWhere} and reaches the gate ${t12(turn.gate.at, depTz)}, ${turn.gapMin} min before ${at}.`;
     else if (turn?.verdict === "here") context = `Your plane is already here.`;
-    else if (turn) context = `Your plane ${ibWhere}, with enough time for ${at}.`;
+    else if (turn) context = `Your plane ${ibWhere} and reaches the gate ${t12(turn.gate.at, depTz)}.`;
     if (context) {
       target = "inbound";
       banner.append(sub(context));
@@ -533,9 +533,9 @@ export function renderFlight(f) {
     }
     const verdicts = {
       here: ["ok", "Your plane is here"],
-      ok: ["ok", `Enough time to turn round: ${turn?.gapMin} min`],
-      tight: ["warn", `Tight: ${turn?.gapMin} min to turn round, about ${turn?.minTurn} is the quickest`],
-      late: ["late", turn?.earliest ? `Your departure can't be before about ${t12(turn.earliest, depTz)}` : ""],
+      ok: ["ok", `At the gate ${fmtMin(turn?.gapMin || 0)} before your departure`],
+      close: ["warn", `At the gate ${turn?.gapMin} min before your departure`],
+      after: ["late", "Due at the gate after your departure time"],
     };
     const [cls, verdict] = turn ? verdicts[turn.verdict] : ["", ""];
     const pct = ib.landed ? 100 : Number.isFinite(ib.progress) ? ib.progress : ib.phase === "air" ? 50 : 0;
@@ -967,7 +967,7 @@ export function renderFlight(f) {
         dep.gate ? `Gate ${dep.gate}` : null,
         dep.terminal ? `Terminal ${dep.terminal}` : null,
         dep.checkIn && !dep.gate ? `Check-in ${dep.checkIn}` : null,
-        turn?.verdict === "late" ? `Plane still coming, ${clock(turn.earliest, depTz)} at the earliest` : turn?.verdict === "tight" ? "Tight turnaround" : null,
+        turn?.verdict === "after" ? `Plane due at gate ${clock(turn.gate.at, depTz)}` : turn?.verdict === "close" ? `Plane at gate ${clock(turn.gate.at, depTz)}` : null,
         !reported0 ? "No live update yet" : null,
       ].filter(Boolean),
       progress: null,

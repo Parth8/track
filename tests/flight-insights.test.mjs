@@ -13,7 +13,7 @@ test("history: the middle day sets 'usually', 15 minutes is the on-time line", (
   assert.equal(historySummary(rows.slice(0, 2)), null, "too few days to say anything");
 });
 
-test("turnaround: 6E 724 reaches the gate 10:17 for a 10:45 departure, which is tight", () => {
+test("turnaround: when the plane is due at the gate against the departure, never a guessed turnaround", () => {
   const f = {
     status: { phase: "pre" },
     departure: { sched: "2026-11-19T17:00:00Z", revised: "2026-11-19T17:15:00Z" },
@@ -22,11 +22,10 @@ test("turnaround: 6E 724 reaches the gate 10:17 for a 10:45 departure, which is 
   };
   const t = turnaround(f, Date.parse("2026-11-19T16:21:00Z"));
   assert.equal(t.gapMin, 28);
-  assert.equal(t.verdict, "tight");
-  f.inbound.liveEta = "2026-11-19T16:55:00Z"; // the live position says it lands later than the airline thinks
-  const late = turnaround(f, Date.parse("2026-11-19T16:21:00Z"));
-  assert.equal(late.verdict, "late");
-  assert.equal(late.earliest, "2026-11-19T17:25:00.000Z", "lands 10:25, at the gate 10:30, ready 10:55");
+  assert.equal(t.verdict, "close");
+  assert.equal("earliest" in t || "minTurn" in t, false, "no made-up turnaround time");
+  f.inbound.liveEta = "2026-11-19T17:20:00Z"; // the live position says it reaches the gate after departure time
+  assert.equal(turnaround(f, Date.parse("2026-11-19T16:21:00Z")).verdict, "after");
   f.inbound = { ...f.inbound, landed: true, times: { in: { actual: "2026-11-19T16:40:00Z" } } };
   assert.equal(turnaround(f).verdict, "here");
 });

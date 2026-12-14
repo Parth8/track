@@ -4,13 +4,12 @@
 // airline industry's own line). "Usually" is the middle day of the recent ones (the median), so
 // one bad night doesn't set it.
 //
-// Turnaround: the plane flying in has to land, reach the gate, unload, be cleaned, fuelled and
-// boarded. MIN_TURN is about the quickest that happens for a narrow-body plane (budget carriers in
-// India plan 25 to 35 minutes); a wide-body needs longer. If the inbound plane reaches the gate
-// later than (our departure − MIN_TURN), our departure can't be earlier than (its arrival + MIN_TURN).
+// Turnaround: when the plane flying in is due at the gate, against our departure. Only that: how
+// long the airline needs to turn it round isn't in the data, so Track doesn't guess it. Due at
+// the gate at or after our departure time is a fact (it can't leave on time); within the hour
+// before it, the minutes are said as they are.
 
 export const ON_TIME_MIN = 15;
-const MIN_TURN = { narrow: 25, wide: 50 };
 
 const median = (xs) => {
   const s = [...xs].sort((a, b) => a - b);
@@ -58,8 +57,9 @@ export function inboundAtGate(ib) {
 }
 
 /**
- * Whether the inbound plane can make our departure.
- * { gapMin, minTurn, verdict: "here" | "ok" | "tight" | "late", earliest (ISO, when late) }
+ * When the inbound plane reaches the gate, against our departure.
+ * { gapMin, verdict: "here" | "ok" | "close" | "after", gate }
+ *   after: due at the gate at or after our departure time; close: within the hour before it
  */
 export function turnaround(f, now = Date.now()) {
   const ib = f?.inbound;
@@ -67,13 +67,10 @@ export function turnaround(f, now = Date.now()) {
   const gate = inboundAtGate(ib);
   const out = f.departure?.revised || f.departure?.sched;
   if (!gate || !out) return null;
-  const wide = /A3[3-8]\d|A350|A380|747|767|777|787/.test(f.aircraft?.model || "");
-  const minTurn = wide ? MIN_TURN.wide : MIN_TURN.narrow;
   const gapMin = Math.round((Date.parse(out) - Date.parse(gate.at)) / 60000);
   let verdict = "ok";
   if (gate.how === "actual" || (ib.landed && Date.parse(gate.at) <= now)) verdict = "here";
-  else if (gapMin < minTurn) verdict = "late";
-  else if (gapMin < minTurn + 15) verdict = "tight";
-  const earliest = verdict === "late" ? new Date(Date.parse(gate.at) + minTurn * 60000).toISOString() : null;
-  return { gapMin, minTurn, verdict, earliest, gate };
+  else if (gapMin <= 0) verdict = "after";
+  else if (gapMin < 60) verdict = "close";
+  return { gapMin, verdict, gate };
 }

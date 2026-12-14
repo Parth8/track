@@ -1369,8 +1369,9 @@ await test("flights: the airline's estimate, the plane flying in, and how this f
   assert.match(await text(".phase-banner"), /Your plane is in the air from Goa/);
   // 6E 724 from Goa reaches the gate 10:17 PM, as the airline estimates, for a 10:45 PM departure
   assert.match(await text(".inbound-card .ib-lead"), /6E 724 from Goa \(Dabolim\) brings the plane/);
-  assert.match(await text(".inbound-card .ib-verdict"), /^Tight: 28 min to turn round/);
-  assert.match(await text(".phase-banner"), /reaches the gate 10:17 PM, a tight turnaround/);
+  assert.match(await text(".inbound-card .ib-verdict"), /^At the gate 28 min before your departure/);
+  assert.doesNotMatch(await text(".inbound-card"), /tight|quickest|at the earliest/i, "no guessed turnaround");
+  assert.match(await text(".phase-banner"), /reaches the gate 10:17 PM, 28 min before 10:45 PM\./);
   // All four times, with the schedule struck through where it moved
   const rows = await p.locator(".g2g-row .g2g-label").allTextContents();
   assert.deepEqual(rows, ["Leaves the gate", "Takes off", "Lands", "At the gate"]);
@@ -2005,8 +2006,9 @@ await test("journeys: trips that connect become one journey, a missing link is a
   await p.getByRole("button", { name: "Add to journey" }).click();
   await settle(p, 800);
   const legs = await p.locator(".pl-legs").innerText();
-  assert.match(legs, /15m to change at Yesvantpur Jn/);
-  assert.match(legs, /1h 15m to change at Bengaluru: tight/);
+  assert.match(legs, /15m at Yesvantpur Jn between legs, as planned/);
+  assert.match(legs, /1h 15m at Bengaluru between legs, as planned/);
+  assert.doesNotMatch(legs, /tight|too short|allow/i, "no verdict from a guessed minimum");
   assert.equal(await p.locator(".pl-leg").count(), 3);
   // Share: the link carries the journey, never the PNR or booking code
   await p.evaluate(() => {

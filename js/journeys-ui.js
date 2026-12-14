@@ -140,16 +140,14 @@ function manageBooking(j) {
 /** "Yesvantpur Jn (Bengaluru)" reads as "Yesvantpur Jn" where space is short. */
 const shortPlace = (name) => String(name || "").replace(/\s*\([^)]*\)\s*$/, "");
 
-/** The time between two legs, and whether it's enough. */
+/** The time between two legs, by the timetables. Whether it's enough is for the traveller to judge. */
 function connectRow(c) {
-  const hm = `${Math.floor(c.minutes / 60)}h ${String(c.minutes % 60).padStart(2, "0")}m`;
-  const words = { ok: "Comfortable", tight: "Tight", short: "Too short" }[c.verdict];
-  const why = { "train>train": "30 min", "flight>flight": "75 min", "flight>train": "1.5 h with bags", "train>flight": "2.5 h, with getting to the airport and arriving 2 h early" }[c.kinds];
+  const what = { "train>train": "the trains", "flight>flight": "the flights", "flight>train": "landing and the train leaving", "train>flight": "the train getting in and the flight leaving" }[c.kinds];
   return h(
     "li",
-    { class: `jn-connect ${c.verdict}`, role: "note" },
+    { class: "jn-connect ok", role: "note" },
     h("span", { class: "jn-cn-line", "aria-hidden": "true" }),
-    h("span", { class: "jn-cn-text" }, h("b", {}, `${words}: ${hm} in ${c.place}`), h("small", { text: `You need about ${why}.` }))
+    h("span", { class: "jn-cn-text" }, h("b", {}, `${duration(c.minutes * 60000)} in ${c.place}`), h("small", { text: `Between ${what}, by the timetables. Delays on the day change it.` }))
   );
 }
 
@@ -632,7 +630,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
         st.km ? `${st.km.toLocaleString("en-IN")} km on rails` : null,
         st.kmAir ? `${st.kmAir.toLocaleString("en-IN")} km in the air` : null,
         st.recorded ? `${st.onTime} of ${st.recorded} within 15 min` : null,
-        st.medianDelay != null && st.recorded >= 3 ? (st.medianDelay >= 10 ? `usually ${fmtMin(st.medianDelay)} late` : "usually on time") : null,
+        st.medianDelay != null && st.recorded >= 3 ? (Math.abs(st.medianDelay) >= LATE_FROM ? `usually ${fmtMin(Math.abs(st.medianDelay))} ${st.medianDelay > 0 ? "late" : "early"}` : "usually on time") : null,
       ].filter(Boolean);
       nodes.push(h("p", { class: "jn-stats" }, bits.map((b) => h("span", { text: b }))));
     }

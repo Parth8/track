@@ -383,7 +383,7 @@ export function renderTrain(run, ctx) {
   const upcoming = halts.filter((s, i) => !s.passed && s !== dest && s !== origin && i < halts.indexOf(mine) && s.haltMin >= 10);
   if (upcoming.length) {
     const s = upcoming[0];
-    items.push(gtkItem(icons.cup, "warm", `${s.haltMin} min halt at ${s.name}`, `Around ${approx(s, "arr")}${clock(bestArr(s))}. Enough time to step out for food or water.`));
+    items.push(gtkItem(icons.cup, "warm", `${s.haltMin} min halt at ${s.name}`, `Due ${approx(s, "arr")}${clock(bestArr(s))}, by the timetable's halt. A late train can halt for less, so step out only when you hear the train will stay.`));
   }
   if (!mine.passed && mineArr && dateKey(mineArr) !== j.date) {
     items.push(gtkItem(icons.moonTrain, "", "Overnight journey", `${mine.name} is on ${dayLabel(mineArr)}.`));

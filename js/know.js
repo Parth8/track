@@ -434,31 +434,6 @@ export async function liveStatus(j, now = Date.now()) {
   return value;
 }
 
-/**
- * Arrive this long before: airlines suggest 2 h for domestic flights, 3 h for international;
- * 30 min for a train. Countries come from the airports table; unknown counts as domestic.
- */
-export async function arriveEarlyMin(j) {
-  if (!isFlight(j)) return 30;
-  try {
-    await loadAirports();
-    const a = airportByCode(j.from.code)?.cc;
-    const b = airportByCode(j.to.code)?.cc;
-    return a && b && a !== b ? 180 : 120;
-  } catch {
-    return 120;
-  }
-}
-/** Minutes it takes you to get to the station or airport (set in You). */
-export function travelMin() {
-  try {
-    const v = Number(localStorage.getItem("travelMin"));
-    return [15, 30, 45, 60, 90].includes(v) ? v : 45;
-  } catch {
-    return 45;
-  }
-}
-
 /** A logged change in words: "Gate 14 → 22", "Leaves 10:30 PM → 10:55 PM". */
 export function describeChange(c, j) {
   const tzA = j.depTz || IST;

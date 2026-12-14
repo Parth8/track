@@ -632,16 +632,15 @@ export function noteChanges(j, snap, now = Date.now()) {
 
 /* ---------------- connections ---------------- */
 
-// The least time between two legs: getting off, across, and on again. Train to flight includes
-// getting to the airport and arriving 2 h early; flight to train includes bags and the city.
-const NEED_MIN = { "train>train": 30, "flight>flight": 75, "flight>train": 90, "train>flight": 150 };
 const PLACE_NOISE = new Set(["jn", "junction", "airport", "international", "intl", "cantt", "city", "station", "terminal", "central", "road", "the"]);
 const placeWords = (name) => new Set(String(name || "").toLowerCase().replace(/\([^)]*\)/g, " ").split(/[^a-z]+/).filter((w) => w.length >= 4 && !PLACE_NOISE.has(w)));
 
 /**
  * Is b a connection from a? Same place (code, or a shared place word: "Hyderabad" and
- * "Hyderabad Deccan"), leaving after a arrives, within 12 hours.
- * → { minutes, need, place, verdict: "ok" | "tight" | "short", kinds } or null
+ * "Hyderabad Deccan"), leaving after a arrives, within 12 hours. Only the time between them, by
+ * the timetables: how long getting across takes depends on things Track can't see (traffic,
+ * queues), so it never says whether that's enough.
+ * → { minutes, place, kinds } or null
  */
 export function connection(a, b) {
   if (!a?.arr || !b?.dep) return null;
@@ -652,8 +651,7 @@ export function connection(a, b) {
   const same = end.code === b.from.code || [...placeWords(b.from.name)].some((w) => wa.has(w));
   if (!same) return null;
   const kinds = `${isFlight(a) ? "flight" : "train"}>${isFlight(b) ? "flight" : "train"}`;
-  const need = NEED_MIN[kinds];
-  return { minutes: gap, need, place: String(end.name).replace(/\s*\(.*\)$/, ""), kinds, verdict: gap >= need + 30 ? "ok" : gap >= need ? "tight" : "short" };
+  return { minutes: gap, place: String(end.name).replace(/\s*\(.*\)$/, ""), kinds };
 }
 
 /* ---------------- your data: export, import, delete ---------------- */

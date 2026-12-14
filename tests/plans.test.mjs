@@ -41,7 +41,7 @@ test("where you are: done, now, next, later", () => {
   assert.equal(P.planSummary({ legs }, Date.parse("2026-12-13T00:00:00Z")).stage, "done");
 });
 
-test("between legs: a change with its minimum, a missing link, a night there", () => {
+test("between legs: the time as planned, a missing link, a night there", () => {
   const train = { mode: "train", from: KCG, to: YPR, dep: "2026-12-11T00:15:00Z", arr: "2026-12-11T08:30:00Z" };
   const fly = { mode: "flight", from: BLR, to: DEL, dep: "2026-12-11T11:00:00Z", arr: "2026-12-11T13:50:00Z" };
   // Yesvantpur and the airport are 20 km apart: not one place, so the gap is how to get there
@@ -50,14 +50,13 @@ test("between legs: a change with its minimum, a missing link, a night there", (
   assert.ok(g.km > 15 && g.km < 30, String(g.km));
   // With a cab to the airport in between, each change is checked against its own minimum
   const cab = { mode: "car", from: YPR, to: BLR, dep: "2026-12-11T08:45:00Z", arr: "2026-12-11T09:45:00Z" };
-  assert.deepEqual(P.between(train, cab), { kind: "change", minutes: 15, need: 5, verdict: "ok", place: "Yesvantpur Jn" });
-  assert.equal(P.between(cab, fly).verdict, "tight"); // 75 min before a flight: the hour it needs, not 30 more
-  assert.equal(P.between(cab, { ...fly, dep: "2026-12-11T10:15:00Z" }).verdict, "short");
-  assert.equal(P.between(cab, { ...fly, dep: "2026-12-11T09:30:00Z" }).verdict, "overlap");
+  assert.deepEqual(P.between(train, cab), { kind: "change", minutes: 15, overlap: false, place: "Yesvantpur Jn" });
+  // Only the time as planned: no "tight" or "too short" from a guessed minimum
+  assert.equal("verdict" in P.between(cab, fly) || "need" in P.between(cab, fly), false);
+  assert.equal(P.between(cab, { ...fly, dep: "2026-12-11T09:30:00Z" }).overlap, true);
   assert.equal(P.between(fly, { mode: "car", from: DEL, to: DEL, dep: "2026-12-12T09:00:00Z" }).kind, "stay");
   // Same code is the same place, even without coordinates
   assert.equal(P.samePlace({ name: "Bengaluru", code: "BLR" }, { name: "Kempegowda Intl", code: "BLR" }), true);
-  assert.equal(P.needMin("train", "flight"), 150);
 });
 
 test("trips that chain into one journey are offered as one; someone else's trip isn't", () => {
