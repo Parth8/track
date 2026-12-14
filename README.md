@@ -43,6 +43,16 @@ Track is built on one idea: **show what matters to the traveller right now, and 
 - Good to know tiles: weather at both ends, aircraft type (narrow-body, wide-body, turboprop), flight time, distance, time-zone change, landing after dark
 - **Boarding passes (wallet)**: add any airline's pass from the PDF the airline emails, a screenshot, a photo of a printout, an Apple Wallet file (.pkpass), the camera, or the code's text. Track reads the barcode (QR, Aztec or PDF417; IATA's BCBP format: name, booking reference, flight, day, cabin, seat, sequence), redraws it crisp, and files it with the flight in My trips (adding the flight, and filling in the seat and booking code). The pass opens full screen with the live gate and time, keeps the screen awake, holds a family's passes side by side, and works with no signal. Passes stay on the phone (IndexedDB) and are never uploaded.
 
+### Journeys (plans with many legs)
+- A Journeys tab for trips with more than one leg: the cab to the station, the train, the flight after it, the metro at the other end. Trains and flights come from Trips and stay linked (live status, platform, how it went); a bus, cab, metro, ferry, walk or anything else is what you type
+- Saved trips that join up (the next leaves where, and soon after, the last got in) are offered as one journey
+- Between legs it says the time to change against the least it takes (Trips' rules for trains and flights; an hour before any flight; half an hour after one, for bags), a missing link with the distance ("From Yesvantpur Jn to Bengaluru, 26 km: how will you get there?", with Add it), or a night there
+- A hand-drawn paper map in the app's palette that works offline: land and borders are bundled (`data/world.json`, 38 KB, Natural Earth via world-atlas), airports come from `data/airport-geo.json`, and stations are placed from train runs Track has read. Pills mark each leg; pan and pinch work inside the map only
+- Show me on the map follows you while the screen is open, after saying that your location stays on the phone
+- Share a whole journey as a `trackapp.dev/j/…` short link (or, when short links are off, a link that carries the journey itself). It holds places, times, and train and flight numbers only: never a PNR, booking code, seat, notes or whose trip it is. Whoever opens it sees it and can save it
+- Today shows the journey you're on, or one starting within a day and a half, with its next leg
+- Journeys are stored on the phone (`localStorage` "plans"), go into the backup file and come back on import
+
 ### Everywhere
 - Shareable URLs. The whole state lives in the address bar, for example `?m=train&no=12786&d=2026-09-29&s=KCG`
 - Add to home screen. Opens full-screen like an app, with no app store. The button only appears where the browser can actually add it (iPhone, iPad, Android, Chrome and Edge, Safari on a Mac) and hides once it's added. Chrome and Edge get a one-tap install as soon as they allow it, even with the panel already open. Apple devices, which can't be added by a site, get a two-step picture guide matched to their browser and version
@@ -88,7 +98,7 @@ The frontend never talks to a data provider directly and never learns which one 
 ## Project structure
 
 ```
-index.html            Shell, security policy, the four screens, settings menu, sources sheet
+index.html            Shell, security policy, the screens (Today, Trips, Journeys, Search, You), settings menu, sources sheet
 manifest.webmanifest  Name, icons and full-screen mode for add to home screen
 styles.css            Design tokens, light and dark themes, components, motion
 js/
@@ -107,12 +117,18 @@ js/
   island.js           The live island at the top of status screens
   journeys.js         My journeys: saved trips on this device, how past ones ran, calendar files
   journeys-ui.js      My journeys screens: the list, swipe to delete, details, add and edit
+  plans.js            Journeys: storage, legs from trips, where you are in one, time between legs, sharing, backups
+  plan-ui.js          Journeys screens: the list, one journey, adding a leg, a shared journey (loaded on first use)
+  plan-map.js         The journey map: hand-drawn SVG on bundled world outlines, pan and pinch, pills
   finder.js           Route finder: From/To fields (stations or airports), time picks, train results, seats
   flight-finder.js    Flight results for a route search
   stations.js         Station list loading and on-device search
   airports.js         Airport list loading and on-device search
 data/stations.json    Passenger stations: [code, name, older name] (built by tools/)
 data/airports.json    Airports with scheduled flights: [code, city, name, country, size, older name]
+data/airport-geo.json Where airports are: { code: [lat, lon] } (built by tools/build-airport-geo.mjs)
+data/world.json       Land and country borders for the journey map, delta-encoded (built by tools/build-world.mjs)
+plan.css              Journeys and the journey map (linked after theme.css)
 tools/                build-stations.mjs, build-airports.mjs (data lists), build-icons.mjs (app icons)
 worker/worker.js      The Cloudflare Worker (data service)
 tests/                Worker and station tests (node --test), browser tests for the route finder
@@ -124,7 +140,7 @@ vendor/zxing/         @zxing/library 0.23.0: reads boarding pass barcodes (loade
 vendor/bwip-js/       bwip-js 4.11.4: redraws a pass's barcode crisp (loaded only when adding a pass)
 vendor/pdfjs/         pdf.js 5.4.624 (legacy build): opens an airline's PDF boarding pass (loaded only for PDFs)
 sw.js                 Service worker: Track works offline (network first, kept copies when there's no signal)
-fonts/                Fraunces, Plus Jakarta Sans and Caveat (self-hosted)
+fonts/                Manrope, the app's one typeface (self-hosted); older Fraunces, Plus Jakarta Sans and Caveat files remain
 ```
 
 ---
