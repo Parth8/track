@@ -7,7 +7,7 @@
   <!-- 1. Your Worker address. Edit here AND in connect-src below if it changes. -->
   <meta name="api-base" content="https://journey-api.8parthaggarwal1999.workers.dev">
   <!-- Must match js/version.js: a page and code from two releases notice it and reload once -->
-  <meta name="app-version" content="2026.12.14.14">
+  <meta name="app-version" content="2026.12.14.15">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://t.plnspttrs.net; font-src 'self'; connect-src 'self' https://journey-api.8parthaggarwal1999.workers.dev https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="no-referrer">
 
@@ -62,10 +62,6 @@
         </header>
       </div>
 
-      <div id="home-ended"></div>
-      <div id="home-journey"></div>
-      <div id="home-plan"></div>
-
       <!-- One box for anything: a train, a flight, a PNR or a plane -->
       <form class="omni" id="omni" role="search" novalidate>
         <label class="sr-only" for="omni-q">Train number, flight number, PNR or plane registration</label>
@@ -76,6 +72,11 @@
       </form>
       <p class="omni-hint" id="omni-hint"><span>12786</span><span>6E 6254</span><span>PNR</span><span>VT-IIK</span></p>
       <p class="omni-error" id="omni-error" role="alert" hidden></p>
+
+      <div id="home-ended"></div>
+      <div id="home-journey"></div>
+      <div id="home-plan"></div>
+
       <a class="ask-entry" href="?v=ask" id="ask-entry"><span class="ask-spark buddy"></span><span><strong>Ask Track</strong><small>"When's my next trip?" "Is 6E 6254 usually late?"</small></span><span class="x-chev" data-icon="next"></span></a>
 
       <footer class="home-foot">

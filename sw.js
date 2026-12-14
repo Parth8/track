@@ -60,6 +60,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // the API, tiles, photos: not ours to keep
+  if (url.searchParams.has("__net")) return; // "is the site reachable?" (Update): the network's answer only
   if (req.mode === "navigate") return e.respondWith(page(e));
   e.respondWith(file(req, fromCopy.has(e.clientId)));
 });

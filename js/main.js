@@ -1420,8 +1420,10 @@ async function updateApp() {
     const here = location.origin;
     const files = new Set([location.pathname, `${location.pathname.replace(/[^/]*$/, "")}manifest.webmanifest`]);
     for (const e of performance.getEntriesByType("resource")) if (e.name.startsWith(here) && !/\/api\//.test(e.name)) files.add(e.name);
-    const got = await Promise.all([...files].map((u) => fetch(u, { cache: "reload" }).then((r) => r.ok, () => false)));
-    // No signal: keep the offline copy, or the next launch has nothing to open
+    // No signal: keep the offline copy, or the next launch has nothing to open. Asked past the
+    // service worker (?__net), which would otherwise answer from the copy it keeps
+    const reach = navigator.onLine !== false && (await fetch(`${location.pathname}?__net=${Date.now()}`, { cache: "no-store" }).then((r) => r.ok, () => false));
+    const got = reach ? await Promise.all([...files].map((u) => fetch(u, { cache: "reload" }).then((r) => r.ok, () => false))) : [false];
     if (!got[0]) {
       btn.classList.remove("spinning");
       btn.disabled = false;
@@ -1959,6 +1961,7 @@ sources.addEventListener("click", (e) => {
 const sheetStack = [];
 let ownBack = 0;
 const showModal = HTMLDialogElement.prototype.showModal;
+const watched = new WeakSet();
 HTMLDialogElement.prototype.showModal = function () {
   showModal.call(this);
   // A sheet starts on its heading, not on a close button that's hidden on touch screens
@@ -1969,23 +1972,32 @@ HTMLDialogElement.prototype.showModal = function () {
       title.focus({ preventScroll: true });
     }
   }
+  // Closed and opened again in one tap (Edit in a sheet): it keeps its entry
   if (sheetStack.some((x) => x.d === this)) return;
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  sheetStack.push({ d: this, id });
-  history.pushState({ ...(history.state || {}), sheet: id }, "", location.href);
-  this.addEventListener(
-    "close",
-    () => {
-      const at = sheetStack.findIndex((x) => x.d === this);
-      if (at < 0) return; // closed by Back: its entry is already gone
-      sheetStack.splice(at, 1);
-      if (history.state?.sheet === id) {
-        ownBack++;
-        history.back();
-      }
-    },
-    { once: true }
-  );
+  // Another sheet just closed in the same tap (Edit details opens a new one): take over its
+  // entry instead of stacking a second, so one Back is always one step
+  const top = sheetStack.at(-1);
+  if (top && !top.d.open && history.state?.sheet === top.id) {
+    sheetStack.pop();
+    sheetStack.push({ d: this, id });
+    history.replaceState({ ...(history.state || {}), sheet: id }, "", location.href);
+  } else {
+    sheetStack.push({ d: this, id });
+    history.pushState({ ...(history.state || {}), sheet: id }, "", location.href);
+  }
+  if (watched.has(this)) return;
+  watched.add(this);
+  this.addEventListener("close", () => {
+    if (this.open) return; // opened again before this ran
+    const at = sheetStack.findIndex((x) => x.d === this);
+    if (at < 0) return; // closed by Back, or its entry went to the next sheet
+    const [{ id: mine }] = sheetStack.splice(at, 1);
+    if (history.state?.sheet === mine) {
+      ownBack++;
+      history.back();
+    }
+  });
 };
 let navAfterBack = null; // a navigation that came while a sheet's own Back was still on its way
 window.addEventListener("popstate", () => {
@@ -3120,7 +3132,7 @@ function describe(err, s) {
   const isTrain = s.mode === "train";
   // With no live data, a trip you saved on this run still knows its timetable: say it
   const saved = (isTrain ? journeysForRun(s.no, date) : flightTrips(s.no, date))[0];
-  const fromSaved = saved ? ` Your saved trip: ${saved.from.name} ${clock(saved.dep, (isFlight(saved) && saved.depTz) || IST)} to ${saved.to.name} ${clock(saved.arr, (isFlight(saved) && saved.arrTz) || IST)}, by the timetable.` : "";
+  const fromSaved = saved ? ` ${saved.for ? `${saved.for}'s` : "Your"} saved trip: ${saved.from.name} ${clock(saved.dep, (isFlight(saved) && saved.depTz) || IST)} to ${saved.to.name} ${clock(saved.arr, (isFlight(saved) && saved.arrTz) || IST)}, by the timetable.` : "";
 
   switch (err.code) {
     case "too_old":
