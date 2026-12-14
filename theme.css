@@ -54,10 +54,10 @@
 
   /* Status. (The old token names stay so every component picks these up.) */
   --mint-bg: #eee8dc;
-  --mint-tint: #dfe5db;
+  --mint-tint: color-mix(in srgb, #3c4d3a 14%, #eee8dc);
   --mint: #3c4d3a;
   --mint-deep: #2b3829;
-  --mint-line: #9fb59a;
+  --mint-line: color-mix(in srgb, #3c4d3a 45%, #eee8dc);
   --early: #3c4d3a;
   --apricot-tint: #efe2d6;
   --apricot-ink: #6e4a30;
@@ -124,15 +124,15 @@
   --on-signal: #302e2d;
   --mint-bg: #302e2d;
   --mint-tint: #34402f;
-  --mint: #a9c0a3;
+  --mint: color-mix(in srgb, #3c4d3a 35%, #eee8dc);
   --mint-deep: #d3e0cf;
   --mint-line: #3c4d3a;
-  --early: #a9c0a3;
+  --early: color-mix(in srgb, #3c4d3a 35%, #eee8dc);
   --apricot-tint: #4d3c2e;
   --apricot-ink: #e8cbb2;
   --late: #d2a581;
   --rose-tint: #4e2e27;
-  --rose-ink: #e6b3a6;
+  --rose-ink: color-mix(in srgb, #743b30 30%, #eee8dc);
   --lav-tint: #45423e;
   --lav-ink: #eee8dc;
   --blue-bg: #302e2d;
@@ -146,13 +146,13 @@
   --apricot-soft: #45423e;
   --coral: #e3bd90;
   --tint-apple: #e3bd90;
-  --c-good: #a9c0a3;
+  --c-good: color-mix(in srgb, #3c4d3a 35%, #eee8dc);
   --c-fair: #d2a581;
-  --c-late: #d98a77;
-  --c-bad: #d98a77;
+  --c-late: color-mix(in srgb, #a57956 60%, #eee8dc);
+  --c-bad: color-mix(in srgb, #743b30 45%, #eee8dc);
   --c-none: #4f4b45;
   --c-info: #e3bd90;
-  --c-train: #9fb59a;
+  --c-train: color-mix(in srgb, #3c4d3a 40%, #eee8dc);
   --c-flight: #e3bd90;
   --c-grid: rgba(248, 247, 243, 0.09);
   --c-text: #bcb3a6;
@@ -186,15 +186,15 @@
     --on-signal: #302e2d;
     --mint-bg: #302e2d;
     --mint-tint: #34402f;
-    --mint: #a9c0a3;
+    --mint: color-mix(in srgb, #3c4d3a 35%, #eee8dc);
     --mint-deep: #d3e0cf;
     --mint-line: #3c4d3a;
-    --early: #a9c0a3;
+    --early: color-mix(in srgb, #3c4d3a 35%, #eee8dc);
     --apricot-tint: #4d3c2e;
     --apricot-ink: #e8cbb2;
     --late: #d2a581;
     --rose-tint: #4e2e27;
-    --rose-ink: #e6b3a6;
+    --rose-ink: color-mix(in srgb, #743b30 30%, #eee8dc);
     --lav-tint: #45423e;
     --lav-ink: #eee8dc;
     --blue-bg: #302e2d;
@@ -208,13 +208,13 @@
     --apricot-soft: #45423e;
     --coral: #e3bd90;
     --tint-apple: #e3bd90;
-    --c-good: #a9c0a3;
+    --c-good: color-mix(in srgb, #3c4d3a 35%, #eee8dc);
     --c-fair: #d2a581;
-    --c-late: #d98a77;
-    --c-bad: #d98a77;
+    --c-late: color-mix(in srgb, #a57956 60%, #eee8dc);
+    --c-bad: color-mix(in srgb, #743b30 45%, #eee8dc);
     --c-none: #4f4b45;
     --c-info: #e3bd90;
-    --c-train: #9fb59a;
+    --c-train: color-mix(in srgb, #3c4d3a 40%, #eee8dc);
     --c-flight: #e3bd90;
     --c-grid: rgba(248, 247, 243, 0.09);
     --c-text: #bcb3a6;
@@ -711,16 +711,16 @@ dialog::backdrop {
 }
 .isl-chip.ok,
 .isl-chip.early {
-  color: #b9cdb3 !important;
-  background: rgba(169, 192, 163, 0.16) !important;
+  color: #eee8dc !important;
+  background: rgba(60, 77, 58, 0.85) !important;
 }
 .isl-chip.late {
-  color: #e2bd9c !important;
-  background: rgba(165, 121, 86, 0.22) !important;
+  color: #e3bd90 !important;
+  background: rgba(165, 121, 86, 0.4) !important;
 }
 .isl-chip.bad {
-  color: #e9ab9d !important;
-  background: rgba(116, 59, 48, 0.4) !important;
+  color: #eee8dc !important;
+  background: rgba(116, 59, 48, 0.9) !important;
 }
 .isl-chip.accent,
 .isl-chip.info {
@@ -2315,6 +2315,15 @@ label.x-row {
 .jc-for.mine {
   color: #3c4d3a !important;
 }
+/* Lunar Green is too dark to read on a dark card: its light blend there */
+:root[data-theme="dark"] .jc-for.mine {
+  color: var(--mint) !important;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .jc-for.mine {
+    color: var(--mint) !important;
+  }
+}
 
 /* ---------- You: the faint update button, and the version ---------- */
 #view-profile .page-head {
@@ -3727,4 +3736,33 @@ dialog.wallet::backdrop {
   width: 100%;
   max-height: 22dvh;
   object-fit: contain;
+}
+
+/* ---------- Palette only: the last colours from older themes ---------- */
+.now-fresh.stale i {
+  background: #a57956;
+}
+.credit-by svg {
+  color: #743b30;
+}
+:root[data-theme="dark"] .credit-by svg {
+  color: #a57956;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .credit-by svg {
+    color: #a57956;
+  }
+}
+.island {
+  --isl-soft: color-mix(in srgb, #eee8dc 62%, #302e2d);
+}
+/* Swipe to delete: Nutmeg, the palette's red */
+.jcard-wrap.dragging,
+.jcard-wrap.open,
+.jcard-wrap.going,
+.jcard-del {
+  background: #743b30;
+}
+.jcard-del {
+  color: #eee8dc;
 }

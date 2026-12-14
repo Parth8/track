@@ -17,11 +17,13 @@ function palette() {
   const v = (name) => css.getPropertyValue(name).trim();
   const dark = isDarkTheme();
   return {
-    land: dark ? "#1c1f26" : "#f4efe6",
-    landAlt: dark ? "#20242c" : "#efe8db",
-    water: dark ? "#1a2533" : "#d8e6f3",
-    label: dark ? "#9d9ca3" : "#8a8272",
-    halo: dark ? "#1c1f26" : "#f4efe6",
+    // The palette, like an old printed map: Mercury land and Neutral water by day; ink land and
+    // Lunar Green water by night. No blues.
+    land: dark ? "#302e2d" : "#eee8dc",
+    landAlt: dark ? "#363331" : "#e8e1d2",
+    water: dark ? "#3c4d3a" : "#ded3b5",
+    label: dark ? "#a6a19a" : "#675547",
+    halo: dark ? "#302e2d" : "#eee8dc",
     done: v("--accent"),
     ahead: v("--line"),
     deep: v("--deep"),

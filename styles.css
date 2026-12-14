@@ -7005,7 +7005,7 @@ textarea.jn-input {
    ============================================================ */
 :root {
   --signal: #f4c430;
-  --signal-ink: #2b2306;
+  --signal-ink: #302e2d;
 }
 .end-badge {
   display: inline-grid;
@@ -8179,7 +8179,7 @@ body[data-mode="flight"] .cta:not(.secondary) {
   padding: 0 5px;
   border-radius: 999px;
   background: var(--signal);
-  color: #2b2306;
+  color: #302e2d;
   font-size: 11px;
   font-weight: 800;
   font-style: normal;
@@ -8513,7 +8513,7 @@ dialog::backdrop {
 }
 .jn-entry-count {
   background: var(--signal);
-  color: #2b2306;
+  color: #302e2d;
 }
 .jn-entry-go svg {
   color: var(--muted);

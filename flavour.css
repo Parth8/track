@@ -21,7 +21,7 @@
 }
 .tab-badge {
   background: var(--sun) !important;
-  color: #2b2306 !important;
+  color: #302e2d !important;
 }
 
 /* ---------- Main buttons: the mode's deep colour with a soft sheen ---------- */
@@ -179,7 +179,7 @@
 }
 :root[data-platform] .home-jn.hero .hj-count {
   background: var(--sun);
-  color: #2b2306;
+  color: #302e2d;
   border-radius: 999px;
 }
 :root[data-platform] .home-jn.hero .hj-code {
