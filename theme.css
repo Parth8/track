@@ -3788,3 +3788,38 @@ dialog.wallet::backdrop {
 .island.mini .isl-top {
   display: flex !important;
 }
+/* Peek cards: the route codes never shrink; a long first name shortens, the day always shows */
+.pm-route {
+  flex: none;
+}
+.pm-route b {
+  flex: none;
+}
+.pm-route i {
+  width: 22px;
+}
+.pm-when {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.pm-when strong {
+  display: flex !important;
+  justify-content: flex-end;
+  gap: 0.3em;
+  min-width: 0;
+  white-space: nowrap;
+}
+.pm-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pm-day {
+  flex: none;
+}
+/* The narrowest phones: the avatar's initials say whose it is */
+@media (max-width: 359px) {
+  .pm-who {
+    display: none;
+  }
+}

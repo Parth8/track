@@ -67,9 +67,18 @@ self.addEventListener("fetch", (e) => {
 /** The page: fresh if the network answers in time, else the kept copy (and remember which). */
 async function page(e) {
   const cache = await caches.open(CACHE);
-  const kept = () => cache.match("./index.html").then((r) => r || cache.match("./"));
+  // The app lives at the root. A short link (/t/…, /f/…, /j/…) is turned into an app address by
+  // 404.html online. With no signal, this sends it to the app's own address instead (the app's
+  // page at /t/… would look for its files under /t/ and fail): a journey link to the journey view
+  // (the browser carries a /j#… link's journey across the redirect), a trip link to Today.
+  const scope = new URL(self.registration.scope).pathname;
+  const path = new URL(e.request.url).pathname;
+  const atRoot = path === scope || path === `${scope}index.html`;
+  const j = new RegExp(`^${scope.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}j(?:/([0-9A-Za-z]{7}))?/?$`).exec(path);
+  const home = new URL(j ? `${scope}?v=journey${j[1] ? `&s=${j[1]}` : ""}` : scope, self.location.origin).href;
+  const kept = () => (atRoot ? cache.match("./index.html").then((r) => r || cache.match("./")) : cache.match("./index.html").then((r) => r && Response.redirect(home, 302)));
   const net = fetch(e.request).then((res) => {
-    if (res.ok && res.type === "basic") cache.put("./index.html", res.clone()).catch(() => {});
+    if (atRoot && res.ok && res.type === "basic") cache.put("./index.html", res.clone()).catch(() => {});
     return res;
   });
   const copied = (res) => {

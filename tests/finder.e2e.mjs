@@ -1212,7 +1212,7 @@ await test("journeys: a PNR with no booking says so kindly", async () => {
   await sheet.locator("#jn-pnr-find").fill("9999999999");
   await sheet.locator(".cta", { hasText: "Fill in from PNR" }).click();
   await sheet.locator(".field-error:not([hidden])").first().waitFor({ timeout: 40000 });
-  assert.match(await sheet.locator(".field-error:not([hidden])").first().textContent(), /couldn.t find this booking yet/);
+  assert.match(await sheet.locator(".field-error:not([hidden])").first().textContent(), /No booking found for this PNR\. Check the 10 digits/);
   assert.equal(await sheet.locator(".cta", { hasText: "Fill in from PNR" }).isEnabled(), true, "ready to try again");
   assert.deepEqual(p.errors, []);
 });

@@ -283,7 +283,9 @@ function passengersBlock(b, { travellers = {}, onSave } = {}) {
 
 function pnrError(e) {
   if (!(e instanceof ApiError)) return "Couldn't check the booking just now.";
-  if (e.code === "pnr_not_found" || e.code === "invalid_pnr" || e.code === "pnr_other_train") return e.message;
+  // Most often a digit typed wrong: say so first
+  if (e.code === "pnr_not_found") return "No booking found for this PNR. Check the 10 digits against your ticket or SMS. A booking made minutes ago can take a minute to show, and PNRs are cleared some time after the trip.";
+  if (e.code === "invalid_pnr" || e.code === "pnr_other_train") return e.message;
   if (e.code === "network" || e.code === "timeout") return "Couldn't reach the booking status. Check your connection and try again.";
   // The Worker's own words say what actually went wrong: "couldn't read this booking", "too many
   // requests", "slow right now". Only an error with no message of its own gets the general line.

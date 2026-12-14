@@ -648,7 +648,10 @@ function keepForOffline() {
   if (!("serviceWorker" in navigator) || location.protocol !== "https:") return;
   const tell = async () => {
     const reg = await navigator.serviceWorker.ready.catch(() => null);
-    const keep = [location.href.split("#")[0], ...performance.getEntriesByType("resource").map((e) => e.name)].filter((u) => u.startsWith(location.origin) && !/\/api\//.test(u));
+    // Plus what Journeys loads only when its tab opens: a journey link must open with no signal
+    // on a phone that has never opened the tab
+    const later = ["./plan-ui.js", "./plan-map.js", "./plans.js", "./links.js", "./tz.js", "../data/world.json", "../data/airport-geo.json", "../plan.css"].map((u) => new URL(u, import.meta.url).href);
+    const keep = [location.href.split("#")[0], ...performance.getEntriesByType("resource").map((e) => e.name), ...later].filter((u) => u.startsWith(location.origin) && !/\/api\//.test(u));
     reg?.active?.postMessage({ keep: [...new Set(keep)] });
   };
   navigator.serviceWorker
@@ -1020,7 +1023,7 @@ function paintHomeJourney(opts = {}) {
               { class: `hu-row pass-mini ${isFlight(x) ? "flight" : "train"}`, href: tripHref(x), vars: { "--k": String(k) }, "aria-label": `Bring ${x.for ? `${x.for}'s` : "your"} ${isFlight(x) ? "flight" : "train"} ${x.no} to the front`, on: { click: (e) => plainClick(e) && (e.preventDefault(), flipHomeTo(x.id, 1)) } },
               avatar(x.for || null, { size: "s", label: false }),
               h("span", { class: "pm-route" }, h("b", { text: x.from.code }), h("i", { "aria-hidden": "true" }), h("b", { text: (isFlight(x) ? x.to : stopOf(x)).code })),
-              h("span", { class: "hu-text pm-when" }, h("strong", {}, x.for ? `${x.for} · ` : "", dayBox(x).textContent.replace(/^(\w{3})(\d+)$/, "$1 $2")), h("small", {}, timeNode(x.dep, x.depTz || IST))),
+              h("span", { class: "hu-text pm-when" }, h("strong", {}, x.for ? h("span", { class: "pm-who", text: `${x.for.replace(/^(dr|mr|mrs|ms|prof)\.?\s+/i, "").split(/\s+/)[0]} ·` }) : null, h("span", { class: "pm-day", text: dayBox(x).textContent.replace(/^(\w{3})(\d+)$/, "$1 $2") })), h("small", {}, timeNode(x.dep, x.depTz || IST))),
               h("span", { class: "sr-only", text: `${place(x.from.name)} to ${place(x.to.name)}, ${isFlight(x) ? "flight" : "train"} ${x.no}` })
             )
           )
@@ -1441,7 +1444,7 @@ async function checkForUpdate() {
     $("#p-version").textContent = `Track ${VERSION} · ${latest} is ready`;
     if (updateSaid === latest) return;
     updateSaid = latest;
-    toast("A newer Track is ready.", { label: "Update", run: updateApp });
+    toast("A newer Track is ready.", { label: "Update", run: updateApp }, { later: true });
   } catch {
     /* offline: check next time */
   }
@@ -1839,7 +1842,7 @@ async function autoPinToday() {
     savePin(fl ? { mode: "flight", no: j.no, date: j.startDate, island: view.island, auto: j.id } : { mode: "train", no: j.no, date: j.startDate, stop: stopOf(j).code, island: view.island, auto: j.id });
     syncIsland();
     refreshPinned();
-    toast(`${j.for ? `${j.for}'s` : "Your"} ${fl ? "flight " : ""}${j.no} is pinned to the top for today's trip`, { label: "Unpin", run: () => togglePin("pinned") });
+    toast(`${j.for ? `${j.for}'s` : "Your"} ${fl ? "flight " : ""}${j.no} is pinned to the top for today's trip`, { label: "Unpin", run: () => togglePin("pinned") }, { later: true });
   } catch {
     /* no live data yet: try again next time the app comes up */
   } finally {
@@ -3519,11 +3522,11 @@ shareSheet.addEventListener("click", (e) => {
 let toastTimer;
 /** A short message at the top. With an action (like Undo), it stays a little longer and can be tapped. */
 let toastAt = 0;
-function toast(message, action = null) {
-  // One message at a time, each up long enough to read: a second one that comes straight after
-  // (saved, then pinned) waits its turn instead of wiping the first
-  const wait = toastEl.classList.contains("show") ? toastAt + 2600 - Date.now() : 0;
-  if (wait > 0) return void setTimeout(() => toast(message, action), wait);
+function toast(message, action = null, { later = false } = {}) {
+  // An answer to what you just did shows at once. A message of Track's own (pinned for today, a
+  // newer version) waits until the one on screen has been up long enough to read
+  const wait = later && toastEl.classList.contains("show") ? toastAt + 2600 - Date.now() : 0;
+  if (wait > 0) return void setTimeout(() => toast(message, action, { later }), wait);
   toastAt = Date.now();
   // An open sheet sits in the browser's top layer, above the page: show the toast inside it,
   // or it would be hidden behind the sheet.

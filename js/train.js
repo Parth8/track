@@ -388,8 +388,9 @@ export function renderTrain(run, ctx) {
   if (!mine.passed && mineArr && dateKey(mineArr) !== j.date) {
     items.push(gtkItem(icons.moonTrain, "", "Overnight journey", `${mine.name} is on ${dayLabel(mineArr)}.`));
   }
-  if (mine.onTimeRating != null && mine.onTimeRating >= 8) items.push(gtkItem(icons.clock, "cool", `Usually on time at ${mine.name}`, "Based on this train's recent runs."));
-  if (mine.onTimeRating != null && mine.onTimeRating <= 3) items.push(gtkItem(icons.clock, "warm", `Often late at ${mine.name}`, "Recent runs have usually reached here behind schedule."));
+  // RailYatri's rating, from its own record of many runs: said as theirs, not as Track's recent runs
+  if (mine.onTimeRating != null && mine.onTimeRating >= 8) items.push(gtkItem(icons.clock, "cool", `Rated punctual at ${mine.name}`, `RailYatri rates its arrival here ${mine.onTimeRating} out of 10 for being on time.`));
+  if (mine.onTimeRating != null && mine.onTimeRating <= 3) items.push(gtkItem(icons.clock, "warm", `Rated often late at ${mine.name}`, `RailYatri rates its arrival here ${mine.onTimeRating} out of 10 for being on time.`));
   if ((j.extras?.fogRisk || 0) > 0.3) items.push(gtkItem(icons.fog, "", "Fog season on this route", "Winter fog often slows trains here, so delays can grow."));
   if (j.coaches?.length) {
     const entry = j.coaches.find((c) => c.code === mine.code) || j.coaches[0];
