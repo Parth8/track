@@ -354,13 +354,13 @@ sup.plus {
 }
 .topbar-title strong {
   display: block;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 800;
   color: var(--deep);
 }
 .topbar-title span {
   display: block;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -400,7 +400,7 @@ sup.plus {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   padding: 4px 11px;
   border-radius: 999px;
@@ -467,7 +467,7 @@ sup.plus {
   border: 0;
   min-height: 44px;
   padding: 0 10px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--muted) 40%, transparent);
@@ -478,7 +478,7 @@ sup.plus {
 .banner {
   border-radius: var(--radius-md);
   padding: 12px 16px;
-  font-size: 14px;
+  font-size: 13.5px;
   display: flex;
   gap: 10px;
   align-items: flex-start;
@@ -501,7 +501,7 @@ sup.plus {
   padding: 36px 4px 12px;
 }
 .greet {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -625,7 +625,7 @@ sup.plus {
 }
 .field-label,
 .fieldset-legend {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--deep);
   padding: 0;
@@ -661,7 +661,7 @@ sup.plus {
   color: var(--muted);
 }
 .field-error {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--late);
 }
@@ -680,7 +680,7 @@ sup.plus {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 700;
 }
 .search-form .cta {
@@ -823,7 +823,7 @@ sup.plus {
   animation: bump 0.35s var(--ease-out);
 }
 .flip-label {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--accent);
 }
@@ -856,7 +856,7 @@ sup.plus {
   border: 0;
   background: var(--world);
   color: var(--deep);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   padding: 0 14px;
   min-height: 36px;
@@ -964,7 +964,7 @@ sup.plus {
   display: flex;
   justify-content: space-between;
   margin-top: 8px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .ribbon-legend strong {
@@ -979,12 +979,12 @@ sup.plus {
   padding: 16px 18px;
 }
 .now-card .now-lead {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   opacity: 0.75;
 }
 .now-card .now-text {
-  font-size: 16.5px;
+  font-size: 15.5px;
   line-height: 1.45;
   margin-top: 4px;
 }
@@ -996,7 +996,7 @@ sup.plus {
   align-items: center;
   gap: 8px;
   margin-top: 12px;
-  font-size: 12.5px;
+  font-size: 12px;
   opacity: 0.8;
 }
 .now-fresh i {
@@ -1031,7 +1031,7 @@ sup.plus {
   background: var(--card);
   border-radius: 999px;
   padding: 6px 12px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--deep);
   display: flex;
@@ -1051,7 +1051,7 @@ sup.plus {
   animation: none;
 }
 .map-note {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
   padding: 10px 16px 14px;
 }
@@ -1213,13 +1213,13 @@ sup.plus {
   letter-spacing: 0.04em;
 }
 .tl-meta {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 2px;
 }
 .tl-info .chip {
   margin-top: 7px;
-  font-size: 11.5px;
+  font-size: 12px;
   padding: 3px 10px;
 }
 .tl-time {
@@ -1318,7 +1318,7 @@ sup.plus {
   margin: 8px 0;
 }
 .tl-here {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--deep);
 }
@@ -1365,7 +1365,7 @@ sup.plus {
 }
 .gtk-item strong {
   display: block;
-  font-size: 15px;
+  font-size: 15.5px;
 }
 .gtk-item div > span {
   display: block;
@@ -1446,7 +1446,7 @@ sup.plus {
 .progress-legend {
   display: flex;
   justify-content: space-between;
-  font-size: 12.5px;
+  font-size: 12px;
   margin-top: 6px;
   opacity: 0.9;
 }
@@ -1479,7 +1479,7 @@ sup.plus {
   gap: 10px;
 }
 .leg-place {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--muted);
 }
@@ -1491,13 +1491,13 @@ sup.plus {
   font-variant-numeric: tabular-nums;
 }
 .leg-time s {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   color: var(--muted);
   margin-left: 6px;
 }
 .leg-note {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   margin-top: 2px;
 }
@@ -1513,7 +1513,7 @@ sup.plus {
   gap: 6px;
   background: var(--tint);
   color: var(--deep);
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 800;
   padding: 7px 12px;
   border-radius: 12px;
@@ -1532,7 +1532,7 @@ sup.plus {
   align-items: center;
   gap: 10px;
   margin: 16px 0;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .leg-mid > i {
@@ -1569,7 +1569,7 @@ sup.plus {
 }
 .belt-hero span {
   display: block;
-  font-size: 13px;
+  font-size: 13.5px;
   opacity: 0.85;
   margin-bottom: 4px;
 }
@@ -1628,7 +1628,7 @@ sup.plus {
   margin-top: auto;
 }
 .legend-note {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
   padding: 0 6px;
   line-height: 1.5;
@@ -1644,7 +1644,7 @@ sup.plus {
   border-radius: 999px;
   background: var(--ink);
   color: var(--paper);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   padding: 0 20px;
   min-height: 48px;
@@ -1675,7 +1675,7 @@ sup.plus {
   color: var(--paper);
   padding: 10px 16px;
   border-radius: 14px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   transition: transform 0.5s var(--spring);
 }
@@ -1760,7 +1760,7 @@ sup.plus {
 /* Plain sheet text only: :where() keeps this from outranking anything with its own styles,
    such as the tracker drawn inside a booking. */
 :where(.sheet) p {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.55;
   margin-top: 12px;
@@ -1966,7 +1966,7 @@ sup.plus {
   color: var(--deep);
 }
 .loader-line {
-  font-size: 15px;
+  font-size: 15.5px;
   color: var(--ink-soft);
   min-height: 1.5em;
   animation: rowIn 0.4s var(--ease-out);
@@ -2027,7 +2027,7 @@ sup.plus {
   animation: glow 1.2s ease-in-out infinite;
 }
 .loader-foot {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .loader.slow .loader-title {
@@ -2208,7 +2208,7 @@ sup.plus {
   box-shadow: var(--shadow);
 }
 .sheet-label {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--muted);
   margin-top: 10px;
@@ -2222,7 +2222,7 @@ sup.plus {
   align-items: center;
   gap: 7px;
   margin-top: 12px;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--muted);
 }
 .stop-hint svg {
@@ -2239,7 +2239,7 @@ sup.plus {
   padding: 10px 12px;
   border-radius: 14px;
   background: color-mix(in srgb, var(--tint) 45%, var(--card));
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--deep);
 }
@@ -2304,12 +2304,12 @@ sup.plus {
   color: var(--muted);
 }
 .fact strong {
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 800;
   line-height: 1.25;
 }
 .fact small {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: -4px;
 }
@@ -2385,7 +2385,7 @@ sup.plus {
 .credit-by {
   font-family: var(--font-display);
   font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 36;
-  font-size: 16px;
+  font-size: 15.5px;
   line-height: 1.45;
   color: var(--ink-soft);
   max-width: 32ch;
@@ -2404,7 +2404,7 @@ sup.plus {
 .credit-links {
   display: flex;
   gap: 14px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 .credit-links a {
@@ -2488,7 +2488,7 @@ sup.plus {
   gap: 8px;
   background: var(--apricot-tint);
   color: var(--apricot-ink);
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 800;
   text-decoration: none;
   transition: transform 0.35s var(--spring);
@@ -2563,7 +2563,7 @@ sup.plus {
 .bubble.fading .bubble-panel { transition: opacity 1.4s ease, transform 1.4s ease, visibility 0s 1.4s; }
 .bubbles .bubble-panel { display: none; width: auto; margin-top: 14px; transform-origin: top center; }
 .bubbles .bubble.open .bubble-panel { display: block; animation: sheetIn 0.5s var(--spring); }
-.bubble-panel strong { display: block; font-size: 15px; font-weight: 800; padding-right: 32px; }
+.bubble-panel strong { display: block; font-size: 15.5px; font-weight: 800; padding-right: 32px; }
 .bubble-panel p { font-size: 13.5px; line-height: 1.5; color: var(--muted); margin-top: 4px; }
 .bubble-close {
   position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border: 0; border-radius: 50%;
@@ -2577,7 +2577,7 @@ sup.plus {
 
 /* Add to home screen: the panel's steps and button */
 .install .support-btn {
-  width: 100%; border: 0; cursor: pointer; font: inherit; font-size: 15px; font-weight: 800;
+  width: 100%; border: 0; cursor: pointer; font: inherit; font-size: 15.5px; font-weight: 800;
   background: var(--mint-tint); color: var(--mint-deep);
 }
 .install-steps {
@@ -2644,7 +2644,7 @@ sup.plus {
 .guide li { counter-increment: step; display: grid; gap: 8px; align-content: start; }
 .guide-art { display: block; border-radius: 14px; background: var(--mint-bg); padding: 6px 4px 2px; }
 .guide-art svg { display: block; width: 100%; height: auto; }
-.guide-cap { display: block; font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); }
+.guide-cap { display: block; font-size: 12px; line-height: 1.4; color: var(--ink-soft); }
 .guide-cap::before {
   content: counter(step); display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px;
   border-radius: 50%; background: var(--mint-tint); color: var(--mint-deep); font-size: 11px; font-weight: 800; vertical-align: 1px;
@@ -2789,7 +2789,7 @@ sup.plus {
 }
 .jf-label {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -2942,7 +2942,7 @@ sup.plus {
 }
 .st-sub {
   display: block;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .st-code {
@@ -2960,7 +2960,7 @@ sup.plus {
   align-items: center;
   gap: 10px;
   padding: 14px 12px;
-  font-size: 14px;
+  font-size: 13.5px;
   color: var(--muted);
 }
 .st-spin {
@@ -3067,7 +3067,7 @@ sup.plus {
 }
 .rc-code {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--muted);
@@ -3113,12 +3113,12 @@ sup.plus {
   min-width: 0;
 }
 .rc-when strong {
-  font-size: 15px;
+  font-size: 15.5px;
   color: var(--ink);
   white-space: nowrap;
 }
 .rc-when span {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .day-step {
@@ -3166,7 +3166,7 @@ sup.plus {
   flex-wrap: wrap;
   gap: 4px;
   padding: 2px 4px 0;
-  font-size: 14px;
+  font-size: 13.5px;
   color: var(--ink-soft);
 }
 .rc-count strong {
@@ -3174,7 +3174,7 @@ sup.plus {
 }
 .rc-count span {
   margin-left: auto;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -3263,7 +3263,7 @@ sup.plus {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--muted);
   white-space: nowrap;
@@ -3277,7 +3277,7 @@ sup.plus {
   display: flex;
   justify-content: space-between;
   margin-top: 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.07em;
   color: var(--muted);
@@ -3293,7 +3293,7 @@ sup.plus {
 }
 .tc-no {
   flex: none;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
   color: var(--muted);
 }
@@ -3374,7 +3374,7 @@ sup.plus {
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--tint) 45%, transparent);
   color: var(--deep);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -3403,7 +3403,7 @@ sup.plus {
 }
 .ocard .tc-name {
   margin-top: 0;
-  font-size: 15px;
+  font-size: 15.5px;
 }
 .oc-meta {
   display: flex;
@@ -3411,7 +3411,7 @@ sup.plus {
   align-items: center;
   gap: 8px;
   margin-top: 6px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--ink-soft);
 }
@@ -3423,7 +3423,7 @@ sup.plus {
   border-radius: 14px;
   background: var(--tint);
   color: var(--deep);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -3544,7 +3544,7 @@ sup.plus {
   background: var(--card);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
   letter-spacing: 0.02em;
   cursor: pointer;
@@ -3671,7 +3671,7 @@ sup.plus {
   --c: var(--rose-ink);
   display: grid;
   gap: 5px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--ink-soft);
 }
@@ -3704,13 +3704,13 @@ sup.plus {
   }
 }
 .seat-hint {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ink-soft);
 }
 .seat-next-label {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -3749,12 +3749,12 @@ sup.plus {
 }
 .seat-next span {
   display: block;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
   color: var(--s-ink);
 }
 .seat-src {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -3778,7 +3778,7 @@ sup.plus {
   border-radius: 9px;
   background: transparent;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 800;
   color: var(--ink-soft);
   cursor: pointer;
@@ -3841,7 +3841,7 @@ sup.plus {
   align-items: center;
   gap: 6px;
   margin-top: 6px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
   color: var(--late);
 }
@@ -3852,7 +3852,7 @@ sup.plus {
 .fc-meta {
   display: block;
   margin-top: 4px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -3921,7 +3921,7 @@ sup.plus {
 
 /* Trains using a station near the one asked for */
 .section-sub {
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.45;
   color: var(--muted);
   margin: 2px 2px 14px;
@@ -3945,7 +3945,7 @@ sup.plus {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--apricot-ink);
 }
@@ -4120,8 +4120,8 @@ sup.plus {
   line-height: 1.25;
 }
 .isl-top {
-  font-size: 11.5px;
-  font-weight: 650;
+  font-size: 12px;
+  font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--isl-soft);
   white-space: nowrap;
@@ -4132,7 +4132,7 @@ sup.plus {
   color: #e6b98f;
 }
 .isl-main {
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 700;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -4142,7 +4142,7 @@ sup.plus {
 }
 .isl-main b {
   color: var(--isl-accent);
-  font-weight: 750;
+  font-weight: 700;
 }
 .isl-when {
   font-weight: 550;
@@ -4205,7 +4205,7 @@ sup.plus {
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.06);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   color: #c9ccd4;
   white-space: nowrap;
 }
@@ -4285,7 +4285,7 @@ body.island-pinned .view {
   align-items: start;
   gap: 7px;
   line-height: 1.5;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -4316,7 +4316,7 @@ body.island-pinned .view {
   padding: 10px 12px;
   border-radius: 14px;
   background: color-mix(in srgb, var(--tint) 45%, var(--card));
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.5;
   color: var(--ink-soft);
   animation: seatFade 0.3s var(--ease-out) both;
@@ -4410,7 +4410,7 @@ p,
   backdrop-filter: blur(16px) saturate(1.4);
   border-radius: 999px;
   padding: 11px 18px;
-  font-weight: 650;
+  font-weight: 600;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 30px -10px rgba(5, 6, 8, 0.45);
   transition: transform 0.5s var(--ease-out), visibility 0.5s;
 }
@@ -4452,7 +4452,7 @@ p,
 }
 .install-alt {
   margin-top: 10px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -4517,7 +4517,7 @@ p,
   color: inherit;
 }
 .jn-entry small {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   color: inherit;
   opacity: 0.8;
@@ -4566,7 +4566,7 @@ p,
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -4601,13 +4601,13 @@ p,
   border-radius: 99px;
   background: var(--card);
   box-shadow: var(--shadow);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--ink-soft);
 }
 .jn-month {
   margin: 10px 4px -4px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -4741,7 +4741,7 @@ p,
   color: var(--muted);
 }
 .jc-route {
-  font-size: 14px;
+  font-size: 13.5px;
   color: var(--ink-soft);
   white-space: nowrap;
   overflow: hidden;
@@ -4755,7 +4755,7 @@ p,
   color: var(--muted);
 }
 .jc-train {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--muted);
   white-space: nowrap;
@@ -4770,7 +4770,7 @@ p,
   flex-wrap: wrap;
   gap: 4px 12px;
   margin-top: 4px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--ink-soft);
 }
@@ -4808,7 +4808,7 @@ p,
 }
 .jn-hint,
 .jn-device {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
   text-align: center;
 }
@@ -4882,7 +4882,7 @@ p,
   background: var(--card);
 }
 .jn-leg-place {
-  font-size: 15px;
+  font-size: 15.5px;
 }
 .jn-leg-place b {
   font-weight: 800;
@@ -4901,7 +4901,7 @@ p,
   font-variant-numeric: tabular-nums;
 }
 .jn-leg-time small {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -4950,7 +4950,7 @@ p,
   color: var(--early);
 }
 .jn-tile small {
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.35;
   color: var(--muted);
 }
@@ -4967,7 +4967,7 @@ p,
   align-items: center;
   gap: 16px;
   padding: 11px 0;
-  font-size: 14px;
+  font-size: 13.5px;
 }
 .jn-row + .jn-row {
   border-top: 1px solid var(--hair);
@@ -4984,7 +4984,7 @@ p,
   color: var(--ink);
 }
 .jn-row small {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -5010,7 +5010,7 @@ p,
   height: 15px;
 }
 .jn-fine {
-  font-size: 13px !important;
+  font-size: 13.5px !important;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -5021,7 +5021,7 @@ p,
 }
 .jn-actions .cta {
   min-height: 52px;
-  font-size: 16px;
+  font-size: 15.5px;
 }
 .jn-actions .cta svg {
   width: 18px;
@@ -5038,7 +5038,7 @@ p,
   background: none;
   color: #c13d3d;
   font: inherit;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -5060,7 +5060,7 @@ p,
   background: var(--card);
   color: var(--ink);
   font: inherit;
-  font-size: 16px;
+  font-size: 15.5px;
   box-sizing: border-box;
 }
 textarea.jn-input {
@@ -5115,7 +5115,7 @@ textarea.jn-input {
 .jn-pick-t {
   display: flex;
   gap: 7px;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -5182,7 +5182,7 @@ textarea.jn-input {
   border-radius: 99px;
   background: var(--card);
   color: var(--ink-soft);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 800;
 }
 .jn-summary:has(.pill-btn) .jn-dur {
@@ -5196,7 +5196,7 @@ textarea.jn-input {
   align-items: center;
   gap: 6px;
   margin: -4px 0 -4px 26px !important;
-  font-size: 12.5px !important;
+  font-size: 12px !important;
   font-weight: 700;
   color: var(--muted);
 }
@@ -5205,7 +5205,7 @@ textarea.jn-input {
   height: 14px;
 }
 .jn-summary-n {
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--muted);
 }
 
@@ -5274,7 +5274,7 @@ textarea.jn-input {
   text-overflow: ellipsis;
 }
 .home-jn-text > span {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -5283,7 +5283,7 @@ textarea.jn-input {
 .home-jn-all {
   justify-self: end;
   margin-right: 6px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--deep);
 }
@@ -5305,7 +5305,7 @@ textarea.jn-input {
   background: var(--hair);
   color: var(--ink-soft);
   font: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
   cursor: pointer;
   transition: background 0.2s, color 0.2s, transform 0.25s var(--ease-out);
@@ -5363,14 +5363,14 @@ textarea.jn-input {
 }
 .jn-sheet .jn-summary-n,
 .jn-sheet .jn-sub {
-  font-size: 13px;
+  font-size: 13.5px;
   margin: 0;
 }
 .jn-sheet .jn-sub {
   margin-top: -6px;
 }
 .jn-sheet .jn-leg-place {
-  font-size: 15px;
+  font-size: 15.5px;
   color: var(--ink);
   margin: 0;
 }
@@ -5403,7 +5403,7 @@ textarea.jn-input {
   color: var(--apricot-ink);
 }
 .chip.small {
-  font-size: 11.5px;
+  font-size: 12px;
   padding: 2px 8px;
 }
 .jn-bk {
@@ -5479,7 +5479,7 @@ textarea.jn-input {
   border-radius: 50%;
   background: var(--tint);
   color: var(--deep);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 800;
 }
 .jn-pax-who {
@@ -5487,7 +5487,7 @@ textarea.jn-input {
   min-width: 0;
 }
 .jn-pax-who b {
-  font-size: 15px;
+  font-size: 15.5px;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
@@ -5579,7 +5579,7 @@ textarea.jn-input {
 }
 .jn-card-t {
   margin: 0;
-  font-size: 13px !important;
+  font-size: 13.5px !important;
   font-weight: 800;
   letter-spacing: 0.02em;
   color: var(--ink-soft);
@@ -5589,7 +5589,7 @@ textarea.jn-input {
   align-items: flex-start;
   gap: 8px;
   margin: 0;
-  font-size: 14px !important;
+  font-size: 13.5px !important;
   font-weight: 700;
   color: var(--ink);
 }
@@ -5645,7 +5645,7 @@ textarea.jn-input {
   background: color-mix(in srgb, var(--tint) 30%, var(--card));
   color: var(--ink-soft);
   font: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -5670,7 +5670,7 @@ textarea.jn-input {
 }
 .jn-coach-say {
   margin: 0;
-  font-size: 14px !important;
+  font-size: 13.5px !important;
   font-weight: 700;
   line-height: 1.45;
   color: var(--ink);
@@ -5681,11 +5681,11 @@ textarea.jn-input {
   align-items: baseline;
   gap: 10px;
   margin: 0;
-  font-size: 15px !important;
+  font-size: 15.5px !important;
   color: var(--ink);
 }
 .jn-berth-head span {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--muted);
 }
@@ -5735,7 +5735,7 @@ textarea.jn-input {
   font-variant-numeric: tabular-nums;
 }
 .jn-b b {
-  font-size: 14px;
+  font-size: 13.5px;
   color: var(--ink);
 }
 .jn-b small {
@@ -5807,7 +5807,7 @@ textarea.jn-input {
   background: var(--line);
 }
 .jn-coach b {
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1;
 }
 .jn-coach small {
@@ -5859,7 +5859,7 @@ textarea.jn-input {
   gap: 8px;
   align-items: flex-start;
   margin: 0;
-  font-size: 13px !important;
+  font-size: 13.5px !important;
   line-height: 1.45;
   color: var(--ink-soft);
 }
@@ -5958,14 +5958,14 @@ textarea.jn-input {
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 12.5px !important;
+  font-size: 12px !important;
   font-weight: 800;
   letter-spacing: 0.02em;
   color: var(--deep);
 }
 .jn-today-line {
   margin: 0;
-  font-size: 14px !important;
+  font-size: 13.5px !important;
   font-weight: 700;
   line-height: 1.45;
   color: var(--ink);
@@ -5987,7 +5987,7 @@ textarea.jn-input {
 .jn-src-chips li {
   padding: 3px 9px;
   border-radius: 99px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   background: var(--card);
   color: var(--ink-soft);
@@ -6060,7 +6060,7 @@ textarea.jn-input {
   font-size: 14.5px;
 }
 .trip-guide small {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -6125,14 +6125,14 @@ textarea.jn-input {
 }
 /* "How sure?": the evidence, out of the way */
 .jn-sure {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .jn-sure summary {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 800;
   color: var(--ink-soft);
   cursor: pointer;
@@ -6157,7 +6157,7 @@ textarea.jn-input {
 }
 .jn-sure p {
   margin: 4px 0 0 !important;
-  font-size: 12.5px !important;
+  font-size: 12px !important;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -6178,10 +6178,10 @@ textarea.jn-input {
   gap: 4px 8px;
 }
 .jn-coach-say b {
-  font-size: 16px;
+  font-size: 15.5px;
 }
 .jn-say-sub {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -6193,7 +6193,7 @@ textarea.jn-input {
 }
 .jn-berth-is {
   margin: 0;
-  font-size: 13px !important;
+  font-size: 13.5px !important;
   color: var(--ink-soft);
 }
 .jn-bay-aisle {
@@ -6274,10 +6274,10 @@ textarea.jn-input {
   min-width: 0;
 }
 .jn-live-text b {
-  font-size: 16px;
+  font-size: 15.5px;
 }
 .jn-live-text small {
-  font-size: 12.5px;
+  font-size: 12px;
   opacity: 0.78;
 }
 .jn-live-chev {
@@ -6323,7 +6323,7 @@ textarea.jn-input {
 }
 .jn-today-t small {
   white-space: nowrap;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .jn-today-t > span:nth-child(2) {
   min-width: 0;
@@ -6342,7 +6342,7 @@ textarea.jn-input {
 }
 .t-est-range {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--muted);
   white-space: nowrap;
@@ -6436,7 +6436,7 @@ textarea.jn-input {
    Flights: gate to gate, where's your plane, recent days
    ============================================================ */
 .card-title {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
   letter-spacing: 0.02em;
   color: var(--muted);
@@ -6480,7 +6480,7 @@ textarea.jn-input {
   border-left: 1.5px dashed color-mix(in srgb, var(--line) 70%, var(--hair));
 }
 .g2g-label {
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 600;
   color: var(--ink);
 }
@@ -6494,13 +6494,13 @@ textarea.jn-input {
 }
 .g2g-time s {
   display: block;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--muted);
 }
 .g2g-kind {
   grid-column: 2;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -6508,13 +6508,13 @@ textarea.jn-input {
   margin: 10px 0 0;
   padding-top: 10px;
   border-top: 1px solid var(--hair);
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--ink-soft);
 }
 
 .inbound-card .ib-lead {
   margin: 0;
-  font-size: 15px;
+  font-size: 15.5px;
   line-height: 1.45;
   color: var(--ink);
 }
@@ -6525,7 +6525,7 @@ textarea.jn-input {
   margin: 18px 0 12px;
 }
 .ib-end {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
   color: var(--ink-soft);
 }
@@ -6564,7 +6564,7 @@ textarea.jn-input {
 .ib-now,
 .ib-gate {
   margin: 0;
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.45;
   color: var(--ink-soft);
 }
@@ -6649,7 +6649,7 @@ textarea.jn-input {
   justify-content: space-between;
   gap: 8px;
   margin-top: 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .map-plane.inbound {
@@ -6698,7 +6698,7 @@ textarea.jn-input {
   display: none;
 }
 .fsec-title {
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 800;
   color: var(--ink);
 }
@@ -6788,12 +6788,12 @@ textarea.jn-input {
   border-color: var(--deep);
 }
 .ib-chain b {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
   color: var(--ink);
 }
 .ib-chain small {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .ib-prev {
@@ -6965,7 +6965,7 @@ textarea.jn-input {
   cursor: pointer;
   border: 0;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 .fm-input {
@@ -6984,7 +6984,7 @@ textarea.jn-input {
 .fm-note {
   display: block;
   margin-top: 6px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--late);
 }
 .fm-private {
@@ -7026,7 +7026,7 @@ textarea.jn-input {
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 6px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .trip-facts > span {
@@ -7055,7 +7055,7 @@ textarea.jn-input {
   border-radius: 12px;
   background: var(--signal);
   color: var(--signal-ink);
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 800;
   line-height: 1.1;
 }
@@ -7083,7 +7083,7 @@ textarea.jn-input {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--lav-ink);
 }
@@ -7108,7 +7108,7 @@ textarea.jn-input {
 }
 .hero-when span.signal {
   display: inline-flex;
-  font-size: 15px;
+  font-size: 15.5px;
   color: var(--signal-ink);
 }
 .hero-when span.signal.dim {
@@ -7161,7 +7161,7 @@ textarea.jn-input {
   vertical-align: -2px;
 }
 .jn-leg-dur .trip-facts {
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 /* ============================================================
@@ -7177,7 +7177,7 @@ textarea.jn-input {
   margin-left: 6px;
   padding: 2px 7px;
   border-radius: 7px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.03em;
   vertical-align: 0.35em;
@@ -7212,7 +7212,7 @@ textarea.jn-input {
 .tz-where strong,
 .tz-when strong {
   display: block;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 800;
   color: var(--ink);
 }
@@ -7225,7 +7225,7 @@ textarea.jn-input {
 .tz-where small,
 .tz-when small {
   display: block;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 1px;
 }
@@ -7303,10 +7303,10 @@ textarea.jn-input {
 }
 .tz-pick strong {
   display: block;
-  font-size: 15px;
+  font-size: 15.5px;
 }
 .tz-pick small {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -7342,7 +7342,7 @@ textarea.jn-input {
   border-radius: 12px;
   background: var(--lav-tint);
   color: var(--lav-ink);
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.4;
 }
 .tz-hint svg {
@@ -7353,13 +7353,13 @@ textarea.jn-input {
 /* The original time sits above the new one, struck through */
 .leg-was {
   margin: 2px 0 -2px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--muted);
 }
 .leg-yours {
   margin: 2px 0 0;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--lav-ink);
 }
@@ -7421,7 +7421,7 @@ textarea.jn-input {
 }
 .plane-facts {
   margin: 8px 0 0;
-  font-size: 14px;
+  font-size: 13.5px;
   color: var(--ink-soft);
   line-height: 1.45;
 }
@@ -7430,7 +7430,7 @@ textarea.jn-input {
   grid-template-columns: auto minmax(0, 1fr);
   gap: 6px 16px;
   margin: 14px 0 0;
-  font-size: 14px;
+  font-size: 13.5px;
 }
 .plane-dl dt {
   color: var(--muted);
@@ -7463,7 +7463,7 @@ textarea.jn-input {
 }
 .plane-photo figcaption {
   padding: 6px 12px 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   background: var(--card);
 }
@@ -7493,14 +7493,14 @@ textarea.jn-input {
 .pf-when b,
 .pf-route b {
   display: block;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 800;
   color: var(--ink);
 }
 .pf-when small,
 .pf-route small {
   display: block;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -7515,7 +7515,7 @@ textarea.jn-input {
   border-radius: 12px;
   background: var(--lav-tint);
   color: var(--lav-ink);
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.45;
 }
 .plane-swap {
@@ -7524,7 +7524,7 @@ textarea.jn-input {
   border-radius: 12px;
   background: var(--apricot-tint);
   color: var(--apricot-ink);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   line-height: 1.45;
 }
@@ -7538,7 +7538,7 @@ textarea.jn-input {
 }
 .maker-note {
   margin: -2px 0 12px;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--muted);
   line-height: 1.45;
 }
@@ -7574,7 +7574,7 @@ time,
 .section-label {
   margin: 10px 4px -4px;
   font-size: var(--t-label);
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -7614,8 +7614,8 @@ time,
   }
 }
 .topbar-title strong {
-  font-size: 16px;
-  font-weight: 750;
+  font-size: 15.5px;
+  font-weight: 700;
   color: var(--ink);
   letter-spacing: -0.01em;
 }
@@ -7690,7 +7690,7 @@ body[data-mode="flight"] .cta:not(.secondary) {
 
 /* ---------- Chips: quieter, tighter ---------- */
 .chip {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   padding: 3px 10px;
 }
@@ -7709,7 +7709,7 @@ body[data-mode="flight"] .cta:not(.secondary) {
 }
 .greet {
   font-size: var(--t-foot);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--muted);
 }
@@ -7801,7 +7801,7 @@ body[data-mode="flight"] .cta:not(.secondary) {
 }
 .omni-hint span {
   font-size: var(--t-foot);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ink-soft);
   padding: 6px 11px;
   min-height: 32px;
@@ -7818,7 +7818,7 @@ body[data-mode="flight"] .cta:not(.secondary) {
   background: color-mix(in srgb, var(--ink) 10%, transparent);
 }
 .omni-error {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--rose-ink);
   margin: -2px 4px 0;
@@ -7866,7 +7866,7 @@ body[data-mode="flight"] .cta:not(.secondary) {
 }
 .mode-hint {
   margin-top: 4px;
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.35;
   color: var(--muted);
   opacity: 1;
@@ -7939,11 +7939,11 @@ body[data-mode="flight"] .cta:not(.secondary) {
 .x-title {
   display: block;
   font-size: var(--t-headline);
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.015em;
 }
 .x-sub {
-  font-size: 14px;
+  font-size: 13.5px;
   color: var(--muted);
   margin-top: 2px;
 }
@@ -7961,7 +7961,7 @@ body[data-mode="flight"] .cta:not(.secondary) {
   padding: 0 14px;
   background: color-mix(in srgb, var(--ink) 5%, transparent);
   font-size: 17px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.04em;
   outline: none;
   transition: box-shadow var(--dur-fast);
@@ -8032,7 +8032,7 @@ body[data-mode="flight"] .cta:not(.secondary) {
 }
 .x-text strong {
   display: block;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -8073,7 +8073,7 @@ body[data-mode="flight"] .cta:not(.secondary) {
   line-height: 1.1;
 }
 .p-stat span {
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--muted);
 }
 .p-stat.train strong {
@@ -8139,7 +8139,7 @@ body[data-mode="flight"] .cta:not(.secondary) {
   border-radius: 14px;
   text-decoration: none;
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--muted);
   -webkit-tap-highlight-color: transparent;
@@ -8404,7 +8404,7 @@ dialog::backdrop {
   min-height: 44px;
   border-radius: 12px;
   text-decoration: none;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 700;
   color: var(--muted);
   transition: color var(--dur-fast);
@@ -8454,8 +8454,8 @@ dialog::backdrop {
 /* Fields: filled, calm, and clear when focused */
 .field-label,
 .fieldset-legend {
-  font-size: 13px;
-  font-weight: 750;
+  font-size: 13.5px;
+  font-weight: 700;
   letter-spacing: 0.01em;
   color: var(--ink-soft);
 }
@@ -8504,8 +8504,8 @@ dialog::backdrop {
   height: 20px;
 }
 .jn-entry strong {
-  font-size: 16px;
-  font-weight: 750;
+  font-size: 15.5px;
+  font-weight: 700;
 }
 .jn-entry small {
   color: var(--muted);
@@ -8522,7 +8522,7 @@ dialog::backdrop {
   min-height: 48px;
   border-top: 1px solid var(--hair);
   color: var(--deep);
-  font-weight: 750;
+  font-weight: 700;
 }
 .jn-entry-add:active {
   background: color-mix(in srgb, var(--ink) 5%, transparent);
@@ -8587,12 +8587,12 @@ dialog::backdrop {
 .hj-label {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--ink-soft);
 }
 .hj-count {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
   padding: 4px 10px;
   border-radius: 999px;
@@ -8756,15 +8756,15 @@ dialog::backdrop {
 }
 .hu-text strong {
   display: block;
-  font-size: 15px;
-  font-weight: 750;
+  font-size: 15.5px;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .hu-text > small {
   display: block;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--muted);
 }
 .hu-kind svg {
@@ -8783,7 +8783,7 @@ dialog::backdrop {
   text-align: right;
   margin: 8px 4px 0;
   font-size: 13.5px;
-  font-weight: 750;
+  font-weight: 700;
   color: var(--ink);
   text-decoration: none;
 }
@@ -8975,7 +8975,7 @@ body:has(dialog[open]) .toast {
 }
 .ring-val {
   position: absolute;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
@@ -9007,7 +9007,7 @@ body:has(dialog[open]) .toast {
   flex-wrap: wrap;
   gap: 4px 16px;
   margin-top: 10px;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--muted);
 }
 .split-key span {
@@ -9058,7 +9058,7 @@ body:has(dialog[open]) .toast {
 .in-title {
   margin-top: 3px;
   font-size: 17px;
-  font-weight: 750;
+  font-weight: 700;
   line-height: 1.3;
   letter-spacing: -0.012em;
   text-wrap: pretty;
@@ -9075,8 +9075,8 @@ body:has(dialog[open]) .toast {
 }
 .in-readout {
   margin-top: -6px;
-  font-size: 13px;
-  font-weight: 650;
+  font-size: 13.5px;
+  font-weight: 600;
   color: var(--ink-soft);
   text-align: center;
 }
@@ -9170,11 +9170,11 @@ body:has(dialog[open]) .toast {
 .ask-entry strong {
   display: block;
   font-size: 15.5px;
-  font-weight: 750;
+  font-weight: 700;
 }
 .ask-entry small {
   display: block;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -9245,7 +9245,7 @@ body:has(dialog[open]) .toast {
   line-height: 1.45;
 }
 .ask-body .in-points li {
-  font-size: 14px;
+  font-size: 13.5px;
 }
 .ask-act {
   justify-self: start;
@@ -9258,7 +9258,7 @@ body:has(dialog[open]) .toast {
   border-radius: 999px;
   background: var(--ink);
   color: var(--paper);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -9279,7 +9279,7 @@ body:has(dialog[open]) .toast {
   background: color-mix(in srgb, var(--c-info) 8%, transparent);
   color: var(--ink);
   font-size: 13.5px;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
   transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast);
 }
@@ -9333,7 +9333,7 @@ body:not([data-view="ask"]) .ask-bar {
   border: 0;
   background: none;
   outline: none;
-  font-size: 16px;
+  font-size: 15.5px;
 }
 .ask-send {
   flex: none;

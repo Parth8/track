@@ -356,7 +356,7 @@ body {
   font-family: var(--font-display) !important;
   font-variation-settings: normal !important;
   font-stretch: 100%;
-  font-weight: 750 !important;
+  font-weight: 700 !important;
   letter-spacing: -0.015em;
   color: var(--ink);
 }
@@ -759,7 +759,7 @@ dialog::backdrop {
   gap: 8px;
   padding: 8px 10px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   background: color-mix(in srgb, var(--signal) 30%, var(--card));
   color: var(--ink);
@@ -790,7 +790,7 @@ dialog::backdrop {
   gap: 8px;
   padding: 8px 0 8px 18px;
   font-size: 14.5px;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ink);
 }
 .jn-ch::before {
@@ -867,7 +867,7 @@ dialog::backdrop {
   background: color-mix(in srgb, var(--rose-ink) 14%, var(--card));
 }
 .jn-cn-text b {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
   color: var(--ink);
 }
@@ -910,7 +910,7 @@ dialog::backdrop {
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink) 7%, var(--card));
   color: var(--ink-soft, #5b5545);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 800;
 }
 .df-rel.now {
@@ -1004,7 +1004,7 @@ dialog::backdrop {
   color: var(--muted);
 }
 .df-day b {
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -1041,7 +1041,7 @@ dialog::backdrop {
   margin: 0;
   padding: 10px 12px;
   border-radius: 14px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   line-height: 1.4;
   background: color-mix(in srgb, var(--c-good) 10%, var(--card));
@@ -1117,7 +1117,7 @@ dialog::backdrop {
 /* Train page: "Arrives in 12h 19m" on one line */
 .hero-when strong {
   white-space: nowrap;
-  font-size: 15px;
+  font-size: 15.5px;
 }
 /* Trip facts: a number never splits from its unit */
 .kn-tile b {
@@ -1227,13 +1227,13 @@ dialog::backdrop {
 }
 .pm-when strong {
   display: block;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
   color: #f8f7f3 !important;
 }
 .pm-when > small {
   display: block;
-  font-size: 12.5px;
+  font-size: 12px;
   color: rgba(248, 247, 243, 0.8) !important;
 }
 .pm-when .tm,
@@ -1273,7 +1273,7 @@ dialog::backdrop {
 .me-avatar.small {
   width: 40px;
   height: 40px;
-  font-size: 16px;
+  font-size: 15.5px;
   background: color-mix(in srgb, #e3bd90 55%, var(--card));
 }
 .me-text {
@@ -1302,7 +1302,7 @@ dialog::backdrop {
   border-bottom-color: #e3bd90;
 }
 .me-text small {
-  font-size: 13px;
+  font-size: 13.5px;
   color: rgba(248, 247, 243, 0.78);
 }
 .x-row.danger strong {
@@ -1322,7 +1322,7 @@ label.x-row {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 800;
   color: var(--late);
 }
@@ -1368,7 +1368,7 @@ label.x-row {
   font-weight: 800;
 }
 .jn-manage small {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.35;
 }
@@ -1535,7 +1535,7 @@ label.x-row {
 #journeys-root > .jn-hint,
 #journeys-root > .jn-device {
   text-align: left;
-  font-size: 13px !important;
+  font-size: 13.5px !important;
   line-height: 1.45;
   margin: 16px 6px 0 !important;
   color: var(--muted);
@@ -1605,11 +1605,11 @@ label.x-row {
   gap: 2px;
 }
 .run-detail > summary b {
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 800;
 }
 .run-detail > summary small {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .run-detail > summary svg {
@@ -1722,12 +1722,12 @@ label.x-row {
 .run-time {
   display: grid;
   justify-items: end;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 .run-late {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
   color: var(--muted);
@@ -1770,7 +1770,7 @@ label.x-row {
 }
 .face.xs { width: 20px; height: 20px; font-size: 8.5px; }
 .face.s { width: 28px; height: 28px; font-size: 11px; }
-.face.m { width: 40px; height: 40px; font-size: 15px; }
+.face.m { width: 40px; height: 40px; font-size: 15.5px; }
 .face.l { width: 64px; height: 64px; font-size: 22px; }
 /* on a pass: a ring in the pass's colour keeps it crisp */
 /* whose trip: a small face on the corner of the mode icon, so the label keeps its line */
@@ -1838,7 +1838,7 @@ label.x-row {
   background: none;
   color: rgba(248, 247, 243, 0.75);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   padding: 2px 6px;
   cursor: pointer;
@@ -2102,7 +2102,7 @@ label.x-row {
   color: var(--ink);
   box-shadow: 0 0 0 1px var(--hair);
   font: inherit;
-  font-size: 15px;
+  font-size: 15.5px;
 }
 .people-name-row .people-name::placeholder {
   color: var(--muted);
@@ -2116,7 +2116,7 @@ label.x-row {
 .people-how > summary {
   padding: 14px 0;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13.5px;
   cursor: pointer;
   color: var(--ink);
 }
@@ -2125,12 +2125,12 @@ label.x-row {
   padding-left: 20px;
   display: grid;
   gap: 8px;
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.45;
 }
 .people-how p {
   margin: 4px 0 14px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .person-x {
@@ -2373,7 +2373,7 @@ label.x-row {
 }
 .shared-text {
   margin: 0;
-  font-size: 15px;
+  font-size: 15.5px;
   line-height: 1.45;
   color: var(--ink);
 }
@@ -2390,12 +2390,12 @@ label.x-row {
   padding-left: 22px;
   display: grid;
   gap: 6px;
-  font-size: 15px;
+  font-size: 15.5px;
   line-height: 1.4;
 }
 .shared-small {
   margin: 0;
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.45;
   color: var(--muted);
 }
@@ -2404,7 +2404,7 @@ label.x-row {
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--card);
-  font-size: 13px;
+  font-size: 13.5px;
   word-break: break-all;
   -webkit-user-select: all;
   user-select: all;
@@ -2487,7 +2487,7 @@ body {
   max-width: 150px;
 }
 .island.mini .isl-main {
-  font-size: 15px;
+  font-size: 15.5px;
   line-height: 1.15;
   white-space: nowrap;
 }
@@ -2500,7 +2500,7 @@ body {
   max-width: 110px;
   margin-left: 4px;
   padding: 5px 10px !important;
-  font-size: 11.5px !important;
+  font-size: 12px !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2614,7 +2614,7 @@ body {
   box-shadow: 0 0 0 4px rgba(227, 189, 144, 0.18);
 }
 .tell-train {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: rgba(238, 232, 220, 0.55);
 }
@@ -2628,7 +2628,7 @@ body {
 }
 .tell-sub {
   margin: 0;
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.5;
   color: rgba(238, 232, 220, 0.72);
 }
@@ -2666,13 +2666,13 @@ body {
 }
 .tell-choice b {
   display: block;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 800;
 }
 .tell-choice small {
   display: block;
   margin-top: 2px;
-  font-size: 12.5px;
+  font-size: 12px;
   opacity: 0.72;
 }
 .tell-ic {
@@ -2737,7 +2737,7 @@ body {
   height: 100%;
   opacity: 0;
   cursor: pointer;
-  font-size: 16px;
+  font-size: 15.5px;
 }
 .tell-nudge {
   flex: none;
@@ -2748,7 +2748,7 @@ body {
   background: transparent;
   color: #eee8dc;
   font: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -2766,7 +2766,7 @@ body {
   background: transparent;
   color: #eee8dc;
   font: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   padding: 7px 12px;
   cursor: pointer;
@@ -2798,7 +2798,7 @@ body {
   background: transparent;
   color: #f8f7f3;
   font: inherit;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 600;
   appearance: none;
 }
@@ -2819,7 +2819,7 @@ body {
   background: transparent;
   color: #eee8dc;
   font: inherit;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -2844,7 +2844,7 @@ body {
   background: rgba(238, 232, 220, 0.05);
   color: #eee8dc;
   font: inherit;
-  font-size: 15px;
+  font-size: 15.5px;
   text-align: left;
   cursor: pointer;
 }
@@ -2910,7 +2910,7 @@ body {
   background: #e3bd90;
   color: #302e2d;
   font: inherit;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -2989,7 +2989,7 @@ body {
 }
 .ended-sub {
   margin: 0;
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.45;
   color: rgba(238, 232, 220, 0.7);
 }
@@ -3010,7 +3010,7 @@ body {
   background: #e3bd90;
   color: #302e2d;
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -3028,7 +3028,7 @@ body {
   background: none;
   color: rgba(238, 232, 220, 0.7);
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -3045,7 +3045,7 @@ body {
 .hj-end .hj-plan {
   display: block;
   margin-top: 1px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   opacity: 0.55;
 }
@@ -3114,7 +3114,7 @@ body {
 }
 .wl-lead {
   margin: 0;
-  font-size: 15px;
+  font-size: 15.5px;
   line-height: 1.5;
   color: var(--muted, #675547);
 }
@@ -3146,13 +3146,13 @@ body {
 }
 .wl-way b {
   display: block;
-  font-size: 16.5px;
+  font-size: 15.5px;
   font-weight: 800;
 }
 .wl-way small {
   display: block;
   margin-top: 2px;
-  font-size: 13px;
+  font-size: 13.5px;
   opacity: 0.72;
 }
 .wl-way-ic {
@@ -3175,7 +3175,7 @@ body {
 }
 .wl-more summary {
   cursor: pointer;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--muted, #675547);
 }
@@ -3185,14 +3185,14 @@ body {
 }
 .wl-paste {
   font-family: ui-monospace, Menlo, monospace;
-  font-size: 13px;
+  font-size: 13.5px;
 }
 .wl-fine {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--muted, #675547);
 }
 .wl-fine svg {
@@ -3257,7 +3257,7 @@ body {
 }
 .wl-review-sub {
   margin: 2px 0 0;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--muted, #675547);
 }
 .wl-leg {
@@ -3280,11 +3280,11 @@ body {
   color: #a57956;
 }
 .wl-leg-meta {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 .wl-leg-trip {
-  font-size: 12.5px;
+  font-size: 12px;
   color: #a57956;
 }
 .wl-leg-trip.ok {
@@ -3303,7 +3303,7 @@ body {
   background: var(--card, #fbfbf9);
   color: var(--ink, #302e2d);
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -3360,7 +3360,7 @@ dialog.wallet::backdrop {
   height: 20px;
 }
 .wl-top-title {
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 700;
   opacity: 0.8;
 }
@@ -3396,7 +3396,7 @@ dialog.wallet::backdrop {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
 }
 .wl-air {
@@ -3434,7 +3434,7 @@ dialog.wallet::backdrop {
 }
 .wl-end small {
   margin-top: 4px;
-  font-size: 13px;
+  font-size: 13.5px;
   opacity: 0.85;
   white-space: nowrap;
   overflow: hidden;
@@ -3535,7 +3535,7 @@ dialog.wallet::backdrop {
 .wl-hint {
   margin: 0;
   text-align: center;
-  font-size: 12.5px;
+  font-size: 12px;
   color: #675547;
 }
 .wl-remove {
@@ -3590,7 +3590,7 @@ dialog.wallet::backdrop {
   background: #302e2d;
   color: #f8f7f3;
   font: inherit;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -3643,11 +3643,11 @@ dialog.wallet::backdrop {
 }
 .jn-pass b {
   display: block;
-  font-size: 15px;
+  font-size: 15.5px;
 }
 .jn-pass small {
   display: block;
-  font-size: 12.5px;
+  font-size: 12px;
   opacity: 0.75;
 }
 .jn-pass .x-chev {
@@ -3660,7 +3660,7 @@ dialog.wallet::backdrop {
 .jn-or {
   margin: 4px 0 0;
   text-align: center;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--muted, #675547);
 }
@@ -3801,7 +3801,7 @@ dialog.wallet::backdrop {
 }
 .board-k {
   color: #675547;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -3816,7 +3816,7 @@ dialog.wallet::backdrop {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
 }
 .board-time {
@@ -3849,12 +3849,12 @@ dialog.wallet::backdrop {
   gap: 8px;
   margin: 10px 2px 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
 }
 .tell-pf-other::placeholder {
   color: rgba(238, 232, 220, 0.6);
-  font-size: 13px;
+  font-size: 13.5px;
 }
 /* Today with nothing saved: a way in */
 .first-trip {
@@ -3889,7 +3889,7 @@ dialog.wallet::backdrop {
 }
 .hero-time.is-stale .hero-time-k {
   margin-right: 6px;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 700;
   letter-spacing: 0;
 }
@@ -4068,7 +4068,7 @@ dialog.wallet::backdrop {
   }
   :root[data-platform] #omni-hint span {
     padding: 0 10px !important;
-    font-size: 13px !important;
+    font-size: 13.5px !important;
   }
 }
 /* Page titles on the same 20 px gutter as everything under them */
@@ -4085,4 +4085,21 @@ dialog.wallet::backdrop {
 /* Segmented controls: one label size */
 :root[data-platform] .ms-tab {
   font-size: 13.5px !important;
+}
+/* Text you type is never under 16 px: smaller, and iPhone zooms the page when the field is tapped */
+.jn-input:not(.pl-name-input),
+.me-input.people-name,
+#ask-q,
+.tell-select,
+.pl-zone {
+  font-size: max(16px, 1em) !important;
+}
+/* Seat tiles: a class or berth type wraps rather than being cut ("AC 3 Tier", "Middle") */
+.jn-tile span,
+.jn-tile strong,
+.jn-tile small {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  overflow-wrap: anywhere;
 }
