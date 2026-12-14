@@ -19,20 +19,38 @@ function db() {
         const s = req.result.createObjectStore(STORE, { keyPath: "id" });
         s.createIndex("flight", ["flight", "date"]);
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const d = req.result;
+        // The phone can close the connection (iOS does, after a while in the background): open
+        // a fresh one next time instead of failing on the old one
+        d.onclose = () => (opening = null);
+        d.onversionchange = () => (d.close(), (opening = null));
+        resolve(d);
+      };
       req.onerror = () => ((opening = null), reject(req.error));
+      req.onblocked = () => ((opening = null), reject(new Error("blocked")));
     });
   return opening;
 }
 
-const tx = async (mode, fn) => {
+const once = async (mode, fn) => {
   const d = await db();
   return new Promise((resolve, reject) => {
     const t = d.transaction(STORE, mode);
     const out = fn(t.objectStore(STORE));
     t.oncomplete = () => resolve(out?.result ?? out);
     t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error || new Error("aborted"));
   });
+};
+/** A transaction, tried again once on a fresh connection if the first one fails. */
+const tx = async (mode, fn) => {
+  try {
+    return await once(mode, fn);
+  } catch {
+    opening = null;
+    return once(mode, fn);
+  }
 };
 
 const listeners = new Set();
@@ -40,12 +58,15 @@ export const onPassesChange = (fn) => listeners.add(fn);
 const changed = () => listeners.forEach((fn) => fn());
 
 /** Every pass, soonest flight first. */
+let lastGood = null; // what the last good read found: shown if the store can't be read just now
 export async function allPasses() {
   try {
     const list = await tx("readonly", (s) => s.getAll());
-    return (list || []).sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.addedAt || "").localeCompare(b.addedAt || ""));
+    lastGood = (list || []).sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.addedAt || "").localeCompare(b.addedAt || ""));
+    return lastGood;
   } catch {
-    return [];
+    // Not "no passes": the ones last seen, so a hiccup at the gate never empties the wallet
+    return lastGood || [];
   }
 }
 
