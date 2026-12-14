@@ -2981,6 +2981,9 @@ function describe(err, s) {
   const tryNow = { label: "Try again now", run: retryNow };
   const goDate = (d) => ({ label: s.mode === "train" ? `Try the run that started ${short(d)}` : `Try ${short(d)}`, run: () => navigate({ m: r.mode, no: r.no, d }) });
   const isTrain = s.mode === "train";
+  // With no live data, a trip you saved on this run still knows its timetable: say it
+  const saved = (isTrain ? journeysForRun(s.no, date) : flightTrips(s.no, date))[0];
+  const fromSaved = saved ? ` Your saved trip: ${saved.from.name} ${clock(saved.dep, (isFlight(saved) && saved.depTz) || IST)} to ${saved.to.name} ${clock(saved.arr, (isFlight(saved) && saved.arrTz) || IST)}, by the timetable.` : "";
 
   switch (err.code) {
     case "too_old":
@@ -2995,8 +2998,8 @@ function describe(err, s) {
     case "offline":
       return {
         icon: icons.offline,
-        title: "You're offline",
-        body: "Check your internet connection. This page will load by itself the moment you're back.",
+        title: "No connection on this phone",
+        body: `This page loads by itself the moment you're back online.${fromSaved}`,
         actions: [tryNow],
       };
     case "not_found": {
@@ -3067,8 +3070,23 @@ function describe(err, s) {
         body: "The site isn't connected to its data service yet. If this is your site, check ALLOWED_ORIGINS in the Worker settings.",
         actions: [],
       };
-    case "timeout":
+    // The phone couldn't reach Track at all: not the railway's fault, so don't say it is
     case "network":
+      return {
+        icon: icons.offline,
+        title: navigator.onLine === false ? "No connection on this phone" : "Couldn't reach live data",
+        body: `Track's live data couldn't be reached from this phone. Trying again by itself.${fromSaved}`,
+        retryIn: 30,
+        actions: [tryNow, edit],
+      };
+    case "timeout":
+      return {
+        icon: icons.signal,
+        title: "The connection is too slow right now",
+        body: `Live status didn't arrive in time on this connection. Trying again by itself.${fromSaved}`,
+        retryIn: 30,
+        actions: [tryNow, edit],
+      };
     case "upstream_unavailable":
       return {
         icon: icons.signal,
@@ -3120,8 +3138,8 @@ function showRefreshProblem(err, loud) {
   statusRoot.querySelector(".refresh-banner")?.remove();
   const when = ago(new Date(session.loadedAt).toISOString());
   const text =
-    err.code === "offline"
-      ? `You're offline. Showing the update from ${when}. It refreshes when you're back online.`
+    err.code === "offline" || err.code === "network"
+      ? `No connection on this phone. Showing the update from ${when}. It refreshes when you're back online.`
       : `Couldn't refresh just now. Showing the update from ${when}. Trying again shortly.`;
   statusRoot.prepend(h("div", { class: "banner refresh-banner", role: "status" }, svg(icons.info), h("span", { text })));
   if (loud) toast("Couldn't refresh. Showing the last update.");
