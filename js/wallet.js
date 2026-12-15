@@ -10,12 +10,12 @@
 
 import { h, svg, clock, dayLabel, IST } from "./util.js";
 import { icons } from "./icons.js";
-import { api } from "./api.js";
 import { loadJourneys, addJourney, flightJourney, updateJourney, isFlight } from "./journeys.js";
 import { peopleBook, myName } from "./people.js";
 import { readFile, readText, scanCamera, drawBarcode } from "./pass-scan.js";
 import { savePasses, passesFor, removePass } from "./passes.js";
 import { liveStatus } from "./know.js";
+import { get as getLive } from "./live.js";
 
 const fmtFlight = (no) => String(no).replace(/^([A-Z0-9]{2})(\d)/, "$1 $2");
 const tripFor = (flight, date) => loadJourneys().find((j) => isFlight(j) && j.no === flight && j.startDate === date) || null;
@@ -164,7 +164,7 @@ export function openAddPass({ trip = null, toast = () => {}, onSaved = () => {} 
             continue;
           }
           try {
-            const f = await api("/api/flight", { no: l.flight, date: l.date }, { timeout: 20000, retries: 0 });
+            const f = await getLive("flight", l.flight, l.date);
             if (f?.departure?.sched) addJourney(flightJourney(f, { seat: l.seat || null, bookingCode: l.pnr || null, for: who }));
           } catch {
             toast(`Saved. ${fmtFlight(l.flight)} couldn't be looked up just now; add the flight and the pass will be with it.`);

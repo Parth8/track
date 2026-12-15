@@ -1,4 +1,4 @@
-import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, fmtMin, LATE_FROM, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
+import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, fmtMin, LATE_FROM, flightArrival, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
 import { icons, weatherLook, bodyType } from "./icons.js";
 import { endBadge, tripFacts, signal } from "./marks.js";
 import { zoneChip, zoneName, offsetMin, tzHintSeen, deviceZone } from "./tz.js";
@@ -47,8 +47,10 @@ export function renderFlight(f, ctx = {}) {
 
   const depTime = dep.revised || dep.sched;
   // In the air, the landing time comes from the plane's live speed and distance left (free and fresh).
-  const arrTime = (phase === "landed" && (arr.actual || arr.revised)) || (phase === "air" && arr.liveEta) || arr.revised || arr.sched;
-  const takeoff = dep.actual || depTime;
+  const { time: arrTime, delay: arrDelay } = flightArrival(f);
+  // When it really took off, if anyone reported it; never the timetable passed off as a take-off
+  const tookOff = dep.runway || dep.actual || null;
+  const takeoff = tookOff || depTime;
   const now = Date.now();
   const reported = !!(f.position && Number.isFinite(f.position.lat));
   const live = reported && f.position.source === "live";
@@ -67,20 +69,22 @@ export function renderFlight(f, ctx = {}) {
   const km = (n) => `${Math.round(n).toLocaleString("en-IN")} km`;
   let kmLeft = null;
   let kmFlown = null;
-  if (phase === "air" && f.distanceKm) {
+  // The whole way, from the source or worked out from the two airports
+  const totalKm = f.distanceKm || ([dep.lat, dep.lon, arr.lat, arr.lon].every(Number.isFinite) ? Math.round(haversine(dep.lat, dep.lon, arr.lat, arr.lon)) : null);
+  if (phase === "air" && totalKm) {
     const here = reported && Number.isFinite(arr.lat) ? haversine(f.position.lat, f.position.lon, arr.lat, arr.lon) : null;
-    kmLeft = here != null ? Math.min(f.distanceKm, here) : null;
+    kmLeft = here != null ? Math.min(totalKm, here) : null;
   }
   let fraction = phase === "landed" ? 1 : 0;
   if (phase === "air" && takeoff && arrTime) {
     fraction = Math.min(0.99, Math.max(0.01, (now - Date.parse(takeoff)) / (Date.parse(arrTime) - Date.parse(takeoff))));
   }
-  if (phase === "air" && f.distanceKm) {
+  if (phase === "air" && totalKm) {
     // From the plane's real position, the share of the way follows the distance, so the
-    // percentage and the kilometres always agree; without one, both follow the clock.
-    if (kmLeft == null) kmLeft = f.distanceKm * (1 - fraction);
-    else fraction = Math.min(0.99, Math.max(0.01, 1 - kmLeft / f.distanceKm));
-    kmFlown = Math.max(0, f.distanceKm - kmLeft);
+    // percentage, the kilometres and the map always agree; without one, both follow the clock.
+    if (kmLeft == null) kmLeft = totalKm * (1 - fraction);
+    else fraction = Math.min(0.99, Math.max(0.01, 1 - kmLeft / totalKm));
+    kmFlown = Math.max(0, totalKm - kmLeft);
   }
 
   const blocks = {};
@@ -173,7 +177,7 @@ export function renderFlight(f, ctx = {}) {
       : h(
           "div",
           { class: "stat-grid" },
-          stat("In the air", duration(now - Date.parse(takeoff))),
+          stat("In the air", tookOff ? duration(now - Date.parse(tookOff)) : "Not reported"),
           stat("Distance left", left),
           stat("Live signal", "Out of range")
         );
@@ -242,7 +246,7 @@ export function renderFlight(f, ctx = {}) {
     const ad = dep.delays;
     if (ad && ad.minutes >= 15) banner.append(sub(`Delays at ${dep.code}: about ${fmtMin(ad.minutes)}${ad.reasons[0] ? `, ${ad.reasons[0].toLowerCase()}` : ""}.`));
   } else if (phase === "air") {
-    const d = f.status.delayArr;
+    const d = arrDelay;
     tone(d);
     const dc = delayChip(d);
     banner.append(
@@ -253,7 +257,7 @@ export function renderFlight(f, ctx = {}) {
       h(
         "div",
         { class: "progress-legend tn" },
-        h("span", {}, `${duration(now - Date.parse(takeoff))} flown`, kmFlown != null ? h("small", { text: `${km(kmFlown)} flown` }) : null),
+        tookOff ? h("span", {}, `${duration(now - Date.parse(tookOff))} flown`, kmFlown != null ? h("small", { text: `${km(kmFlown)} flown` }) : null) : h("span", {}, kmFlown != null ? `${km(kmFlown)} flown` : "Take-off time not reported"),
         h("span", {}, `${Math.round(fraction * 100)}% of the way`, kmLeft != null ? h("small", { text: `${km(kmLeft)} to go` }) : null)
       )
     );
@@ -261,7 +265,7 @@ export function renderFlight(f, ctx = {}) {
     if (f.status.inferred) banner.append(sub("Spotted in the air before the airline updated its status."));
     if (arr.delays?.minutes >= 15) banner.append(sub(`Delays at ${arr.code}: about ${fmtMin(arr.delays.minutes)}, so it may wait for a gate.`));
   } else {
-    const d = f.status.delayArr;
+    const d = arrDelay;
     tone(d);
     const dc = delayChip(d);
     if (unreported) banner.append(lead(`Due in ${arrCity}`), big(timeNode(arrTime, arrTz, { shift: dayShift(arrTime, baseDate, arrTz) })), sub(`Its landing wasn't reported. It was due ${ago(arrTime)}.`));
@@ -337,6 +341,7 @@ export function renderFlight(f, ctx = {}) {
     let note;
     if (isDep) {
       if (phase === "pre") note = !reported0 ? "Scheduled, no update yet" : `Leaves the gate${vs}`;
+      else if (f.status.inferred) note = "It's flying. The airline hasn't reported when it left";
       else note = `Left the gate${vs}${dep.runway ? ` · took off ${t12(dep.runway, tz)}` : ""}`;
     } else if (phase === "landed") note = unreported ? "Due, landing not reported" : `Landed${vs}`;
     else if (phase === "cancelled" || phase === "diverted") note = "Scheduled";
@@ -396,7 +401,7 @@ export function renderFlight(f, ctx = {}) {
       tripFacts({ ms: blockMins, km: f.distanceKm, overnight }),
       h("i")
     ),
-    legBlock("arr", arr, arrTz, arrTime, f.status.delayArr, false),
+    legBlock("arr", arr, arrTz, arrTime, arrDelay, false),
     tip,
     tzHintSeen() ? null : h("p", { class: "tz-hint" }, svg(icons.globe), `Tap ${zoneName(depTime, depTz)} beside a time to see it in another city, or share it with family.`)
   );
@@ -931,9 +936,9 @@ export function renderFlight(f, ctx = {}) {
         : unreported
           ? { cls: "info", text: "Landing not reported" }
         : phase === "landed"
-          ? landedChip(f.status.delayArr)
+          ? landedChip(arrDelay)
           : phase === "air"
-            ? (f.status.delayArr ?? 0) >= LATE_FROM ? delayChip(f.status.delayArr) : { cls: "ok", text: "In the air" }
+            ? (arrDelay ?? 0) >= LATE_FROM ? delayChip(arrDelay) : { cls: "ok", text: "In the air" }
             : f.status.delayDep != null && f.status.delayDep >= 5
               ? { cls: f.status.delayDep >= 30 ? "bad" : "late", text: `${fmtMin(f.status.delayDep)} late` }
               : reported0
@@ -979,7 +984,7 @@ export function renderFlight(f, ctx = {}) {
     };
   } else if (phase === "air") {
     const left = Math.max(0, Date.parse(arrTime) - now2);
-    const d = f.status.delayArr;
+    const d = arrDelay;
     island = {
       top: route,
       main: left < 60000 ? [{ text: "Landing now" }, { soft: " · " }, timeAt(arrTime, arrTz, true)] : [{ text: "Lands in " }, { strong: duration(left) }, { soft: " · " }, timeAt(arrTime, arrTz, true)],
@@ -995,7 +1000,7 @@ export function renderFlight(f, ctx = {}) {
     island = {
       top: route,
       main: [{ text: unreported ? "Due " : "Landed " }, timeAt(arrTime, arrTz)],
-      chip: unreported ? { cls: "info", text: "Not reported" } : landedChip(f.status.delayArr),
+      chip: unreported ? { cls: "info", text: "Not reported" } : landedChip(arrDelay),
       detail: [arr.belt ? `Belt ${arr.belt}` : null, arr.terminal ? `Terminal ${arr.terminal}` : null].filter(Boolean),
       progress: 1,
     };

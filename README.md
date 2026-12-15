@@ -322,6 +322,8 @@ The site's 404 page turns `/j/<id>` into `./?v=journey&s=<id>` and `/j#<fragment
 | Airport departure boards (flight search) | 15 min for today, 6 h for later days | Paid lookups, shared by every search from that airport |
 | Backup copy of any result | 6 h | Served, and flagged, if every source is down |
 
+**In the app, one copy per run** (`js/live.js`). Today, the island, the trip page, the full status page, the boarding pass, Know before you go and Ask all read the same copy of a train's or flight's day. Screens asking at the same moment share one request; a timer reuses a copy another screen fetched in the last 15 s. A reply older than the copy already held (a server's fallback copy) never replaces it, and each accepted copy repaints every screen showing that run. The last copy of the six most recent runs is kept on the phone, so a reopened app can't step back in time either.
+
 ---
 
 ## Deploying

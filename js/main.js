@@ -19,6 +19,7 @@ import { insightCard } from "./insight-ui.js";
 import { travelInsights } from "./insights.js";
 import { answer } from "./ask.js";
 import { arrivalPlace, arrivalWeather, liveStatus, describeChange, forgetLive, sharedRun } from "./know.js";
+import { get as getLive, watch as watchLive, watchAll as watchAllLive, liveKey } from "./live.js";
 import { monthBars, splitBar } from "./charts.js";
 import { installWay, installPlace, appleGuide, canOpenSafari, onInstallChange, promptInstall } from "./install.js";
 import { guideArt } from "./guide.js";
@@ -326,8 +327,8 @@ const askView = (() => {
     today: today(),
     memory,
     zones,
-    flight: (no, date) => api("/api/flight", { no, date: date || today() }),
-    train: (no, date) => api("/api/train", { no, date: date || today() }),
+    flight: (no, date) => getLive("flight", no, date || today()),
+    train: (no, date) => getLive("train", no, date || today()),
     pnr: (pnr) => api("/api/pnr", { pnr }, { timeout: 45000, retries: 0 }),
     plane: (reg) => planeInfo(reg),
     weather: async (j) => {
@@ -1819,7 +1820,7 @@ async function refreshPinned(force = false) {
   const still = () => !!pinned && pinned.mode === p.mode && pinned.no === p.no && pinned.date === p.date;
   let done = false;
   try {
-    const data = await api(`/api/${p.mode}`, { no: p.no, date: p.date }, { timeout: 25000, retries: 0 });
+    const data = await getLive(p.mode, p.no, p.date, { maxAgeMs: 15000 });
     lastPinData = data;
     const view = p.mode === "train" ? renderTrain(data, { stop: p.stop, journey: journeysForRun(p.no, p.date)[0] || null, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} }) : renderFlight(data, { journey: flightTrips(p.no, p.date)[0] || null });
     if (!still()) return;
@@ -1833,6 +1834,35 @@ async function refreshPinned(force = false) {
   const every = p.mode === "train" ? lastPinData && trainCadence(lastPinData, p.stop).ms : lastPinData && MODES.flight.refreshMs(lastPinData);
   if (still() && !done && every) pinTimer = setTimeout(() => refreshPinned(true), every);
 }
+/**
+ * One copy of each run feeds every screen (live.js). When any screen brings a newer copy, the
+ * others showing that run repaint from it: Today, the island, the full page, the trip list.
+ */
+watchAllLive((data, { kind, key }) => {
+  const [, no, date] = key.split("|");
+  if (kind === "flight") recordFlight(data);
+  else recordRun(no, date, data);
+  // The full status page, for a live day (not a planned or past one built from another day)
+  const s = session;
+  if (s && s.mode === kind && !s.loader && !s.fetching && s.data && s.data !== data && !s.data.status?.planned && !s.data.status?.past && liveKey(s.mode, s.no, s.date || today()) === key) {
+    s.data = data;
+    s.loadedAt = Date.now();
+    s.error = null;
+    paint();
+  }
+  // The island, unless the page it pins is the one open (that page drives it)
+  if (pinned && liveKey(pinned.mode, pinned.no, pinned.date) === key && !samePin(onOwnStatus() ? session : null)) {
+    lastPinData = data;
+    pinFetchedAt = Date.now();
+    const view = pinned.mode === "train" ? renderTrain(data, { stop: pinned.stop, journey: journeysForRun(pinned.no, pinned.date)[0] || null, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} }) : renderFlight(data, { journey: flightTrips(pinned.no, pinned.date)[0] || null });
+    if (view.island) savePin({ ...pinned, island: view.island });
+    syncIsland();
+  }
+  // Today and the trip list, when a saved trip runs on it
+  const mine = sortedJourneys("all").some((j) => liveKey(isFlight(j) ? "flight" : "train", j.no, j.startDate) === key);
+  if (mine && !views.home.hidden) paintHomeJourney();
+  if (mine && !views.journeys.hidden) journeysView.paint();
+});
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
   refreshPinned();
@@ -2519,7 +2549,8 @@ async function load({ silent = false, manual = false } = {}) {
     if (!navigator.onLine) throw new ApiError("offline", "You're offline.");
     // A tap on Refresh asks the source again (trains and flights), not just our shared copy
     const params = { no: s.no, date: s.date || today(), fresh: manual ? "1" : null };
-    const data = await fetchStatus(s, params);
+    s.fetching = true;
+    const data = await fetchStatus(s, params).finally(() => (s.fetching = false));
     if (!current()) return;
     if (s.loader) {
       await s.loader.finish();
@@ -2571,11 +2602,11 @@ async function fetchStatus(s, params) {
   const opts = { timeout: s.mode === "train" ? 25000 : 20000, retries: 1 };
   const ahead = s.mode === "train" ? want > today() : want > addDays(today(), 2);
   const before = s.mode === "train" ? want < addDays(today(), -3) : want < addDays(today(), -2);
-  if (!ahead && !before) return api(`/api/${s.mode}`, params, opts);
+  if (!ahead && !before) return getLive(s.mode, s.no, params.date, { fresh: !!params.fresh, maxAgeMs: 15000 });
   if (before) return pastDay(s, want, opts);
   const tries = s.mode === "train" ? [today(), addDays(today(), -1), addDays(today(), -2)] : [today(), addDays(today(), 1), addDays(today(), -1), addDays(today(), 2)];
   for (const d of tries) {
-    const x = await api(`/api/${s.mode}`, { no: s.no, date: d }, { ...opts, retries: 0 }).catch((e) => (e instanceof ApiError && (e.code === "not_found" || e.status === 404) ? null : Promise.reject(e)));
+    const x = await getLive(s.mode, s.no, d).catch((e) => (e instanceof ApiError && (e.code === "not_found" || e.status === 404) ? null : Promise.reject(e)));
     if (x?.stops?.length || x?.departure) return planAhead(x, d, want, s.mode);
   }
   throw new ApiError("not_found", s.mode === "train" ? `Train ${s.no} wasn't found running recently, so its timetable isn't available.` : `Flight ${fmtFlight(s.no)} wasn't found around today, so its schedule isn't available.`, 404);
@@ -2591,7 +2622,7 @@ async function pastDay(s, want, opts) {
   if (dayKind(s.mode, want, today()) === "old" && !s.timetableOk) throw new ApiError("too_old", "too old", 400);
   const tries = s.mode === "train" ? [today(), addDays(today(), -1), addDays(today(), -2)] : [today(), addDays(today(), -1), addDays(today(), 1)];
   for (const d of tries) {
-    const x = await api(`/api/${s.mode}`, { no: s.no, date: d }, { ...opts, retries: 0 }).catch((e) => (e instanceof ApiError && (e.code === "not_found" || e.status === 404) ? null : Promise.reject(e)));
+    const x = await getLive(s.mode, s.no, d).catch((e) => (e instanceof ApiError && (e.code === "not_found" || e.status === 404) ? null : Promise.reject(e)));
     if (!(x?.stops?.length || x?.departure)) continue;
     const p = planAhead(x, d, want, s.mode);
     p.status.past = true;
@@ -2952,7 +2983,7 @@ function mountLive(el, j) {
     s.busy = true;
     if (s.data) draw();
     try {
-      const data = await api("/api/train", { no: j.no, date: j.startDate, fresh: force ? 1 : null }, { timeout: 25000, retries: 1 });
+      const data = await getLive("train", j.no, j.startDate, { fresh: force, maxAgeMs: 15000 });
       if (s.stopped) return;
       s.data = data;
       s.loadedAt = Date.now();
@@ -2973,10 +3004,18 @@ function mountLive(el, j) {
   }
   el.replaceChildren(h("div", { class: "jn-live-skel", "aria-hidden": "true" }, h("span", { class: "skel", vars: { width: "55%", height: "26px" } }), h("span", { class: "skel", vars: { width: "100%", height: "90px" } }), h("span", { class: "skel", vars: { width: "80%", height: "18px" } })));
   load();
+  // Another screen brought a newer copy of this run: show it here too
+  const unwatch = watchLive("train", j.no, j.startDate, (d) => {
+    if (s.stopped || s.busy || d === s.data) return;
+    s.data = d;
+    s.loadedAt = Date.now();
+    draw();
+  });
   return {
     stop() {
       s.stopped = true;
       clearTimeout(s.timer);
+      unwatch();
     },
     refresh: () => load(true),
   };
@@ -3012,7 +3051,7 @@ function mountFlightLive(el, j) {
         setTimeout(() => btn.isConnected && (btn.lastChild.textContent = "Refresh"), 2000);
         return;
       }
-      load();
+      load(true);
     });
     const phase = s.data?.status?.phase;
     return h(
@@ -3022,13 +3061,13 @@ function mountFlightLive(el, j) {
       btn
     );
   }
-  async function load() {
+  async function load(force = false) {
     clearTimeout(s.timer);
     if (s.stopped) return;
     s.busy = true;
     if (s.data) draw();
     try {
-      const data = await api("/api/flight", { no: j.no, date: j.startDate }, { timeout: 25000, retries: 1 });
+      const data = await getLive("flight", j.no, j.startDate, { fresh: force, maxAgeMs: 15000 });
       if (s.stopped) return;
       s.data = data;
       s.loadedAt = Date.now();
@@ -3051,13 +3090,20 @@ function mountFlightLive(el, j) {
   }
   el.replaceChildren(h("div", { class: "jn-live-skel", "aria-hidden": "true" }, h("span", { class: "skel", vars: { width: "55%", height: "26px" } }), h("span", { class: "skel", vars: { width: "100%", height: "90px" } }), h("span", { class: "skel", vars: { width: "80%", height: "18px" } })));
   load();
+  const unwatch = watchLive("flight", j.no, j.startDate, (d) => {
+    if (s.stopped || s.busy || d === s.data) return;
+    s.data = d;
+    s.loadedAt = Date.now();
+    draw();
+  });
   return {
     stop() {
       s.stopped = true;
       clearTimeout(s.timer);
       s.mapCtl?.destroy?.();
+      unwatch();
     },
-    refresh: () => load(),
+    refresh: () => load(true),
   };
 }
 

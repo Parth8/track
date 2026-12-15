@@ -11,16 +11,16 @@
 // Flights more than two days off are read from today's run of the same number: that comes
 // from the free FlightAware page and never spends the paid flight-data quota.
 
-import { h, svg, todayIn, addDays, IST, duration, LATE_FROM, fmtMin } from "./util.js";
+import { h, svg, todayIn, addDays, IST, duration, LATE_FROM, fmtMin, flightArrival } from "./util.js";
 import { icons, weatherLook } from "./icons.js";
-import { api, weatherAt } from "./api.js";
+import { weatherAt } from "./api.js";
 import { loadAirports, airportByCode } from "./airports.js";
 import { stopOf, isFlight, recordFlight, recordRun, isPast } from "./journeys.js";
 import { runEnd } from "./run-end.js";
 import { flightInsights, lateText } from "./insights.js";
 import { delayBars } from "./charts.js";
 import { nowDelay, projectRun } from "./projection.js";
-import { flightCadence } from "./cadence.js";
+import { get as getLive } from "./live.js";
 
 const GAP_MS = 700; // between requests to the same service
 const memo = new Map(); // per session: key → { at, value }
@@ -46,21 +46,8 @@ async function cached(key, fn) {
  * pattern says (README "Freshness and caching"): a flight two days off isn't asked again every
  * time Today redraws.
  */
-const runs = new Map();
 export function sharedRun(kind, no, date, { force = false } = {}) {
-  const k = `${kind}|${no}|${date}`;
-  const hit = runs.get(k);
-  if (!force && hit && (hit.pending || Date.now() - hit.at < hit.ttl)) return hit.promise;
-  const entry = { at: Date.now(), ttl: LIVE_MS, pending: true };
-  entry.promise = api(`/api/${kind}`, { no, date }, { timeout: kind === "flight" ? 20000 : 15000, retries: 0 })
-    .then((d) => {
-      entry.ttl = kind === "flight" ? Math.max(60000, flightCadence(d).ms || LIVE_MS) : LIVE_MS;
-      return d;
-    })
-    .catch(() => ((entry.ttl = 60000), null))
-    .finally(() => ((entry.pending = false), (entry.at = Date.now())));
-  runs.set(k, entry);
-  return entry.promise;
+  return getLive(kind, no, date, { maxAgeMs: force ? 0 : undefined }).catch(() => null);
 }
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -175,10 +162,10 @@ export async function arrivalPlace(j) {
   if (isFlight(j)) {
     const near = Math.abs((Date.parse(`${j.startDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000) <= 2;
     const date = near ? j.startDate : today;
-    const f = await cached(`flight|${j.no}|${date}`, () => api("/api/flight", { no: j.no, date }, { timeout: 20000, retries: 0 }).catch(() => null));
+    const f = await sharedRun("flight", j.no, date);
     return f?.arrival?.lat != null ? { lat: f.arrival.lat, lon: f.arrival.lon } : null;
   }
-  const run = await cached(`train|${j.no}|${today}`, () => api("/api/train", { no: j.no, date: today }, { timeout: 15000, retries: 0 }).catch(() => null));
+  const run = await sharedRun("train", j.no, today);
   const s = (run?.stops || []).find((x) => x.code === stopOf(j).code);
   return s?.lat != null ? { lat: s.lat, lon: s.lon } : null;
 }
@@ -208,7 +195,7 @@ async function trainPart(j, add, say) {
   const dates = [today, addDays(today, -1), addDays(today, -2), addDays(today, -3)];
   const runs = [];
   for (const d of dates) {
-    const run = await cached(`train|${j.no}|${d}`, () => api("/api/train", { no: j.no, date: d }, { timeout: 15000, retries: 0 }).catch(() => null));
+    const run = await sharedRun("train", j.no, d);
     if (run) runs.push({ date: d, run });
     if (runs.length === 1 && d === today) {
       // The first one carries the timetable: show the route straight away
@@ -267,7 +254,7 @@ async function flightPart(j, add, say) {
   const today = todayIn(IST);
   const near = Math.abs((Date.parse(`${j.startDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000) <= 2;
   const date = near ? j.startDate : today; // never a far date: that would reach the paid source
-  const f = await cached(`flight|${j.no}|${date}`, () => api("/api/flight", { no: j.no, date }, { timeout: 20000, retries: 0 }).catch(() => null));
+  const f = await sharedRun("flight", j.no, date);
   if (!f) return say("This flight's recent days aren't available right now.");
   const ins = flightInsights(f);
   if (ins) {
@@ -313,7 +300,7 @@ export function recentRunsCard({ no, date, stopCode, stopName }) {
         const d = addDays(date, -n);
         // The live source keeps 3 days: an older day can only fail, so it isn't asked for
         if (d < addDays(todayIn(IST), -3)) continue;
-        const run = await cached(`train|${no}|${d}`, () => api("/api/train", { no, date: d }, { timeout: 15000, retries: 0 }).catch(() => null));
+        const run = await sharedRun("train", no, d);
         const x = run && run.status?.phase !== "not_started" ? delayOnRun(run, stopCode) : null;
         if (x) out.push({ date: d, ...x });
         if (n < 3) await pause(GAP_MS);
@@ -338,11 +325,10 @@ export function recentRunsCard({ no, date, stopCode, stopName }) {
 
 /* ---------------- the boarding pass, live ---------------- */
 
-const LIVE_MS = 4 * 60000;
-
 /**
  * Live status for a saved trip within the next day: { chip: { cls, text }, gate, terminal,
- * platform, dep } or null. Feeds the change log as it goes. Cached for 4 minutes.
+ * platform, dep } or null. Feeds the change log as it goes. Worked out afresh from the shared
+ * copy of the run every time (live.js), so it always says what every other screen says.
  */
 /** How late the train got to a stop, from its actual time there. */
 function stopDelay(run, code) {
@@ -351,15 +337,16 @@ function stopDelay(run, code) {
   return s.delay?.arr ?? Math.round((Date.parse(s.actual.arr) - Date.parse(s.sched.arr)) / 60000);
 }
 
+// Each copy of a run is saved into the trip's record once. Saving changes the trip, which repaints
+// Today, which reads the status again: recording every time would go round for ever.
+const recorded = new WeakSet();
+
 export async function liveStatus(j, now = Date.now()) {
   const ahead = Date.parse(j.dep) - now;
   const ended = isPast(j, now); // reported in, or past its expected time (not just the timetable's)
   if (ahead > 24 * 3600000 || ended) return null;
   const today = todayIn(IST);
   // Per trip, not per train: two people on one train get off at different stops
-  const key = `live|${j.no}|${j.startDate}|${j.from.code}|${stopOf(j).code}`;
-  const hit = memo.get(key);
-  if (hit && now - hit.at < LIVE_MS) return hit.value;
   let value = null;
   // "On time" means what it does everywhere (under 5 min, see util.js); later says its minutes
   // On time is under 5 min either way; early is said as early, not passed off as on time
@@ -368,14 +355,16 @@ export async function liveStatus(j, now = Date.now()) {
   if (isFlight(j)) {
     const f = await sharedRun("flight", j.no, j.startDate);
     if (f) {
-      recordFlight(f);
+      if (!recorded.has(f)) (recorded.add(f), recordFlight(f)); // once per copy: saving it repaints
       const ph = f.status?.phase;
       const arr = f.arrival || {};
       // Still "in the air" half an hour after it was due, with no live position: landing not reported
       const due = Date.parse(arr.liveEta || arr.revised || arr.sched || "");
       const fresh = f.position?.source === "live" && now - Date.parse(f.position.at || 0) < 15 * 60000;
       const quiet = ph === "air" && !fresh && Number.isFinite(due) && now > due + 30 * 60000;
-      const chip = ph === "cancelled" ? { cls: "bad", text: "Cancelled" } : quiet ? { cls: "info", text: "Not reported" } : ph === "air" ? ((f.status?.delayArr ?? 0) >= LATE_FROM ? step(f.status.delayArr) : { cls: "ok", text: "In the air" }) : ph === "landed" ? step(f.status?.delayArr) : step(f.status?.delayDep);
+      // The same arrival time and lateness as the flight's page, island and share card
+      const fa = flightArrival(f);
+      const chip = ph === "cancelled" ? { cls: "bad", text: "Cancelled" } : quiet ? { cls: "info", text: "Not reported" } : ph === "air" ? ((fa.delay ?? 0) >= LATE_FROM ? step(fa.delay) : { cls: "ok", text: "In the air" }) : ph === "landed" ? step(fa.delay) : step(f.status?.delayDep);
       value = {
         chip,
         stage: ph === "landed" ? "Landed" : quiet ? "Not reported" : ph === "air" ? "On its way" : ph === "cancelled" ? "Cancelled" : null,
@@ -388,14 +377,14 @@ export async function liveStatus(j, now = Date.now()) {
         // departure is take-off)
         dep: f.times?.out?.actual || (f.status?.source === "flightaware" ? null : f.departure?.actual) || f.departure?.revised || f.departure?.sched || null,
         // The same landing time as the flight's page and island
-        arr: (ph === "landed" && (arr.actual || arr.revised)) || (ph === "air" && arr.liveEta) || arr.revised || arr.sched || null,
-        arrSoft: ph !== "landed" && !!(arr.liveEta || arr.revised),
+        arr: fa.time,
+        arrSoft: fa.soft,
       };
     }
   } else if (j.startDate <= today) {
     const run = await sharedRun("train", j.no, j.startDate);
     if (run) {
-      recordRun(j.no, j.startDate, run);
+      if (!recorded.has(run)) (recorded.add(run), recordRun(j.no, j.startDate, run));
       const snapHalts = (run.stops || []).filter((x) => x.halts);
       const a = snapHalts.find((x) => x.code === j.from.code);
       const ph = run.status?.phase;
@@ -434,7 +423,6 @@ export async function liveStatus(j, now = Date.now()) {
       };
     }
   }
-  memo.set(key, { at: now, value });
   return value;
 }
 

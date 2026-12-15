@@ -266,3 +266,16 @@ export function bearing(a, b) {
   const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(l2 - l1);
   return (deg(Math.atan2(y, x)) + 360) % 360;
 }
+
+/**
+ * A flight's arrival as every screen shows it: the time (landed, else the live-speed estimate in
+ * the air, else the airline's estimate, else the timetable) and how late that very time is against
+ * the timetable, so a time and its "late" or "early" can never disagree.
+ */
+export function flightArrival(f) {
+  const ph = f?.status?.phase;
+  const a = f?.arrival || {};
+  const time = (ph === "landed" && (a.actual || a.revised)) || (ph === "air" && a.liveEta) || a.revised || a.sched || null;
+  const delay = time && a.sched ? Math.round((Date.parse(time) - Date.parse(a.sched)) / 60000) : (f?.status?.delayArr ?? null);
+  return { time, delay, soft: ph !== "landed" && !!(a.liveEta || a.revised) };
+}
