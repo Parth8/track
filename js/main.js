@@ -20,6 +20,7 @@ import { travelInsights } from "./insights.js";
 import { answer } from "./ask.js";
 import { arrivalPlace, arrivalWeather, liveStatus, describeChange, forgetLive, sharedRun } from "./know.js";
 import { get as getLive, watch as watchLive, watchAll as watchAllLive, liveKey } from "./live.js";
+import { statsCard, travelFacts } from "./stats-ui.js";
 import { monthBars, splitBar } from "./charts.js";
 import { installWay, installPlace, appleGuide, canOpenSafari, onInstallChange, promptInstall } from "./install.js";
 import { guideArt } from "./guide.js";
@@ -737,20 +738,9 @@ function paintProfile() {
   const mine = (j) => !j.for;
   const st = pastStats(mine);
   const up = sortedJourneys("upcoming").filter(mine).length;
-  const fmt = (n) => new Intl.NumberFormat("en-IN").format(n);
-  const tile = (value, label, kind = "") => h("div", { class: `p-stat ${kind}` }, h("strong", { class: "tn" }, value), h("span", { text: label }));
-  const trains = st.count - st.flights;
   put($("#profile-stats"),
     st.count || up
-      ? h(
-          "div",
-          { class: "p-stats" },
-          tile(fmt(st.count), st.count === 1 ? "trip taken" : "trips taken"),
-          tile(fmt(up), "coming up"),
-          trains ? tile(`${fmt(st.km)} km`, `by train · ${trains} trip${trains === 1 ? "" : "s"}`, "train") : null,
-          st.flights ? tile(`${fmt(st.kmAir)} km`, `flown · ${st.flights} flight${st.flights === 1 ? "" : "s"}`, "flight") : null,
-          st.recorded ? tile(`${Math.round((st.onTime / st.recorded) * 100)}%`, `arrived within 15 min, of ${st.recorded} we followed`) : null
-        )
+      ? statsCard(st, { upcoming: up })
       : h("div", { class: "p-empty" }, h("strong", { text: "Your travel, added up" }), h("span", { text: "Save trips in Trips and they'll count here: kilometres, flights, and how often you arrived within 15 minutes." }))
   );
   // The year at a glance: trips by month, distance by train and air, and what stands out
@@ -770,6 +760,9 @@ function paintProfile() {
         })
       : null
   );
+  // Planes, heights, airlines, trains: what your trips add up to, from what Track saved of them
+  const facts = travelFacts(sortedJourneys("past").filter(mine));
+  put($("#profile-facts"), facts.length ? insightCard({ kicker: "Your travel", title: "Planes, trains and records", points: facts, basis: "From your past trips, as Track recorded them" }) : null);
 }
 
 /** The Trips tab shows how many are coming up. */

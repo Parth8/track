@@ -378,7 +378,8 @@ export function drawPlanMap(container, opts = {}) {
   const scale = h("div", { class: "pm-scale", "aria-hidden": "true", hidden: true }, scaleBar, scaleText);
   const meBtn = h("button", { type: "button", class: "pm-btn", "aria-label": "Centre on where I am", hidden: true, text: "Me", on: { click: () => centreMe(true) } });
   const fitBtn = h("button", { type: "button", class: "pm-btn", "aria-label": "Show the whole journey", text: "Fit", on: { click: () => fit(true) } });
-  const ctrl = h("div", { class: "pm-ctrl" }, meBtn, fitBtn);
+  // A still map has nothing to re-centre: no buttons
+  const ctrl = h("div", { class: "pm-ctrl", hidden: !!opts.still }, meBtn, fitBtn);
   let ctrlSize = [44, 30];
   const measureCtrl = () => W && (ctrlSize = [ctrl.offsetWidth, ctrl.offsetHeight]);
   const frame = h(
@@ -442,7 +443,10 @@ export function drawPlanMap(container, opts = {}) {
       const a = project(aLon, +leg.from.lat);
       const b = project(bLon, +leg.to.lat);
       const flight = leg.mode === "flight";
-      const pts = flight ? arc(a, b) : [a, b];
+      // A real path when there is one (a flight's recorded track, a train through its halts),
+      // else an arc for a flight and a straight line for the rest
+      const path = Array.isArray(leg.path) && leg.path.length > 1 ? leg.path.filter((p) => Number.isFinite(p?.[0]) && Number.isFinite(p?.[1])) : null;
+      const pts = path?.length > 1 ? path.map(([lon, lat]) => project(near(lon, aLon), lat)) : flight ? arc(a, b) : [a, b];
       const mid = flight ? pts[Math.floor(pts.length / 2)] : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       const pa = placeAt(leg.from, aLon, leg, i === 0);
       const pb = placeAt(leg.to, bLon, leg, i === usable.length - 1);
@@ -462,7 +466,7 @@ export function drawPlanMap(container, opts = {}) {
 
     const xs = [...out.flatMap((l) => l.pts.map((p) => p[0])), ...places.map((p) => p.w[0])];
     const extent = [Math.min(0, ...xs), Math.max(1, ...xs)];
-    const sig = JSON.stringify(usable.map((l) => [l.id, l.mode, +l.from.lat, +l.from.lon, +l.to.lat, +l.to.lon]));
+    const sig = JSON.stringify(usable.map((l) => [l.id, l.mode, +l.from.lat, +l.from.lon, +l.to.lat, +l.to.lon, l.path?.length || 0]));
     const changed = sig !== geo.sig;
     geo = { legs: out, places, extent, centreLon, sig };
     if (meGeo) setMe(meGeo.raw);
@@ -1101,13 +1105,17 @@ export function drawPlanMap(container, opts = {}) {
     }
   }
 
-  container.addEventListener("pointerdown", down);
-  container.addEventListener("pointermove", move);
-  container.addEventListener("pointerup", up);
-  container.addEventListener("pointercancel", up);
-  container.addEventListener("lostpointercapture", up);
-  container.addEventListener("wheel", wheel, { passive: false });
-  container.addEventListener("dblclick", dblclick);
+  // A still map (a past trip in a sheet) only shows: no drag, pinch or wheel, so the page and the
+  // sheet scroll and swipe as usual over it
+  if (!opts.still) {
+    container.addEventListener("pointerdown", down);
+    container.addEventListener("pointermove", move);
+    container.addEventListener("pointerup", up);
+    container.addEventListener("pointercancel", up);
+    container.addEventListener("lostpointercapture", up);
+    container.addEventListener("wheel", wheel, { passive: false });
+    container.addEventListener("dblclick", dblclick);
+  } else container.classList.add("still");
   container.addEventListener("click", click, true);
   container.addEventListener("keydown", key);
 

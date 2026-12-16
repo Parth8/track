@@ -1,4 +1,5 @@
 import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, isLateTone, fmtMin, LATE_FROM, flightArrival, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
+import { heightChart } from "./charts.js";
 import { icons, weatherLook, bodyType } from "./icons.js";
 import { endBadge, tripFacts, signal } from "./marks.js";
 import { zoneChip, zoneName, offsetMin, tzHintSeen, deviceZone } from "./tz.js";
@@ -422,58 +423,17 @@ export function renderFlight(f, ctx = {}) {
   function profile() {
     const pts = (f.track || []).filter((p) => Number.isFinite(p[2]) && p[4]);
     if (pts.length < 5 || (phase !== "air" && phase !== "landed")) return null;
-    const t0 = Date.parse(pts[0][4]);
-    const t1 = phase === "air" ? Math.max(Date.parse(pts.at(-1)[4]), Date.parse(arrTime) || 0) : Date.parse(pts.at(-1)[4]);
-    const top = Math.max(...pts.map((p) => p[2]), 10000);
-    const W = 300;
-    const H = 72;
-    const x = (iso) => ((Date.parse(iso) - t0) / Math.max(1, t1 - t0)) * W;
-    const y = (ft) => H - 4 - (ft / top) * (H - 12);
-    const line = pts.map((p, i) => `${i ? "L" : "M"}${x(p[4]).toFixed(1)} ${y(p[2]).toFixed(1)}`).join(" ");
-    const last = pts.at(-1);
-    const NS = "http://www.w3.org/2000/svg";
-    const el = (tag, attrs) => {
-      const n = document.createElementNS(NS, tag);
-      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-      return n;
-    };
-    const chart = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "prof-svg", preserveAspectRatio: "none", "aria-hidden": "true" });
-    chart.append(
-      el("path", { d: `${line} L${x(last[4]).toFixed(1)} ${H} L0 ${H} Z`, class: "prof-area" }),
-      el("path", { d: line, class: "prof-line" }),
-      el("line", { x1: 0, x2: W, y1: H - 0.5, y2: H - 0.5, class: "prof-base" })
-    );
-    const cursor = el("line", { x1: 0, x2: 0, y1: 0, y2: H, class: "prof-cursor" });
-    chart.append(cursor);
-    // An HTML dot, so it stays round however wide the chart is drawn
-    const dot = h("i", { class: "prof-dot" });
-    const place = (p) => {
-      dot.style.left = `${(x(p[4]) / W) * 100}%`;
-      dot.style.top = `${(y(p[2]) / H) * 100}%`;
-    };
-    place(last);
-    const fmt = (p) => [t12(p[4], depTz), `${Math.round(p[2]).toLocaleString("en-IN")} ft`, p[3] ? `${p[3].toLocaleString("en-IN")} km/h` : null].filter(Boolean).join(" · ");
-    const read = h("p", { class: "prof-read tn", text: phase === "air" ? `Now ${fmt(last)}` : `Cruised at ${Math.round(top).toLocaleString("en-IN")} ft` });
-    const box = h("div", { class: "prof", role: "img", "aria-label": `Height through the flight, up to ${Math.round(top).toLocaleString("en-IN")} feet` }, h("div", { class: "prof-plot" }, chart, dot), read);
-    const show = (clientX) => {
-      const r = chart.getBoundingClientRect();
-      const t = t0 + ((clientX - r.left) / r.width) * (t1 - t0);
-      let best = pts[0];
-      for (const p of pts) if (Math.abs(Date.parse(p[4]) - t) < Math.abs(Date.parse(best[4]) - t)) best = p;
-      cursor.setAttribute("x1", x(best[4]));
-      cursor.setAttribute("x2", x(best[4]));
-      cursor.classList.add("on");
-      place(best);
-      read.textContent = fmt(best);
-    };
-    box.addEventListener("pointermove", (e) => show(e.clientX));
-    box.addEventListener("pointerdown", (e) => show(e.clientX));
-    box.addEventListener("pointerleave", () => {
-      cursor.classList.remove("on");
-      place(last);
-      read.textContent = phase === "air" ? `Now ${fmt(last)}` : `Cruised at ${Math.round(top).toLocaleString("en-IN")} ft`;
+    const hp = pts.map((p) => ({ at: Date.parse(p[4]), ft: p[2], kmh: p[3] }));
+    const top = Math.max(...hp.map((p) => p.ft), 10000);
+    const fmt = (p) => [t12(new Date(p.at).toISOString(), depTz), `${Math.round(p.ft).toLocaleString("en-IN")} ft`, p.kmh ? `${p.kmh.toLocaleString("en-IN")} km/h` : null].filter(Boolean).join(" · ");
+    // The same chart a past trip draws (charts.js heightChart)
+    const box = heightChart(hp, {
+      until: phase === "air" ? Date.parse(arrTime) || null : null,
+      read: fmt,
+      idle: phase === "air" ? `Now ${fmt(hp.at(-1))}` : `Cruised at ${Math.round(top).toLocaleString("en-IN")} ft`,
+      aria: `Height through the flight, up to ${Math.round(top).toLocaleString("en-IN")} feet`,
     });
-    return h("div", {}, h("p", { class: "fsec-sub", text: phase === "air" ? "Height so far" : "Climb, cruise and descent" }), box);
+    return box && h("div", {}, h("p", { class: "fsec-sub", text: phase === "air" ? "Height so far" : "Climb, cruise and descent" }), box);
   }
 
   /* ---------------- gate to gate: the four times ---------------- */

@@ -4590,21 +4590,6 @@ p,
   font-size: 11px;
   font-weight: 800;
 }
-.jn-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 2px 0 -4px;
-}
-.jn-stats span {
-  padding: 5px 11px;
-  border-radius: 99px;
-  background: var(--card);
-  box-shadow: var(--shadow);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-soft);
-}
 .jn-month {
   margin: 10px 4px -4px;
   font-size: 13.5px;
@@ -8288,7 +8273,7 @@ body:has(dialog[open]) .tabbar {
 
 /* Each screen's parts arrive one after another, quickly. Only plain content blocks: never the
    bars, the chat composer, or the roots that live data is drawn into. */
-.view:not([hidden]) > :is(.home-head, .page-head, .omni, .omni-hint, #home-journey, .section-label, .mode-cards, .x-card, .x-list, .look-pick, .segmented, #profile-stats, #profile-year, .ask-entry, .p-note) {
+.view:not([hidden]) > :is(.home-head, .page-head, .omni, .omni-hint, #home-journey, .section-label, .mode-cards, .x-card, .x-list, .look-pick, .segmented, #profile-stats, #profile-year, #profile-facts, .ask-entry, .p-note) {
   animation: riseIn var(--dur-slow) var(--ease-out) both;
 }
 .view:not([hidden]) > :nth-child(2) { animation-delay: 30ms; }

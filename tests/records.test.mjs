@@ -10,7 +10,7 @@ globalThis.localStorage = {
   setItem: (k, v) => (k === "journeys" && writes++, store.set(k, String(v))),
   removeItem: (k) => store.delete(k),
 };
-globalThis.document = { createElement: () => ({}) };
+globalThis.document = { createElement: () => ({}), querySelector: () => null };
 const J = await import("../js/journeys.js");
 const R = await import("../js/trip-record.js");
 const { travelInsights } = await import("../js/insights.js");
@@ -141,4 +141,31 @@ test("one delay rule everywhere: nothing known says nothing; 30 min and over is 
   assert.deepEqual(delayChip(45), { cls: "bad", text: "45m late" });
   assert.deepEqual(delayChip(-8), { cls: "early", text: "8m early" });
   assert.equal(delayTone(30), "bad");
+});
+
+test("a train's stretches: average speed and minutes lost or made up, only from real times", async () => {
+  const { stretches } = R;
+  const st = [
+    { c: "A", n: "A", km: 0, ad: "2026-12-10T12:00:00Z", d: 0 },
+    { c: "B", n: "B", km: 120, aa: "2026-12-10T13:30:00Z", ad: "2026-12-10T13:32:00Z", d: 20 },
+    { c: "C", n: "C", km: 200, aa: null, ad: null, d: null }, // never reported: no stretch is made up
+    { c: "D", n: "D", km: 260, aa: "2026-12-10T15:00:00Z", d: 5 },
+  ];
+  const s = stretches(st);
+  assert.equal(s.length, 1);
+  assert.deepEqual([s[0].from, s[0].to, Math.round(s[0].kmh), s[0].lost], ["A", "B", 80, 20]);
+});
+
+test("travel facts come only from saved records: planes, heights, airlines, longest time on board", async () => {
+  reset();
+  const { travelFacts } = await import("../js/stats-ui.js");
+  R.keepRunRecord("flight", "AI2621", "2026-12-14", { plane: { model: "Airbus A320neo", reg: "VT-TQA" }, flown: { peakFt: 37000, topKmh: 867 } });
+  const a = { ...trip, result: { travelMin: 115 } };
+  const b = { ...trip, no: "6E6254", name: "IndiGo", startDate: "2026-11-02", aircraft: "Airbus A321neo" };
+  const text = travelFacts([a, b]).map((p) => p.text).join(" | ");
+  assert.match(text, /Planes you've flown: Airbus A320neo once, Airbus A321neo once/);
+  assert.match(text, /Highest you've flown: 37,000 ft, AI 2621 Mumbai to Bengaluru/);
+  assert.match(text, /Airlines: Air India once, IndiGo once/);
+  assert.match(text, /Longest time on board: 1h 55m/);
+  assert.equal(travelFacts([]).length, 0, "nothing saved, nothing said");
 });

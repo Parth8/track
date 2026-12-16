@@ -7,7 +7,7 @@ import { icons } from "./icons.js";
 import { flightInsights, trainInsights, lateText } from "./insights.js";
 import { delayBars, delayLine, ring } from "./charts.js";
 
-const POINT_ICON = { up: "up", down: "down", calendar: "calendar", plane: "plane", check: "check", close: "close", clock: "clock", pin: "pin", route: "route", globe: "globe" };
+const POINT_ICON = { up: "up", down: "down", calendar: "calendar", plane: "plane", check: "check", close: "close", clock: "clock", pin: "pin", route: "route", globe: "globe", jetNarrow: "jetNarrow", timer: "timer", trainFront: "trainFront" };
 
 export function insightCard({ kicker = "Insights", title, sub = null, score = null, chart = null, readout = null, points = [], basis = "" }) {
   return h(

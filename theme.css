@@ -4154,3 +4154,85 @@ dialog.wallet::backdrop {
   outline: none;
   box-shadow: none;
 }
+
+/* ==========================================================================
+   Travel added up (stats-ui.js): one card wherever it shows. A summary, not
+   a set of chips: numbers as headlines, labels under, in a card of its own,
+   a section's distance (24px) from the filter above and the list below.
+   ========================================================================== */
+.stat-card {
+  margin: 24px 0;
+}
+#view-profile .stat-card {
+  margin: 0;
+}
+.stat-card-h {
+  margin: 0 0 var(--gap-card);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+.stat-card .p-stats {
+  gap: var(--gap-card);
+}
+.stat-card .p-stat {
+  border-radius: var(--r-nest);
+  padding: var(--pad-card);
+}
+.stat-card .p-stats > .p-stat:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.stat-card-note {
+  margin: var(--gap-card) 2px 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+/* ==========================================================================
+   A past trip told in full (trip-story.js): its map, numbers, height and
+   plane, on the same cards and tiles as the live screens
+   ========================================================================== */
+.st-map-card {
+  margin: var(--gap-card) 0 0;
+}
+.st-map.pl-map {
+  height: 220px;
+  margin: 0;
+  border-radius: var(--r-card);
+}
+.st-map.still {
+  touch-action: auto;
+  cursor: default;
+}
+.st-card {
+  padding: var(--pad-card);
+  border-radius: var(--r-card);
+}
+.st-card .prof {
+  margin-top: 4px;
+}
+.st-delay {
+  margin-top: var(--gap-card);
+}
+.st-delay .fsec-sub {
+  margin: 0 0 8px;
+}
+.st-tiles {
+  margin-top: 0;
+}
+.st-photo:empty {
+  display: none;
+}
+.st-photo .plane-photo {
+  margin: var(--gap-card) 0;
+}
+.st-usual {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+/* A hidden control stays hidden, whatever display the map's own styles give it */
+.pm-ctrl[hidden] {
+  display: none !important;
+}

@@ -81,6 +81,26 @@ export function distilFlight(f) {
   };
 }
 
+/**
+ * Between two halts in a row, with real times at both: the average speed (distance over the time
+ * between them) and the minutes it gained or lost. Facts from the run, not a forecast.
+ */
+export function stretches(stations) {
+  const st = Array.isArray(stations) ? stations : [];
+  const out = [];
+  for (let i = 0; i + 1 < st.length; i++) {
+    const a = st[i];
+    const b = st[i + 1];
+    const left = a.ad || a.aa;
+    const got = b.aa || b.ad;
+    if (!left || !got || !Number.isFinite(a.km) || !Number.isFinite(b.km) || b.km <= a.km) continue;
+    const min = (Date.parse(got) - Date.parse(left)) / 60000;
+    if (!(min > 0)) continue;
+    out.push({ from: a.n, to: b.n, km: b.km - a.km, min, kmh: ((b.km - a.km) / min) * 60, lost: Number.isFinite(a.d) && Number.isFinite(b.d) ? b.d - a.d : null });
+  }
+  return out;
+}
+
 /** Merge new facts into a run's record. Writes only when something changed; returns whether it did. */
 export function keepRunRecord(kind, no, date, patch) {
   if (!patch) return false;

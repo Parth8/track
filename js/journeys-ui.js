@@ -7,6 +7,8 @@ import { h, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays,
 import { icons } from "./icons.js";
 import { api, ApiError } from "./api.js";
 import { get as getLive } from "./live.js";
+import { statsCard } from "./stats-ui.js";
+import { flightStory, trainStory } from "./trip-story.js";
 import { tripLink } from "./links.js";
 import { stationField, shortDay } from "./finder.js";
 import { stationSource } from "./stations.js";
@@ -179,7 +181,10 @@ function changesSection(j) {
     )
   );
 }
-const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter((k) => k != null && k !== false));
+const fill = (el, ...kids) => {
+  for (const m of el.querySelectorAll(".st-map-card")) m.destroy?.();
+  el.replaceChildren(...kids.flat(3).filter((k) => k != null && k !== false));
+};
 const CLASS_NAMES = { "1A": "AC First Class", "2A": "AC 2 Tier", "3A": "AC 3 Tier", "3E": "AC 3 Economy", EA: "Anubhuti", EC: "Executive Chair", EV: "Vistadome", CC: "AC Chair Car", FC: "First Class", SL: "Sleeper", "2S": "Second Sitting" };
 const daysUntil = (iso) => Math.round((Date.parse(`${iso.slice(0, 10)}T00:00:00Z`) - Date.parse(`${today()}T00:00:00Z`)) / 86400000);
 const boardDate = boardDay;
@@ -639,15 +644,9 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
       : null;
     const nodes = [tabs, whoRow];
     if (filter === "past" && counts.past) {
-      const st = pastStats(mineOrTheirs);
-      const bits = [
-        `${st.count} trip${st.count > 1 ? "s" : ""}`,
-        st.km ? `${st.km.toLocaleString("en-IN")} km on rails` : null,
-        st.kmAir ? `${st.kmAir.toLocaleString("en-IN")} km in the air` : null,
-        st.recorded ? `${st.onTime} of ${st.recorded} within 15 min` : null,
-        st.medianDelay != null && st.recorded >= 3 ? (Math.abs(st.medianDelay) >= LATE_FROM ? `usually ${fmtMin(Math.abs(st.medianDelay))} ${st.medianDelay > 0 ? "late" : "early"}` : "usually on time") : null,
-      ].filter(Boolean);
-      nodes.push(h("p", { class: "jn-stats" }, bits.map((b) => h("span", { text: b }))));
+      // The numbers for whoever the filter shows, as a summary card: never chips like the filter's
+      const scope = whose == null ? (names.length ? "Everyone's past trips" : "Your past trips") : whose === "" ? "Your past trips" : `${whose}'s past trips`;
+      nodes.push(statsCard(pastStats(mineOrTheirs), { title: scope }));
     }
 
     if (!list.length) {
@@ -845,13 +844,17 @@ function runTimeline(r) {
       )
     );
   });
-  return h(
-    "details",
-    { class: "run-detail" },
-    h("summary", {}, h("span", {}, h("b", { text: "Station by station" }), h("small", { text: `${st.length} halts, as they were reported` })), svg(icons.next)),
-    delayLine(st),
-    h("ol", { class: "run-stops" }, rows)
-  );
+  // How the delay moved along the way is the run's picture: always shown; the list folds under it
+  const chart = delayLine(st);
+  return [
+    chart ? h("div", { class: "card st-card st-delay" }, chart) : null,
+    h(
+      "details",
+      { class: "run-detail" },
+      h("summary", {}, h("span", {}, h("b", { text: "Station by station" }), h("small", { text: `${st.length} halts, as they were reported` })), svg(icons.next)),
+      h("ol", { class: "run-stops" }, rows)
+    ),
+  ];
 }
 
 const STEP_NAMES = { out: "Left the gate", off: "Took off", on: "Landed", in: "At the gate" };
@@ -971,7 +974,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           r.km ? ["Distance", `${r.km.toLocaleString("en-IN")} km`, r.travelMin ? `${Math.round((r.km / r.travelMin) * 60)} km/h on average` : null] : null,
         ].filter(Boolean);
         nodes.push(
-          h("p", { class: "sheet-label", text: "How it ran" }),
+          h("p", { class: "sheet-label", text: "How it went" }),
           h("div", { class: "jn-tiles" }, tiles.map(([l, v, s, cls]) => h("div", { class: `jn-tile${cls ? ` ${cls}` : ""}` }, h("span", { text: l }), h("strong", { text: v }), s ? h("small", { text: s }) : null))),
           !r.complete ? h("p", { class: "jn-fine", text: r.arrActual ? "Recorded while the trip was on." : "Recorded while the trip was on. The railway never reported it getting in." }) : null,
           // Not reported in: you can say how it ended, while the run can still be opened
@@ -980,6 +983,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
             : null,
           runTimeline(r)
         );
+        nodes.push(...trainStory(j));
       } else {
         const late = j.createdAt && Date.parse(j.createdAt) - Date.parse(j.dep) > 3 * 864e5;
         nodes.push(h("p", { class: "jn-fine", text: late ? "You added this trip after it ran. Live records go back 3 days, so how it ran isn't known; the times above are the timetable's." : "We couldn't record how this trip ran. Track keeps a record when it can still see the run, up to 3 days after it starts. Open it in the app during or soon after your trip next time." }));
@@ -1080,7 +1084,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     if (!past) nodes.push(knowBefore(j));
     if (!past && isTrackable(j) && mountLive) nodes.push(liveSection(j));
     const actions = [];
-    if (!past) actions.push(h("button", { type: "button", class: "cta secondary", on: { click: () => shareTrip(j, toast) } }, svg(icons.share), "Share trip"));
+    actions.push(h("button", { type: "button", class: "cta secondary", on: { click: () => shareTrip(j, toast) } }, svg(icons.share), "Share trip"));
     if (!past) actions.push(h("button", { type: "button", class: "cta secondary", on: { click: () => downloadIcs(j) } }, svg(icons.calendar), "Add to calendar"));
     actions.push(h("button", { type: "button", class: "cta secondary", on: { click: () => (detail.d.close(), openEdit(j.id)) } }, "Edit details"));
     actions.push(
@@ -1184,9 +1188,12 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           h("div", { class: "jn-tiles" }, tiles.map(([l, v, sub, cls]) => h("div", { class: `jn-tile${cls ? ` ${cls}` : ""}` }, h("span", { text: l }), h("strong", { text: v }), sub ? h("small", { text: sub }) : null))),
           flightSteps(r, j, (k) => (k === "out" || k === "off" ? tzFrom(j) : tzTo(j)))
         );
+        nodes.push(...flightStory(j, { tzFrom: tzFrom(j), tzTo: tzTo(j) }));
       } else {
         const late = j.createdAt && Date.parse(j.createdAt) - Date.parse(j.dep) > 14 * 864e5;
         nodes.push(h("p", { class: "jn-fine", text: late ? "You added this flight after it flew. Flight records go back about two weeks, so how it went isn't known; the times above are the schedule's." : "We couldn't record how this flight went. Open it in the app during or soon after the flight next time." }));
+        // Still: where it went, and the plane if Track saw it
+        nodes.push(...flightStory(j, { tzFrom: tzFrom(j), tzTo: tzTo(j) }));
       }
     } else {
       const d = daysUntil(bd);
@@ -1215,9 +1222,13 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       );
     // Boarding passes for this flight: shown here, opened full screen; or a way to add one
     const passBox = h("div", { class: "jn-passes" });
+    const passLabel = h("p", { class: "sheet-label", text: "Boarding pass" });
     const fillPasses = async () => {
       const list = await passesFor(j.no, j.startDate);
-      passBox.replaceChildren(
+      // A past trip with no pass says nothing here (no empty section, no stray "null")
+      passLabel.hidden = past && !list.length;
+      passBox.hidden = past && !list.length;
+      fill(passBox,
         ...list.map((p) =>
           h(
             "button",
@@ -1231,7 +1242,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       );
     };
     fillPasses();
-    nodes.push(h("p", { class: "sheet-label", text: "Boarding pass" }), passBox);
+    nodes.push(passLabel, passBox);
     nodes.push(
       h("p", { class: "sheet-label", text: j.for ? `${j.for}'s booking` : "Your booking" }),
       h(
@@ -1239,7 +1250,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         { class: "jn-rows" },
         row("Booking code", j.bookingCode ? copy(j.bookingCode, "Booking code") : none()),
         row("Seat", j.seat || none()),
-        j.aircraft ? row("Aircraft", j.aircraft) : null,
+        j.aircraft && !past ? row("Aircraft", j.aircraft) : null, // a past flight shows its plane in full above
         j.notes ? row("Notes", j.notes) : null
       ),
       !past ? manageBooking(j) : null
@@ -1248,7 +1259,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     if (!past) nodes.push(knowBefore(j));
     if (!past && isTrackable(j) && mountLive) nodes.push(liveSection(j));
     const actions = [];
-    if (!past) actions.push(h("button", { type: "button", class: "cta secondary", on: { click: () => shareTrip(j, toast) } }, svg(icons.share), "Share trip"));
+    actions.push(h("button", { type: "button", class: "cta secondary", on: { click: () => shareTrip(j, toast) } }, svg(icons.share), "Share trip"));
     if (!past) actions.push(h("button", { type: "button", class: "cta secondary", on: { click: () => downloadIcs(j) } }, svg(icons.calendar), "Add to calendar"));
     actions.push(h("button", { type: "button", class: "cta secondary", on: { click: () => (detail.d.close(), openEdit(j.id)) } }, "Edit details"));
     actions.push(

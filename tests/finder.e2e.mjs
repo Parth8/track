@@ -853,7 +853,9 @@ await test("journeys: a past trip keeps how it actually ran; the home screen sho
   const card = p.locator(".jcard.past");
   assert.equal(await card.count(), 1);
   assert.match(await card.locator(".chip").textContent(), /42m late/);
-  assert.match(await p.locator(".jn-stats").textContent(), /1 trip/);
+  // The numbers are a summary card (headline over label), not chips like the filter above
+  assert.match(await p.locator(".stat-card").textContent(), /1trip taken/);
+  assert.equal(await p.locator(".stat-card button, .stat-card [role=button]").count(), 0, "nothing in the summary looks tappable");
   await card.click();
   const det = p.locator("#journey-detail");
   await det.waitFor();

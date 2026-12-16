@@ -177,3 +177,64 @@ export function splitBar(parts, { unit = "" } = {}) {
     )
   );
 }
+
+/**
+ * Height through a flight: climb, cruise and descent, with a finger (or mouse) reading any point.
+ * pts: [{ at: ms, ft, kmh }]. until: the right edge in ms (later than the last point while it
+ * flies). read(p): the words for a point. idle: the words when nothing is touched. The live page
+ * and a past trip draw the same chart.
+ */
+export function heightChart(pts, { until = null, read = () => "", idle = "", aria = "Height through the flight" } = {}) {
+  if (!Array.isArray(pts) || pts.length < 2) return null;
+  const t0 = pts[0].at;
+  const t1 = Math.max(pts.at(-1).at, until || 0);
+  const top = Math.max(...pts.map((p) => p.ft), 10000);
+  const W = 300;
+  const H = 72;
+  const x = (at) => ((at - t0) / Math.max(1, t1 - t0)) * W;
+  const y = (ft) => H - 4 - (ft / top) * (H - 12);
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(p.at).toFixed(1)} ${y(p.ft).toFixed(1)}`).join(" ");
+  const last = pts.at(-1);
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    return n;
+  };
+  const chart = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "prof-svg", preserveAspectRatio: "none", "aria-hidden": "true" });
+  chart.append(
+    el("path", { d: `${line} L${x(last.at).toFixed(1)} ${H} L0 ${H} Z`, class: "prof-area" }),
+    el("path", { d: line, class: "prof-line" }),
+    el("line", { x1: 0, x2: W, y1: H - 0.5, y2: H - 0.5, class: "prof-base" })
+  );
+  const cursor = el("line", { x1: 0, x2: 0, y1: 0, y2: H, class: "prof-cursor" });
+  chart.append(cursor);
+  // An HTML dot, so it stays round however wide the chart is drawn
+  const dot = h("i", { class: "prof-dot" });
+  const place = (p) => {
+    dot.style.left = `${(x(p.at) / W) * 100}%`;
+    dot.style.top = `${(y(p.ft) / H) * 100}%`;
+  };
+  place(last);
+  const said = h("p", { class: "prof-read tn", text: idle });
+  const box = h("div", { class: "prof", role: "img", "aria-label": aria }, h("div", { class: "prof-plot" }, chart, dot), said);
+  const show = (clientX) => {
+    const r = chart.getBoundingClientRect();
+    const t = t0 + ((clientX - r.left) / r.width) * (t1 - t0);
+    let best = pts[0];
+    for (const p of pts) if (Math.abs(p.at - t) < Math.abs(best.at - t)) best = p;
+    cursor.setAttribute("x1", x(best.at));
+    cursor.setAttribute("x2", x(best.at));
+    cursor.classList.add("on");
+    place(best);
+    said.textContent = read(best);
+  };
+  box.addEventListener("pointermove", (e) => show(e.clientX));
+  box.addEventListener("pointerdown", (e) => show(e.clientX));
+  box.addEventListener("pointerleave", () => {
+    cursor.classList.remove("on");
+    place(last);
+    said.textContent = idle;
+  });
+  return box;
+}

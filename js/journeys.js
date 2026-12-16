@@ -379,6 +379,10 @@ export function pastStats(keep = () => true) {
     recorded: delays.length,
     onTime,
     medianDelay: delays.length ? delays.sort((a, b) => a - b)[Math.floor(delays.length / 2)] : null,
+    // Time on board: as it ran when recorded, else the timetable's length
+    minutes: past.reduce((n, j) => n + (Number.isFinite(j.result?.travelMin) && j.result.travelMin > 0 ? j.result.travelMin : j.schedMin > 0 ? j.schedMin : 0), 0),
+    // Different stations and airports you set off from or arrived at
+    places: new Set(past.flatMap((j) => [j.from?.code, stopOf(j)?.code]).filter(Boolean)).size,
   };
 }
 
