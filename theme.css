@@ -42,9 +42,9 @@
   --card: #fbfbf9;
   --raised: #fbfbf9;
   --ink: #302e2d;
-  --ink-soft: #3b3b3b;
-  --muted: #5b5545;
-  --hair: #ddd6c8;
+  --ink-soft: #302e2d;
+  --muted: #675547;
+  --hair: #ded3b5;
   --signal: #e3bd90;
   --sun: #e3bd90;
   --on-signal: #302e2d;
@@ -102,11 +102,11 @@
   --m-secondary-container: #e3bd90;
   --m-on-secondary-container: #302e2d;
   --m-primary: #3c4d3a;
-  --m-on-primary: #f8f7f3;
+  --m-on-primary: #fbfbf9;
   --m-outline: #5b5545;
   --m-outline-variant: #ddd6c8;
   --w-accent: #3c4d3a;
-  --w-accent-text: #f8f7f3;
+  --w-accent-text: #fbfbf9;
 }
 
 :root[data-theme="dark"],
@@ -115,7 +115,7 @@
   --paper-warm: #302e2d;
   --card: #3b3b3b;
   --raised: #45423e;
-  --ink: #f8f7f3;
+  --ink: #fbfbf9;
   --ink-soft: #eee8dc;
   --muted: #bcb3a6;
   --hair: #4f4b45;
@@ -138,7 +138,7 @@
   --blue-bg: #302e2d;
   --blue-tint: #45423e;
   --blue: #e3bd90;
-  --blue-deep: #f8f7f3;
+  --blue-deep: #fbfbf9;
   --blue-line: #5b5545;
   --violet: #e3bd90;
   --violet-tint: #45423e;
@@ -177,7 +177,7 @@
     --paper-warm: #302e2d;
     --card: #3b3b3b;
     --raised: #45423e;
-    --ink: #f8f7f3;
+    --ink: #fbfbf9;
     --ink-soft: #eee8dc;
     --muted: #bcb3a6;
     --hair: #4f4b45;
@@ -200,7 +200,7 @@
     --blue-bg: #302e2d;
     --blue-tint: #45423e;
     --blue: #e3bd90;
-    --blue-deep: #f8f7f3;
+    --blue-deep: #fbfbf9;
     --blue-line: #5b5545;
     --violet: #e3bd90;
     --violet-tint: #45423e;
@@ -246,7 +246,7 @@
   --line: color-mix(in srgb, var(--ink) 25%, transparent);
   --fill: #3c4d3a;
   --fill-2: #3c4d3a;
-  --on-fill: #f8f7f3;
+  --on-fill: #fbfbf9;
   background: var(--paper);
 }
 :root[data-theme="dark"] body,
@@ -699,7 +699,7 @@ body {
 }
 .toast {
   background: rgba(48, 46, 45, 0.94) !important;
-  color: #f8f7f3 !important;
+  color: #fbfbf9 !important;
 }
 dialog::backdrop {
   background: rgba(48, 46, 45, 0.4);
@@ -926,7 +926,7 @@ dialog::backdrop {
   display: grid;
   place-items: center;
   background: #3c4d3a;
-  color: #f8f7f3;
+  color: #fbfbf9;
   cursor: pointer;
 }
 .df-cal svg {
@@ -1019,7 +1019,7 @@ dialog::backdrop {
 }
 .df-day.on {
   background: #3c4d3a;
-  color: #f8f7f3;
+  color: #fbfbf9;
 }
 .df-day.on small {
   color: rgba(248, 247, 243, 0.75);
@@ -1162,7 +1162,7 @@ dialog::backdrop {
   padding: 22px 16px 10px !important;
   margin-top: -12px;
   border-radius: 0 0 20px 20px !important;
-  color: #f8f7f3;
+  color: #fbfbf9;
   text-decoration: none;
   box-shadow: 0 10px 18px -14px rgba(48, 46, 45, 0.7) !important;
   position: relative;
@@ -1229,7 +1229,7 @@ dialog::backdrop {
   display: block;
   font-size: 13.5px;
   font-weight: 800;
-  color: #f8f7f3 !important;
+  color: #fbfbf9 !important;
 }
 .pm-when > small {
   display: block;
@@ -1250,7 +1250,7 @@ dialog::backdrop {
   padding: 16px;
   border-radius: 22px;
   background: #3c4d3a;
-  color: #f8f7f3;
+  color: #fbfbf9;
   box-shadow: 0 14px 28px -20px rgba(48, 46, 45, 0.6);
 }
 .me-avatar {
@@ -1286,7 +1286,7 @@ dialog::backdrop {
   width: 100%;
   border: 0;
   background: none;
-  color: #f8f7f3;
+  color: #fbfbf9;
   font: inherit;
   font-size: 22px;
   font-weight: 800;
@@ -1825,7 +1825,7 @@ label.x-row {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: #f8f7f3;
+  background: #fbfbf9;
   color: #302e2d;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
 }
@@ -1919,7 +1919,7 @@ label.x-row {
 }
 .who-chip.on {
   background: #3c4d3a;
-  color: #f8f7f3;
+  color: #fbfbf9;
   box-shadow: none;
 }
 .who-chip.add svg {
@@ -1971,7 +1971,7 @@ label.x-row {
   display: grid;
   place-items: center;
   background: var(--fill, #3c4d3a);
-  color: var(--on-fill, #f8f7f3);
+  color: var(--on-fill, #fbfbf9);
   box-shadow: 0 0 0 3px var(--card), 0 4px 10px -4px rgba(48, 46, 45, 0.5);
 }
 .ribbon-train svg {
@@ -1998,7 +1998,7 @@ label.x-row {
   margin-left: -9px;
   display: grid;
   place-items: center;
-  color: #f8f7f3;
+  color: #fbfbf9;
   opacity: 0;
 }
 .hj-runner svg {
@@ -2624,7 +2624,7 @@ body {
   line-height: 1.18;
   font-weight: 800;
   letter-spacing: -0.015em;
-  color: #f8f7f3;
+  color: #fbfbf9;
 }
 .tell-sub {
   margin: 0;
@@ -2727,7 +2727,7 @@ body {
   font-size: clamp(26px, 8.4vw, 38px);
   font-weight: 800;
   letter-spacing: -0.02em;
-  color: #f8f7f3;
+  color: #fbfbf9;
 }
 /* the phone's own time wheel, over the big time: tap it */
 .tell-time-input {
@@ -2796,7 +2796,7 @@ body {
   height: 50px;
   border: 0;
   background: transparent;
-  color: #f8f7f3;
+  color: #fbfbf9;
   font: inherit;
   font-size: 15.5px;
   font-weight: 600;
@@ -2985,7 +2985,7 @@ body {
   font-size: 17px;
   font-weight: 800;
   line-height: 1.25;
-  color: #f8f7f3;
+  color: #fbfbf9;
 }
 .ended-sub {
   margin: 0;
@@ -3142,7 +3142,7 @@ body {
 .wl-way.main {
   background: #302e2d;
   border-color: #302e2d;
-  color: #f8f7f3;
+  color: #fbfbf9;
 }
 .wl-way b {
   display: block;
@@ -3310,7 +3310,7 @@ body {
 .wl-who-chip[aria-checked="true"] {
   background: #302e2d;
   border-color: #302e2d;
-  color: #f8f7f3;
+  color: #fbfbf9;
 }
 .wl-actions {
   display: flex;
@@ -3332,7 +3332,7 @@ dialog.wallet {
   padding: 0;
   border: 0;
   background: #302e2d;
-  color: #f8f7f3;
+  color: #fbfbf9;
   overflow: hidden;
 }
 dialog.wallet::backdrop {
@@ -3352,7 +3352,7 @@ dialog.wallet::backdrop {
   border-radius: 50%;
   border: 0;
   background: rgba(248, 247, 243, 0.12);
-  color: #f8f7f3;
+  color: #fbfbf9;
   cursor: pointer;
 }
 .wl-close svg {
@@ -3389,7 +3389,7 @@ dialog.wallet::backdrop {
   padding: 18px 18px 16px;
   border-radius: 26px 26px 0 0;
   background: #675547;
-  color: #f8f7f3;
+  color: #fbfbf9;
 }
 .wl-head-row {
   display: flex;
@@ -3588,7 +3588,7 @@ dialog.wallet::backdrop {
   border-radius: 999px;
   border: 0;
   background: #302e2d;
-  color: #f8f7f3;
+  color: #fbfbf9;
   font: inherit;
   font-size: 15.5px;
   font-weight: 800;
@@ -3626,7 +3626,7 @@ dialog.wallet::backdrop {
   border-radius: 18px;
   border: 0;
   background: #302e2d;
-  color: #f8f7f3;
+  color: #fbfbf9;
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -4235,4 +4235,11 @@ dialog.wallet::backdrop {
 /* A hidden control stays hidden, whatever display the map's own styles give it */
 .pm-ctrl[hidden] {
   display: none !important;
+}
+
+/* Redrawn in place (a refresh, a fold, a stop picked): rows and the rail don't replay their entrance */
+.settled .tl-row,
+.settled .seg.done,
+.settled .tcard {
+  animation: none !important;
 }

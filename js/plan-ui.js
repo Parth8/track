@@ -136,7 +136,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
           { class: "pl-empty" },
           h("span", { class: "pl-empty-ic", "aria-hidden": "true" }, svg(icons.route)),
           h("h2", { text: "Plan the whole way" }),
-          h("p", { text: "A journey holds every leg of a trip: the cab to the station, the train, the flight after it, the metro at the other end. See it on a map, check the changes are long enough, and share it." })
+          h("p", { text: "A journey holds every leg of a trip: the cab to the station, the train, the flight after it, the metro at the other end. See it on a map, with the time between legs, and share it." })
         )
       : null;
     root.replaceChildren(...[head, ...offerCards, empty, cards.length ? h("div", { class: "pl-cards" }, cards) : null, h("div", { class: "pl-actions" }, add)].filter(Boolean));

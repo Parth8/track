@@ -411,7 +411,7 @@ export function renderTrain(run, ctx) {
   const upcoming = halts.filter((s, i) => !s.passed && s !== dest && s !== origin && i < halts.indexOf(mine) && s.haltMin >= 10);
   if (upcoming.length) {
     const s = upcoming[0];
-    items.push(gtkItem(icons.cup, "warm", `${s.haltMin} min halt at ${s.name}`, `Due ${approx(s, "arr")}${clock(bestArr(s))}, by the timetable's halt. A late train can halt for less, so step out only when you hear the train will stay.`));
+    items.push(gtkItem(icons.cup, "warm", `${s.haltMin} min halt at ${s.name}`, `Due ${approx(s, "arr")}${clock(bestArr(s))}, by the timetable's halt. A late train can halt for less.`));
   }
   if (!mine.passed && mineArr && dateKey(mineArr) !== j.date) {
     items.push(gtkItem(icons.moonTrain, "", "Overnight journey", `${mine.name} is on ${dayLabel(mineArr)}.`));
@@ -419,7 +419,7 @@ export function renderTrain(run, ctx) {
   // RailYatri's rating, from its own record of many runs: said as theirs, not as Track's recent runs
   if (mine.onTimeRating != null && mine.onTimeRating >= 8) items.push(gtkItem(icons.clock, "cool", `Rated punctual at ${mine.name}`, `RailYatri rates its arrival here ${mine.onTimeRating} out of 10 for being on time.`));
   if (mine.onTimeRating != null && mine.onTimeRating <= 3) items.push(gtkItem(icons.clock, "warm", `Rated often late at ${mine.name}`, `RailYatri rates its arrival here ${mine.onTimeRating} out of 10 for being on time.`));
-  if ((j.extras?.fogRisk || 0) > 0.3) items.push(gtkItem(icons.fog, "", "Fog season on this route", "Winter fog often slows trains here, so delays can grow."));
+  if ((j.extras?.fogRisk || 0) > 0.3) items.push(gtkItem(icons.fog, "", "Fog season on this route", "This route is marked as fog-prone in winter."));
   if (j.coaches?.length) {
     const entry = j.coaches.find((c) => c.code === mine.code) || j.coaches[0];
     const stationName = halts.find((s) => s.code === entry.code)?.name || entry.code;
@@ -531,14 +531,15 @@ export function renderTrain(run, ctx) {
       : dc
         ? { cls: dc.cls, text: dc.cls === "ok" ? "On time" : dc.text }
         : phase === "not_started"
-          ? { cls: "info", text: "Not started" }
+          ? { cls: "info", text: "Not started yet" }
           : null;
   const island = unreported
     ? {
         // Nothing to count down to: ask instead
         mode: "train",
         top: `${j.number} · ${mine.name}`,
-        main: [{ text: ctx.journey?.for ? `Did ${ctx.journey.for} get in?` : "Did you get in?" }],
+        // The stop is named on the line above: the question asks about it, as Today's card does
+        main: [{ text: ctx.journey?.for ? `Did ${ctx.journey.for} reach it?` : "Did you reach it?" }],
         chip: { cls: "accent", text: "Tell Track" },
         detail: [end.lastSeen?.at ? `Last report ${clockDay(end.lastSeen.at)}${end.lastSeen.kmLeft ? `, ${end.lastSeen.kmLeft} km out` : ""}` : "Not reported since"],
         progress: kmDone / kmTotal,

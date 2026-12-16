@@ -979,7 +979,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           !r.complete ? h("p", { class: "jn-fine", text: r.arrActual ? "Recorded while the trip was on." : "Recorded while the trip was on. The railway never reported it getting in." }) : null,
           // Not reported in: you can say how it ended, while the run can still be opened
           !r.arrActual && r.depActual && isTrackable(j) && !isFlight(j)
-            ? h("button", { type: "button", class: "ended-go in-sheet", on: { click: () => (detail.d.close(), navigate({ m: "train", no: j.no, d: j.startDate, s: j.stopOverride?.code || j.to.code })) } }, j.for ? `Did ${j.for} get in? Tell Track` : "Did you get in? Tell Track", svg(icons.next))
+            ? h("button", { type: "button", class: "ended-go in-sheet", on: { click: () => (detail.d.close(), navigate({ m: "train", no: j.no, d: j.startDate, s: j.stopOverride?.code || j.to.code })) } }, j.for ? `Did ${j.for} reach ${stopOf(j).name}? Tell Track` : `Did you reach ${stopOf(j).name}? Tell Track`, svg(icons.next))
             : null,
           runTimeline(r)
         );

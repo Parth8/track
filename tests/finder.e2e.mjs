@@ -1431,7 +1431,7 @@ await test("flights: the airline's estimate, the plane flying in, and how this f
   // (dispatched: the floating island may sit over them on a small screen)
   await p.locator(".hist-card summary").dispatchEvent("click");
   await p.locator(".hist-col.late").first().dispatchEvent("click");
-  assert.match(await text(".hist-said"), /19 min late · left 10:49 PM · in 1:08 AM/);
+  assert.match(await text(".hist-said"), /19m late · left 10:49 PM · in 1:08 AM/);
   assert.deepEqual(p.errors, []);
 });
 
@@ -1838,7 +1838,7 @@ await test("a run the railway stops reporting: ask, let go of the island, and th
   let p = await open("2026-12-11T14:45:00+05:30");
   await p.goto(SITE);
   await settle(p, 2500);
-  assert.match((await islandText(p)) || "", /Did you get in\?Tell Track.*\[ask\]$/);
+  assert.match((await islandText(p)) || "", /Did you reach it\?Tell Track.*\[ask\]$/);
   await p.close();
 
   // The next day: the island has let go, Today asks, and the page holds still at 2:00 PM

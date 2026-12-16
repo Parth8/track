@@ -40,7 +40,8 @@ function sheetShell(id, titleText) {
 export function openAddPass({ trip = null, toast = () => {}, onSaved = () => {} } = {}) {
   const { d, body, title } = sheetShell("wallet-add", "Add a boarding pass");
   let stopCam = null;
-  d.addEventListener("close", () => (stopCam?.(), d.remove()));
+  let closed = false;
+  d.addEventListener("close", () => ((closed = true), stopCam?.(), d.remove()));
 
   const file = h("input", { type: "file", accept: "image/*,application/pdf,.pdf,.pkpass,application/vnd.apple.pkpass", hidden: true });
   const err = h("p", { class: "field-error", role: "alert", hidden: true });
@@ -97,7 +98,10 @@ export function openAddPass({ trip = null, toast = () => {}, onSaved = () => {} 
     const frame = h("div", { class: "wl-cam" }, video, h("i", { class: "wl-cam-frame", "aria-hidden": "true" }));
     body.replaceChildren(frame, h("p", { class: "wl-lead center", text: "Hold the code inside the frame. It reads on its own." }), h("button", { type: "button", class: "cta secondary", on: { click: () => (stopCam?.(), start()) } }, "Cancel"));
     try {
-      stopCam = await scanCamera(video, (c) => ((stopCam = null), found([c], "Camera")));
+      const stop = await scanCamera(video, (c) => ((stopCam = null), found([c], "Camera")));
+      // Closed while the camera was still starting (the permission prompt): turn it off at once
+      if (closed) return void stop?.();
+      stopCam = stop;
     } catch {
       start();
       fail("The camera isn't available. Allow it in your browser's settings, or choose a screenshot instead.");
@@ -203,7 +207,9 @@ export function openAddPass({ trip = null, toast = () => {}, onSaved = () => {} 
 /* ---------------- the wallet itself ---------------- */
 
 let wakeLock = null;
+let wantAwake = false;
 async function keepAwake(on) {
+  wantAwake = on;
   try {
     if (on && "wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
     else if (!on && wakeLock) (await wakeLock.release(), (wakeLock = null));
@@ -211,6 +217,11 @@ async function keepAwake(on) {
     /* not offered: the screen may dim as usual */
   }
 }
+// The browser drops the lock when the app goes to the background: take it again on return, so
+// the pass stays lit at the gate
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && wantAwake) keepAwake(true);
+});
 
 /** The boarding passes for one flight, full screen. */
 export async function openWallet({ flight, date, startId = null, toast = () => {}, onChange = () => {} }) {

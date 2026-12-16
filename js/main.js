@@ -1,4 +1,4 @@
-import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, fmtMin, tzOffset } from "./util.js";
+import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, fmtMin, tzOffset, dayShift } from "./util.js";
 import { icons, art, buddy } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
 import { tripLink, readTripPath } from "./links.js";
@@ -33,7 +33,7 @@ import { openAddPass, openWallet } from "./wallet.js";
 import { passesFor, onPassesChange, passesForBackup, clearPasses, restorePasses, savePasses } from "./passes.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
 import { loadPlans, resolveLeg, planSummary, onPlansChange } from "./plans.js";
-import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, snapshotJourneys, restoreJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane } from "./journeys.js";
+import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, snapshotJourneys, restoreJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane, boardDay } from "./journeys.js";
 
 const today = () => todayIn(IST);
 // Journeys (plan-ui.js), loaded the first time the tab opens; declared here because route() runs early
@@ -437,7 +437,7 @@ const askView = (() => {
   $("#ask-back").addEventListener("click", (e) => {
     if (!plainClick(e)) return;
     e.preventDefault();
-    if (history.length > 1) history.back();
+    if (history.state && history.length > 1) history.back(); // a Track page put that entry there
     else navigate({});
   });
   return {
@@ -658,6 +658,13 @@ $("#data-clear").addEventListener("click", () => {
   // Undo puts back exactly what was stored: every field, the same ids (journeys point to them)
   const backup = snapshotJourneys();
   clearJourneys();
+  // "No copy anywhere else": nor here. Ask's answers about bookings and the live copies go too
+  try {
+    localStorage.removeItem("ask-log");
+    localStorage.removeItem("live-copies");
+  } catch {
+    /* storage blocked: nothing was kept */
+  }
   // Their boarding passes go too (nothing personal left behind); Undo brings both back
   clearPasses()
     .catch(() => [])
@@ -968,7 +975,7 @@ function paintHomeJourney(opts = {}) {
   if (!preview && activeFlap) return void (activeFlap.repaint = true);
   const slot = opts.into || $("#home-journey");
   if (!preview) clearInterval(homeTick);
-  const first = nextJourney(7);
+  const first = nextJourney(30);
   // Nothing saved yet: Today's first job is to get a trip on it
   if (!first && !preview && !sortedJourneys("all").length)
     return slot.replaceChildren(
@@ -1011,7 +1018,7 @@ function paintHomeJourney(opts = {}) {
   // Boarding-pass fields: what you'd look for at the station or the gate
   const pf = j.booking?.platform || j.platform || null;
   const fields = fl
-    ? [["Flight", j.no.replace(/^([A-Z0-9]{2})/, "$1 ")], ["Seat", j.seat], ["Gate", j.gate || "Later"], ["Terminal", j.terminal]]
+    ? [["Flight", fmtFlight(j.no)], ["Seat", j.seat], ["Gate", j.gate || "Later"], ["Terminal", j.terminal]]
     : [["Coach", j.coach], ["Seat", j.seat], ["Class", j.cls], ["Platform", pf]];
   const shown = fields.filter(([, v]) => v);
   // Something moved in the last 6 hours: say what, on the pass itself
@@ -1023,7 +1030,9 @@ function paintHomeJourney(opts = {}) {
   for (const c of j.changes || []) if (Date.now() - Date.parse(c.at) < 6 * 3600000 && !(c.key === "plane" && samePlane(c.from, c.to))) latest.set(c.key, c);
   const recents = ["arrived", "past", "unreported"].includes(tripStage(j)) ? [] : [...latest.values()].sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key)).slice(0, 2);
   const liveChip = h("span", { class: "chip hj-live", hidden: true });
-  const end = (code, name, iso, tz, side) => h("span", { class: "hj-end", "data-side": side }, h("b", { class: "hj-code", text: code }), h("span", { class: "hj-city", text: place(name) }), iso ? timeNode(iso, tz || IST, { cls: "hj-time" }) : null);
+  // "+1" on a time that falls on a later day than you board, as the island and trip page show it
+  const shiftOf = (iso, tz) => Math.max(0, dayShift(iso, boardDay(j), tz || IST));
+  const end = (code, name, iso, tz, side) => h("span", { class: "hj-end", "data-side": side }, h("b", { class: "hj-code", text: code }), h("span", { class: "hj-city", text: place(name) }), iso ? timeNode(iso, tz || IST, { cls: "hj-time", shift: shiftOf(iso, tz) }) : null);
   // Tucked under the front pass: the trips after it, round the deck
   const later = deck.length > 1 ? [1, 2].map((k) => deck[(at + k) % deck.length]).filter((x, k, a) => x.id !== j.id && a.findIndex((y) => y.id === x.id) === k) : [];
   const dayBox = (x) => {
@@ -1063,7 +1072,7 @@ function paintHomeJourney(opts = {}) {
         h(
           "span",
           { class: "hj-foot-row" },
-          h("span", { class: "hj-name", text: [`${fl ? j.no.replace(/^([A-Z0-9]{2})/, "$1 ") : j.no} ${j.name}`.trim(), shown.length > 1 ? (bk && bk.cls !== "ok" ? bk.text : null) : seat].filter(Boolean).join(" · ") }),
+          h("span", { class: "hj-name", text: [`${fl ? fmtFlight(j.no) : j.no} ${j.name}`.trim(), shown.length > 1 ? (bk && bk.cls !== "ok" ? bk.text : null) : seat].filter(Boolean).join(" · ") }),
           liveChip,
           h("span", { class: "hj-go" }, "Live status", svg(icons.next))
         )
@@ -1131,7 +1140,7 @@ function paintHomeJourney(opts = {}) {
         const box = iso && slot.querySelector(`.hj-end[data-side="${side}"]`);
         const plan = side === "from" ? j.dep : j.arr;
         if (!box || !plan || Math.abs(Date.parse(iso) - Date.parse(plan)) < LATE_FROM * 60000) return false;
-        const node = timeNode(iso, tz || IST, { cls: "hj-time moved" });
+        const node = timeNode(iso, tz || IST, { cls: "hj-time moved", shift: shiftOf(iso, tz) });
         if (soft) node.prepend(h("span", { class: "t-approx", "aria-label": "around", text: "~" }));
         box.querySelector(".hj-time")?.replaceWith(node);
         box.querySelector(".hj-plan")?.remove();
@@ -1817,6 +1826,25 @@ function syncIsland() {
 }
 
 /**
+ * Whose trip the island is: the one pinned (its id), else the saved trip on that run getting off
+ * at the pinned stop. With two people on one train, a refresh never swaps whose name and stop show.
+ */
+function pinJourney(p) {
+  const byId = p.auto ? journeyById(p.auto) : null;
+  if (byId) return byId;
+  if (p.mode === "train") {
+    const runs = journeysForRun(p.no, p.date);
+    return runs.find((j) => stopOf(j).code === p.stop) || runs[0] || null;
+  }
+  return flightTrips(p.no, p.date)[0] || null;
+}
+/** The island for a pinned trip, drawn the way its own page draws it. */
+function pinView(p, data) {
+  const journey = pinJourney(p);
+  return p.mode === "train" ? renderTrain(data, { stop: p.stop, journey, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} }) : renderFlight(data, { journey });
+}
+
+/**
  * Keep a pinned journey fresh while you're elsewhere in the app: at most every 45 seconds,
  * however much you move around, and paused while the app is hidden.
  */
@@ -1836,7 +1864,7 @@ async function refreshPinned(force = false) {
   try {
     const data = await getLive(p.mode, p.no, p.date, { maxAgeMs: 15000 });
     lastPinData = data;
-    const view = p.mode === "train" ? renderTrain(data, { stop: p.stop, journey: journeysForRun(p.no, p.date)[0] || null, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} }) : renderFlight(data, { journey: flightTrips(p.no, p.date)[0] || null });
+    const view = pinView(p, data);
     if (!still()) return;
     savePin({ ...pinned, island: view.island });
     done = p.mode === "train" ? data.status?.phase === "arrived" || pinOver(pinned) : !MODES.flight.refreshMs(data) || pinOver(pinned);
@@ -1868,7 +1896,7 @@ watchAllLive((data, { kind, key }) => {
   if (pinned && liveKey(pinned.mode, pinned.no, pinned.date) === key && !samePin(onOwnStatus() ? session : null)) {
     lastPinData = data;
     pinFetchedAt = Date.now();
-    const view = pinned.mode === "train" ? renderTrain(data, { stop: pinned.stop, journey: journeysForRun(pinned.no, pinned.date)[0] || null, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} }) : renderFlight(data, { journey: flightTrips(pinned.no, pinned.date)[0] || null });
+    const view = pinView(pinned, data);
     if (view.island) savePin({ ...pinned, island: view.island });
     syncIsland();
   }
@@ -2782,6 +2810,10 @@ function paint() {
     h("button", { type: "button", class: "link-quiet", "data-open": "sources", text: "Sources and credits" }),
     credit()
   );
+  // The rows draw themselves in on the first paint only: a refresh, a fold or a stop picked
+  // updates in place, without replaying the entrance (30 stops at 45 ms each)
+  statusRoot.classList.toggle("settled", s.paintedOnce === `${s.mode}|${s.no}|${s.date}`);
+  s.paintedOnce = `${s.mode}|${s.no}|${s.date}`;
   statusRoot.replaceChildren(view.node, footer);
   // A day the live source doesn't cover yet: say this is the timetable, and when live starts
   if (s.data.status?.past) {
@@ -2942,6 +2974,8 @@ function mountLive(el, j) {
   };
   const draw = () => {
     if (!s.data) return;
+    if (s.drew) el.classList.add("settled"); // only the first draw plays the entrance
+    s.drew = true;
     const mine = journeyById(j.id) || j;
     const view = renderTrain(s.data, {
       stop: s.stop,
@@ -3049,6 +3083,8 @@ function mountFlightLive(el, j) {
   const s = { stopped: false, timer: null, data: null, mapEl: null, mapCtl: null, loadedAt: 0, nextAt: 0, busy: false };
   const draw = () => {
     if (!s.data) return;
+    if (s.drew) el.classList.add("settled"); // only the first draw plays the entrance
+    s.drew = true;
     const view = renderFlight(s.data, { journey: j });
     if (view.map) {
       if (s.mapEl) {
@@ -3139,7 +3175,7 @@ function afterTold(no, date, msg) {
   if (pinned && pinned.mode === "train" && pinned.no === no && pinned.date === date && lastPinData) {
     const data = withTravellerReports(lastPinData, no, date);
     lastPinData = data;
-    const view = renderTrain(data, { stop: pinned.stop, journey: journeysForRun(no, date)[0] || null, foldOpen: false, onPickStop() {}, onToggleFold() {}, onChangeStop() {} });
+    const view = pinView(pinned, data);
     savePin({ ...pinned, island: view.island });
   }
   if (session?.data && session.mode === "train" && session.no === no && (session.date || today()) === date) {

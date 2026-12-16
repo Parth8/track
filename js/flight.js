@@ -1,4 +1,4 @@
-import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, isLateTone, fmtMin, LATE_FROM, flightArrival, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
+import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, isLateTone, delayTone, fmtMin, LATE_FROM, flightArrival, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
 import { heightChart } from "./charts.js";
 import { icons, weatherLook, bodyType } from "./icons.js";
 import { endBadge, tripFacts, signal } from "./marks.js";
@@ -172,7 +172,7 @@ export function renderFlight(f, ctx = {}) {
       ? h(
           "div",
           { class: "stat-grid" },
-          stat("Altitude", f.position.altFt ? `${Math.round(f.position.altFt).toLocaleString("en-IN")} ft` : "Climbing"),
+          stat("Altitude", f.position.altFt ? `${Math.round(f.position.altFt).toLocaleString("en-IN")} ft` : "Not reported"),
           stat("Speed", f.position.speedKmh ? `${f.position.speedKmh} km/h` : "--"),
           stat("Signal", f.position.ageSec != null && f.position.ageSec < 60 ? "Live now" : ago(f.position.at))
         )
@@ -181,7 +181,7 @@ export function renderFlight(f, ctx = {}) {
           { class: "stat-grid" },
           stat("In the air", tookOff ? duration(now - Date.parse(tookOff)) : "Not reported"),
           stat("Distance left", left),
-          stat("Live signal", "Out of range")
+          stat("Live signal", "None received")
         );
   }
 
@@ -196,7 +196,9 @@ export function renderFlight(f, ctx = {}) {
 
   /* ---------------- phase banner ---------------- */
   const banner = h("section", { class: "phase-banner", "aria-live": "polite" });
-  const tone = (d) => banner.classList.add(d == null ? "tone" : d >= 15 ? "warn" : d <= 5 ? "good" : "tone");
+  // The banner's colour follows the one delay rule (util.js delayTone): on time or early good,
+  // late the plain tone, 30 min and over the warning
+  const tone = (d) => banner.classList.add({ ok: "good", early: "good", late: "tone", bad: "warn" }[delayTone(d)] || "tone");
   const lead = (t) => h("p", { class: "lead", text: t });
   const big = (t) => h("p", { class: "big", "data-k": "banner" }, t);
   const sub = (t) => h("p", { class: "sub", text: t });
@@ -596,7 +598,7 @@ export function renderFlight(f, ctx = {}) {
     const said = h("p", { class: "hist-said tn", role: "status", text: "Tap a day to see it." });
     for (const b of hist.bars) {
       const late = b.delay != null && b.delay > ON_TIME_MIN;
-      const label = b.cancelled ? `${dayLabel(`${b.date}T12:00:00Z`, depTz)}: cancelled` : `${dayLabel(`${b.date}T12:00:00Z`, depTz)}: ${b.delay > 0 ? `${b.delay} min late` : b.delay < 0 ? `${-b.delay} min early` : "on time"}`;
+      const label = b.cancelled ? `${dayLabel(`${b.date}T12:00:00Z`, depTz)}: cancelled` : `${dayLabel(`${b.date}T12:00:00Z`, depTz)}: ${delayChip(b.delay)?.text.toLowerCase() || "on time"}`;
       const col = h(
         "button",
         {
