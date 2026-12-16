@@ -8,7 +8,7 @@
 // At the airport the pass opens full screen, with the gate and time from the live flight, the
 // screen kept awake, and with no signal at all.
 
-import { h, svg, clock, dayLabel, IST } from "./util.js";
+import { h, svg, clock, dayLabel, IST, flightNo } from "./util.js";
 import { icons } from "./icons.js";
 import { loadJourneys, addJourney, flightJourney, updateJourney, isFlight } from "./journeys.js";
 import { peopleBook, myName } from "./people.js";
@@ -17,7 +17,7 @@ import { savePasses, passesFor, removePass } from "./passes.js";
 import { liveStatus } from "./know.js";
 import { get as getLive } from "./live.js";
 
-const fmtFlight = (no) => String(no).replace(/^([A-Z0-9]{2})(\d)/, "$1 $2");
+const fmtFlight = flightNo;
 const tripFor = (flight, date) => loadJourneys().find((j) => isFlight(j) && j.no === flight && j.startDate === date) || null;
 
 function sheetShell(id, titleText) {
@@ -167,9 +167,15 @@ export function openAddPass({ trip = null, toast = () => {}, onSaved = () => {} 
             if (Object.keys(patch).length) updateJourney(t.id, patch);
             continue;
           }
+          // A pass whose date couldn't be read: no lookup (it would be for the wrong day), said plainly
+          if (!l.date) {
+            toast(`Saved. The pass doesn't say which day ${fmtFlight(l.flight)} flies, so no trip was added. Add the flight and the pass joins it.`);
+            continue;
+          }
           try {
             const f = await getLive("flight", l.flight, l.date);
             if (f?.departure?.sched) addJourney(flightJourney(f, { seat: l.seat || null, bookingCode: l.pnr || null, for: who }));
+            else toast(`Saved. ${fmtFlight(l.flight)} on that day has no schedule yet, so no trip was added. Add the flight later and the pass joins it.`);
           } catch {
             toast(`Saved. ${fmtFlight(l.flight)} couldn't be looked up just now; add the flight and the pass will be with it.`);
           }

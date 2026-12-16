@@ -12,7 +12,7 @@
 //     about    what this answer was about, kept for the next question
 
 import { flightInsights, lateText, travelInsights } from "./insights.js";
-import { LATE_FROM } from "./util.js";
+import { LATE_FROM, flightNo } from "./util.js";
 
 const IST = "Asia/Kolkata";
 const clockIn = (iso, tz = IST) =>
@@ -26,7 +26,7 @@ function untilWords(iso, now) {
   if (m < 36 * 60) return `in ${Math.floor(m / 60)} hours${m % 60 ? ` ${m % 60} minutes` : ""}`;
   return `in ${Math.round(m / 1440)} days`;
 }
-const fmtFlight = (no) => no.replace(/^([A-Z0-9]{2})(\d)/, "$1 $2");
+const fmtFlight = flightNo;
 // "When does Mum's train arrive / get in / land": the question is about the end of the trip
 const ARRIVING = /\b(arriv\w*|reach\w*|land\w*|due|get(?:s|ting)? (?:in|there)|com(?:e|es|ing) in|pick (?:up|them up|her up|him up))\b/;
 const WEATHER = /\b(weather|temperature|forecast|rain\w*|cold|hot|sunny|umbrella|jacket)\b/;
@@ -377,9 +377,11 @@ export async function answer(question, deps) {
 
   // Totals and patterns
   if (has(w, /\b(how (many|much|often)|km|kilomet|distance|stats|travelled|traveled|this year|on time|late (usually|often)|total|summary|so far)\b/)) {
-    const t = travelInsights(journeys, new Date(now));
+    // Your travel, as the You screen counts it: trips you follow for someone else aren't yours
+    const yours = journeys.filter((j) => !j.for);
+    const t = travelInsights(yours, new Date(now));
     const year = t.months.reduce((n, m) => n + m.train + m.flight, 0);
-    if (!journeys.length) return { text: "Nothing saved yet. Trips you add in Trips count here." };
+    if (!yours.length) return { text: journeys.length ? "The trips saved here are all for other people. Trips of your own count here." : "Nothing saved yet. Trips you add in Trips count here." };
     return {
       text: `In the last 12 months: ${year} trip${year === 1 ? "" : "s"}, ${t.kmTrain.toLocaleString("en-IN")} km by train and ${t.kmAir.toLocaleString("en-IN")} km flown.${t.onTimePct != null ? ` ${t.onTimePct}% arrived within 15 min, of ${t.recorded} Track followed.` : ""}`,
       points: t.points,

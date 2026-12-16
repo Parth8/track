@@ -16,6 +16,13 @@ const MAX = 60;
 export const MODES = ["train", "flight", "bus", "car", "metro", "ferry", "walk", "other"];
 export const MODE_NAME = { train: "Train", flight: "Flight", bus: "Bus", car: "Cab or car", metro: "Metro", ferry: "Ferry", walk: "Walk", other: "Other" };
 
+/** "Train 20703", "Flight 6E 2131", "Metro · Purple line", "Cab or car": one name for a leg everywhere. */
+export function legTitle(l) {
+  if (l.mode === "flight" && l.no) return `Flight ${String(l.no).replace(/^([A-Z0-9]{2})(\d)/, "$1 $2")}`;
+  if (l.mode === "train" && l.no) return `Train ${l.no}`;
+  return l.line ? `${MODE_NAME[l.mode] || "Leg"} · ${l.line}` : MODE_NAME[l.mode] || "Leg";
+}
+
 const listeners = new Set();
 export const onPlansChange = (fn) => (listeners.add(fn), () => listeners.delete(fn));
 const changed = () => listeners.forEach((fn) => fn());
@@ -43,7 +50,10 @@ function saveAll(list) {
 
 export const planById = (id) => loadPlans().find((p) => p.id === id) || null;
 
+/** How many journeys a phone keeps; a new one past this is refused, never by losing an old one. */
+export const PLAN_MAX = MAX;
 export function createPlan(name, legs = [], extra = {}) {
+  if (loadPlans().length >= MAX) return null;
   const now = new Date().toISOString();
   const plan = { id: newId("p"), name: cleanName(name) || "My journey", createdAt: now, updatedAt: now, ...extra, legs: legs.map((l) => ({ ...l, id: l.id || newId("l") })) };
   return saveAll([...loadPlans(), plan]) ? plan : null;

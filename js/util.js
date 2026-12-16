@@ -287,3 +287,6 @@ export function flightArrival(f) {
   const delay = time && a.sched ? Math.round((Date.parse(time) - Date.parse(a.sched)) / 60000) : (f?.status?.delayArr ?? null);
   return { time, delay, soft: ph !== "landed" && !!(a.liveEta || a.revised) };
 }
+
+/** A flight number as people write it: "6E 6254", "AI 2621". One format everywhere. */
+export const flightNo = (no) => String(no || "").replace(/^([A-Z0-9]{2})(\d)/, "$1 $2");

@@ -64,14 +64,15 @@ export function heardAt(kind, no, date) {
  * The run's latest copy. `fresh` asks the source itself (the Refresh button); `maxAgeMs` says how
  * old a held copy may be (timers pass a short one, so a copy another screen just fetched is reused).
  */
-export function get(kind, no, date, { fresh = false, maxAgeMs } = {}) {
+export function get(kind, no, date, { fresh = false, maxAgeMs, free = false } = {}) {
   const k = liveKey(kind, no, date);
   const e = entry(k);
   if (e.pending && !fresh) return e.pending;
   const now = Date.now();
   if (!fresh && e.data && now - e.at < (maxAgeMs ?? freshFor(kind, e.data))) return Promise.resolve(e.data);
   if (!fresh && e.errAt && now - e.errAt < FAIL_MS) return e.data && e.at ? Promise.resolve(e.data) : Promise.reject(e.err);
-  const p = api(`/api/${kind}`, { no, date, fresh: fresh ? "1" : null }, { timeout: 25000, retries: fresh ? 0 : 1 })
+  // free: only reading a schedule for another day, so never a paid lookup (the worker keeps to free sources)
+  const p = api(`/api/${kind}`, { no, date, fresh: fresh ? "1" : null, free: free && kind === "flight" ? "1" : null }, { timeout: 25000, retries: fresh ? 0 : 1 })
     .then((d) => accept(kind, k, d))
     .catch((err) => {
       e.err = err;

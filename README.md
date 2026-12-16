@@ -95,6 +95,12 @@ The frontend never talks to a data provider directly and never learns which one 
 
 ---
 
+## Design guide
+
+How Track looks, moves and speaks, from first principles: tokens, type, colour, spacing, radius,
+components, motion, words and flows. See [docs/DESIGN.md](docs/DESIGN.md). New screens follow it;
+where the code doesn't yet, its last section lists the gaps.
+
 ## Project structure
 
 ```

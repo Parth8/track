@@ -1,13 +1,15 @@
 // Journeys: the list, one journey (its map, its legs, what lies between them), adding a leg, and
 // a journey someone shared. Loaded when you first open the Journeys tab.
 
-import { h, svg, clock, duration, fmtMin, addDays, todayIn, IST } from "./util.js";
+import { h, svg, clock, duration, fmtMin, addDays, todayIn, IST, flightNo } from "./util.js";
 import { icons } from "./icons.js";
 import { drawPlanMap, modeIcon } from "./plan-map.js";
 import {
   MODES,
   MODE_NAME,
   loadPlans,
+  PLAN_MAX,
+  legTitle,
   planById,
   createPlan,
   updatePlan,
@@ -64,12 +66,6 @@ const mapsTo = (leg) => {
     : `https://www.google.com/maps/dir/?api=1&origin=${q(leg.from)}&destination=${q(leg.to)}&travelmode=${how}`;
 };
 
-/** "Train 20703", "Flight 6E 2131", "Metro · Purple line", "Cab or car". */
-function legTitle(l) {
-  if (l.mode === "flight" && l.no) return `Flight ${String(l.no).replace(/^([A-Z0-9]{2})(\d)/, "$1 $2")}`;
-  if (l.mode === "train" && l.no) return `Train ${l.no}`;
-  return l.line ? `${MODE_NAME[l.mode]} · ${l.line}` : MODE_NAME[l.mode] || "Leg";
-}
 const timeIn = (iso, tz) => (iso ? clock(iso, tz || IST) : "");
 const zoneWord = (tz) => (tz === "Asia/Kolkata" || tz === "Asia/Calcutta" ? "India" : zoneCity(tz));
 // Phones name India's zone either way (Kolkata or the older Calcutta)
@@ -105,7 +101,10 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
   function paintList() {
     leave();
     document.title = "Journeys · Track";
-    const plans = loadPlans().sort((a, b) => (planSummary(a).start ?? Infinity) - (planSummary(b).start ?? Infinity));
+    // What's still to come first, soonest at the top; finished journeys after, the latest first
+    const nowMs = Date.now();
+    const done = (p) => planSummary(p, nowMs).stage === "done";
+    const plans = loadPlans().sort((a, b) => done(a) - done(b) || (done(a) ? (planSummary(b).start ?? 0) - (planSummary(a).start ?? 0) : (planSummary(a).start ?? Infinity) - (planSummary(b).start ?? Infinity)));
     const head = h("header", { class: "page-head" }, h("p", { class: "greet", text: "Trips with more than one leg" }), h("h1", { class: "display", id: "plans-title", tabindex: "-1", "data-focus": "", text: "Journeys" }));
     const add = h("button", { type: "button", class: "cta", on: { click: () => startNew() } }, svg(icons.plus), "New journey");
 
@@ -188,6 +187,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
   }
 
   function startNew() {
+    if (loadPlans().length >= PLAN_MAX) return toast(`This phone keeps ${PLAN_MAX} journeys. Delete one you no longer need to start another.`);
     const p = createPlan("New journey");
     if (!p) return toast("Couldn't save on this device. Storage may be full or blocked.");
     navigate({ v: "plans", id: p.id, add: "1" });
@@ -205,7 +205,13 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     // Stations this phone hasn't seen on a run yet: read the run (trains are free) to place them
     placeTrains(plan);
     drawPlan(plan, { editable: true });
-    if (addNow) openAddLeg(plan.id);
+    if (addNow) {
+      openAddLeg(plan.id);
+      // The sheet is open now: take "add" out of the address, so Back or a reload doesn't reopen it
+      const u = new URL(location.href);
+      u.searchParams.delete("add");
+      history.replaceState(history.state, "", u);
+    }
   }
 
   async function placeTrains(plan) {
@@ -261,7 +267,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const pill = (l) => {
       const tz = l.tz || IST;
       const t = l.dep ? timeIn(l.dep, tz) : "";
-      return l.mode === "train" || l.mode === "flight" ? `${l.mode === "flight" ? String(l.no || "").replace(/^([A-Z0-9]{2})(\d)/, "$1 $2") : l.no || "Train"}${t ? ` · ${t}` : ""}` : `${l.line || MODE_NAME[l.mode]}${t ? ` · ${t}` : ""}`;
+      return l.mode === "train" || l.mode === "flight" ? `${l.mode === "flight" ? flightNo(l.no) : l.no || "Train"}${t ? ` · ${t}` : ""}` : `${l.line || MODE_NAME[l.mode]}${t ? ` · ${t}` : ""}`;
     };
     const mapLegs = drawn.map((l) => ({ id: l.id || l.no, mode: l.mode, from: l.from, to: l.to, label: pill(l), state: states[legs.indexOf(l)] }));
     const unplaced = legs.length - drawn.length;
@@ -775,7 +781,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
 
   function deletePlan(plan) {
     const undo = removePlan(plan.id);
-    navigate({ v: "plans" });
+    navigate({ v: "plans" }, { replace: true }); // Back doesn't lead to the deleted journey
     toast(`Deleted ${plan.name}. Its trips stay in Trips.`, { label: "Undo", run: undo });
   }
 

@@ -2018,7 +2018,8 @@ label.x-row {
   .ribbon-dots i.c::after {
     animation: dotPing 1.8s ease-out infinite;
   }
-  .hj-runner {
+  /* The runner glides only while the trip is live; a trip days away, or cancelled, stays still */
+  .home-jn.hero.live .hj-runner {
     animation: passGlide 5.5s cubic-bezier(0.45, 0, 0.35, 1) 0.6s infinite;
   }
   .home-jn.hero.train .hj-runner svg {
@@ -2037,22 +2038,6 @@ label.x-row {
   }
   100% {
     transform: scale(2.8);
-    opacity: 0;
-  }
-}
-@keyframes passGlide {
-  0% {
-    left: 0;
-    opacity: 0;
-  }
-  12% {
-    opacity: 1;
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    left: 100%;
     opacity: 0;
   }
 }
@@ -4242,4 +4227,20 @@ dialog.wallet::backdrop {
 .settled .seg.done,
 .settled .tcard {
   animation: none !important;
+}
+
+/* Every main button one height, the token's (search, Journeys, You were 56; Trips 52) */
+:root[data-platform] .cta {
+  min-height: var(--h-cta);
+}
+
+/* Late as small text reads in the chip's ink (Coffee as text is 3.7:1 on the card colour; this is
+   7.5:1). Coffee itself stays for fills, dots and lines. Dark mode keeps its lifted Coffee. */
+:root:not([data-theme="dark"]) .run-late.late {
+  color: var(--apricot-ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .run-late.late {
+    color: var(--late);
+  }
 }

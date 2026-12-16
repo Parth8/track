@@ -3,7 +3,7 @@
 
 import { openAddPass, openWallet } from "./wallet.js";
 import { passesFor } from "./passes.js";
-import { h, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion, LATE_FROM, delayTone, tzOffset } from "./util.js";
+import { h, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion, LATE_FROM, delayTone, tzOffset, flightNo } from "./util.js";
 import { icons } from "./icons.js";
 import { api, ApiError } from "./api.js";
 import { get as getLive } from "./live.js";
@@ -512,7 +512,6 @@ const tripMin = (j) => j.schedMin ?? Math.round((Date.parse(j.arr) - Date.parse(
 
 const seatText = (j) => (isFlight(j) ? [j.seat ? `Seat ${j.seat}` : null, j.bookingCode ? `Booking ${j.bookingCode}` : null] : [j.cls, j.coach, j.seat]).filter(Boolean).join(" · ");
 /** "6E 6254" from "6E6254". */
-const flightNo = (no) => String(no || "").replace(/^([A-Z0-9]{2})(\d)/, "$1 $2");
 /** A trip's own time zones: a flight's airports, India for trains. */
 const tzFrom = (j) => (isFlight(j) && j.depTz) || IST;
 const tzTo = (j) => (isFlight(j) && j.arrTz) || IST;
@@ -601,6 +600,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
   /** Delete, folding the row away, with Undo in the toast. */
   function remove(j, li) {
     const undo = removeJourney(j.id);
+    if (!undo) return toast("Couldn't delete it: this phone's storage refused the change.");
     const done = () => paint();
     if (prefersReducedMotion() || !li) done();
     else {
@@ -1096,6 +1096,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           on: {
             click: () => {
               const undo = removeJourney(j.id);
+              if (!undo) return toast("Couldn't delete it: this phone's storage refused the change.");
               detail.d.close();
               toast(`Deleted ${j.no} on ${shortDay(bd)}`, { label: "Undo", run: () => (undo(), onSaved?.()) });
               onSaved?.();
@@ -1271,6 +1272,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           on: {
             click: () => {
               const undo = removeJourney(j.id);
+              if (!undo) return toast("Couldn't delete it: this phone's storage refused the change.");
               detail.d.close();
               toast(`Deleted ${flightNo(j.no)} on ${shortDay(bd)}`, { label: "Undo", run: () => (undo(), onSaved?.()) });
               onSaved?.();
@@ -1377,7 +1379,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         if (!far) f = await getLive("flight", raw, date.value);
         else
           for (const d of [today(), addDays(today(), 1), addDays(today(), -1), addDays(today(), 2)]) {
-            f = await getLive("flight", raw, d).catch((e) => (e instanceof ApiError && e.code === "not_found" ? null : Promise.reject(e)));
+            f = await getLive("flight", raw, d, { free: true }).catch((e) => (e instanceof ApiError && e.code === "not_found" ? null : Promise.reject(e)));
             if (f) break;
           }
         if (!f) throw new ApiError("not_found", "not found", 404);

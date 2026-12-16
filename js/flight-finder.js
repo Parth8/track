@@ -7,7 +7,7 @@ import { icons, art } from "./icons.js";
 import { api, ApiError } from "./api.js";
 import { loadAirports, airportByCode } from "./airports.js";
 import { makerOf, makerBadge } from "./aircraft.js";
-import { shortDay, weekday, nameSize, errIcon } from "./finder.js";
+import { shortDay, weekday, nameSize, errIcon, atText } from "./finder.js";
 
 const today = () => todayIn(IST);
 const minutesOf = (hhmm) => (/^\d{2}:\d{2}$/.test(hhmm || "") ? +hhmm.slice(0, 2) * 60 + +hhmm.slice(3) : null);
@@ -75,7 +75,7 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
           "div",
           { class: "rc-when" },
           h("strong", { text: r.date === today() ? `Today · ${shortDay(r.date)}` : shortDay(r.date) }),
-          h("span", { text: r.time ? `Leaving after ${hm(r.time)}` : "Any time of day" })
+          h("span", { text: r.time === "now" ? "Leaving from now" : r.time ? `Leaving after ${atText(r.time)}` : "Any time of day" })
         ),
         step(1)
       )
@@ -190,6 +190,9 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
     const nodes = [head(r, data)];
     let flights = data.flights || [];
     const tMin = minutesOf(r.time);
+    // Before the chosen time: "now" is the moment itself (the same everywhere), a clock time is
+    // local to the airport you leave from, as the airline's timetable is
+    const before = (f) => (r.time === "now" ? Date.parse(f.dep.revised || f.dep.sched) < Date.now() : tMin != null && minutesOf(f.dep.local) < tMin);
     const isToday = r.date === today();
 
     if (data.partial && data.partialNote) nodes.push(h("div", { class: "banner info", role: "note" }, svg(icons.info), h("span", { text: `Some flights may be missing. ${data.partialNote}` })));
@@ -202,7 +205,7 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
           svg(art.empty),
           h("h2", { class: "display", text: "No direct flights here" }),
           h("p", {
-            text: `We couldn't find a direct flight from ${placeOf(r.from, data, "from")} to ${placeOf(r.to, data, "to")} on ${shortDay(r.date)}${tMin != null ? ` after ${hm(r.time)}` : ""}. Try another day or a nearby airport.`,
+            text: `We couldn't find a direct flight from ${placeOf(r.from, data, "from")} to ${placeOf(r.to, data, "to")} on ${shortDay(r.date)}${tMin != null ? ` after ${atText(r.time)}` : ""}. Try another day or a nearby airport.`,
           }),
           h("button", { type: "button", class: "cta secondary", text: "Change search", on: { click: () => editSearch() } })
         )
@@ -211,7 +214,7 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
       const flags = new Map();
       const add = (f, x) => f && flags.set(f.no, [...(flags.get(f.no) || []), x]);
       const leaves = (f) => Date.parse(f.dep.revised || f.dep.sched);
-      if (isToday) add(flights.find((f) => f.status.phase === "pre" && leaves(f) > Date.now() && (tMin == null || minutesOf(f.dep.local) >= tMin)), { cls: "accent", text: "Next to leave" });
+      if (isToday) add(flights.find((f) => f.status.phase === "pre" && leaves(f) > Date.now() && !before(f)), { cls: "accent", text: "Next to leave" });
       const timed = flights.filter((f) => f.durationMin && f.status.phase !== "cancelled" && !(isToday && boardMoved(f)));
       if (timed.length >= 3) {
         const fastest = timed.reduce((a, b) => (b.durationMin < a.durationMin ? b : a));
@@ -251,7 +254,7 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
         );
         if (pref) nodes.push(h("p", { class: "maker-note", text: flights.length ? `${flights.length} of ${all.length} flights use ${pref} planes, going by the type each one is planned with. Airlines can swap planes; the flight's own page says if they do.` : `None of these ${all.length} flights is planned with ${pref === "ATR" ? "an" : "a"} ${pref} plane. Tap Any plane to see them all.` }));
       }
-      const earlier = tMin == null ? [] : flights.filter((f) => minutesOf(f.dep.local) < tMin);
+      const earlier = flights.filter(before);
       const later = flights.filter((f) => !earlier.includes(f));
       const showEarlier = current.expanded || !later.length;
 
@@ -260,12 +263,12 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
           "p",
           { class: "rc-count" },
           h("strong", { text: `${flights.length} flight${flights.length > 1 ? "s" : ""}` }),
-          later.length && earlier.length ? ` · ${later.length} after ${hm(r.time)}` : "",
+          later.length && earlier.length ? ` · ${later.length} after ${atText(r.time)}` : "",
           h("span", { text: isToday && data.asOf ? `Checked ${ago(data.asOf)}` : "Sorted by departure" })
         )
       );
       if (!later.length && earlier.length)
-        nodes.push(h("div", { class: "banner info", role: "note" }, svg(icons.info), h("span", { text: `Nothing leaves after ${hm(r.time)} that day. Here's what leaves earlier.` })));
+        nodes.push(h("div", { class: "banner info", role: "note" }, svg(icons.info), h("span", { text: `Nothing leaves after ${atText(r.time)} that day. Here's what leaves earlier.` })));
 
       const list = h("ol", { class: "train-list", "aria-label": "Flights" });
       let i = 0;
@@ -291,7 +294,7 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
                 },
               },
               svg(icons.up),
-              `${earlier.length} earlier flight${earlier.length > 1 ? "s" : ""}, before ${hm(r.time)}`
+              `${earlier.length} earlier flight${earlier.length > 1 ? "s" : ""}, before ${atText(r.time)}`
             )
           )
         );
@@ -382,7 +385,7 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
     try {
       if (!navigator.onLine) throw new ApiError("offline", "You're offline.");
       const [data] = await Promise.all([
-        api("/api/flights", { from: r.from, to: r.to, date: r.date, after: r.time }, { timeout: 25000, retries: 1 }),
+        api("/api/flights", { from: r.from, to: r.to, date: r.date, after: r.time === "now" ? null : r.time }, { timeout: 25000, retries: 1 }),
         loadAirports().catch(() => null),
       ]);
       if (mine !== token) return;

@@ -169,3 +169,30 @@ test("travel facts come only from saved records: planes, heights, airlines, long
   assert.match(text, /Longest time on board: 1h 55m/);
   assert.equal(travelFacts([]).length, 0, "nothing saved, nothing said");
 });
+
+test("over the 300-trip cap, the oldest past trips go, never an upcoming one", () => {
+  reset();
+  const list = [];
+  for (let i = 0; i < 300; i++) list.push({ ...trip, id: `jp${i}`, no: `AI${1000 + i}`, startDate: "2025-01-01", dep: new Date(Date.parse("2025-01-01T08:00:00Z") + i * 86400000).toISOString(), arr: new Date(Date.parse("2025-01-01T10:00:00Z") + i * 86400000).toISOString() });
+  store.set("journeys", JSON.stringify(list));
+  const soon = J.addJourney({ ...trip, no: "AI9999", startDate: "2099-01-01", dep: "2099-01-01T08:00:00Z", arr: "2099-01-01T10:00:00Z" });
+  const kept = J.loadJourneys();
+  assert.equal(kept.length, 300);
+  assert.ok(kept.some((j) => j.id === soon.id), "the upcoming trip is kept");
+  assert.ok(!kept.some((j) => j.id === "jp0"), "the oldest past trip made room");
+});
+
+test("a delete the phone's storage refuses changes nothing and says so", () => {
+  reset();
+  const j = J.addJourney({ ...trip });
+  const real = globalThis.localStorage.setItem;
+  globalThis.localStorage.setItem = () => {
+    throw new Error("QuotaExceededError");
+  };
+  try {
+    assert.equal(J.removeJourney(j.id), null);
+  } finally {
+    globalThis.localStorage.setItem = real;
+  }
+  assert.ok(J.journeyById(j.id), "still there");
+});

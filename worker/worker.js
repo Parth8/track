@@ -121,7 +121,8 @@ export default {
         case "/api/train":
           return reply(await trainRoute(url, ctx), 200, cors, TTL.train, env);
         case "/api/flight":
-          return reply(await flightRoute(url, env, ctx, request), 200, cors, TTL.flight, env);
+          // free=1: the app is only reading a schedule for another day (a far date): free sources only
+          return reply(await flightRoute(url, env, ctx, request, { freeOnly: url.searchParams.get("free") === "1" }), 200, cors, TTL.flight, env);
         case "/api/place":
           return reply(await placeRoute(url, ctx), 200, cors, 86400, env);
         case "/api/weather":

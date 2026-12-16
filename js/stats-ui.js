@@ -2,7 +2,7 @@
 // number as a headline with what it counts under it, in a card of its own. It reads as a
 // summary, never as something to tap, so it can't be mistaken for the filters above it.
 
-import { h, duration, fmtMin, LATE_FROM } from "./util.js";
+import { h, duration, fmtMin, LATE_FROM, flightNo } from "./util.js";
 import { runRecord } from "./trip-record.js";
 
 const fmt = (n) => new Intl.NumberFormat("en-IN").format(n);
@@ -38,7 +38,6 @@ export function statsCard(st, { upcoming = null, title = null } = {}) {
 }
 
 const times = (n) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
-const flightNo = (no) => String(no || "").replace(/^([A-Z0-9]{2})(\d)/, "$1 $2");
 
 /**
  * What your past trips add up to beyond the totals, each from saved facts only: the planes you've

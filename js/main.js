@@ -1,4 +1,4 @@
-import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, fmtMin, tzOffset, dayShift } from "./util.js";
+import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, fmtMin, tzOffset, dayShift, flightNo } from "./util.js";
 import { icons, art, buddy } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
 import { tripLink, readTripPath } from "./links.js";
@@ -21,6 +21,7 @@ import { answer } from "./ask.js";
 import { arrivalPlace, arrivalWeather, liveStatus, describeChange, forgetLive, sharedRun } from "./know.js";
 import { get as getLive, watch as watchLive, watchAll as watchAllLive, liveKey } from "./live.js";
 import { statsCard, travelFacts } from "./stats-ui.js";
+import { planAhead, flightFromRecord } from "./plan-day.js";
 import { monthBars, splitBar } from "./charts.js";
 import { installWay, installPlace, appleGuide, canOpenSafari, onInstallChange, promptInstall } from "./install.js";
 import { guideArt } from "./guide.js";
@@ -32,7 +33,7 @@ import { flightCadence } from "./cadence.js";
 import { openAddPass, openWallet } from "./wallet.js";
 import { passesFor, onPassesChange, passesForBackup, clearPasses, restorePasses, savePasses } from "./passes.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
-import { loadPlans, resolveLeg, planSummary, onPlansChange } from "./plans.js";
+import { loadPlans, resolveLeg, planSummary, onPlansChange, legTitle } from "./plans.js";
 import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, snapshotJourneys, restoreJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane, boardDay } from "./journeys.js";
 
 const today = () => todayIn(IST);
@@ -46,7 +47,7 @@ let badDateSaid = ""; // the link whose bad date route() has already explained
 const THEME_ICON = { light: "themeLight", dark: "themeDark", auto: "themeAuto" };
 const CHAI_URL = "https://buymeacoffee.com/parth8"; // swap for your UPI link later
 const INSTALL_NOTE = { home: "add the app to your home screen", dock: "add the app to your Dock", desktop: "install the app" };
-const fmtFlight = (no) => no.replace(/^([A-Z0-9]{2})(\d)/, "$1 $2");
+const fmtFlight = flightNo;
 
 const MODES = {
   train: {
@@ -638,14 +639,20 @@ $("#data-import-file").addEventListener("change", async (e) => {
       if (typeof st.people === "string") {
         const here = JSON.parse(localStorage.getItem("people") || "{}");
         const came = JSON.parse(st.people) || {};
-        people = Object.keys(came).filter((k) => !(k in here)).length;
+        const fresh = Object.keys(came).filter((k) => !(k in here)).length;
         localStorage.setItem("people", JSON.stringify({ ...came, ...here }));
+        people = fresh; // counted once they're really saved (a full phone throws above)
       }
       for (const k of ["myName", "myPhoto", "theme", "clock"]) if (typeof st[k] === "string" && localStorage.getItem(k) == null) localStorage.setItem(k, st[k]);
+      // What arrived shows at once: the look, your name and photo, the people on passes
+      if (["light", "dark", "auto"].includes(localStorage.getItem("theme"))) setTheme(localStorage.getItem("theme"));
     } catch {
       /* nothing more in it */
     }
     const what = [r.added ? `${r.added} trip${r.added === 1 ? "" : "s"}` : null, plans ? `${plans} journey${plans === 1 ? "" : "s"}` : null, people ? `${people} ${people === 1 ? "person" : "people"}` : null, passes ? `${passes} boarding pass${passes === 1 ? "" : "es"}` : null].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1");
+    paintMe();
+    syncYouTab();
+    if (!views.home.hidden) paintHomeJourney();
     toast(what ? `Imported ${what}${r.skipped ? `, skipped ${r.skipped}` : ""}` : "No trips found in that file");
   } catch (err) {
     toast(err.message);
@@ -899,7 +906,7 @@ document.addEventListener("touchcancel", () => endFlapGesture?.(), { passive: tr
 /** Today's passes, front first. With { into, front }: a copy for the flip to borrow, nothing live. */
 /**
  * Trips that ran but were never reported at your stop: one card each on Today, so you can say how
- * they ended. They go once you answer, or say "Not now", or after three days.
+ * they ended. They go once you answer, or say "Don't ask again", or after three days.
  */
 function paintEnded(now = Date.now()) {
   const slot = $("#home-ended");
@@ -924,7 +931,7 @@ function paintEnded(now = Date.now()) {
             "div",
             { class: "ended-actions" },
             h("button", { type: "button", class: "ended-go", on: { click: () => navigate({ m: "train", no: j.no, d: j.startDate, s: stop.code }) } }, "Tell Track", svg(icons.next)),
-            h("button", { type: "button", class: "ended-skip", text: "Not now", on: { click: () => (updateJourney(j.id, { tellSkip: true }), paintEnded()) } })
+            h("button", { type: "button", class: "ended-skip", text: "Don't ask again", on: { click: () => (updateJourney(j.id, { tellSkip: true }), paintEnded()) } })
           )
         )
       );
@@ -952,7 +959,7 @@ function paintHomePlan() {
   const at = live.sum.states.findIndex((s) => s === "now" || s === "next");
   const l = at >= 0 ? live.legs[at] : null;
   const tz = l?.tz || IST;
-  const what = l ? `${live.sum.states[at] === "now" ? "Now" : "Next"}: ${l.mode === "train" && l.no ? `Train ${l.no}` : l.mode === "flight" && l.no ? `Flight ${String(l.no).replace(/^([A-Z0-9]{2})(\d)/, "$1 $2")}` : l.line || ({ bus: "Bus", car: "Cab", metro: "Metro", ferry: "Ferry", walk: "Walk" }[l.mode] || "Leg")} to ${l.to.name}${l.dep ? `, ${clock(l.dep, tz)}` : ""}` : "";
+  const what = l ? `${live.sum.states[at] === "now" ? "Now" : "Next"}: ${legTitle(l)} to ${l.to.name}${l.dep ? `, ${clock(l.dep, tz)}` : ""}` : "";
   put(
     box,
     h(
@@ -1053,7 +1060,7 @@ function paintHomeJourney(opts = {}) {
         { class: "hj-top" },
         h("span", { class: "home-jn-icon" }, svg(fl ? icons.plane : icons.trainFront), live ? h("i", { class: "live-dot", "aria-hidden": "true" }) : null),
         avatar(j.for || null, { size: "s" }),
-        h("small", { class: "hj-label", text: `${j.for ? `${j.for}'s` : at === 0 ? "Your next" : "Your"} ${fl ? "flight" : "train"} · ${when}` }),
+        h("small", { class: "hj-label", text: `${j.for ? `${j.for}'s` : at === 0 && tripStage(j) === "ahead" ? "Your next" : "Your"} ${fl ? "flight" : "train"} · ${when}` }),
         count
       ),
       h(
@@ -2648,10 +2655,10 @@ async function fetchStatus(s, params) {
   if (before) return pastDay(s, want, opts);
   const tries = s.mode === "train" ? [today(), addDays(today(), -1), addDays(today(), -2)] : [today(), addDays(today(), 1), addDays(today(), -1), addDays(today(), 2)];
   for (const d of tries) {
-    const x = await getLive(s.mode, s.no, d).catch((e) => (e instanceof ApiError && (e.code === "not_found" || e.status === 404) ? null : Promise.reject(e)));
+    const x = await getLive(s.mode, s.no, d, { free: true }).catch((e) => (e instanceof ApiError && (e.code === "not_found" || e.status === 404) ? null : Promise.reject(e)));
     if (x?.stops?.length || x?.departure) return planAhead(x, d, want, s.mode);
   }
-  throw new ApiError("not_found", s.mode === "train" ? `Train ${s.no} wasn't found running recently, so its timetable isn't available.` : `Flight ${fmtFlight(s.no)} wasn't found around today, so its schedule isn't available.`, 404);
+  throw new ApiError("not_found", s.mode === "train" ? `Train ${s.no} wasn't found running recently, so its timetable isn't available.` : `Flight ${fmtFlight(s.no)}'s schedule couldn't be read from a free source just now. It shows within two days of the flight, or try again later.`, 404);
 }
 
 /**
@@ -2664,7 +2671,7 @@ async function pastDay(s, want, opts) {
   if (dayKind(s.mode, want, today()) === "old" && !s.timetableOk) throw new ApiError("too_old", "too old", 400);
   const tries = s.mode === "train" ? [today(), addDays(today(), -1), addDays(today(), -2)] : [today(), addDays(today(), -1), addDays(today(), 1)];
   for (const d of tries) {
-    const x = await getLive(s.mode, s.no, d).catch((e) => (e instanceof ApiError && (e.code === "not_found" || e.status === 404) ? null : Promise.reject(e)));
+    const x = await getLive(s.mode, s.no, d, { free: true }).catch((e) => (e instanceof ApiError && (e.code === "not_found" || e.status === 404) ? null : Promise.reject(e)));
     if (!(x?.stops?.length || x?.departure)) continue;
     const p = planAhead(x, d, want, s.mode);
     p.status.past = true;
@@ -2675,49 +2682,6 @@ async function pastDay(s, want, opts) {
   throw new ApiError("not_found", s.mode === "train" ? `Train ${s.no} wasn't found running recently, so its timetable isn't available.` : `Flight ${fmtFlight(s.no)} wasn't found around today, so its record isn't available.`, 404);
 }
 
-/** A past flight from its record: the day's real schedule and when it really left and arrived. */
-export function flightFromRecord(p, rec) {
-  if (rec.cancelled) return { status: { ...p.status, phase: "cancelled", planned: false, past: true, reported: true } };
-  const dep = { ...p.departure, sched: rec.out?.sched || p.departure.sched, revised: rec.out?.actual || null, actual: rec.out?.actual || null };
-  const arr = { ...p.arrival, sched: rec.in?.sched || p.arrival.sched, revised: rec.in?.actual || null, actual: rec.in?.actual || null };
-  return {
-    departure: dep,
-    arrival: arr,
-    status: { ...p.status, phase: rec.diverted ? "diverted" : arr.actual ? "landed" : "air", planned: false, past: true, record: true, reported: true, leftGate: !!dep.actual, delayDep: rec.depDelay, delayArr: rec.arrDelay },
-  };
-}
-
-/** A run or flight from one day, moved to another, with no live parts: what the timetable says. */
-function planAhead(data, fromDate, toDate, mode) {
-  let shift = Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`);
-  // Same local clock time on the new day: across a clock change (London in March, New York in
-  // November) whole UTC days would put every time an hour out
-  const tz = mode === "flight" ? data.departure?.tz : null;
-  const ref = Date.parse(data.departure?.sched || "");
-  if (tz && Number.isFinite(ref)) shift += (tzOffset(tz, new Date(ref)) - tzOffset(tz, new Date(ref + shift))) * 60000;
-  // The railway's own answer for that day, without anything a traveller told about it
-  const json = JSON.stringify(data.raw || data).replace(/"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2}))"/g, (_, t) => JSON.stringify(new Date(Date.parse(t) + shift).toISOString()));
-  const x = JSON.parse(json);
-  x.date = toDate;
-  if (mode === "train") {
-    x.status = { phase: "not_started", delayMin: null, planned: true, lastUpdated: null };
-    x.position = { kmDone: 0, kmTotal: x.position?.kmTotal ?? x.stops.at(-1)?.km ?? 0, stationCode: null, state: "planned" };
-    // Platforms come from another day's run: likely, not known, and shown that way
-    x.stops = x.stops.map(({ by, ...st }) => ({ ...st, passed: false, actual: { arr: null, dep: null }, expected: { ...st.sched }, delay: { arr: null, dep: null }, platformUsual: !!st.platform }));
-  } else {
-    x.status = { ...x.status, phase: "pre", delayDep: null, delayArr: null, planned: true, leftGate: false, reported: false, raw: "" };
-    x.departure = { ...x.departure, revised: x.departure.sched, actual: null, runway: null, gate: null };
-    x.arrival = { ...x.arrival, revised: x.arrival.sched, actual: null, runway: null, gate: null, belt: null, liveEta: null };
-    // Another day's actual and estimated times, and its plane, aren't this day's
-    if (x.times) x.times = Object.fromEntries(Object.entries(x.times).map(([k, t]) => [k, { sched: t?.sched || null, est: null, actual: null }]));
-    if (x.aircraft) x.aircraft = { model: x.aircraft.model || null, code: x.aircraft.code || null, maker: x.aircraft.maker || null, reg: null, hex: null };
-    x.inbound = null;
-    x.position = null;
-    x.track = null;
-    x.progress = null;
-  }
-  return x;
-}
 
 function retryNow() {
   const s = session;

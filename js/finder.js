@@ -16,6 +16,8 @@ const minutesOf = (hhmm) => (/^\d{2}:\d{2}$/.test(hhmm || "") ? +hhmm.slice(0, 2
 // Internal comparisons always use 24-hour "HH:MM"; only what's shown follows the clock choice.
 const hhmm24 = (iso) => clock(iso, IST, false);
 const nowHHMM = () => hhmm24(new Date().toISOString());
+/** The chosen time in words: "now" when the Now chip was picked, else the clock time. */
+export const atText = (t) => (t === "now" ? "now" : hm(t));
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const CLASS_NAMES = {
   "1A": "AC First Class",
@@ -396,9 +398,10 @@ export function createRoutePanel() {
       }
       from.setCode(f || null);
       to.setCode(t || null);
-      const valid = /^\d{2}:\d{2}$/.test(time || "") ? time : "";
+      // "now" stays now: shown as the time it is, searched as the moment (see flight-finder.js)
+      const valid = time === "now" ? nowHHMM() : /^\d{2}:\d{2}$/.test(time || "") ? time : "";
       timeInput.value = valid;
-      chipKey = !valid ? "" : QUICK_TIMES.some((c) => c.key === valid) ? valid : "custom";
+      chipKey = time === "now" ? "now" : !valid ? "" : QUICK_TIMES.some((c) => c.key === valid) ? valid : "custom";
       paintChips();
       source.load().catch(() => {});
     },
@@ -407,7 +410,7 @@ export function createRoutePanel() {
       if (chipKey === "now" && d !== today()) chipKey = "custom";
       paintChips();
     },
-    values: () => ({ from: from.value?.code || null, to: to.value?.code || null, time: timeInput.value || null }),
+    values: () => ({ from: from.value?.code || null, to: to.value?.code || null, time: chipKey === "now" ? "now" : timeInput.value || null }),
     focus() {
       (from.value ? (to.value ? null : to) : from)?.input.focus();
     },
@@ -420,7 +423,7 @@ export function createRoutePanel() {
       if (!t) return showError(to.text ? `Pick “${to.text}” from the list, or type its code.` : "Choose where you're going.", to), null;
       if (f.code === t.code) return showError(`From and To are the same ${noun}. Pick a different one.`, to), null;
       showError("");
-      return { from: f.code, to: t.code, time: timeInput.value || null };
+      return { from: f.code, to: t.code, time: chipKey === "now" ? "now" : timeInput.value || null };
     },
   };
 }
@@ -493,7 +496,7 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
           "div",
           { class: "rc-when" },
           h("strong", { text: r.date === today() ? `Today · ${shortDay(r.date)}` : shortDay(r.date) }),
-          h("span", { text: r.time ? `Leaving after ${hm(r.time)}` : "Any time of day" })
+          h("span", { text: r.time === "now" ? "Leaving from now" : r.time ? `Leaving after ${atText(r.time)}` : "Any time of day" })
         ),
         step(1)
       )
@@ -854,7 +857,8 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
     const nodes = [head(r, data)];
     const trains = data.trains || [];
     const others = data.others || [];
-    const tMin = minutesOf(r.time);
+    // "Now" for trains is now in India, where every train runs
+    const tMin = minutesOf(r.time === "now" ? nowHHMM() : r.time);
     const isToday = r.date === today();
 
     if (!trains.length) {
@@ -902,7 +906,7 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
           "p",
           { class: "rc-count" },
           h("strong", { text: `${main.length} train${main.length > 1 ? "s" : ""}` }),
-          later.length && earlier.length ? ` · ${later.length} after ${hm(r.time)}` : "",
+          later.length && earlier.length ? ` · ${later.length} after ${atText(r.time)}` : "",
           h("span", { text: "Sorted by departure" })
         )
       );
@@ -917,7 +921,7 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
         );
       if (noneLater)
         nodes.push(
-          h("div", { class: "banner info", role: "note" }, svg(icons.info), h("span", { text: `Nothing leaves after ${hm(r.time)} that day. Here's what leaves earlier.` }))
+          h("div", { class: "banner info", role: "note" }, svg(icons.info), h("span", { text: `Nothing leaves after ${atText(r.time)} that day. Here's what leaves earlier.` }))
         );
 
       const list = h("ol", { class: "train-list", "aria-label": "Trains" });
@@ -944,7 +948,7 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
                 },
               },
               svg(icons.up),
-              `${hiddenEarlier} earlier train${hiddenEarlier > 1 ? "s" : ""}, before ${hm(r.time)}`
+              `${hiddenEarlier} earlier train${hiddenEarlier > 1 ? "s" : ""}, before ${atText(r.time)}`
             )
           )
         );

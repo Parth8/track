@@ -1234,7 +1234,8 @@ await test("journeys: share a trip as a link to live status at your stop", async
   await settle(p, 500);
   await p.locator(".jcard").click();
   await p.locator("#journey-detail .cta", { hasText: "Share trip" }).click();
-  await settle(p, 300);
+  // The short link is made by a request first: wait for the copy rather than a fixed time
+  await p.waitForFunction(() => window.__copied, null, { timeout: 10000 });
   const text = await p.evaluate(() => window.__copied);
   // Warm, first person, and the facts: the train, where from and when, when it gets in, the seat
   assert.match(text, /^🚆 Off to Kacheguda on \w{3} \d{1,2} \w{3}! On the Ashokapuram - Kacheguda SF Express \(12786\), leaving KSR Bengaluru at 5:45 PM and rolling into Kacheguda around 5:40 AM the next day\. Coach B3, berth 59\. Follow along live: /);

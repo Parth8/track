@@ -4,7 +4,7 @@
 // tracker while it can still see that run (the tracker covers the last 4 days).
 
 import { rememberStations } from "./plans.js";
-import { addDays, todayIn, IST } from "./util.js";
+import { addDays, todayIn, IST, flightNo } from "./util.js";
 import { keepRunRecord, distilFlight } from "./trip-record.js";
 
 const KEY = "journeys";
@@ -54,11 +54,23 @@ export function arrivesAfter(j) {
 
 function saveAll(list) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(list.slice(-MAX)));
+    localStorage.setItem(KEY, JSON.stringify(trimmed(list)));
     return true;
   } catch {
     return false; // storage full or blocked (private mode)
   }
+}
+
+/**
+ * Over the cap, the oldest past trips go first: never an upcoming trip, never by when it was
+ * added (re-saving an old trip used to push a newer one out).
+ */
+function trimmed(list) {
+  if (list.length <= MAX) return list;
+  const now = Date.now();
+  const old = list.filter((j) => isPast(j, now)).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep));
+  const drop = new Set(old.slice(0, list.length - MAX).map((j) => j.id));
+  return list.filter((j) => !drop.has(j.id));
 }
 
 const listeners = new Set();
@@ -97,7 +109,8 @@ export function removeJourney(id) {
   const at = list.findIndex((x) => x.id === id);
   if (at < 0) return () => {};
   const [gone] = list.splice(at, 1);
-  saveAll(list);
+  // Storage refused: nothing changed, so nothing disappears from the screen to come back later
+  if (!saveAll(list)) return null;
   changed();
   return () => {
     const now = loadJourneys();
@@ -555,7 +568,7 @@ export function journeyIcs(j, link) {
   const endAt = j.arr || (j.schedMin > 0 ? new Date(Date.parse(j.dep) + j.schedMin * 60000).toISOString() : null);
   const seat = [j.cls, j.coach, j.seat].filter(Boolean).join(" · ");
   const lines = [
-    fl ? `Flight ${j.no.replace(/^([A-Z0-9]{2})(\d)/, "$1 $2")} ${j.name || ""}`.trim() : `Train ${j.no} ${j.name || ""}`.trim(),
+    fl ? `Flight ${flightNo(j.no)} ${j.name || ""}`.trim() : `Train ${j.no} ${j.name || ""}`.trim(),
     `${j.from.name} (${j.from.code}) to ${end.name} (${end.code})`,
     seat ? `Seat: ${seat}` : null,
     j.pnr ? `PNR: ${j.pnr}` : null,

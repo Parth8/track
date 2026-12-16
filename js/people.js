@@ -47,7 +47,12 @@ export function setPerson(name, patch) {
   const book = peopleBook();
   const k = keyOf(name);
   if (!k) return false;
-  book[k] = { ...(book[k] || {}), name: name.trim(), ...patch };
+  // Photos share the phone's storage with your trips: past about 1.5 MB of people, a new photo
+  // isn't kept (the name is), so importing a big contacts file can never crowd trips out
+  const roomy = JSON.stringify(book).length < 1_500_000;
+  const next = { ...patch };
+  if (next.photo && !roomy && !book[k]?.photo) delete next.photo;
+  book[k] = { ...(book[k] || {}), name: name.trim(), ...next };
   if (!book[k].photo) delete book[k].photo;
   return write("people", book);
 }

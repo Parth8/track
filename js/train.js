@@ -200,6 +200,9 @@ export function renderTrain(run, ctx) {
     now.append(lead("A past day"), text("Live records go back 3 days. These are the timetable's times: left ", b(origin.name), " at ", b(clock(bestDep(origin))), "."));
   } else if (phase === "not_started") {
     now.append(lead("Not started yet"), text("Leaves ", b(origin.name), " at ", b(clock(bestDep(origin))), "."));
+    // The railway's own notice for this run (rescheduled, cancelled, diverted), word for word
+    const notice = String(j.status?.message || "").trim();
+    if (notice) now.append(text("The railway says: ", b(notice.slice(0, 280))));
   } else if (phase === "arrived") {
     now.append(lead("Journey complete"), text("Reached ", b(dest.name), " at ", b(clockDay(bestArr(dest))), byYou ? `, as ${who(ctx) ? `${who(ctx)} told` : "you told"} Track.` : "."));
   } else if (atStop && !atStop.actual.dep) {
