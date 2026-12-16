@@ -1801,6 +1801,10 @@ await test("every look: pop-ups fit the screen, scroll inside, and leave the pag
         assert.equal(after.y, before.y, `${look} ${where}: the page behind stays put`);
       }
       await p.keyboard.press("Escape");
+      // Closing a sheet steps back past its history entry; a new page load started in the same
+      // instant would be undone by that step, so wait for it as a person's next tap would
+      await p.waitForFunction(() => !document.querySelector("dialog[open]"));
+      await settle(p);
     }
     assert.deepEqual(p.errors, [], look);
   }

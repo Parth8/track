@@ -234,7 +234,7 @@ async function rateLimit(request, env) {
 
 const cacheKey = (name) => new Request(`https://journey-cache.internal/${name}`);
 
-async function cached(ctx, name, ttl, producer, { fresh = false, floorMs = 0 } = {}) {
+async function cached(ctx, name, ttl, producer, { fresh = false, floorMs = 0, keepStale = true } = {}) {
   const cache = caches.default;
   const hit = await cache.match(cacheKey(name));
   if (hit) {
@@ -253,10 +253,10 @@ async function cached(ctx, name, ttl, producer, { fresh = false, floorMs = 0 } =
         new Response(JSON.stringify(data), { headers: { "Cache-Control": `max-age=${seconds}`, "X-Fetched-At": String(fetchedAt) } })
       );
     const seconds = typeof ttl === "function" ? ttl(data) : ttl;
-    ctx.waitUntil(Promise.all([put(name, seconds), put(`${name}/stale`, TTL.stale)]));
+    ctx.waitUntil(Promise.all([put(name, seconds), keepStale ? put(`${name}/stale`, TTL.stale) : null]));
     return data;
   } catch (err) {
-    const stale = await cache.match(cacheKey(`${name}/stale`));
+    const stale = keepStale ? await cache.match(cacheKey(`${name}/stale`)) : null;
     if (stale && !(err instanceof ApiError && err.status < 500)) {
       const data = await stale.json();
       data.status = { ...(data.status || {}), servedStale: true };
@@ -3087,11 +3087,12 @@ const PNR_WAIT_MS = 24000; // RailYatri's own page waits up to ~30 s for a booki
 async function pnrRoute(url, ctx, env = {}) {
   const pnr = (url.searchParams.get("pnr") || "").replace(/\D/g, "");
   if (!/^\d{10}$/.test(pnr)) throw new ApiError(400, "invalid_pnr", "A PNR has 10 digits.");
-  // Keyed by a hash, so no PNR is stored in the clear, even for the 5 minutes a copy is kept.
+  // Keyed by a hash, so no PNR is stored in the clear, and only for the 5 minutes a copy is kept:
+  // no 6-hour backup copy, as other answers have (personal: the app promises it isn't stored).
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`pnr|${pnr}`));
   const key = [...new Uint8Array(bytes)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
   const fresh = url.searchParams.get("fresh") === "1";
-  return cached(ctx, `pnr/${key}`, TTL.pnr, () => fetchPnr(pnr, Number(env.PNR_WAIT_MS) || PNR_WAIT_MS), { fresh, floorMs: 60000 });
+  return cached(ctx, `pnr/${key}`, TTL.pnr, () => fetchPnr(pnr, Number(env.PNR_WAIT_MS) || PNR_WAIT_MS), { fresh, floorMs: 60000, keepStale: false });
 }
 
 async function fetchPnr(pnr, waitMs = PNR_WAIT_MS) {
@@ -3734,6 +3735,8 @@ async function shortRoute(request, url, env, cors) {
   const declared = Number(request.headers.get("Content-Length"));
   const tooBig = new ApiError(413, "too_large", "That's too big to share as a short link (8 KB at most).");
   if (declared > SHORT.maxBytes) throw tooBig;
+  // Refused before reading when the sender says it's too big; checked again after, as senders can lie
+  if (Number(request.headers.get("Content-Length")) > SHORT.maxBytes) throw tooBig;
   const text = await request.text();
   if (new TextEncoder().encode(text).length > SHORT.maxBytes) throw tooBig;
   let body;

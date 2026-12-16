@@ -591,6 +591,16 @@ test("pnr: a booking reads as train, stations, day, class, chart and each passen
   assert.deepEqual(body.passengers[0], { n: 1, kind: "confirmed", booking: "Confirmed", current: "Confirmed", coach: "B3", berth: "59", berthType: "Upper", berthFrom: "layout", position: null });
 });
 
+test("pnr: the answer is kept 5 minutes under a hash, with no longer backup copy and no PNR in any key", async () => {
+  servePnr();
+  await get("/api/pnr?pnr=1234567890");
+  await new Promise((r) => setTimeout(r, 0)); // cache writes run after the reply
+  const keys = [...globalThis.caches.default.store.keys()].filter((k) => /pnr/.test(k));
+  assert.ok(keys.length >= 1, "the 5-minute copy is kept");
+  assert.ok(keys.every((k) => !k.includes("1234567890")), "never the PNR itself");
+  assert.ok(keys.every((k) => !/\/stale/.test(k)), "no 6-hour backup copy");
+});
+
 test("pnr: several passengers, waitlisted and RAC, each read on its own", async () => {
   const li = (n, b, c, s) => `<li class="PNRPasList"><span class="paxListCount">${n}.</span><div><p class="statusType">${b}</p></div><div><p class="statusType">${c}</p></div><div><p class="statusType">${s}</p></div></li>`;
   const html = pnrPage.replace(/<ul class="pasListUL">[\s\S]*?<\/ul>/, `<ul class="pasListUL">${li(1, "GNWL 45/WL 40", "CNF/B2/33/LB", "")}${li(2, "GNWL 46/WL 41", "RAC 7", "")}${li(3, "GNWL 47/WL 42", "WL 12", "")}</ul>`);

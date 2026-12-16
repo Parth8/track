@@ -662,6 +662,26 @@ $("#data-clear").addEventListener("click", () => {
     .then((passes) => toast(`Deleted ${n} trip${n === 1 ? "" : "s"}`, { label: "Undo", run: () => (importJourneys(backup), restorePasses(passes)) }));
 });
 
+// Everything Track keeps here, gone: the stores, the boarding passes, the offline copies. Nothing
+// is kept anywhere else (privacy.html), so this is the whole of "delete my data".
+$("#data-wipe").addEventListener("click", async () => {
+  if (!confirm("Delete everything Track keeps on this phone: trips, journeys, boarding passes, people, photos and settings? This can't be undone.")) return;
+  await clearPasses().catch(() => {});
+  try {
+    localStorage.clear();
+    sessionStorage.clear();
+  } catch {
+    /* storage blocked: nothing was kept there */
+  }
+  try {
+    indexedDB.deleteDatabase("track-passes");
+    for (const k of (await caches?.keys?.()) || []) await caches.delete(k);
+  } catch {
+    /* no such store on this browser */
+  }
+  location.replace(location.pathname);
+});
+
 /**
  * Works with no signal (sw.js): register the service worker, then tell it every file this page
  * loaded, so one visit is enough to open offline next time. Told again when the app is put away,

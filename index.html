@@ -7,7 +7,7 @@
   <!-- 1. Your Worker address. Edit here AND in connect-src below if it changes. -->
   <meta name="api-base" content="https://journey-api.8parthaggarwal1999.workers.dev">
   <!-- Must match js/version.js: a page and code from two releases notice it and reload once -->
-  <meta name="app-version" content="2026.12.15.1">
+  <meta name="app-version" content="2026.12.16.1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://t.plnspttrs.net; font-src 'self'; connect-src 'self' https://journey-api.8parthaggarwal1999.workers.dev https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="no-referrer">
 
@@ -132,10 +132,12 @@
         <button type="button" class="x-row" id="data-export"><span class="x-icon" data-icon="share"></span><span class="x-text"><strong>Export your data</strong><small>Trips, boarding passes, journeys, people and settings, in one file to keep or move to another phone</small></span><span class="x-chev" data-icon="next"></span></button>
         <label class="x-row" for="data-import-file"><span class="x-icon" data-icon="plus"></span><span class="x-text"><strong>Import from a file</strong><small>From a file you exported. What's already on this phone is kept.</small></span><span class="x-chev" data-icon="next"></span><input type="file" id="data-import-file" accept="application/json,.json" class="sr-only"></label>
         <button type="button" class="x-row danger" id="data-clear"><span class="x-icon" data-icon="trash"></span><span class="x-text"><strong>Delete all trips</strong><small>From this phone. There's no copy anywhere else.</small></span></button>
+        <button type="button" class="x-row danger" id="data-wipe"><span class="x-icon" data-icon="trash"></span><span class="x-text"><strong>Delete everything on this phone</strong><small>Trips, journeys, boarding passes, people, photos and settings. Track starts fresh.</small></span></button>
       </div>
 
       <p class="section-label">About Track</p>
       <div class="x-list">
+        <a class="x-row" href="privacy.html"><span class="x-icon" data-icon="info"></span><span class="x-text"><strong>Privacy</strong><small>What stays on this phone, and what's sent where</small></span><span class="x-chev" data-icon="next"></span></a>
         <button type="button" class="x-row" data-open="sources"><span class="x-icon" data-icon="info"></span><span class="x-text"><strong>Sources and credits</strong><small>Where every number comes from, and how fresh it is</small></span><span class="x-chev" data-icon="next"></span></button>
         <a class="x-row" href="https://buymeacoffee.com/parth8" rel="noopener noreferrer" target="_blank"><span class="x-icon" data-icon="cup"></span><span class="x-text"><strong>Chip in for a chai</strong><small>Track is free, with no ads</small></span><span class="x-chev" data-icon="next"></span></a>
       </div>

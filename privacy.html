@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Privacy · Track</title>
+  <meta name="description" content="What Track keeps, what it sends and to whom. No accounts, no cookies, no ads, no analytics.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <style>
+    @font-face { font-family: "Manrope"; src: url("fonts/manrope.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+    :root { --bg: #eee8dc; --card: #fbfbf9; --ink: #302e2d; --soft: #675547; --line: #ded3b5; --accent: #3c4d3a; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #302e2d; --card: #3a3735; --ink: #eee8dc; --soft: #e3bd90; --line: #675547; --accent: #e3bd90; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 500 15.5px/1.55 "Manrope", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+    main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { font-size: 28px; font-weight: 800; margin: 8px 0 4px; letter-spacing: -0.01em; }
+    h2 { font-size: 15.5px; font-weight: 800; margin: 0 0 8px; }
+    .lede { color: var(--soft); margin: 0 0 20px; }
+    section { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 16px; margin: 0 0 12px; }
+    ul { margin: 0; padding-left: 20px; }
+    li { margin: 4px 0; }
+    p { margin: 0 0 8px; }
+    p:last-child { margin: 0; }
+    a { color: var(--accent); font-weight: 700; }
+    .back { display: inline-block; margin-bottom: 8px; }
+    small { color: var(--soft); }
+  </style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← Track</a>
+  <h1>Privacy</h1>
+  <p class="lede">No accounts, no cookies, no ads, no analytics. What you save stays on your phone.</p>
+
+  <section>
+    <h2>Kept on your phone only</h2>
+    <ul>
+      <li>Your trips, journeys, PNRs, booking codes, seats and notes.</li>
+      <li>Boarding passes. They are read on the phone (camera, photo or file) and never uploaded.</li>
+      <li>People you add, and photos you choose for them or for yourself.</li>
+      <li>Your settings, and the latest copy of each trip's live status.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Sent to Track's server, and why</h2>
+    <p>Track's server (on Cloudflare) looks things up for the app. It receives:</p>
+    <ul>
+      <li><b>A train or flight number and a date</b>, to fetch its live status from public sources: Indian Railways' enquiry pages, RailYatri, ConfirmTkt, etrain.info, erail.in, FlightAware, AeroDataBox, community aircraft trackers (adsb.lol, adsb.fi, adsbdb, hexdb), Planespotters, Open-Meteo, the US Aviation Weather Center, and airport websites that publish gate and belt numbers.</li>
+      <li><b>A PNR, only when you ask for its booking status.</b> The server passes it to RailYatri's PNR page. The answer is kept for 5 minutes, filed under a scrambled form of the PNR, then dropped. Track's code never logs a PNR.</li>
+      <li><b>A place name you type in the journey planner</b>, passed to Photon (OpenStreetMap data) for suggestions.</li>
+      <li><b>A trip you choose to share as a short link.</b> It's kept for up to 400 days so the link works. The server refuses PNRs, booking codes, passenger details and notes in it.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Your address on the internet</h2>
+    <p>Like any website, the servers you reach see your IP address. Track's server uses it only to limit how many requests one visitor can make: briefly in memory, and for paid flight lookups as a daily count filed under a one-way scrambled form of the address, kept for 2 days.</p>
+    <p>Your browser also fetches map tiles from OpenFreeMap and plane photos from Planespotters directly, so they see your address too. Cloudflare hosts the site and the server.</p>
+  </section>
+
+  <section>
+    <h2>Delete it all</h2>
+    <p>In Track, open <b>You</b> and choose <b>Delete everything on this phone</b>. Your browser's "clear site data" does the same. There's no copy of your trips anywhere else to delete.</p>
+  </section>
+
+  <p><small>Track isn't affiliated with Indian Railways, IRCTC, any airline or any data source. Times come from those sources and can be wrong or late: check with the railway or airline before you travel.</small></p>
+</main>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Never commit keys: the Worker's secrets live in Cloudflare (Settings → Variables and Secrets)
+.env
+.env.*
+.dev.vars
+*.pem
+*.key
+# Local tooling
+node_modules/
+.wrangler/
+.DS_Store
