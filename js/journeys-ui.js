@@ -638,7 +638,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
 
     // Whose trips: yours, or one person's. Only when you follow someone.
     const whoChip = (value, label, face) =>
-      h("button", { type: "button", class: `who-chip${whose === value ? " on" : ""}`, "aria-pressed": String(whose === value), on: { click: () => ((whose = whose === value ? null : value), paint()) } }, face, h("span", { text: label }));
+      h("button", { type: "button", class: `who-chip${whose === value ? " on" : ""}`, "aria-pressed": String(whose === value), on: { click: () => ((whose = whose === value ? null : value), paint()) } }, face, h("span", { class: "pill-label", text: label }));
     const whoRow = names.length
       ? h("div", { class: "who-chips", role: "group", "aria-label": "Whose trips" }, whoChip(null, "Everyone", null), whoChip("", "Mine", avatar(null, { size: "xs", label: false })), names.map((n) => whoChip(n, n, avatar(n, { size: "xs", label: false }))))
       : null;
@@ -1065,7 +1065,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
               },
             },
           },
-          h("span", { class: "tn", text: j.pnr.replace(/(\d{3})(\d{3})(\d{4})/, "$1 $2 $3") }),
+          h("span", { class: "tn pill-label", text: j.pnr.replace(/(\d{3})(\d{3})(\d{4})/, "$1 $2 $3") }),
           svg(icons.copy)
         )
       : h("span", { class: "jn-none", text: "Not added" });
@@ -1218,7 +1218,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
             },
           },
         },
-        h("span", { class: "tn", text }),
+        h("span", { class: "tn pill-label", text }),
         svg(icons.copy)
       );
     // Boarding passes for this flight: shown here, opened full screen; or a way to add one

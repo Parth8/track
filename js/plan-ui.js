@@ -271,7 +271,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     };
     const mapLegs = drawn.map((l) => ({ id: l.id || l.no, mode: l.mode, from: l.from, to: l.to, label: pill(l), state: states[legs.indexOf(l)] }));
     const unplaced = legs.length - drawn.length;
-    const follow = h("button", { type: "button", class: "pl-follow", "aria-pressed": String(watch != null), on: { click: () => (watch != null ? (stopFollowing(), map?.update({ me: null, follow: false }), (me = null), (follow.ariaPressed = "false"), (follow.lastChild.textContent = "Show me on the map")) : askLocation(follow)) } }, svg(icons.pin), h("span", { text: watch != null ? "Following you" : "Show me on the map" }));
+    const follow = h("button", { type: "button", class: "pl-follow", "aria-pressed": String(watch != null), on: { click: () => (watch != null ? (stopFollowing(), map?.update({ me: null, follow: false }), (me = null), (follow.ariaPressed = "false"), (follow.lastChild.textContent = "Show me on the map")) : askLocation(follow)) } }, svg(icons.pin), h("span", { class: "pill-label", text: watch != null ? "Following you" : "Show me on the map" }));
     const mapNote = unplaced ? h("p", { class: "pl-note", text: `${unplaced === legs.length ? "No leg" : `${unplaced} leg${unplaced === 1 ? "" : "s"}`} ${unplaced === 1 && unplaced !== legs.length ? "isn't" : "aren't"} on the map: places typed by name can't be placed without a connection. They're listed below.` }) : null;
 
     // Where you are in it: the leg on now, or the next one

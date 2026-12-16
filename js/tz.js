@@ -70,7 +70,7 @@ export function zoneChip(iso, tz, { places = [], label = null } = {}) {
       on: { click: (e) => (e.stopPropagation(), openConverter({ iso, from: { tz, city: label || zoneCity(tz) }, places })) },
     },
     svg(icons.globe),
-    name,
+    h("span", { class: "pill-label", text: name }),
     h("span", { class: "tz-go", "aria-hidden": "true", text: "›" })
   );
 }

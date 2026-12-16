@@ -4121,11 +4121,7 @@ dialog.wallet::backdrop {
 }
 :root[data-platform] .home-pass-row > .home-jn-all,
 :root[data-platform] .home-pass-row > .home-pass-btn {
-  box-sizing: border-box;
-  height: var(--h-icon) !important;
-  min-height: var(--h-icon) !important;
   margin: 0 !important;
-  padding: 0 16px !important;
   font-size: 15.5px !important;
   font-weight: 800 !important;
 }
@@ -4243,4 +4239,124 @@ dialog.wallet::backdrop {
   :root:not([data-theme="light"]) .run-late.late {
     color: var(--late);
   }
+}
+
+
+/* ==========================================================================
+   Pills (docs/DESIGN.md, "Pill"): one capsule for every tappable pill, its
+   geometry worked out from its height rather than typed in per pill.
+   - Full radius: a true capsule.
+   - Text only: 1.1em each side (at least 12px): air that grows with the
+     label, more than a box would need because the round ends take space.
+   - A leading or trailing icon (or face) sits concentric with that end's
+     half circle: its side's padding is (height − icon) / 2.
+   - Icon to label: 0.6em.
+   - The label is trimmed to its capitals (text-box), so capitals sit on the
+     true centre, not the line box's (measured: up to 0.9px high before).
+   Sizes: 24 (a tiny pill beside a time, hit area grown to 44), 36 (filters,
+   small actions), 44 (the pass's actions, the floating Jump).
+   ========================================================================== */
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip) {
+  --pill-h: var(--h-pill);
+  --pill-ic: 18px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--pill-h) !important;
+  min-height: var(--pill-h) !important;
+  padding: 0 max(12px, 1.1em) !important;
+  gap: 0.6em !important;
+  border-radius: 999px !important;
+  line-height: 1;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
+}
+:root[data-platform] :is(.home-pass-btn, .home-jn-all, .jump) {
+  --pill-h: var(--h-icon);
+  --pill-ic: 20px;
+}
+:root[data-platform] .tz-chip {
+  --pill-h: var(--h-chip);
+  --pill-ic: 12px;
+  position: relative;
+}
+/* A 24px pill keeps a 44px target: the hit area grows, the drawing doesn't */
+:root[data-platform] .tz-chip::before {
+  content: "";
+  position: absolute;
+  inset: -10px -4px;
+}
+:root[data-platform] .who-chip {
+  --pill-ic: 20px; /* the face */
+}
+:root[data-platform] .jn-copy {
+  --pill-ic: 16px;
+}
+/* Leading icon or face: concentric with the start cap */
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip):has(> :is(svg, .face, i):first-child) {
+  padding-inline-start: calc((var(--pill-h) - var(--pill-ic)) / 2) !important;
+}
+/* Trailing icon: concentric with the end cap (the copy icon, the zone chip's ›, the → after All my trips) */
+:root[data-platform] :is(.jn-copy, .tz-chip):has(> :is(svg, .tz-go):last-child),
+:root[data-platform] .home-jn-all {
+  padding-inline-end: calc((var(--pill-h) - var(--pill-ic)) / 2) !important;
+}
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip) > svg {
+  flex: none;
+  width: var(--pill-ic);
+  height: var(--pill-ic);
+}
+:root[data-platform] .jump > i {
+  flex: none;
+}
+.pill-label {
+  display: block;
+  text-box: trim-both cap alphabetic;
+}
+
+/* States: a press always answers; hover only where there's a mouse; the focus ring follows the capsule */
+@media (hover: hover) {
+  :root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip):hover {
+    background-image: linear-gradient(color-mix(in srgb, currentColor 7%, transparent) 0 0);
+  }
+}
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .tz-chip):active {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
+  transform: scale(0.97);
+}
+/* Jump moves itself in and out with transform: its press is the tint alone */
+:root[data-platform] .jump:active {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 14%, transparent) 0 0);
+}
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 999px !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .tz-chip):active {
+    transform: none;
+  }
+}
+
+/* The focus ring everyone sees with a keyboard: 3:1 or better against the page in both themes
+   (Sand on Mercury was 1.5:1). Lunar Green on light, Sand on dark. */
+:root {
+  --focus-ring: #3c4d3a;
+}
+:root[data-theme="dark"] {
+  --focus-ring: #e3bd90;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --focus-ring: #e3bd90;
+  }
+}
+:focus-visible {
+  outline-color: var(--focus-ring);
 }

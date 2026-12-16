@@ -369,9 +369,8 @@ export function createRoutePanel() {
           type: "button",
           class: "time-chip",
           "aria-pressed": String(chipKey === c.key),
-          text: c.label,
           on: { click: () => setTime(c.key) },
-        })
+        }, h("span", { class: "pill-label", text: c.label }))
       )
     );
   }

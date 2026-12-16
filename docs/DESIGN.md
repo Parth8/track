@@ -191,6 +191,13 @@ read on dark. Never pick a new hue for dark.
 
 ---
 
+### Surface budget (60–30–10)
+
+About 60% of any screen is paper (Mercury) and 30% is cards (Card). At most 10% carries colour:
+Lunar Green for the one main action and the selected filter, Sand for the one highlight, and the
+status colours where something is late. If a screen feels busy, the 10% has spread. Take colour
+off something.
+
 ## 7. Depth
 
 Depth is barely there. A card is separated from the paper by a 1px hairline ring and, where it
@@ -215,10 +222,45 @@ live.
 
 It leaves 30 minutes after arrival, and it's built from the same data and words as the trip's page.
 
-**Chip** (24px, pill, 12px/700). Status only: never tappable, never a filter.
+**Chip** (24px, pill, 12px/700). Status only: never tappable, never a filter, no hover or press
+state, so it can't look like a button.
 
-**Pill** (36px). A choice or a small action: filters ("Everyone · Mine · Asha"), "Paste", "Why?". A
-selected filter is filled Lunar Green.
+**Pill.** Something to tap that's smaller than a main button: a filter ("Everyone · Mine · Asha"),
+a time choice, "All my trips", "Add boarding pass", the zone chip beside a time. One component for
+all of them (`theme.css`, "Pills"). Its geometry comes from its height and its label, never typed
+in per pill:
+
+| Part | Rule | Why |
+|---|---|---|
+| Shape | Full radius (999px): a true capsule | Half a capsule is a different shape; don't mix |
+| Heights | 24 (beside a time), 36 (filters, small actions), 44 (the pass's actions, Jump) | Three sizes only |
+| Text padding | `max(12px, 1.1em)` each side | The round ends take space a box's corners don't. Air grows with the label |
+| Icon or face at an end | Padding `(height − icon) / 2` | The icon sits concentric with that end's half circle, so it never looks cramped or off centre |
+| Icon to label | `0.6em` | Scales with the label |
+| Vertical centre | The label is trimmed to its capitals (`text-box: trim-both cap alphabetic`) and centred | Capitals sit on the true centre. Measured before: up to 0.9px high |
+| Hit area | 44px or more; a 24px pill grows its target invisibly | Thumbs |
+
+The four variants, checked side by side before any change ships:
+- text only ("Everyone");
+- leading icon or face ("Add boarding pass", "Mine");
+- trailing icon ("All my trips →");
+- both ("🌐 IST ›").
+
+An icon-only control is not a pill: it's the round 44px icon button.
+
+States:
+- Hover appears only where there's a mouse: a 7% tint of the text colour.
+- Press is a 12% tint and a 0.97 scale (tint only for Jump, which slides in and out).
+- Keyboard focus is a 2px ring, 2px out, following the capsule: Lunar Green on light, Sand on dark
+  (3:1 or better; Sand on Mercury was 1.5:1).
+- A selected filter is filled Lunar Green.
+- Reduced motion drops the scale.
+
+Restraint:
+- Pills are for tapping. Status is a chip, numbers are a summary card, and a heading is a heading:
+  never a pill above a title.
+- At most one row of pills in a section. A pill never competes with the screen's main button: it's
+  smaller, quieter, and never Lunar Green unless it's a selected filter.
 
 **Summary card** (`stats-ui.js`). Numbers people read, never tap: a heading that names whose they
 are, then tiles with the number as a headline and what it counts under it. It sits a section's

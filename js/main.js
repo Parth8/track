@@ -352,7 +352,7 @@ const askView = (() => {
       /* private mode: the conversation lasts until the page closes */
     }
   };
-  const chip = (label) => h("button", { type: "button", class: "ask-chip", text: label, on: { click: () => ask(label) } });
+  const chip = (label) => h("button", { type: "button", class: "ask-chip", on: { click: () => ask(label) } }, h("span", { class: "pill-label", text: label }));
   function bubble(m) {
     if (m.who === "you") return h("li", { class: "ask-msg you" }, h("p", { text: m.text }));
     return h(
@@ -1103,7 +1103,7 @@ function paintHomeJourney(opts = {}) {
         )
       : null,
     deck.length > 1 ? h("div", { class: "deck-dots", "aria-hidden": "true" }, deck.map((x) => h("i", { class: x.id === j.id ? "on" : "" }))) : null,
-    h("a", { class: "home-jn-all", href: `?m=${fl ? "flight" : "train"}&v=journeys`, on: { click: (e) => plainClick(e) && (e.preventDefault(), navigate({ m: fl ? "flight" : "train", v: "journeys" })) } }, "All my trips")
+    h("a", { class: "home-jn-all", href: `?m=${fl ? "flight" : "train"}&v=journeys`, on: { click: (e) => plainClick(e) && (e.preventDefault(), navigate({ m: fl ? "flight" : "train", v: "journeys" })) } }, h("span", { class: "pill-label", text: "All my trips" }))
   );
   if (preview) return;
   // A flight's boarding pass, a tap away beside "All my trips"; or a way to add it in the last 3 days
@@ -1115,9 +1115,9 @@ function paintHomeJourney(opts = {}) {
     passesFor(j.no, j.startDate).then((list) => {
       if (!row.isConnected) return;
       if (list.length)
-        row.prepend(h("button", { type: "button", class: "home-pass-btn", on: { click: () => openWallet({ flight: j.no, date: j.startDate, toast, onChange: () => paintHomeJourney() }) } }, svg(icons.ticket), list.length > 1 ? `${list.length} boarding passes` : "Boarding pass"));
+        row.prepend(h("button", { type: "button", class: "home-pass-btn", on: { click: () => openWallet({ flight: j.no, date: j.startDate, toast, onChange: () => paintHomeJourney() }) } }, svg(icons.ticket), h("span", { class: "pill-label", text: list.length > 1 ? `${list.length} boarding passes` : "Boarding pass" })));
       else if (Date.parse(j.dep) - Date.now() < 3 * 86400000 && !isPast(j))
-        row.prepend(h("button", { type: "button", class: "home-pass-btn add", on: { click: () => openAddPass({ trip: j, toast, onSaved: () => paintHomeJourney() }) } }, svg(icons.ticket), "Add boarding pass"));
+        row.prepend(h("button", { type: "button", class: "home-pass-btn add", on: { click: () => openAddPass({ trip: j, toast, onSaved: () => paintHomeJourney() }) } }, svg(icons.ticket), h("span", { class: "pill-label", text: "Add boarding pass" })));
     });
   }
   // Swipe the front pass up (or down), or use the arrow keys, to flip through the deck
