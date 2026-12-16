@@ -2049,6 +2049,170 @@ await test("journeys: trips that connect become one journey, a missing link is a
 });
 
 
+// The design guide (docs/DESIGN.md) as checks, on every screen and sheet: tappable capsules are the
+// pill component; a status is a tag, not a capsule; main buttons show what they do; heights are
+// the tokens; targets are 44px; nested corners run parallel; no text under 12px.
+async function designAudit(p, where) {
+  return p.evaluate((where) => {
+    const out = [];
+    const seen = new Set();
+    const add = (rule, e, extra = "") => {
+      const name = `${e.tagName.toLowerCase()}.${String(e.className?.baseVal ?? e.className).trim().split(/\s+/).slice(0, 2).join(".")}`;
+      const key = `${rule}|${name}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(`${where}: ${rule}: ${name} "${(e.getAttribute("aria-label") || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 28)}" ${extra}`);
+    };
+    const shown = (e) => {
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height) return false;
+      if (e.closest("[hidden], [aria-hidden='true'], .sr-only, template")) return false;
+      const cs = getComputedStyle(e);
+      return cs.visibility !== "hidden" && cs.display !== "none" && +cs.opacity > 0.05;
+    };
+    const tappable = (e) => e.matches("button, a[href], [role=button], [role=radio], [role=tab], summary");
+    const inSentence = (e) => e.tagName === "A" && getComputedStyle(e).display === "inline";
+    const grown = (e, side) => {
+      // a pseudo-element that grows the target (absolutely placed, negative insets)
+      let best = 0;
+      for (const pe of ["::before", "::after"]) {
+        const c = getComputedStyle(e, pe);
+        if (c.content === "none" || c.position !== "absolute") continue;
+        const a = side === "h" ? -(parseFloat(c.top) || 0) - (parseFloat(c.bottom) || 0) : -(parseFloat(c.left) || 0) - (parseFloat(c.right) || 0);
+        best = Math.max(best, a);
+      }
+      return best;
+    };
+    const painted = (e) => { const c = getComputedStyle(e); return c.backgroundColor !== "rgba(0, 0, 0, 0)" || c.borderTopWidth !== "0px" || c.boxShadow !== "none"; };
+    const rad = (e) => parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0;
+    for (const e of document.querySelectorAll("body *")) {
+      if (!shown(e)) continue;
+      const r = e.getBoundingClientRect();
+      const cs = getComputedStyle(e);
+      // No text under 12px (svg text included)
+      const ownText = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+      if (ownText && parseFloat(cs.fontSize) < 11.5) add("text under 12px", e, `${cs.fontSize} in .${String(e.parentElement?.className?.baseVal ?? e.parentElement?.className ?? "").split(" ")[0]}`);
+      if (e instanceof SVGElement) continue;
+      const capsule = rad(e) >= r.height / 2 - 1 && r.width > r.height + 4 && r.height >= 16 && r.height <= 56;
+      const pill = getComputedStyle(e).getPropertyValue("--pill-h").trim();
+      // The close cross hidden on touch (a 1px box for screen readers) is deliberate
+      if (r.width <= 2 && r.height <= 2) continue;
+      if (tappable(e) && !inSentence(e)) {
+        // A tappable capsule is the pill component
+        if (capsule && painted(e) && !pill && !e.matches(".island, .island *")) add("capsule not on the pill component", e, `${Math.round(r.height)}px`);
+        // Heights from the tokens (or a row or card, 44 and up)
+        const hgt = Math.round(r.height);
+        if (painted(e) && hgt < 44 && ![24, 36].includes(hgt) && !e.matches(".df-day, .df-wk")) add("height off the tokens", e, `${hgt}px`);
+        // 44px targets, grown invisibly when the drawing is smaller
+        const hh = r.height + grown(e, "h");
+        const ww = r.width + grown(e, "w");
+        if ((hh < 43.5 || ww < 43.5) && !e.matches(".df-day, .sr-only, .skip")) add("target under 44px", e, `${Math.round(ww)}x${Math.round(hh)}`);
+        // Main buttons show what they do (a dismissal shows nothing)
+        if (e.matches(".cta") && !e.querySelector("svg") && !/^(cancel|not now|close|no thanks|dismiss|don't ask)/i.test(e.textContent.trim())) add("main button without an icon", e);
+        if (e.matches(".cta") && Math.round(r.height) !== 52 && !e.matches(".small")) add("main button not 52px", e, `${Math.round(r.height)}px`);
+      } else if (capsule && painted(e) && !ownText === false) {
+        // A status drawn as a capsule (a number badge or a face stays round)
+        if (!/^\d+\+?$/.test(e.textContent.trim()) && !e.matches(".island, .toast, .face, .isl-chip") && r.height <= 30) add("status drawn as a capsule", e, `${Math.round(r.height)}px`);
+      }
+      // Nested corners run parallel: inner = outer - gap (circles exempt)
+      const ri = rad(e);
+      if (ri >= 2 && r.height >= 30 && painted(e) && !(Math.abs(r.width - r.height) < 2 && ri >= r.width / 2 - 1)) {
+        let a = e.parentElement;
+        while (a && !(painted(a) && rad(a) >= 2)) a = a.parentElement;
+        if (a && a !== document.body) {
+          const ar = a.getBoundingClientRect();
+          const dx = r.left - ar.left, dy = r.top - ar.top;
+          // Only when the gap is smaller than the outer radius do the two curves meet
+          if (dx >= 0 && dy >= 0 && Math.min(dx, dy) < rad(a) && dx <= 28 && dy <= 28 && Math.abs(dx - dy) <= 6) {
+            const want = Math.max(0, rad(a) - Math.min(dx, dy));
+            if (Math.abs(ri - want) > 2.5) add("corner not concentric", e, `r${ri} in r${rad(a)}, gap ${Math.round(Math.min(dx, dy))}: want r${Math.round(want)}`);
+          }
+        }
+      }
+    }
+    return out;
+  }, where);
+}
+
+await test("design rules hold on every screen and sheet", async () => {
+  const found = [];
+  const day = istToday();
+  const soon = new Date(Date.now() + 5 * 3600e3).toISOString();
+  const trips = [
+    { id: "jdfl", kind: "flight", no: "6E6254", name: "IndiGo", startDate: day, from: { code: "BLR", name: "Bengaluru" }, to: { code: "DEL", name: "Delhi" }, dep: soon, arr: new Date(Date.parse(soon) + 165 * 60000).toISOString(), depTz: "Asia/Kolkata", arrTz: "Asia/Kolkata", for: "Asha", seat: "14C" },
+    { id: "jdtr", no: "12786", name: "Ashokapuram - Kacheguda SF Express", startDate: addDays(day, 3), from: { code: "SBC", name: "KSR Bengaluru" }, to: { code: "KCG", name: "Kacheguda" }, dep: `${addDays(day, 3)}T12:15:00.000Z`, arr: `${addDays(day, 4)}T00:10:00.000Z`, schedMin: 715, cls: "3A", coach: "B3", seat: "59", pnr: "1234567890" },
+    { id: "jdpf", kind: "flight", no: "AI2621", name: "Air India", startDate: "2026-12-14", from: { code: "BOM", name: "Mumbai" }, to: { code: "BLR", name: "Bengaluru" }, dep: "2026-12-14T08:20:00Z", arr: "2026-12-14T10:15:00Z", depTz: "Asia/Kolkata", arrTz: "Asia/Kolkata", km: 834, aircraft: "Airbus A320neo",
+      result: { depSched: "2026-12-14T08:20:00Z", depActual: "2026-12-14T08:57:00Z", arrSched: "2026-12-14T10:15:00Z", arrActual: "2026-12-14T10:52:00Z", depDelay: 37, arrDelay: 37, travelMin: 115, schedMin: 115, km: 834, complete: true, steps: [{ k: "out", s: "2026-12-14T08:20:00Z", a: "2026-12-14T08:57:00Z" }, { k: "in", s: "2026-12-14T10:15:00Z", a: "2026-12-14T10:52:00Z" }] } },
+    { id: "jdpt", no: "12785", name: "Kacheguda - Ashokapuram SF Express", startDate: "2026-12-05", from: { code: "KCG", name: "Kacheguda" }, to: { code: "SBC", name: "KSR Bengaluru" }, dep: "2026-12-05T13:35:00Z", arr: "2026-12-06T00:40:00Z", schedMin: 665,
+      result: { depSched: "2026-12-05T13:35:00Z", depActual: "2026-12-05T13:40:00Z", arrSched: "2026-12-06T00:40:00Z", arrActual: "2026-12-06T01:10:00Z", depDelay: 5, arrDelay: 30, travelMin: 690, schedMin: 665, km: 612, complete: true, stations: [{ c: "KCG", n: "Kacheguda", km: 0, ad: "2026-12-05T13:40:00Z", d: 5 }, { c: "DMM", n: "Dharmavaram", km: 400, sa: "2026-12-05T20:00:00Z", aa: "2026-12-05T20:30:00Z", sd: "2026-12-05T20:02:00Z", ad: "2026-12-05T20:32:00Z", d: 30 }, { c: "SBC", n: "KSR Bengaluru", km: 612, sa: "2026-12-06T00:40:00Z", aa: "2026-12-06T01:10:00Z", d: 30 }] } },
+  ];
+  const plan = { id: "pdesign1", name: "Bengaluru to Delhi", createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z", legs: [{ id: "l1", mode: "car", from: { name: "Home", lat: 12.97, lon: 77.59 }, to: { name: "Bengaluru airport", code: "BLR", lat: 13.2, lon: 77.7 }, dep: soon, arr: soon, tz: "Asia/Kolkata" }, { id: "l2", mode: "flight", no: "6E6254", tripId: "jdfl", from: { name: "Bengaluru", code: "BLR", lat: 13.2, lon: 77.7 }, to: { name: "Delhi", code: "DEL", lat: 28.56, lon: 77.1 }, dep: soon, arr: new Date(Date.parse(soon) + 165 * 60000).toISOString(), tz: "Asia/Kolkata" }] };
+  const p = await page({ env: { flightStatus: true } });
+  await p.addInitScript(([list, plans]) => {
+    if (!localStorage.getItem("journeys")) localStorage.setItem("journeys", JSON.stringify(list));
+    if (!localStorage.getItem("plans")) localStorage.setItem("plans", JSON.stringify(plans));
+  }, [trips, [plan]]);
+  await p.context().route(`${API}/api/train**`, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": new URL(SITE).origin }, body: rec("run-12785-running.json") }));
+  const look = async (where) => found.push(...(await designAudit(p, where)));
+  const go = async (url, where, ms = 1200) => (await p.goto(`${SITE}${url}`), await settle(p, ms), look(where));
+  const sheet = async (where) => (await settle(p, 900), look(where), await p.keyboard.press("Escape"), await settle(p, 500));
+
+  await go("", "today", 2000);
+  await go("?m=train&v=journeys", "trips");
+  await p.locator(".jcard", { hasText: "12786" }).first().click();
+  await sheet("trip sheet, train ahead");
+  await p.locator(".jn-tabs button", { hasText: "Past" }).click();
+  await settle(p, 500);
+  await look("trips past");
+  await p.locator(".jcard", { hasText: "AI" }).first().click();
+  await sheet("trip sheet, flight past");
+  await p.locator(".jcard", { hasText: "12785" }).first().click();
+  await sheet("trip sheet, train past");
+  await p.locator("#journeys-add").click();
+  await settle(p, 700);
+  await look("add a trip");
+  await p.keyboard.press("Escape");
+  await settle(p, 500);
+  // An upcoming flight's sheet, and adding its boarding pass
+  await p.locator(".jn-tabs button", { hasText: "Upcoming" }).click();
+  await settle(p, 400);
+  await p.locator(".jcard", { hasText: "6E" }).first().click();
+  await settle(p, 900);
+  await look("trip sheet, flight ahead");
+  await p.locator("#journey-detail .cta", { hasText: "Add boarding pass" }).click();
+  await sheet("add a boarding pass");
+  await go("?m=train", "search, number");
+  await go("?m=train&by=route", "search, route");
+  await go(`?m=train&from=NDLS&to=HWH&d=${addDays(day, 5)}`, "train results", 1500);
+  await go(`?m=flight&from=DEL&to=BLR&d=${addDays(day, 2)}`, "flight results", 1500);
+  await go(`?m=flight&no=6E2131&d=${addDays(day, 2)}`, "flight status", 2000);
+  await p.locator("#status-share").click();
+  await sheet("share sheet");
+  await go(`?m=train&no=12785&d=2026-11-05&s=SBC`, "train status", 2000);
+  await go("?v=plans", "journeys");
+  await go(`?v=plans&id=${plan.id}`, "a journey", 1800);
+  await p.locator(".cta", { hasText: "Add a leg" }).click();
+  await sheet("add a leg");
+  await go("?v=ask", "ask", 900);
+  await p.goto(`${SITE}?m=flight`);
+  await settle(p, 400);
+  await p.locator("#q").fill("vt-iik");
+  await p.locator("#search-form").evaluate((f) => f.requestSubmit());
+  await p.waitForURL(/reg=VT-IIK/);
+  await p.locator(".plane-page").waitFor();
+  await settle(p, 600);
+  await look("plane page");
+  await go("?v=profile", "you");
+  await p.locator('#view-profile [data-open="sources"]').click();
+  await sheet("sources");
+  await go("privacy.html", "privacy", 600);
+  await go("no-such-page", "404", 600);
+
+  if (found.length) console.log(`  ${found.length} design rule breaks:\n  ${found.join("\n  ")}`);
+  assert.deepEqual(found, []);
+  assert.deepEqual(p.errors, []);
+});
+
 await browser.close();
 const failed = results.filter(([s]) => s !== "ok").length;
 console.log(`\n# pass ${results.length - failed}\n# fail ${failed}`);

@@ -444,8 +444,6 @@ body {
   background: var(--card);
   color: var(--ink);
   box-shadow: 0 0 0 1px var(--hair);
-  border-radius: 6px;
-  padding-left: 11px;
 }
 :root[data-platform] .omni-hint span::before {
   display: none;
@@ -1456,9 +1454,6 @@ label.x-row {
 }
 :root[data-platform] :is(.chip, .isl-chip, .gate-chip, .df-chip, .signal, .hj-count, .jc-when, .jn-src-chips > *, .coach-strip i) {
   border-radius: var(--r-tag) !important;
-}
-:root[data-platform] .omni-hint span {
-  padding: 7px 14px !important;
 }
 
 /* ==========================================================================
@@ -4262,7 +4257,7 @@ dialog.wallet::backdrop {
    Sizes: 24 (a tiny pill beside a time, hit area grown to 44), 36 (filters,
    small actions), 44 (the pass's actions, the floating Jump).
    ========================================================================== */
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh) {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill) {
   --pill-h: var(--h-pill);
   --pill-ic: 18px;
   box-sizing: border-box;
@@ -4304,7 +4299,7 @@ dialog.wallet::backdrop {
   --pill-ic: 16px;
 }
 /* Leading icon or face: concentric with the start cap */
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh):has(> :is(svg, .face, i):first-child) {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill):has(> :is(svg, .face, i):first-child) {
   padding-inline-start: calc((var(--pill-h) - var(--pill-ic)) / 2) !important;
 }
 /* Trailing icon: concentric with the end cap (the copy icon, the zone chip's ›, the → after All my trips) */
@@ -4312,7 +4307,7 @@ dialog.wallet::backdrop {
 :root[data-platform] .home-jn-all {
   padding-inline-end: calc((var(--pill-h) - var(--pill-ic)) / 2) !important;
 }
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh) > svg {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill) > svg {
   flex: none;
   width: var(--pill-ic);
   height: var(--pill-ic);
@@ -4327,7 +4322,7 @@ dialog.wallet::backdrop {
 
 /* States: a press always answers; hover only where there's a mouse; the focus ring follows the capsule */
 @media (hover: hover) {
-  :root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh):hover {
+  :root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill):hover {
     background-image: linear-gradient(color-mix(in srgb, currentColor 7%, transparent) 0 0);
   }
 }
@@ -4339,7 +4334,7 @@ dialog.wallet::backdrop {
 :root[data-platform] .jump:active {
   background-image: linear-gradient(color-mix(in srgb, currentColor 14%, transparent) 0 0);
 }
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh):focus-visible {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 999px !important;
@@ -4397,12 +4392,15 @@ dialog.wallet::backdrop {
 :root[data-platform] .kn-tile .kn-ic {
   border-radius: calc(var(--r-nest) - 12px) !important; /* 12px in from the tile's corner */
 }
-:root[data-platform] .x-card .x-icon {
-  border-radius: calc(var(--r-card) - 16px) !important;
+:root[data-platform] .x-icon {
+  border-radius: calc(var(--r-card) - 16px) !important; /* 16px in from every list card's corner */
 }
-:root[data-platform] .jn-entry-wrap .jn-entry-icon,
-:root[data-platform] .hj-pass .home-jn-icon {
+:root[data-platform] .jn-entry-wrap .jn-entry-icon {
   border-radius: calc(var(--r-card) - 14px) !important;
+}
+/* The pass's mode icon sits 14 to 18px in, by pass type: 8 runs parallel to both */
+:root[data-platform] .hj-pass .home-jn-icon {
+  border-radius: 8px !important;
 }
 
 
@@ -4436,4 +4434,109 @@ dialog.wallet::backdrop {
 /* A button that says "Checking…" while it works keeps its width: no shift as the words change */
 :root[data-platform] .jn-live-refresh {
   min-width: 8.4em;
+}
+
+
+/* ==========================================================================
+   The design sweep (tests: "design rules hold on every screen and sheet")
+   ========================================================================== */
+/* Pills that are a different size by role: the map's Fit, the zone-style small actions */
+:root[data-platform] :is(.fm-paste, .leg-later) {
+  --pill-h: var(--h-chip);
+  border-radius: 999px !important; /* tappable: a capsule, not a status tag */
+  position: relative;
+}
+:root[data-platform] :is(.fm-paste, .leg-later)::before {
+  content: "";
+  position: absolute;
+  inset: -10px -4px;
+}
+:root[data-platform] :is(.toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn) {
+  position: relative;
+}
+/* The hint chips keep their old ::before switched off: their target grows from ::after */
+:root[data-platform] .hint-pill::after {
+  content: "";
+  position: absolute;
+  inset: -4px -2px;
+}
+:root[data-platform] :is(.toast-act, .pill-btn, .fresh-why, .tc-save, .pm-btn)::before {
+  content: "";
+  display: block !important;
+  position: absolute;
+  inset: -4px -2px;
+}
+/* The map's route pills: a 24px label on the map, a 44px target under the finger */
+:root[data-platform] .pm-pill {
+  position: relative;
+}
+:root[data-platform] .pm-pill::before {
+  content: "";
+  position: absolute;
+  inset: -10px -10px;
+}
+
+/* A status is a tag, wherever it shows */
+:root[data-platform] :is(.df-rel, .jn-pass-tile > span, .map-badge) {
+  border-radius: var(--r-tag) !important;
+}
+
+/* 44px targets: the day steppers, the next day with trains, the platform evidence, seat classes */
+:root[data-platform] :is(.day-step, .oc-next) {
+  min-height: var(--h-icon) !important;
+}
+:root[data-platform] .jn-sure > summary,
+:root[data-platform] .seat-cls {
+  position: relative;
+}
+:root[data-platform] .jn-sure > summary::before,
+:root[data-platform] .seat-cls::before {
+  content: "";
+  position: absolute;
+  inset: -9px -2px;
+}
+
+/* Tiles on a page are 16 (the nested token); the flight page's facts were 20 */
+:root[data-platform] :is(.fact, .stat) {
+  border-radius: var(--r-nest) !important;
+}
+
+/* No text under 12px: tab labels and count, the island's top line, AM/PM and +1, counts, initials */
+:root[data-platform] :is(.tab-lbl, .tab > span:not(.tab-ic), .tab-badge, .isl-top-text, .ampm, sup.plus, .plus, .jn-count, .face, .ch-tick, .hj-name, .hj-label) {
+  font-size: max(12px, 1em) !important;
+}
+:root[data-platform] :is(.tab-badge, .jn-count, .face, .isl-top-text, .ampm, sup.plus, .ch-tick) {
+  font-size: 12px !important;
+}
+
+:root[data-platform] .pm-pill {
+  --pill-h: var(--h-chip);
+  --pill-ic: 12px;
+}
+:root[data-platform] :is(.tc-days b, .jn-coach small, .hj-field small, .gate-chip small, .df-day small, .jn-pass-tile > span, [data-clock] small) {
+  font-size: 12px !important;
+}
+/* The add-pass sheet: its ways are rows (the nested token), and the paste fold is a 44px target */
+:root[data-platform] .wl-way {
+  border-radius: var(--r-nest) !important;
+}
+:root[data-platform] .wl-more > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--h-icon);
+}
+
+/* The search hints are pills like every other: their old one-off sizes (one per platform, one by
+   id) are overruled here, once */
+:root[data-platform] #omni-hint .hint-pill {
+  height: var(--pill-h) !important;
+  min-height: var(--pill-h) !important;
+  padding: 0 max(12px, 1.1em) !important;
+  border-radius: 999px !important;
+}
+/* The narrowest phones (under 360px): the four hints keep one row with 10px padding, as before */
+@media (max-width: 359px) {
+  :root[data-platform] #omni-hint .hint-pill {
+    padding: 0 10px !important;
+  }
 }

@@ -285,6 +285,13 @@ States:
 - A selected filter is filled Lunar Green.
 - Reduced motion drops the scale.
 
+In code, a new pill gets one simple class added to the pill list in `theme.css` (for example
+`.hint-pill`, `.leg-later`), inside `:is()`. Don't add a compound selector such as
+`.omni-hint > span` there: `:is()` takes the specificity of its strongest entry, so one compound
+entry silently lifts every pill above the size rules. `:where()` fails the other way, losing to
+older `!important` rules. A pill that needs a bigger target grows it with `::before` (or `::after`
+when `::before` is already drawn).
+
 Restraint:
 - Pills are for tapping. Status is a chip, numbers are a summary card, and a heading is a heading:
   never a pill above a title.
@@ -481,6 +488,16 @@ It never changes:
 6. Does an entrance replay on refresh? It shouldn't.
 7. Does a section show when it's empty? It shouldn't.
 8. Unit tests (`node --test tests/*.test.mjs`) and the browser suite (`tests/finder.e2e.mjs`) pass.
+   The suite's "design rules hold on every screen and sheet" test opens every screen and sheet
+   and fails on:
+   - text under 12px;
+   - a height off 24/36/44/52;
+   - a target under 44px;
+   - a main button without its icon (dismissals aside);
+   - a capsule that isn't tappable (that's a tag);
+   - corners that aren't concentric.
+
+   A new screen or sheet is added to its list.
 
 ---
 
