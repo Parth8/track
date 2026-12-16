@@ -83,7 +83,7 @@ export function tellCard({ run, stop, journey, end, onSaved }) {
     };
     input.addEventListener("change", () => input.value && set(atClock(input.value, expected)));
     const nudge = (m) => h("button", { type: "button", class: "tell-nudge", "aria-label": `${m > 0 ? "Later" : "Earlier"} by ${Math.abs(m)} minute${Math.abs(m) > 1 ? "s" : ""}`, on: { click: () => set(new Date(Math.min(Date.now(), Date.parse(value) + m * MIN)).toISOString()) } }, m > 0 ? `+${m}` : `−${-m}`);
-    const chips = quick.map((q) => h("button", { type: "button", class: "chip tell-quick", "data-at": q.at, on: { click: () => set(q.at) } }, q.label));
+    const chips = quick.map((q) => h("button", { type: "button", class: "tell-quick", "data-at": q.at, on: { click: () => set(q.at) } }, q.label));
     const node = h(
       "div",
       { class: "tell-time" },

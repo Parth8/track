@@ -7,7 +7,7 @@
 // API calls run through the real Worker code with recorded upstream answers, so results are stable.
 
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import worker from "../worker/worker.js";
 import { fidsAnswer, flightAnswer, MemoryKV } from "./fids.mjs";
@@ -130,8 +130,10 @@ async function callWorker(url, origin, env = {}, ip = "10.0.0.1") {
 const results = [];
 // ONLY="some words" runs just the tests whose names contain them
 const ONLY = process.env.ONLY || "";
+let current = "";
 async function test(name, fn) {
   if (ONLY && !name.includes(ONLY)) return;
+  current = name;
   try {
     await fn();
     results.push(["ok", name]);
@@ -181,7 +183,105 @@ async function page({ width = 390, height = 844, dark = false, locale = "en-IN",
   p.on("pageerror", (e) => p.errors.push(e.message));
   return p;
 }
-const settle = (p, ms = 350) => p.waitForTimeout(ms);
+// COVER=file records every class drawn on screen across the run, to find components no test shows
+const covered = new Set();
+const cover = async (p) => {
+  if (!process.env.COVER) return;
+  const seen = await p
+    .evaluate(() => {
+      const out = new Set();
+      for (const e of document.querySelectorAll("body *")) {
+        const r = e.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        for (const c of e.classList) out.add(c);
+      }
+      return [...out];
+    })
+    .catch(() => []);
+  for (const c of seen) covered.add(c);
+};
+// Every state any test settles on is held to the design rules, not just the screens one test
+// lists: a component only seen mid-flow (a sheet's second step, a live run, an error) counts too.
+// Breaks are gathered and reported by the last test. SHOTS=dir also saves a crop of each
+// component the first time it's drawn, to look at by eye.
+const breaks = new Map();
+const shotOf = new Set();
+let shotN = 0;
+const auditState = async (p) => {
+  if (p.isClosed()) return;
+  // Measure what a person sees once things stop moving: let running animations and transitions
+  // end first (a looping one, like a breathing dot, never does, so it's left out; 1.5s at most)
+  await p
+    .evaluate(() =>
+      Promise.race([
+        Promise.all(document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))),
+        new Promise((r) => setTimeout(r, 1500)),
+      ])
+    )
+    .catch(() => {});
+  for (const b of await designAudit(p, current.slice(0, 48)).catch(() => [])) {
+    const key = b.slice(b.indexOf(": ") + 2);
+    if (!breaks.has(key)) breaks.set(key, b);
+  }
+  if (!process.env.SHOTS) return;
+  const fresh = await p
+    .evaluate((seen) => {
+      const out = [];
+      for (const e of document.querySelectorAll("body *")) {
+        if (e instanceof SVGElement) continue;
+        const c = [...e.classList].find((k) => !seen.includes(k));
+        if (!c) continue;
+        const r = e.getBoundingClientRect();
+        if (r.width < 20 || r.height < 16 || r.bottom < 0 || r.top > innerHeight || getComputedStyle(e).visibility === "hidden") continue;
+        seen.push(...e.classList);
+        out.push({ c, x: Math.max(0, r.left - 6), y: Math.max(0, r.top - 6), width: Math.min(r.width + 12, innerWidth), height: Math.min(r.height + 12, innerHeight - Math.max(0, r.top - 6)) });
+      }
+      return out;
+    }, [...shotOf])
+    .catch(() => []);
+  for (const f of fresh) {
+    shotOf.add(f.c);
+    if (f.height < 8) continue;
+    await p.screenshot({ path: `${process.env.SHOTS}/c${String(++shotN).padStart(4, "0")}-${f.c}.png`, clip: { x: f.x, y: f.y, width: f.width, height: f.height } }).catch(() => {});
+  }
+};
+const settle = async (p, ms = 350) => (await p.waitForTimeout(ms), await cover(p), await auditState(p));
+// ...and whenever a test waits for something to appear or is about to tap it, so every component a
+// test touches is checked in the state a person sees, even where the test never settles.
+// (skipped only when nothing on the page changed since the last look, never on a timer)
+const lastLook = new WeakMap();
+const lookNow = async (p) => {
+  if (!p || p.isClosed()) return;
+  const sig = await p.evaluate(() => `${location.href}|${document.getElementsByTagName("*").length}|${document.body?.textContent.length}|${document.querySelectorAll("dialog[open], [hidden]").length}`).catch(() => "");
+  if (!sig || lastLook.get(p) === sig) return;
+  lastLook.set(p, sig);
+  await cover(p);
+  await auditState(p);
+};
+{
+  const ctx = await browser.newContext();
+  const proto = Object.getPrototypeOf((await ctx.newPage()).locator("body"));
+  await ctx.close();
+  const reads = ["textContent", "innerText", "isVisible", "isHidden", "getAttribute", "count", "boundingBox", "inputValue", "isDisabled", "isChecked", "evaluate"].map((n) => [n, "after"]);
+  for (const [name, when] of [["waitFor", "after"], ["click", "before"], ["tap", "before"], ["fill", "before"], ["check", "before"], ...reads]) {
+    const real = proto[name];
+    proto[name] = async function (...args) {
+      if (when === "before") await lookNow(this.page()).catch(() => {});
+      const out = await real.apply(this, args);
+      if (when === "after") await lookNow(this.page()).catch(() => {});
+      return out;
+    };
+  }
+  const pageProto = Object.getPrototypeOf(await (await browser.newContext()).newPage());
+  for (const name of ["waitForSelector", "waitForFunction", "waitForURL"]) {
+    const real = pageProto[name];
+    pageProto[name] = async function (...args) {
+      const out = await real.apply(this, args);
+      await lookNow(this).catch(() => {});
+      return out;
+    };
+  }
+}
 // The station list loads the first time a station field is used.
 async function focusStations(p, field = "#st-from") {
   await p.locator(field).waitFor({ state: "visible" });
@@ -2089,10 +2189,14 @@ async function designAudit(p, where) {
       return best;
     };
     const painted = (e) => { const c = getComputedStyle(e); return c.backgroundColor !== "rgba(0, 0, 0, 0)" || c.borderTopWidth !== "0px" || c.boxShadow !== "none"; };
-    const rad = (e) => parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0;
+    // The radius as drawn: 999px on a 44px box is a 22px curve (a capsule in a capsule is
+    // concentric by construction)
+    const rad = (e) => { const r = e.getBoundingClientRect(); return Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0, r.height / 2, r.width / 2); };
     for (const e of document.querySelectorAll("body *")) {
       if (!shown(e)) continue;
-      const r = e.getBoundingClientRect();
+      // Sizes as laid out, not as a press or an entrance happens to scale them this frame
+      const b = e.getBoundingClientRect();
+      const r = e instanceof HTMLElement && e.offsetWidth ? { left: b.left, top: b.top, right: b.left + e.offsetWidth, bottom: b.top + e.offsetHeight, width: e.offsetWidth, height: e.offsetHeight } : b;
       const cs = getComputedStyle(e);
       // No text under 12px (svg text included)
       const ownText = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
@@ -2104,16 +2208,18 @@ async function designAudit(p, where) {
       if (r.width <= 2 && r.height <= 2) continue;
       if (tappable(e) && !inSentence(e)) {
         // A tappable capsule is the pill component
-        if (capsule && painted(e) && !pill && !e.matches(".island, .island *")) add("capsule not on the pill component", e, `${Math.round(r.height)}px`);
+        // (a main button, a segment or a tab is its own component, whatever its look's shape)
+        if (capsule && painted(e) && !pill && !e.matches(".island, .island *, .cta, .tell-save, .segmented > *, .ms-tab, .tab")) add("capsule not on the pill component", e, `${Math.round(r.height)}px`);
         // Heights from the tokens (or a row or card, 44 and up)
         const hgt = Math.round(r.height);
         if (painted(e) && hgt < 44 && ![24, 36].includes(hgt) && !e.matches(".df-day, .df-wk")) add("height off the tokens", e, `${hgt}px`);
         // 44px targets, grown invisibly when the drawing is smaller
         const hh = r.height + grown(e, "h");
         const ww = r.width + grown(e, "w");
-        if ((hh < 43.5 || ww < 43.5) && !e.matches(".df-day, .sr-only, .skip")) add("target under 44px", e, `${Math.round(ww)}x${Math.round(hh)}`);
+        // (a chart's columns tile the strip edge to edge at its full height: their width is the data's)
+        if ((hh < 43.5 || ww < 43.5) && !e.matches(".df-day, .sr-only, .skip") && !(e.matches(".hist-col") && hh >= 43.5)) add("target under 44px", e, `${Math.round(ww)}x${Math.round(hh)}`);
         // Main buttons show what they do (a dismissal shows nothing)
-        if (e.matches(".cta") && !e.querySelector("svg") && !/^(cancel|not now|close|no thanks|dismiss|don't ask)/i.test(e.textContent.trim())) add("main button without an icon", e);
+        if (e.matches(".cta") && !e.querySelector("svg, .spinner") && !/^(cancel|not now|close|no thanks|dismiss|don't ask)/i.test(e.textContent.trim())) add("main button without an icon", e);
         if (e.matches(".cta") && Math.round(r.height) !== 52 && !e.matches(".small")) add("main button not 52px", e, `${Math.round(r.height)}px`);
         // A label keeps its air: 12px or more at a text end, and an icon or face at an end sits
         // concentric with it, (height - icon) / 2. A label is never cut off.
@@ -2162,7 +2268,10 @@ async function designAudit(p, where) {
       if (ri >= 2 && r.height >= 30 && painted(e) && !(Math.abs(r.width - r.height) < 2 && ri >= r.width / 2 - 1)) {
         let a = e.parentElement;
         while (a && !(painted(a) && rad(a) >= 2)) a = a.parentElement;
-        if (a && a !== document.body) {
+        // (scrolled content passes under a corner; it doesn't sit in it)
+        let scrolled = false;
+        for (let x = e.parentElement; x && x !== a?.parentElement; x = x.parentElement) if (x.scrollTop > 0) scrolled = true;
+        if (a && a !== document.body && !scrolled) {
           const ar = a.getBoundingClientRect();
           const dx = r.left - ar.left, dy = r.top - ar.top;
           // Only when the gap is smaller than the outer radius do the two curves meet
@@ -2272,6 +2381,124 @@ await test("design rules hold on every screen and sheet", async () => {
   assert.deepEqual(p.errors, []);
 });
 
+// The states no other test opens, so every component is drawn somewhere and held to the rules
+// (the check runs on each settle). The run's coverage list (COVER=file) says what's still missing.
+await test("every component: the states no other test opens are drawn and held to the rules", async () => {
+  const origin = { "Access-Control-Allow-Origin": new URL(SITE).origin };
+  const day = istToday();
+  const soon = new Date(Date.now() + 5 * 3600e3).toISOString();
+  const trips = [{ id: "ecfl", kind: "flight", no: "6E6254", name: "IndiGo", startDate: day, from: { code: "BLR", name: "Bengaluru" }, to: { code: "DEL", name: "Delhi" }, dep: soon, arr: new Date(Date.parse(soon) + 165 * 60000).toISOString(), depTz: "Asia/Kolkata", arrTz: "Asia/Kolkata", seat: "14C" }];
+  // A tiny photo: a 1px PNG
+  const photo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  let p = await page({ env: { flightStatus: true } });
+  await p.addInitScript(([list, ph]) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("journeys", JSON.stringify(list));
+    localStorage.setItem("myPhoto", JSON.stringify(ph));
+  }, [trips, photo]);
+
+  // Today's footer: the chai and install bubbles, opened
+  await p.goto(SITE);
+  await settle(p, 1500);
+  for (const name of ["chai", "install"]) {
+    const btn = p.locator(`.bubble.${name} .bubble-btn`).first();
+    if (await btn.count()) {
+      await btn.scrollIntoViewIfNeeded();
+      await btn.click();
+      await settle(p, 700);
+      await p.keyboard.press("Escape");
+      await settle(p, 300);
+    }
+  }
+  // You, with a photo of your own (Remove, and the photo in the tab bar)
+  await p.goto(`${SITE}?v=profile`);
+  await settle(p, 900);
+  // A flight's freshness note, opened ("Why?")
+  await p.goto(`${SITE}?m=flight&no=6E2131&d=${addDays(day, 2)}`);
+  await settle(p, 2000);
+  if (await p.locator(".fresh-why").count()) {
+    await p.locator(".fresh-why").first().click();
+    await settle(p, 600);
+  }
+  // The time sheet, with a city being typed
+  if (await p.locator(".tz-chip").count()) {
+    await p.locator(".tz-chip").first().click();
+    await settle(p, 800);
+    await p.locator(".tz-add-in").fill("Lon");
+    await settle(p, 700);
+    await p.keyboard.press("Escape");
+    await settle(p, 400);
+  }
+  // A live status that can't be reached: the error, counting down to its retry
+  await p.context().route(`${API}/api/train**`, (route) => route.abort("failed"));
+  await p.goto(`${SITE}?m=train&no=12785&d=${day}`);
+  await settle(p, 2500);
+  await p.context().unroute(`${API}/api/train**`);
+  // A journey's leg, with a place being typed and suggested
+  await p.context().route(`${API}/api/place**`, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", headers: origin, body: JSON.stringify({ places: [{ name: "Yesvantpur Jn", label: "Yesvantpur Jn, Bengaluru, Karnataka", lat: 13.02, lon: 77.55 }, { name: "Yelahanka", label: "Yelahanka, Bengaluru, Karnataka", lat: 13.1, lon: 77.59 }] }) })
+  );
+  await p.goto(`${SITE}?v=plans`);
+  await settle(p, 900);
+  await p.locator(".cta", { hasText: "New journey" }).click();
+  await settle(p, 1200);
+  const leg = p.locator(".cta", { hasText: /Add the first leg|Add a leg/ });
+  if (await leg.count()) {
+    // (tapped directly: the island floats over the bottom of the page here)
+    await leg.first().evaluate((b) => b.click());
+    await settle(p, 900);
+    const cab = p.locator(".pl-modebtn", { hasText: "Cab or car" });
+    if (await cab.count()) {
+      await cab.evaluate((b) => b.click());
+      await settle(p, 900);
+      await p.locator(".pl-field input").first().fill("Yesv");
+      await settle(p, 1500);
+    }
+  }
+  await p.close();
+
+  // The install guide on an iPhone: Safari's steps, drawn
+  p = await page({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1" });
+  await p.goto(SITE);
+  await settle(p, 1200);
+  const install = p.locator(".bubble.install .bubble-btn").first();
+  if (await install.count()) {
+    await install.scrollIntoViewIfNeeded();
+    await install.click();
+    await settle(p, 900);
+  }
+  await p.close();
+
+  // "Did you reach it?" with the train still on board: the stations it may have passed
+  const run = rec("run-20703-unreported-arrival.json");
+  const trip = { id: "t20703", no: "20703", name: "Vande Bharat Express", startDate: "2026-12-11", from: { code: "KCG", name: "Kacheguda" }, to: { code: "YPR", name: "Yesvantpur Jn (Bengaluru)" }, dep: "2026-12-11T00:15:00Z", arr: "2026-12-11T08:30:00Z", schedMin: 495, result: { depSched: "2026-12-11T00:15:00Z", depActual: "2026-12-11T00:15:00Z", arrSched: "2026-12-11T08:30:00Z", arrActual: null, arrDelay: 0, complete: false } };
+  p = await page();
+  await p.clock.setFixedTime(new Date("2026-12-11T14:45:00+05:30"));
+  await p.addInitScript((t) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("journeys", JSON.stringify([t]));
+  }, trip);
+  await p.context().route(`${API}/api/train**`, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: origin, body: run }));
+  await p.goto(`${SITE}?m=train&no=20703&d=2026-12-11&s=YPR`);
+  await settle(p, 2500);
+  const still = p.locator(".tell-choice:not(.yes)");
+  if (await still.count()) {
+    await still.first().click();
+    await settle(p, 900);
+  }
+  await p.close();
+  assert.ok(true);
+});
+
+await test("design rules hold in every state any test reaches", async () => {
+  const all = [...breaks.values()];
+  if (all.length) console.log(`  ${all.length} design rule breaks:\n  ${all.join("\n  ")}`);
+  assert.deepEqual(all, []);
+});
+
+if (process.env.COVER) writeFileSync(process.env.COVER, JSON.stringify([...covered].sort()));
 await browser.close();
 const failed = results.filter(([s]) => s !== "ok").length;
 console.log(`\n# pass ${results.length - failed}\n# fail ${failed}`);

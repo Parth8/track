@@ -27,6 +27,7 @@ export const icons = {
   ticket: s('<path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5z"/><path d="M14 5v2M14 11v2M14 17v2"/>'),
     menu: s('<path d="M4 7h16M4 12h16M4 17h10"/>'),
   up: s('<path d="M6 15l6-6 6 6"/>'),
+  download: s('<path d="M12 4v11M7 10l5 5 5-5M5 19h14"/>'),
   down: s('<path d="M6 9l6 6 6-6"/>'),
   close: s('<path d="M6 6l12 12M18 6L6 18"/>'),
   share: s('<path d="M12 4v11M7 9l5-5 5 5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>'),

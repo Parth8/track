@@ -513,11 +513,18 @@ It never changes:
      such as a calendar day, is held to centred and at least 4px instead);
    - a label that's cut off.
 
-   It runs with saved trips and with nothing saved (the empty states a new person sees first),
-   and again at 320px. With `SHOTS=<folder>` it saves a picture of every screen it checks. Look
-   at them: rules catch geometry, not everything that looks wrong.
+   The rules don't run on a list of screens. They run in every state any test reaches: each time
+   a test settles, waits for something, reads it or taps it, in all five looks, once animations
+   end. The last test fails on any break, and names the test and the component. One test opens
+   the states no other test does (the footer bubbles, a photo, an error with its retry, the time
+   sheet's city list, a journey's place suggestions, the iPhone install guide).
 
-   A new screen or sheet is added to its list.
+   Two switches help you check by eye, because rules catch geometry, not everything that looks
+   wrong:
+   - `SHOTS=<folder>` saves a crop of every component the first time it's drawn. Look at all of
+     them before you ship.
+   - `COVER=<file>` lists every class drawn on screen. Compare it with the classes in `js/` and
+     `index.html`: a component no test draws has never been checked. Give it a state in a test.
 
 ---
 
@@ -532,6 +539,12 @@ These are known gaps, to be closed as the code is touched. They're listed here s
   Remove each pair together, rather than adding another.
 - Some colours, such as dark mode's `#3b3b3b` cards, are mixes rather than palette hexes.
   They're derived from the palette and must stay that way.
+- About 75 of the app's 874 component classes are never drawn by a test, so the rules have never
+  checked them. They need live data the fixtures don't have yet: a flight in the air with its
+  track (the height chart), a landed flight with its belt, the plane's previous flight, connected
+  journeys and their changes, the weather tile, the train's boarding board and coach strip, the
+  camera reader, the "Still on board" station list, the old-address move card, and a few loading
+  moments. `COVER` lists them; each needs a fixture and a state in a test.
 - `js/main.js` (about 3,700 lines), `renderFlight` and `worker/worker.js` are large. New features
   go into their own modules, the way `live.js`, `trip-record.js`, `trip-story.js`, `stats-ui.js`
   and `plan-day.js` do.

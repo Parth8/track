@@ -1130,7 +1130,7 @@ function mineCard(f) {
   const tripBtn = () => {
     const saved = flightTrips(f.number, f.date).length > 0;
     return saved
-      ? h("a", { class: "chip ok fm-trip", href: `?m=flight&v=journeys` }, svg(icons.check), "In My trips")
+      ? h("a", { class: "fm-trip", href: `?m=flight&v=journeys` }, svg(icons.check), "In My trips")
       : h(
           "button",
           {
