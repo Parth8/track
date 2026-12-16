@@ -312,6 +312,19 @@ All). Counts sit inside as small chips.
 secondary one is Card with a hairline. There's at most one primary per screen. Delete is a plain
 red text button, last.
 
+A main button has its own side padding, whether it's full width or sized to its label: 24px at
+the label's end, and 16px at an icon's end, so the icon is concentric with a round end
+((52 − 20) / 2). A trailing icon is marked `.trail`. Never rely on the button being full width to
+hide a missing padding: "New journey" once shipped with the browser's 6px.
+
+**Segmented control** (Upcoming · Past · All, Light · Dark · Device). Equal columns, each segment
+with 12px of air at each end. A longer label widens its own column, and never crowds its edges.
+
+**Result card times.** Departure, a dashed line, then arrival, with the codes and the time it takes
+on the row below ("NDLS · 17h 05m · HWH"). The duration is centred under the line, never inside
+it: two times on an overnight train fill the row. The times scale with the card (30px down to
+20px), so the widest pair always fits.
+
 Icons on buttons follow one rule:
 - **Every action shows what it does with one leading icon:** + Add, share, edit, refresh, calendar,
   copy, trash.
@@ -495,7 +508,14 @@ It never changes:
    - a target under 44px;
    - a main button without its icon (dismissals aside);
    - a capsule that isn't tappable (that's a tag);
-   - corners that aren't concentric.
+   - corners that aren't concentric;
+   - a label closer than 12px to its button's edge, or an icon off centre in its end (a grid cell,
+     such as a calendar day, is held to centred and at least 4px instead);
+   - a label that's cut off.
+
+   It runs with saved trips and with nothing saved (the empty states a new person sees first),
+   and again at 320px. With `SHOTS=<folder>` it saves a picture of every screen it checks. Look
+   at them: rules catch geometry, not everything that looks wrong.
 
    A new screen or sheet is added to its list.
 

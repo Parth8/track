@@ -1787,7 +1787,12 @@ await test("every look: pop-ups fit the screen, scroll inside, and leave the pag
       await p.goto(`${SITE}${where}`);
       await settle(p);
       await open(p);
-      await p.waitForTimeout(700);
+      // Measure once the sheet has finished sliding in (a fixed wait raced it on a busy machine)
+      await p.waitForFunction(() => {
+        const d = document.querySelector("dialog[open]");
+        return d && d.getAnimations({ subtree: true }).every((a) => a.playState !== "running");
+      });
+      await p.waitForTimeout(100);
       const before = await p.evaluate(() => {
         const d = document.querySelector("dialog[open]");
         const r = d.getBoundingClientRect();
@@ -2110,6 +2115,44 @@ async function designAudit(p, where) {
         // Main buttons show what they do (a dismissal shows nothing)
         if (e.matches(".cta") && !e.querySelector("svg") && !/^(cancel|not now|close|no thanks|dismiss|don't ask)/i.test(e.textContent.trim())) add("main button without an icon", e);
         if (e.matches(".cta") && Math.round(r.height) !== 52 && !e.matches(".small")) add("main button not 52px", e, `${Math.round(r.height)}px`);
+        // A label keeps its air: 12px or more at a text end, and an icon or face at an end sits
+        // concentric with it, (height - icon) / 2. A label is never cut off.
+        // (a box drawn around it: a fill or a border all round, not a row's divider)
+        const boxed = (() => { const c = getComputedStyle(e); return c.backgroundColor !== "rgba(0, 0, 0, 0)" || (c.borderLeftWidth !== "0px" && c.borderTopWidth !== "0px") || c.boxShadow !== "none"; })();
+        if (boxed && r.height >= 24 && e.textContent.trim()) {
+          const bits = [];
+          const walk = (n) => {
+            for (const c of n.childNodes) {
+              if (c.nodeType === 3 && c.textContent.trim()) {
+                const rg = document.createRange();
+                rg.selectNodeContents(c);
+                // A label cut with "…" on purpose is measured where it's clipped
+                let cl = -Infinity, cr = Infinity;
+                for (let a = c.parentElement; a && a !== e.parentElement; a = a.parentElement) {
+                  if (getComputedStyle(a).overflowX !== "visible") { const ar = a.getBoundingClientRect(); cl = Math.max(cl, ar.left); cr = Math.min(cr, ar.right); }
+                }
+                for (const q of rg.getClientRects()) if (q.width) bits.push({ l: Math.max(q.left, cl), r: Math.min(q.right, cr), w: q.width, h: q.height, icon: false });
+              } else if (c.nodeType === 1 && shown(c) && getComputedStyle(c).position !== "absolute") {
+                if (c.matches("svg, img, canvas, .face, .avatar, [class*='face']")) {
+                  const q = c.getBoundingClientRect();
+                  bits.push({ l: q.left, r: q.right, w: q.width, h: q.height, icon: true });
+                } else walk(c);
+              }
+            }
+          };
+          walk(e);
+          if (bits.length) {
+            const first = bits.reduce((a, b) => (b.l < a.l ? b : a));
+            const last = bits.reduce((a, b) => (b.r > a.r ? b : a));
+            const need = (b) => (b.icon ? Math.max(4, (r.height - b.h) / 2 - 1.5) : 11.5);
+            const lg = first.l - r.left, rg = r.right - last.r;
+            // A grid cell (a calendar day, a coach in the train) takes its column's width: its label
+            // is centred, with at least 4px each side. Everything else keeps the pill's air.
+            const cell = e.matches(".df-day, .df-wk, .jn-coach");
+            if (cell ? Math.abs(lg - rg) > 1.5 || Math.min(lg, rg) < 4 : lg < need(first) || rg < need(last)) add("label crowds the edge", e, `${Math.round(lg)}px | ${Math.round(rg)}px`);
+          }
+          if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible") add("label cut off", e, `${e.scrollWidth} in ${e.clientWidth}`);
+        }
       } else if (capsule && painted(e) && !ownText === false) {
         // A status drawn as a capsule (a number badge or a face stays round)
         if (!/^\d+\+?$/.test(e.textContent.trim()) && !e.matches(".island, .toast, .face, .isl-chip") && r.height <= 30) add("status drawn as a capsule", e, `${Math.round(r.height)}px`);
@@ -2149,13 +2192,19 @@ await test("design rules hold on every screen and sheet", async () => {
   const plan = { id: "pdesign1", name: "Bengaluru to Delhi", createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z", legs: [{ id: "l1", mode: "car", from: { name: "Home", lat: 12.97, lon: 77.59 }, to: { name: "Bengaluru airport", code: "BLR", lat: 13.2, lon: 77.7 }, dep: soon, arr: soon, tz: "Asia/Kolkata" }, { id: "l2", mode: "flight", no: "6E6254", tripId: "jdfl", from: { name: "Bengaluru", code: "BLR", lat: 13.2, lon: 77.7 }, to: { name: "Delhi", code: "DEL", lat: 28.56, lon: 77.1 }, dep: soon, arr: new Date(Date.parse(soon) + 165 * 60000).toISOString(), tz: "Asia/Kolkata" }] };
   const p = await page({ env: { flightStatus: true } });
   await p.addInitScript(([list, plans]) => {
+    if (sessionStorage.getItem("design-empty")) return;
     if (!localStorage.getItem("journeys")) localStorage.setItem("journeys", JSON.stringify(list));
     if (!localStorage.getItem("plans")) localStorage.setItem("plans", JSON.stringify(plans));
   }, [trips, [plan]]);
   await p.context().route(`${API}/api/train**`, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": new URL(SITE).origin }, body: rec("run-12785-running.json") }));
-  const look = async (where) => found.push(...(await designAudit(p, where)));
-  const go = async (url, where, ms = 1200) => (await p.goto(`${SITE}${url}`), await settle(p, ms), look(where));
-  const sheet = async (where) => (await settle(p, 900), look(where), await p.keyboard.press("Escape"), await settle(p, 500));
+  // SHOTS=dir saves every screen the audit measures, to look at by eye (rules can't catch everything)
+  const look = async (where) => {
+    found.push(...(await designAudit(p, where)));
+    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${String(++shot).padStart(2, "0")}-${where.replace(/[^a-z0-9]+/gi, "-")}.png`, fullPage: true });
+  };
+  let shot = 0;
+  const go = async (url, where, ms = 1200) => (await p.goto(`${SITE}${url}`), await settle(p, ms), await look(where));
+  const sheet = async (where) => (await settle(p, 900), await look(where), await p.keyboard.press("Escape"), await settle(p, 500));
 
   await go("", "today", 2000);
   await go("?m=train&v=journeys", "trips");
@@ -2207,6 +2256,16 @@ await test("design rules hold on every screen and sheet", async () => {
   await sheet("sources");
   await go("privacy.html", "privacy", 600);
   await go("no-such-page", "404", 600);
+
+  // Empty states: nothing saved yet (the first screens a new person sees)
+  await p.goto(SITE);
+  await p.evaluate(() => (localStorage.clear(), sessionStorage.setItem("design-empty", "1")));
+  for (const [url, where] of [["", "today, empty"], ["?m=train&v=journeys", "trips, empty"], ["?v=plans", "journeys, empty"], ["?v=profile", "you, empty"]]) await go(url, where, 900);
+  // The narrowest phone
+  await p.setViewportSize({ width: 320, height: 760 });
+  for (const [url, where] of [["?v=plans", "journeys, empty, 320"], ["?m=train&by=route", "search, 320"]]) await go(url, where, 900);
+  await p.evaluate(() => sessionStorage.removeItem("design-empty"));
+  for (const [url, where] of [["", "today, 320"], ["?m=train&v=journeys", "trips, 320"], [`?v=plans&id=${plan.id}`, "a journey, 320"], ["?v=profile", "you, 320"]]) await go(url, where, 1200);
 
   if (found.length) console.log(`  ${found.length} design rule breaks:\n  ${found.join("\n  ")}`);
   assert.deepEqual(found, []);

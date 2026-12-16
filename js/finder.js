@@ -601,10 +601,18 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
           "span",
           { class: "tc-times" },
           h("span", { class: "tc-t" }, timeNode(t.dep)),
-          h("span", { class: "tc-line" }, h("i"), h("b", { text: duration(t.durationMin * 60000) }), h("i")),
-          h("span", { class: "tc-t" }, timeNode(t.arr, IST, { shift: nextDay }))
+          h("span", { class: "tc-line" }, h("i")),
+          h("span", { class: "tc-t" }, timeNode(t.arr, IST, { shift: nextDay })),
+          // The codes and the time it takes sit under the times, in the same columns: the
+          // duration centred under the line, where it always has room
+          h(
+            "span",
+            { class: "tc-codes" },
+            h("span", { class: t.from.code !== r.from ? "near" : null, text: t.from.code }),
+            h("b", { class: "tc-dur", text: duration(t.durationMin * 60000) }),
+            h("span", { class: t.to.code !== r.to ? "near" : null, text: t.to.code })
+          )
         ),
-        h("span", { class: "tc-codes" }, h("span", { class: t.from.code !== r.from ? "near" : null, text: t.from.code }), h("span", { class: t.to.code !== r.to ? "near" : null, text: t.to.code })),
         nextDay > 0 ? h("span", { class: "tc-night" }, svg(icons.moon), nextDay > 1 ? `Arrives ${nextDay} days later` : "Overnight") : null,
         near.length ? h("span", { class: "tc-near" }, near.map((n) => h("span", {}, svg(icons.pin), n))) : null,
         h("span", { class: "tc-name" }, h("span", { class: "tc-no tn", text: t.number }), h("span", { text: t.name })),

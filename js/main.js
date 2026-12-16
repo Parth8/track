@@ -1060,7 +1060,8 @@ function paintHomeJourney(opts = {}) {
         { class: "hj-top" },
         h("span", { class: "home-jn-icon" }, svg(fl ? icons.plane : icons.trainFront), live ? h("i", { class: "live-dot", "aria-hidden": "true" }) : null),
         avatar(j.for || null, { size: "s" }),
-        h("small", { class: "hj-label", text: `${j.for ? `${j.for}'s` : at === 0 && tripStage(j) === "ahead" ? "Your next" : "Your"} ${fl ? "flight" : "train"} · ${when}` }),
+        // The date stays on one line ("Wed 16 Dec", never "Wed 16 / Dec")
+        h("small", { class: "hj-label" }, `${j.for ? `${j.for}'s` : at === 0 && tripStage(j) === "ahead" ? "Your next" : "Your"} ${fl ? "flight" : "train"} · `, h("span", { class: "nobr", text: when })),
         count
       ),
       h(

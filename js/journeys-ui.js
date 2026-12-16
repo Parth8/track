@@ -1301,7 +1301,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     const date = createDateField(dateBox, { value: pre.date || today(), min: pickRange(today())[0], max: pickRange(today())[1], id: "jn-fdate", label: "Day you fly", hint: (v) => dayHint("flight", v, today(), { adding: true }) });
     const err = h("p", { class: "field-error", role: "alert", hidden: true });
     const out = h("div", { class: "jn-flight-found", "aria-live": "polite" });
-    const find = h("button", { type: "button", class: "cta", on: { click: () => look() } }, "Find my flight", svg(icons.next));
+    const find = h("button", { type: "button", class: "cta trail", on: { click: () => look() } }, "Find my flight", svg(icons.next));
     noIn.addEventListener("keydown", (e) => e.key === "Enter" && look());
 
     const details = (base) => {
@@ -1896,7 +1896,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     const date = createDateField(dateBox, { value: pre.date || today(), min: pickRange(today())[0], max: pickRange(today())[1], id: "jn-date", label: "Day you board", hint: (v) => dayHint("train", v, today(), { adding: true }) });
     const err = h("p", { class: "field-error", role: "alert", hidden: true });
     const results = h("div", { class: "jn-trains", "aria-live": "polite" });
-    const find = h("button", { type: "button", class: "cta", on: { click: () => search() } }, "Find my train", svg(icons.next));
+    const find = h("button", { type: "button", class: "cta trail", on: { click: () => search() } }, "Find my train", svg(icons.next));
 
     async function search() {
       const a = fromF.resolve();

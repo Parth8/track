@@ -4053,7 +4053,7 @@ dialog.wallet::backdrop {
     gap: 6px;
   }
   :root[data-platform] #omni-hint span {
-    padding: 0 10px !important;
+    padding: 0 12px !important; /* the pill's floor; four still fit at 320 */
     font-size: 13.5px !important;
   }
 }
@@ -4257,7 +4257,7 @@ dialog.wallet::backdrop {
    Sizes: 24 (a tiny pill beside a time, hit area grown to 44), 36 (filters,
    small actions), 44 (the pass's actions, the floating Jump).
    ========================================================================== */
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill) {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill, .day-step, .oc-next) {
   --pill-h: var(--h-pill);
   --pill-ic: 18px;
   box-sizing: border-box;
@@ -4299,7 +4299,7 @@ dialog.wallet::backdrop {
   --pill-ic: 16px;
 }
 /* Leading icon or face: concentric with the start cap */
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill):has(> :is(svg, .face, i):first-child) {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill, .day-step, .oc-next):has(> :is(svg, .face, i):first-child) {
   padding-inline-start: calc((var(--pill-h) - var(--pill-ic)) / 2) !important;
 }
 /* Trailing icon: concentric with the end cap (the copy icon, the zone chip's ›, the → after All my trips) */
@@ -4307,7 +4307,7 @@ dialog.wallet::backdrop {
 :root[data-platform] .home-jn-all {
   padding-inline-end: calc((var(--pill-h) - var(--pill-ic)) / 2) !important;
 }
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill) > svg {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill, .day-step, .oc-next) > svg {
   flex: none;
   width: var(--pill-ic);
   height: var(--pill-ic);
@@ -4322,7 +4322,7 @@ dialog.wallet::backdrop {
 
 /* States: a press always answers; hover only where there's a mouse; the focus ring follows the capsule */
 @media (hover: hover) {
-  :root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill):hover {
+  :root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill, .day-step, .oc-next):hover {
     background-image: linear-gradient(color-mix(in srgb, currentColor 7%, transparent) 0 0);
   }
 }
@@ -4334,7 +4334,7 @@ dialog.wallet::backdrop {
 :root[data-platform] .jump:active {
   background-image: linear-gradient(color-mix(in srgb, currentColor 14%, transparent) 0 0);
 }
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill):focus-visible {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill, .day-step, .oc-next):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 999px !important;
@@ -4534,9 +4534,131 @@ dialog.wallet::backdrop {
   padding: 0 max(12px, 1.1em) !important;
   border-radius: 999px !important;
 }
-/* The narrowest phones (under 360px): the four hints keep one row with 10px padding, as before */
+/* The narrowest phones (under 360px): the four hints keep one row at the pill's 12px floor */
 @media (max-width: 359px) {
   :root[data-platform] #omni-hint .hint-pill {
-    padding: 0 10px !important;
+    padding: 0 12px !important;
   }
+}
+
+/* Main button side padding. .cta never had any of its own: a full-width button centres its label
+   and hid that, but a button sized to its label ("New journey") got the browser's 6px. Same
+   geometry as a pill: air at the label's end, and an icon's end concentric with the round end,
+   (52 - 20) / 2 = 16. A trailing icon ("Continue →") is marked .trail. */
+:root[data-platform] .cta {
+  padding: 0 24px !important;
+}
+:root[data-platform] .cta:not(.trail):has(> :is(svg, [data-icon]):first-child) {
+  padding-left: 16px !important;
+}
+:root[data-platform] .cta.trail {
+  padding-right: 16px !important;
+}
+
+/* Result cards: times, line, then codes and the time it takes, in one grid. The duration used to
+   sit inside the line between two 30px times; on an overnight card the times filled the row and
+   "17h 05m" ran under the arrival at every phone width. It now sits centred under the line, in a
+   row of its own where the codes are short. The times scale with the card so they never meet:
+   the widest pair ("10:10 PM" and "10:10 AM+1") is about 10.3em, plus two gaps and a short line. */
+.tc-times {
+  container-type: inline-size;
+  grid-template-columns: auto minmax(16px, 1fr) auto !important;
+  gap: 4px 10px !important;
+}
+.tc-t {
+  font-size: clamp(20px, calc((100cqi - 44px) / 10.3), 30px) !important;
+}
+.tc-line {
+  gap: 0;
+}
+.tc-times > .tc-codes {
+  display: contents;
+}
+.tc-codes > :first-child,
+.tc-codes > :last-child {
+  contain: inline-size; /* the times set the columns; a long code wraps inside its own */
+  min-width: 0;
+}
+.tc-codes > :first-child {
+  justify-self: stretch;
+  text-align: start;
+}
+.tc-codes > :last-child {
+  justify-self: stretch;
+  text-align: end;
+}
+.tc-codes .near {
+  contain: none; /* a tinted code is a short tag: it keeps its own width */
+  justify-self: start;
+}
+.tc-codes > :last-child.near {
+  justify-self: end;
+}
+.tc-dur {
+  justify-self: center;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+/* The day steppers ("← Sun", "Tue →") and "Next Fri →" join the pill: they had their own 10px
+   padding inside a 64px minimum, so the label sat 10px from one end and 29px from the other.
+   44px tall, icon concentric with its end. On the smallest phones the label hides and the stepper
+   is the round icon button. */
+:root[data-platform] :is(.day-step, .oc-next) {
+  --pill-h: var(--h-icon);
+  --pill-ic: 16px;
+  min-width: 0 !important;
+}
+:root[data-platform] :is(.day-step.next, .oc-next) {
+  padding-inline-end: calc((var(--pill-h) - var(--pill-ic)) / 2) !important;
+}
+@media (max-width: 359px) {
+  :root[data-platform] .day-step {
+    width: var(--h-icon);
+    padding: 0 !important;
+  }
+}
+
+/* Segmented controls (Upcoming · Past · All, Light · Dark · Device): each segment gets the
+   pill's side air. They had none of their own (the browser's 6px); equal columns still give
+   way to a longer label, because a 1fr column never shrinks below its content. */
+:root[data-platform] .segmented button {
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+/* Today's pass on a narrow phone. The title shares its row with the countdown tag; below 10em the
+   title wrapped to four lines ("Asha's / flight · / Wed 16 / Dec"), so the tag takes a line of its
+   own instead. The fields need 96px each, or the flight number is cut ("6E 62…"): three to a row
+   at 390, two at 320. */
+:root[data-platform] .hj-top {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+:root[data-platform] .hj-label {
+  flex: 1 1 10em;
+}
+:root[data-platform] .hj-count {
+  margin-inline-start: auto;
+}
+:root[data-platform] .hj-fields {
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)) !important;
+}
+
+/* The week strip on the narrowest phones: seven days and two arrows left the chosen day's marker
+   under 4px from "16" on each side. The strip takes 4px more of the card's padding each side and
+   drops the gaps between days (only one day is ever marked), giving each day about 3px more. */
+@media (max-width: 359px) {
+  .df-week {
+    margin: 0 -10px;
+  }
+  .df-days {
+    gap: 0;
+  }
+}
+.hj-label .nobr {
+  white-space: nowrap;
 }

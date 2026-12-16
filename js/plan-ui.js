@@ -709,7 +709,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     sheet.title.textContent = "Show where you are?";
     sheet.body.replaceChildren(
       h("p", { class: "pl-lead", text: "Track puts you on this journey's map and keeps up as you move, while this screen is open. Your location stays on this phone: it isn't sent to Track or anyone else." }),
-      h("div", { class: "pl-sheet-acts" }, h("button", { type: "button", class: "cta", on: { click: () => (sheet.d.close(), go()) } }, "Continue", svg(icons.next)), h("button", { type: "button", class: "cta secondary", on: { click: () => sheet.d.close() } }, "Not now"))
+      h("div", { class: "pl-sheet-acts" }, h("button", { type: "button", class: "cta trail", on: { click: () => (sheet.d.close(), go()) } }, "Continue", svg(icons.next)), h("button", { type: "button", class: "cta secondary", on: { click: () => sheet.d.close() } }, "Not now"))
     );
     sheet.d.showModal();
   }

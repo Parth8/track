@@ -167,13 +167,19 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
           "span",
           { class: "tc-times" },
           h("span", { class: `tc-t${late ? " was" : ""}` }, timeNode(null, IST, { text: depText })),
-          h("span", { class: "tc-line fly" }, h("i"), h("b", { text: span }), h("i")),
-          h("span", { class: "tc-t" }, timeNode(null, IST, { text: arrText, shift: arrShift }))
+          h("span", { class: "tc-line fly" }, h("i")),
+          h("span", { class: "tc-t" }, timeNode(null, IST, { text: arrText, shift: arrShift })),
+          h(
+            "span",
+            { class: "tc-codes" },
+            h("span", { text: [r.from, f.dep.terminal ? `T${f.dep.terminal}` : null, moved ? "latest time" : null].filter(Boolean).join(" · ") }),
+            h("b", { class: "tc-dur", text: span }),
+            h("span", { text: r.to })
+          )
         ),
         late
           ? h("span", { class: "fc-now" }, svg(icons.clock), `Now leaves ${hm(f.dep.revisedLocal)}${f.arr.revisedLocal ? ` · lands ${hm(f.arr.revisedLocal)}` : ""}`)
           : null,
-        h("span", { class: "tc-codes" }, h("span", { text: [r.from, f.dep.terminal ? `T${f.dep.terminal}` : null, moved ? "latest time" : null].filter(Boolean).join(" · ") }), h("span", { text: r.to })),
         arrShift > 0 ? h("span", { class: "tc-night" }, svg(icons.moon), "Overnight") : null,
         h("span", { class: "tc-name" }, h("span", { class: "tc-no tn", text: f.number }), h("span", { text: f.airline.name })),
         f.aircraft ? h("span", { class: "fc-meta" }, makerBadge(makerOf(f.aircraft)), " ", f.aircraft) : null
