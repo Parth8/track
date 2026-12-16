@@ -187,12 +187,14 @@ export function trainInsights(stops, stopCode = null, live = null) {
  * Months are the last 12, oldest first.
  */
 export function travelInsights(trips, now = new Date()) {
-  const past = trips.filter((j) => Date.parse(j.arr || j.dep) < now.getTime());
   const months = [];
   for (let k = 11; k >= 0; k--) {
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - k, 1));
     months.push({ key: d.toISOString().slice(0, 7), label: d.toLocaleString("en-GB", { month: "narrow", timeZone: "UTC" }), train: 0, flight: 0 });
   }
+  // "Your last 12 months" means exactly that: every total below counts trips in those months only
+  const from = `${months[0].key}-01`;
+  const past = trips.filter((j) => Date.parse(j.arr || j.dep) < now.getTime() && String(j.startDate || j.dep).slice(0, 10) >= from);
   for (const j of trips) {
     const m = months.find((x) => x.key === String(j.startDate || j.dep).slice(0, 7));
     if (m) m[j.kind === "flight" ? "flight" : "train"]++;

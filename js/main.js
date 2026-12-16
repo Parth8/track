@@ -1,4 +1,4 @@
-import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, fmtMin } from "./util.js";
+import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, fmtMin, tzOffset } from "./util.js";
 import { icons, art, buddy } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
 import { tripLink, readTripPath } from "./links.js";
@@ -32,7 +32,7 @@ import { openAddPass, openWallet } from "./wallet.js";
 import { passesFor, onPassesChange, passesForBackup, clearPasses, restorePasses, savePasses } from "./passes.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
 import { loadPlans, resolveLeg, planSummary, onPlansChange } from "./plans.js";
-import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane } from "./journeys.js";
+import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, snapshotJourneys, restoreJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane } from "./journeys.js";
 
 const today = () => todayIn(IST);
 // Journeys (plan-ui.js), loaded the first time the tab opens; declared here because route() runs early
@@ -654,12 +654,13 @@ $("#data-clear").addEventListener("click", () => {
   const n = sortedJourneys("all").length;
   if (!n) return toast("No trips to delete");
   if (!confirm(`Delete all ${n} trip${n === 1 ? "" : "s"} from this phone?`)) return;
-  const backup = exportJourneys();
+  // Undo puts back exactly what was stored: every field, the same ids (journeys point to them)
+  const backup = snapshotJourneys();
   clearJourneys();
   // Their boarding passes go too (nothing personal left behind); Undo brings both back
   clearPasses()
     .catch(() => [])
-    .then((passes) => toast(`Deleted ${n} trip${n === 1 ? "" : "s"}`, { label: "Undo", run: () => (importJourneys(backup), restorePasses(passes)) }));
+    .then((passes) => toast(`Deleted ${n} trip${n === 1 ? "" : "s"}`, { label: "Undo", run: () => (restoreJourneys(backup), restorePasses(passes)) }));
 });
 
 // Everything Track keeps here, gone: the stores, the boarding passes, the offline copies. Nothing
@@ -2667,7 +2668,12 @@ export function flightFromRecord(p, rec) {
 
 /** A run or flight from one day, moved to another, with no live parts: what the timetable says. */
 function planAhead(data, fromDate, toDate, mode) {
-  const shift = Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`);
+  let shift = Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`);
+  // Same local clock time on the new day: across a clock change (London in March, New York in
+  // November) whole UTC days would put every time an hour out
+  const tz = mode === "flight" ? data.departure?.tz : null;
+  const ref = Date.parse(data.departure?.sched || "");
+  if (tz && Number.isFinite(ref)) shift += (tzOffset(tz, new Date(ref)) - tzOffset(tz, new Date(ref + shift))) * 60000;
   // The railway's own answer for that day, without anything a traveller told about it
   const json = JSON.stringify(data.raw || data).replace(/"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2}))"/g, (_, t) => JSON.stringify(new Date(Date.parse(t) + shift).toISOString()));
   const x = JSON.parse(json);
@@ -2679,11 +2685,15 @@ function planAhead(data, fromDate, toDate, mode) {
     x.stops = x.stops.map(({ by, ...st }) => ({ ...st, passed: false, actual: { arr: null, dep: null }, expected: { ...st.sched }, delay: { arr: null, dep: null }, platformUsual: !!st.platform }));
   } else {
     x.status = { ...x.status, phase: "pre", delayDep: null, delayArr: null, planned: true, leftGate: false, reported: false, raw: "" };
-    x.departure = { ...x.departure, revised: x.departure.sched, actual: null, gate: null };
-    x.arrival = { ...x.arrival, revised: x.arrival.sched, actual: null, gate: null, belt: null };
+    x.departure = { ...x.departure, revised: x.departure.sched, actual: null, runway: null, gate: null };
+    x.arrival = { ...x.arrival, revised: x.arrival.sched, actual: null, runway: null, gate: null, belt: null, liveEta: null };
+    // Another day's actual and estimated times, and its plane, aren't this day's
+    if (x.times) x.times = Object.fromEntries(Object.entries(x.times).map(([k, t]) => [k, { sched: t?.sched || null, est: null, actual: null }]));
+    if (x.aircraft) x.aircraft = { model: x.aircraft.model || null, code: x.aircraft.code || null, maker: x.aircraft.maker || null, reg: null, hex: null };
     x.inbound = null;
     x.position = null;
     x.track = null;
+    x.progress = null;
   }
   return x;
 }

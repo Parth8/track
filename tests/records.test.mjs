@@ -1,0 +1,144 @@
+// What a trip keeps, and that keeping it is safe: recording writes only real news, nothing is lost
+// in a backup round trip or an Undo, and the stats count what they say they count.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+const store = new Map();
+let writes = 0;
+globalThis.localStorage = {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => (k === "journeys" && writes++, store.set(k, String(v))),
+  removeItem: (k) => store.delete(k),
+};
+globalThis.document = { createElement: () => ({}) };
+const J = await import("../js/journeys.js");
+const R = await import("../js/trip-record.js");
+const { travelInsights } = await import("../js/insights.js");
+const { delayChip, delayTone } = await import("../js/util.js");
+
+const reset = () => (store.clear(), R.resetRecords(), (writes = 0));
+const trip = { kind: "flight", no: "AI2621", name: "Air India", startDate: "2026-12-14", from: { code: "BOM", name: "Mumbai" }, to: { code: "BLR", name: "Bengaluru" }, dep: "2026-12-14T08:20:00Z", arr: "2026-12-14T10:15:00Z" };
+const flying = (o = {}) => ({
+  number: "AI 2621", date: "2026-12-14",
+  status: { phase: o.phase || "air", source: "flightaware-page", delayDep: 37, delayArr: 39 },
+  departure: { code: "BOM", sched: "2026-12-14T08:20:00Z", revised: "2026-12-14T08:57:00Z", actual: "2026-12-14T09:24:00Z", gate: "42A", terminal: "2", tz: "Asia/Kolkata" },
+  arrival: { code: "BLR", sched: "2026-12-14T10:15:00Z", revised: "2026-12-14T10:54:00Z", actual: o.inn || null, gate: "D10", terminal: "2", belt: o.belt || null },
+  times: { out: { sched: "2026-12-14T08:20:00Z", actual: o.out === undefined ? "2026-12-14T08:57:00Z" : o.out }, off: { sched: "2026-12-14T08:30:00Z", actual: "2026-12-14T09:24:00Z" }, on: {}, in: { sched: "2026-12-14T10:15:00Z", actual: o.inn || null } },
+  aircraft: { model: "Airbus A320neo", code: "A20N", reg: o.reg ?? null, maker: "Airbus" },
+  plan: { eteMin: 80, altitudeFt: 37000, speedKmh: 830 },
+  track: Array.from({ length: 150 }, (_, i) => [72.8 + i * 0.03, 19 - i * 0.04, Math.min(37000, i * 600), 300 + i * 3, new Date(Date.parse("2026-12-14T09:24:00Z") + i * 30000).toISOString()]),
+  history: [3, 10, 40, 16, 29].map((d, i) => ({ date: `2026-12-0${i + 1}`, cancelled: false, arrDelay: d })),
+  distanceKm: 834,
+});
+
+test("recording the same flight again writes nothing (an unchanged write would repaint for ever)", () => {
+  reset();
+  J.addJourney({ ...trip });
+  J.recordFlight(flying());
+  const after = writes;
+  for (let i = 0; i < 5; i++) J.recordFlight(flying());
+  assert.equal(writes, after, "identical copies write nothing");
+  J.recordFlight(flying({ inn: "2026-12-14T10:52:00Z", belt: "7" }));
+  assert.ok(writes > after, "a real change is written");
+});
+
+test("FlightAware's take-off is never saved as leaving the gate", () => {
+  reset();
+  const j = J.addJourney({ ...trip });
+  J.recordFlight(flying({ out: null }));
+  assert.equal(J.journeyById(j.id).result.depActual, null);
+  assert.equal(J.journeyById(j.id).result.depDelay, null, "no delay without the time it happened");
+});
+
+test("a flight's plane, path, gates and usual record are kept for the trip, compact and merged", () => {
+  reset();
+  J.addJourney({ ...trip });
+  J.recordFlight(flying());
+  let r = R.runRecord("flight", "AI 2621", "2026-12-14");
+  assert.equal(r.plane.model, "Airbus A320neo");
+  assert.equal(r.dep.gate, "42A");
+  assert.equal(r.arr.gate, "D10");
+  assert.ok(r.track.length <= 61 && r.track.length >= 40, `track cut to ${r.track.length}`);
+  assert.equal(r.flown.peakFt, 37000);
+  assert.deepEqual(r.usual, { n: 5, within15: 2, median: 16, cancelled: 0 });
+  assert.ok(JSON.stringify(r).length < 4000, `${JSON.stringify(r).length} bytes`);
+  // The registration arrives later (from the transponder): merged in, nothing else lost
+  J.recordFlight(flying({ reg: "VT-TQA" }));
+  r = R.runRecord("flight", "AI2621", "2026-12-14");
+  assert.equal(r.plane.reg, "VT-TQA");
+  assert.equal(r.plane.model, "Airbus A320neo");
+  // A reply without a registration never erases it
+  J.recordFlight(flying());
+  assert.equal(R.runRecord("flight", "AI2621", "2026-12-14").plane.reg, "VT-TQA");
+  // A planned copy (another day's data) is never kept
+  R.resetRecords();
+  store.delete("run-records");
+  J.recordFlight({ ...flying({ reg: "VT-XXX" }), status: { phase: "pre", planned: true } });
+  assert.equal(R.runRecord("flight", "AI2621", "2026-12-14"), null);
+});
+
+test("records from a backup: only known shapes, only the photo host the page may load", () => {
+  reset();
+  const n = R.importRecords({
+    "flight|AI2621|2026-12-14": { plane: { reg: "VT-TQA", evil: { x: 1 } }, photo: { src: "https://evil.example/x.jpg" }, track: [[1, 2, 3, 4, 5], ["<b>", 1]] },
+    "nonsense": { plane: { reg: "X" } },
+  });
+  assert.equal(n, 1);
+  const r = R.runRecord("flight", "AI2621", "2026-12-14");
+  assert.deepEqual(r.plane, { reg: "VT-TQA" });
+  assert.equal(r.photo, undefined);
+  assert.deepEqual(r.track, [[1, 2, 3, 4, 5]]);
+});
+
+test("adding a trip you already have never wipes its seat, booking code or notes", () => {
+  reset();
+  const j = J.addJourney({ ...trip, seat: "12A", bookingCode: "Q7XK2P", notes: "window" });
+  J.addJourney({ ...trip, seat: null, bookingCode: null, notes: "" });
+  const x = J.journeyById(j.id);
+  assert.deepEqual([x.seat, x.bookingCode, x.notes], ["12A", "Q7XK2P", "window"]);
+});
+
+test("a backup round trip and Undo keep every field and the same ids", () => {
+  reset();
+  const j = J.addJourney({ ...trip, travellers: { 1: { name: "Ananya" } }, timeCheck: true, told: { arr: { at: "2026-12-14T10:50:00Z" } }, tellSkip: true });
+  const file = J.exportJourneys();
+  const raw = J.snapshotJourneys();
+  J.clearJourneys();
+  assert.equal(J.loadJourneys().length, 0);
+  J.importJourneys(file);
+  const back = J.journeyById(j.id);
+  assert.ok(back, "same id after import");
+  assert.deepEqual(back.travellers, { 1: { name: "Ananya" } });
+  assert.equal(back.told.arr.at, "2026-12-14T10:50:00Z");
+  J.clearJourneys();
+  J.restoreJourneys(raw);
+  assert.deepEqual(J.journeyById(j.id).travellers, { 1: { name: "Ananya" } });
+});
+
+test("a trip with no arrival time still ends; a late departure isn't 'on its way' on the timetable's say", () => {
+  reset();
+  const noArr = { ...trip, id: "x1", arr: null, schedMin: null };
+  assert.equal(J.isPast(noArr, Date.parse("2026-12-16T12:00:00Z")), true);
+  assert.equal(J.isPast(noArr, Date.parse("2026-12-14T12:00:00Z")), false);
+  const late = { ...trip, lastSeen: { dep: "2026-12-14T11:20:00Z" } };
+  assert.equal(J.tripStage(late, Date.parse("2026-12-14T09:30:00Z")), "ahead", "3 hours late: not left yet");
+  assert.equal(J.tripStage({ ...trip }, Date.parse("2026-12-14T09:30:00Z")), "onway");
+});
+
+test("'your last 12 months' counts only the last 12 months", () => {
+  const now = new Date("2026-12-16T00:00:00Z");
+  const old = { ...trip, id: "o", startDate: "2023-05-01", dep: "2023-05-01T08:00:00Z", arr: "2023-05-01T10:00:00Z", km: 900 };
+  const recent = { ...trip, id: "r", km: 834 };
+  const r = travelInsights([old, recent], now);
+  assert.equal(r.kmAir, 834);
+});
+
+test("one delay rule everywhere: nothing known says nothing; 30 min and over is the strong colour", () => {
+  assert.equal(delayChip(null), null);
+  assert.equal(delayChip(undefined), null);
+  assert.deepEqual(delayChip(4), { cls: "ok", text: "On time" });
+  assert.deepEqual(delayChip(12), { cls: "late", text: "12m late" });
+  assert.deepEqual(delayChip(45), { cls: "bad", text: "45m late" });
+  assert.deepEqual(delayChip(-8), { cls: "early", text: "8m early" });
+  assert.equal(delayTone(30), "bad");
+});

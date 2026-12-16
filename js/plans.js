@@ -336,7 +336,11 @@ export function importPlans(list) {
     if (!p || typeof p.id !== "string" || !/^[a-z0-9]{4,24}$/i.test(p.id) || ids.has(p.id)) continue;
     const clean = fromShared({ name: p.name, legs: p.legs });
     if (!clean) continue;
-    const legs = clean.legs.map((l, i) => ({ ...l, id: `l${i}${p.id}`.slice(0, 24), ...(typeof p.legs[i]?.tripId === "string" ? { tripId: p.legs[i].tripId } : {}) }));
+    // Each leg keeps its own trip link: legs that didn't pass the checks are gone from clean.legs,
+    // so pair the survivors with the legs that pass on their own, in order, never by position alone
+    const src = (Array.isArray(p.legs) ? p.legs : []).filter((l) => fromShared({ name: p.name, legs: [l] })?.legs?.length);
+    const paired = src.length === clean.legs.length;
+    const legs = clean.legs.map((l, i) => ({ ...l, id: `l${i}${p.id}`.slice(0, 24), ...(paired && typeof src[i]?.tripId === "string" ? { tripId: src[i].tripId } : {}) }));
     added.push({ id: p.id, name: clean.name, createdAt: typeof p.createdAt === "string" ? p.createdAt : new Date().toISOString(), updatedAt: new Date().toISOString(), legs });
     ids.add(p.id);
   }

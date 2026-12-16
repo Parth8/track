@@ -11,7 +11,7 @@
 // Flights more than two days off are read from today's run of the same number: that comes
 // from the free FlightAware page and never spends the paid flight-data quota.
 
-import { h, svg, todayIn, addDays, IST, duration, LATE_FROM, fmtMin, flightArrival } from "./util.js";
+import { h, svg, todayIn, addDays, IST, duration, LATE_FROM, fmtMin, flightArrival, delayChip } from "./util.js";
 import { icons, weatherLook } from "./icons.js";
 import { weatherAt } from "./api.js";
 import { loadAirports, airportByCode } from "./airports.js";
@@ -350,8 +350,9 @@ export async function liveStatus(j, now = Date.now()) {
   let value = null;
   // "On time" means what it does everywhere (under 5 min, see util.js); later says its minutes
   // On time is under 5 min either way; early is said as early, not passed off as on time
-  const step = (d, small = LATE_FROM, big = 15) =>
-    d == null || Math.abs(d) < small ? { cls: "ok", text: "On time" } : d < 0 ? { cls: "ok", text: `${fmtMin(-d)} early` } : { cls: d <= big ? "late" : "bad", text: `${fmtMin(d)} late` };
+  // The same words and colours as the island and the trip page (util.js delayChip): no chip at
+  // all when no delay has been reported, never an "On time" by default
+  const step = (d) => delayChip(d);
   if (isFlight(j)) {
     const f = await sharedRun("flight", j.no, j.startDate);
     if (f) {
@@ -364,10 +365,21 @@ export async function liveStatus(j, now = Date.now()) {
       const quiet = ph === "air" && !fresh && Number.isFinite(due) && now > due + 30 * 60000;
       // The same arrival time and lateness as the flight's page, island and share card
       const fa = flightArrival(f);
-      const chip = ph === "cancelled" ? { cls: "bad", text: "Cancelled" } : quiet ? { cls: "info", text: "Not reported" } : ph === "air" ? ((fa.delay ?? 0) >= LATE_FROM ? step(fa.delay) : { cls: "ok", text: "In the air" }) : ph === "landed" ? step(fa.delay) : step(f.status?.delayDep);
+      const raw = f.status?.raw || "";
+      const chip =
+        ph === "cancelled" ? { cls: "bad", text: "Cancelled" }
+        : ph === "diverted" ? { cls: "bad", text: "Diverted" }
+        : quiet ? { cls: "info", text: "Not reported" }
+        : ph === "air" ? ((fa.delay ?? 0) >= LATE_FROM ? step(fa.delay) : { cls: "ok", text: "In the air" })
+        : ph === "landed" ? step(fa.delay)
+        // The airline's own word at the gate, as the island shows it
+        : /Boarding/.test(raw) ? { cls: "accent", text: "Boarding" }
+        : /GateClosed/.test(raw) ? { cls: "late", text: "Gate closed" }
+        : f.status?.reported === false ? null
+        : step(f.status?.delayDep);
       value = {
         chip,
-        stage: ph === "landed" ? "Landed" : quiet ? "Not reported" : ph === "air" ? "On its way" : ph === "cancelled" ? "Cancelled" : null,
+        stage: ph === "landed" ? "Landed" : quiet ? "Not reported" : ph === "air" ? "On its way" : ph === "cancelled" ? "Cancelled" : ph === "diverted" ? "Diverted" : null,
         gate: f.departure?.gate || null,
         terminal: f.departure?.terminal || null,
         // after landing, what you look for: the belt and the arrival terminal

@@ -5,6 +5,7 @@
 
 import { rememberStations } from "./plans.js";
 import { addDays, todayIn, IST } from "./util.js";
+import { keepRunRecord, distilFlight } from "./trip-record.js";
 
 const KEY = "journeys";
 const MAX = 300; // a few hundred trips is about 150 KB, far under what a browser allows a site
@@ -70,7 +71,12 @@ export function addJourney(j) {
   // keep two. Someone else on that train (Mum and Dad together, or you and them) is their own trip.
   const whose = (x) => String(x.for || "").trim().toLowerCase();
   const dupe = list.find((x) => x.no === j.no && x.startDate === j.startDate && x.from.code === j.from.code && x.to.code === j.to.code && whose(x) === whose(j));
-  const entry = { ...(dupe || {}), ...arrivesAfter(j), id: dupe?.id || `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, createdAt: dupe?.createdAt || new Date().toISOString() };
+  // Adding a trip you already have fills in what's new; an empty field never wipes a saved one
+  // (a seat, a booking code, notes). Edits go through updateJourney, which can clear a field.
+  const fresh = Object.fromEntries(Object.entries(arrivesAfter(j)).filter(([, v]) => v != null && v !== ""));
+  // A trip from a backup keeps its id when it's free, so journeys that point to it still find it
+  const id = dupe?.id || (typeof j.id === "string" && /^j[a-z0-9]{4,20}$/.test(j.id) && !list.some((x) => x.id === j.id) ? j.id : `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
+  const entry = { ...(dupe || {}), ...fresh, id, createdAt: dupe?.createdAt || fresh.createdAt || new Date().toISOString() };
   const next = dupe ? list.map((x) => (x.id === dupe.id ? entry : x)) : [...list, entry];
   const ok = saveAll(next);
   if (ok) changed();
@@ -125,7 +131,11 @@ const endOf = (j) => {
   // Not in yet: the later of the timetable and the latest expected arrival seen at your stop
   // (a train 3 hours late, a delayed flight), so it isn't filed as past while you're on it
   const seen = Date.parse(j.lastSeen?.arr || "");
-  return Math.max(Date.parse(j.arr), Number.isFinite(seen) ? seen : 0);
+  // No arrival saved (a source that gave none): the planned length if known, else a day after it
+  // leaves, so the trip neither ends on the spot nor stays "on its way" for ever
+  let planned = Date.parse(j.arr);
+  if (!Number.isFinite(planned)) planned = Date.parse(j.dep) + (j.schedMin > 0 ? j.schedMin : 24 * 60) * 60000;
+  return Math.max(planned, Number.isFinite(seen) ? seen : 0);
 };
 
 /** A delay that was really reported (an actual time exists), else null: never a forecast. */
@@ -157,7 +167,11 @@ export function tripStage(j, now = Date.now()) {
   if (j.result?.depActual && now > endOf(j) + 30 * 60000) return "unreported";
   // Left: it's been reported leaving, or it's half an hour past its time (nothing says otherwise)
   if (j.result?.depActual) return now >= Date.parse(j.result.depActual) ? "onway" : "ahead";
-  return now >= Date.parse(j.dep) + 30 * 60000 ? "onway" : "ahead";
+  // Not reported leaving: going by the latest departure time seen (a flight 3 hours late hasn't
+  // left an hour after its timetable time), half an hour past it
+  const seenDep = Date.parse(j.lastSeen?.dep || "");
+  const depAt = Math.max(Date.parse(j.dep), Number.isFinite(seenDep) ? seenDep : 0);
+  return now >= depAt + 30 * 60000 ? "onway" : "ahead";
 }
 
 export function sortedJourneys(filter = "upcoming") {
@@ -268,8 +282,19 @@ export function recordRun(no, startDate, data) {
   for (const j of journeysForRun(no, startDate)) {
     if (j.result?.complete && j.result.stations) continue;
     const r = resultFrom(j, data);
-    if (r && (r.depActual || r.arrActual)) updateJourney(j.id, { result: r });
+    if (r && (r.depActual || r.arrActual) && !sameResult(j.result, r)) updateJourney(j.id, { result: r });
   }
+}
+
+/**
+ * Whether a new result says anything the saved one doesn't. Writing an unchanged result would
+ * fire a change, repaint every screen, and record again: only real news is written.
+ */
+export function sameResult(a, b) {
+  if (!a || !b) return false;
+  const { recordedAt: _x, ...ra } = a;
+  const { recordedAt: _y, ...rb } = b;
+  return JSON.stringify(ra) === JSON.stringify(rb);
 }
 
 /** Journeys that have (or should have) finished and can still be read from the tracker. */
@@ -304,20 +329,25 @@ export const flightTrips = (number, date) => loadJourneys().filter((j) => isFlig
 
 /** Keep how a saved flight went, once it has left: gate and landing times against the plan. */
 export function recordFlight(f) {
-  if (f?.number && liveData(f)) for (const j of flightTrips(f.number, f.date)) noteChanges(j, flightSnapshot(f));
-  if (!f?.number || !["air", "landed"].includes(f.status?.phase)) return;
+  if (f?.number && liveData(f)) {
+    for (const j of flightTrips(f.number, f.date)) noteChanges(j, flightSnapshot(f));
+    // What the flight really was (plane, path, gates), kept for the trip once the day is history
+    if (flightTrips(f.number, f.date).length) keepRunRecord("flight", f.number, f.date, distilFlight(f));
+  }
+  if (!f?.number || !["air", "landed"].includes(f.status?.phase) || !liveData(f)) return;
   for (const j of flightTrips(f.number, f.date)) {
     if (j.result?.complete) continue;
-    const out = f.times?.out?.actual || (f.status.source === "flightaware" ? null : f.departure.actual);
+    // Gate out only: FlightAware's "actual departure" is the take-off (both its API and its page)
+    const out = f.times?.out?.actual || (/^flightaware/.test(f.status.source || "") ? null : f.departure.actual);
     const inn = f.times?.in?.actual || f.arrival.actual || null;
     const mins = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 60000) : null);
-    updateJourney(j.id, {
+    const patch = {
       result: {
         depSched: f.departure.sched,
         depActual: out || null,
         arrSched: f.arrival.sched,
         arrActual: inn,
-        depDelay: f.status.delayDep ?? mins(f.departure.sched, out),
+        depDelay: out ? (f.status.delayDep ?? mins(f.departure.sched, out)) : null,
         arrDelay: inn ? (f.status.delayArr ?? mins(f.arrival.sched, inn)) : null,
         travelMin: mins(out, inn),
         schedMin: mins(f.departure.sched, f.arrival.sched),
@@ -328,7 +358,8 @@ export function recordFlight(f) {
         complete: !!(out && inn),
         recordedAt: new Date().toISOString(),
       },
-    });
+    };
+    if (!sameResult(j.result, patch.result)) updateJourney(j.id, patch);
   }
 }
 
@@ -710,7 +741,8 @@ export function importJourneys(text) {
       continue;
     }
     // Only fields Track uses, as plain values: nothing from the file runs or renders as markup
-    const keep = ["kind", "no", "name", "startDate", "dep", "arr", "depTz", "arrTz", "fromArr", "schedMin", "km", "cls", "coach", "seat", "pnr", "pnrLinked", "bookingCode", "notes", "for", "aircraft", "stopOverride", "booking", "result", "changes", "lastSeen", "createdAt"];
+    // Every field Track keeps on a trip, so a backup round trip (or Undo) loses nothing
+    const keep = ["id", "kind", "no", "name", "startDate", "dep", "arr", "depTz", "arrTz", "fromArr", "schedMin", "km", "cls", "coach", "seat", "pnr", "pnrLinked", "bookingCode", "notes", "for", "aircraft", "stopOverride", "booking", "result", "changes", "lastSeen", "createdAt", "travellers", "timeCheck", "classes", "coachOrder", "gate", "terminal", "told", "tellSkip", "filledAt", "planned"];
     const clean = Object.fromEntries(keep.filter((k) => j[k] !== undefined).map((k) => [k, j[k]]));
     clean.from = { code: j.from.code, name: j.from.name };
     clean.to = { code: j.to.code, name: j.to.name };
@@ -718,6 +750,25 @@ export function importJourneys(text) {
     else skipped++;
   }
   return { added, skipped };
+}
+
+/** The saved trips exactly as stored, and putting them back as they were (Undo after Delete all). */
+export function snapshotJourneys() {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+export function restoreJourneys(raw) {
+  if (raw == null) return false;
+  try {
+    localStorage.setItem(KEY, raw);
+  } catch {
+    return false;
+  }
+  changed();
+  return true;
 }
 
 /** Delete every saved trip from this device. */

@@ -1,6 +1,6 @@
 import { trainInsightCard } from "./insight-ui.js";
 import { recentRunsCard } from "./know.js";
-import { h, svg, clock, clockDay, dayLabel, dateKey, duration, ago, delayChip, fmtMin, pointAtKm, timeNode, dayShift, IST, LATE_FROM } from "./util.js";
+import { h, svg, clock, clockDay, dayLabel, dateKey, duration, ago, delayChip, isLateTone, fmtMin, pointAtKm, timeNode, dayShift, IST, LATE_FROM } from "./util.js";
 import { runEnd, ASK_AFTER_MIN } from "./run-end.js";
 import { tellCard } from "./tell.js";
 import { icons, weatherLook } from "./icons.js";
@@ -63,7 +63,7 @@ export function renderTrain(run, ctx) {
   // While it runs, the delay shown everywhere is the one in the latest report, not a forecast.
   const runDelay = !mine.passed && !unreported ? nowDelay(j) : null;
   const rc = delayChip(runDelay);
-  const nowWords = rc ? (rc.cls === "ok" ? "On time" : rc.cls === "late" ? `${fmtMin(runDelay)} late` : `${fmtMin(runDelay)} early`) : null;
+  const nowWords = rc ? (rc.cls === "ok" ? "On time" : isLateTone(rc.cls) ? `${fmtMin(runDelay)} late` : `${fmtMin(runDelay)} early`) : null;
   // Before the run starts, a zero forecast is just the timetable: say "Not started", not "on time".
   // A delay the railway gives before then (a rescheduled run) still shows.
   const dc = delayChip(phase === "not_started" && !(Math.abs(mineDelay) >= LATE_FROM) ? null : mineDelay);
@@ -72,7 +72,7 @@ export function renderTrain(run, ctx) {
   } else if (mineEst?.due) chips.push({ cls: "late", text: "Due now · not reported yet" });
   else if (rc) chips.push({ cls: rc.cls, text: `Running ${nowWords.toLowerCase()} now` });
   else if (dc) {
-    const how = dc.cls === "ok" ? "on time" : dc.cls === "late" ? `${fmtMin(mineDelay)} late` : `${fmtMin(mineDelay)} early`;
+    const how = dc.cls === "ok" ? "on time" : isLateTone(dc.cls) ? `${fmtMin(mineDelay)} late` : `${fmtMin(mineDelay)} early`;
     chips.push({ cls: dc.cls, text: mine.passed ? `${mineIsOrigin ? "Left" : "Arrived"} ${how}` : `Expected ${how}` });
   }
   if (byYou) chips.push({ cls: "info", text: "You told Track" }); // whoever answers on this phone is you

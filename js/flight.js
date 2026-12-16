@@ -1,4 +1,4 @@
-import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, fmtMin, LATE_FROM, flightArrival, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
+import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, isLateTone, fmtMin, LATE_FROM, flightArrival, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
 import { icons, weatherLook, bodyType } from "./icons.js";
 import { endBadge, tripFacts, signal } from "./marks.js";
 import { zoneChip, zoneName, offsetMin, tzHintSeen, deviceZone } from "./tz.js";
@@ -27,7 +27,8 @@ export function renderFlight(f, ctx = {}) {
   // reported the landing (a departure board never does). It's shown as having reached the end of
   // its flight, in words that say the landing wasn't reported, not as flying on for hours.
   const dueAt = Date.parse(f.arrival.liveEta || f.arrival.revised || f.arrival.sched || "");
-  const fresh = f.position?.source === "live" && Date.now() - Date.parse(f.position.at || 0) < 15 * 60000;
+  // Any recent fix counts, live receivers or FlightAware's own track ("reported")
+  const fresh = ["live", "reported"].includes(f.position?.source) && Date.now() - Date.parse(f.position.at || 0) < 15 * 60000;
   const unreported = f.status.phase === "air" && !fresh && Number.isFinite(dueAt) && Date.now() > dueAt + 30 * 60000;
   const phase = unreported ? "landed" : f.status.phase;
   const t12 = (iso, tz) => clock(iso, tz); // follows the person's 12/24-hour choice
@@ -220,7 +221,7 @@ export function renderFlight(f, ctx = {}) {
       ? `Scheduled ${tz12(depTime, depTz)}. No record is kept for this day`
       : !reported0
       ? `No live update yet. Scheduled ${tz12(depTime, depTz)}`
-      : dc && dc.cls === "late"
+      : dc && isLateTone(dc.cls)
         ? `Delayed ${fmtMin(d)}, now ${tz12(depTime, depTz)}`
         : d != null && d <= -5
           ? `Early, now ${tz12(depTime, depTz)}`
@@ -297,7 +298,8 @@ export function renderFlight(f, ctx = {}) {
       h("div", {}, h("span", {}, "Baggage belt"), h("strong", { text: `Your bags arrive on belt ${arr.belt}` }))
     );
   }
-  if (phase === "landed" && navigator.share) {
+  // Only a landing someone reported: an unreported one isn't "landed" in a message to family
+  if (phase === "landed" && !unreported && navigator.share) {
     blocks.share = h(
       "button",
       {
@@ -336,7 +338,7 @@ export function renderFlight(f, ctx = {}) {
     const changed = m.sched && time && Math.abs(Date.parse(time) - Date.parse(m.sched)) >= 60000;
     const known = reported0 && delay != null;
     // How it compares, in words: ", 37m late", ", 5m early", or nothing when on time or unknown
-    const vs = known && late?.cls === "late" ? `, ${fmtMin(delay)} late` : known && late?.cls === "early" ? `, ${fmtMin(-delay)} early` : known ? ", on time" : "";
+    const vs = known && isLateTone(late?.cls) ? `, ${fmtMin(delay)} late` : known && late?.cls === "early" ? `, ${fmtMin(-delay)} early` : known ? ", on time" : "";
     // Say exactly what the big time is: the gate, the runway, or just the plan
     let note;
     if (isDep) {
@@ -355,7 +357,7 @@ export function renderFlight(f, ctx = {}) {
           : null
         : null;
     // The time itself in colour once someone has reported on it
-    const tcls = !known ? "" : late?.cls === "late" ? "t-late" : "t-early";
+    const tcls = !known ? "" : isLateTone(late?.cls) ? "t-late" : "t-early";
     const chips = [];
     // A gate at both ends: the number once it's known, "--" until then (tap to see why)
     if (m.gate) chips.push(h("span", { class: "gate-chip" }, svg(icons.gate), m.gate, h("small", { text: "Gate" })));
@@ -384,7 +386,7 @@ export function renderFlight(f, ctx = {}) {
           time ? chip(time, tz) : null
         ),
         yours ? h("p", { class: "leg-yours tn", text: yours }) : null,
-        h("p", { class: `leg-note ${neutral ? "neutral" : late && late.cls === "late" ? "t-late" : "t-early"}` }, note, inText)
+        h("p", { class: `leg-note ${neutral ? "neutral" : late && isLateTone(late.cls) ? "t-late" : "t-early"}` }, note, inText)
       ),
       h("div", { class: "leg-chips" }, chips)
     );

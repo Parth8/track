@@ -693,8 +693,10 @@ const AIRLINE_ICAO = {
  *   4. a paid lookup, if today's share of the month and this visitor's share allow it
  *   5. otherwise the last known copy, labelled, or a clear "resting" message
  */
-async function flightRoute(url, env, ctx, request) {
+async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
   if (!env.ADB_KEY && !env.FA_KEY) throw new ApiError(503, "flights_not_configured", "Flight tracking is not switched on yet.");
+  // Link previews (a chat app fetching a shared link) never spend: free sources and kept copies only
+  if (freeOnly) env = { ...env, FA_KEY: "", ADB_KEY: "" };
   const raw = (url.searchParams.get("no") || "").toUpperCase().replace(/\s+/g, "");
   if (!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(raw)) throw new ApiError(400, "invalid_flight", "Flight numbers look like 6E 6252 or AI 101.");
   const today = istToday();
@@ -774,7 +776,7 @@ async function flightRoute(url, env, ctx, request) {
     }
     // Before take-off: refresh the whole departure board, which updates every flight from that
     // airport for everyone, for the same cost as looking up this one flight.
-    if (!flight && old && old.status.phase === "pre") {
+    if (!flight && old && old.status.phase === "pre" && !freeOnly) {
       try {
         flight = await refreshFromBoard(env, ctx, request, raw, date, old);
         if (flight) putFlight(ctx, key, flight);
@@ -783,6 +785,10 @@ async function flightRoute(url, env, ctx, request) {
           flight = restingCopy(old, err);
         }
       }
+    }
+    if (!flight && freeOnly) {
+      if (!old) throw new ApiError(404, "not_cached", "No free copy of this flight right now.");
+      flight = old;
     }
     if (!flight) {
       try {
@@ -3636,7 +3642,7 @@ async function sharePage(url, env, ctx, request) {
   if (inWindow) {
     try {
       const q = new URL(`https://share.local/api/${kind === "t" ? "train" : "flight"}?no=${no}&date=${date}`);
-      const data = kind === "t" ? await trainRoute(q, ctx) : await flightRoute(q, env, ctx, request);
+      const data = kind === "t" ? await trainRoute(q, ctx) : await flightRoute(q, env, ctx, request, { freeOnly: true });
       words = shareWords(kind, data, stop);
     } catch {
       /* the plain words stand */

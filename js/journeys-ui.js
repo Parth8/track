@@ -3,9 +3,10 @@
 
 import { openAddPass, openWallet } from "./wallet.js";
 import { passesFor } from "./passes.js";
-import { h, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion, LATE_FROM } from "./util.js";
+import { h, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion, LATE_FROM, delayTone, tzOffset } from "./util.js";
 import { icons } from "./icons.js";
 import { api, ApiError } from "./api.js";
+import { get as getLive } from "./live.js";
 import { tripLink } from "./links.js";
 import { stationField, shortDay } from "./finder.js";
 import { stationSource } from "./stations.js";
@@ -793,7 +794,8 @@ function tripWhoLine(j) {
 
 /* ---------------- a past trip, station by station ---------------- */
 
-const lateCls = (d) => (!Number.isFinite(d) ? "" : d >= 30 ? "bad" : d >= 5 ? "late" : "ok");
+// The same colour rule as every chip (util.js delayTone); early arrivals read as on time here
+const lateCls = (d) => ({ early: "ok" })[delayTone(d)] || delayTone(d) || "";
 const lateText = (d) => (!Number.isFinite(d) ? "No report" : Math.abs(d) < LATE_FROM ? "On time" : `${fmtMin(Math.abs(d))} ${d > 0 ? "late" : "early"}`);
 
 /** How the delay grew or shrank along the way: one small line, a dot per halt. */
@@ -1360,16 +1362,20 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         const far = date.value > addDays(today(), 2) || date.value < addDays(today(), -2);
         const back = date.value < addDays(today(), -2);
         let f = null;
-        if (!far) f = await api("/api/flight", { no: raw, date: date.value }, { timeout: 25000, retries: 1 });
+        // Through the shared copy (live.js): the same answer every screen shows, asked once
+        if (!far) f = await getLive("flight", raw, date.value);
         else
           for (const d of [today(), addDays(today(), 1), addDays(today(), -1), addDays(today(), 2)]) {
-            f = await api("/api/flight", { no: raw, date: d }, { timeout: 25000, retries: 0 }).catch((e) => (e instanceof ApiError && e.code === "not_found" ? null : Promise.reject(e)));
+            f = await getLive("flight", raw, d).catch((e) => (e instanceof ApiError && e.code === "not_found" ? null : Promise.reject(e)));
             if (f) break;
           }
         if (!f) throw new ApiError("not_found", "not found", 404);
         let base = flightJourney(f);
         if (far) {
-          const shift = Date.parse(`${date.value}T00:00:00Z`) - Date.parse(`${f.date}T00:00:00Z`);
+          let shift = Date.parse(`${date.value}T00:00:00Z`) - Date.parse(`${f.date}T00:00:00Z`);
+          // Same local clock time across a clock change (whole UTC days would be an hour out)
+          const ref = Date.parse(base.dep || "");
+          if (base.depTz && Number.isFinite(ref)) shift += (tzOffset(base.depTz, new Date(ref)) - tzOffset(base.depTz, new Date(ref + shift))) * 60000;
           const move = (iso) => (iso ? new Date(Date.parse(iso) + shift).toISOString() : iso);
           base = { ...base, startDate: date.value, dep: move(base.dep), arr: move(base.arr), ...(back ? {} : { planned: true }) };
         }
@@ -1783,7 +1789,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       const fresh = j.platformSeen && Date.now() - Date.parse(j.platformSeen.at) < 12 * 3600000 && !j.platformSeen.live ? j.platformSeen : null;
       if (fresh) return void (seen = fresh);
       try {
-        const data = await api("/api/train", { no: j.no, date: addDays(today_(), -1) }, { timeout: 20000, retries: 0 });
+        const data = await getLive("train", j.no, addDays(today_(), -1));
         const stop = (data.stops || []).find((x) => x.code === j.from.code);
         seen = { pf: stop?.platform || null, live: false, at: new Date().toISOString() };
         updateJourney(j.id, { platformSeen: seen });

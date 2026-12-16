@@ -161,10 +161,18 @@ export const LATE_FROM = 5;
 export const ON_TIME_STAT = 15;
 export const isOnTime = (min) => Number.isFinite(min) && Math.abs(min) < LATE_FROM;
 
+/** From this many minutes late, a delay is shown in the stronger colour, on every screen. */
+export const LATE_BAD = 30;
+/** One colour rule for a delay everywhere: "ok" on time, "early", "late", "bad" from 30 min. */
+export const delayTone = (min) => (!Number.isFinite(min) ? null : min >= LATE_BAD ? "bad" : min >= LATE_FROM ? "late" : min <= -LATE_FROM ? "early" : "ok");
+export const isLateTone = (cls) => cls === "late" || cls === "bad";
+
+/** A delay in words and its colour, or null when there's no delay to speak of (never "On time" by default). */
 export function delayChip(min) {
-  if (min == null) return null;
-  if (min >= LATE_FROM) return { cls: "late", text: `${fmtMin(min)} late` };
-  if (min <= -LATE_FROM) return { cls: "early", text: `${fmtMin(-min)} early` };
+  if (!Number.isFinite(min)) return null;
+  const cls = delayTone(min);
+  if (isLateTone(cls)) return { cls, text: `${fmtMin(min)} late` };
+  if (cls === "early") return { cls, text: `${fmtMin(-min)} early` };
   return { cls: "ok", text: "On time" };
 }
 
