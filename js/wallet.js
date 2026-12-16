@@ -66,7 +66,7 @@ export function openAddPass({ trip = null, toast = () => {}, onSaved = () => {} 
         { class: "wl-more" },
         h("summary", { text: "Paste the code's text instead" }),
         paste,
-        h("button", { type: "button", class: "cta secondary", on: { click: () => found(readText(paste.value), "Pasted text") } }, "Read it")
+        h("button", { type: "button", class: "cta secondary", on: { click: () => found(readText(paste.value), "Pasted text") } }, svg(icons.check), "Read it")
       ),
       h("p", { class: "wl-fine" }, svg(icons.info), "Your pass stays on this phone. It isn't uploaded anywhere."),
       file,
@@ -201,7 +201,7 @@ export function openAddPass({ trip = null, toast = () => {}, onSaved = () => {} 
       h("p", { class: "sheet-label", text: "Whose pass?" }),
       chips,
       err,
-      h("div", { class: "wl-actions" }, h("button", { type: "button", class: "cta secondary", on: { click: start } }, "Try another"), save),
+      h("div", { class: "wl-actions" }, h("button", { type: "button", class: "cta secondary", on: { click: start } }, svg(icons.refresh), "Try another"), save),
       ].filter(Boolean)
     );
   }

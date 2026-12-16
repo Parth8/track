@@ -105,12 +105,27 @@ Rules:
 | Token | Value | Use |
 |---|---|---|
 | `--r-card` | 24px | Every card on a page, the stats card, the map card |
-| `--r-nest` | 16px | A card inside a card (tiles, rows, the boarding pass list, primary buttons) |
-| pill | 999px | Chips, pills, the segmented control's thumb, the island |
-| icon box | 8–12px | A square behind an icon (mode icons, tile icons) |
+| `--r-nest` | 16px | Tiles, rows, main buttons: a rounded thing on the page or in a sheet |
+| capsule | 999px | Anything you tap that's smaller than a main button (pills), the island |
+| `--r-tag` | 6px | A status (tag): "37m late", "On time", "Boarding" |
+| nested | outer − gap | Anything sitting in a rounded parent's corner (see below) |
 
-The nesting rule: **an inner radius is the outer radius minus the padding between them.** That is
-why a 16px tile sits in a 24px card with roughly 8px between them.
+**Shape says what it is.** A capsule can be tapped. A tag is a status and can't be. A card holds
+things. Never draw a status as a capsule: beside "Everyone" it would look like a button.
+
+**Nested corners are concentric:** `inner radius = outer radius − gap`, where the gap is the
+distance from the parent's edge. Otherwise the two curves pinch at the corner. In the code it's
+written with the tokens, so it stays right if a token changes:
+
+| Outer | Gap | Inner |
+|---|---|---|
+| Card, 24 | 16 | 8: a trip card's date block, a search card's icon |
+| Card, 24 | 14 | 10: the pass's mode icon, the Trips entry icon |
+| Tile, 16 | 12 | 4: a tile's icon box |
+| Segmented control, 16 | 4 | 12: its thumb |
+
+A circle (a face, a round icon button) is exempt. Anything layered behind a card (the delete
+colour revealed by a swipe) takes the card's own radius.
 
 | Token | Value | Use |
 |---|---|---|
@@ -126,21 +141,27 @@ why a 16px tile sits in a 24px card with roughly 8px between them.
 **Manrope only**, on every screen, sheet, page and error page. Numbers that change or line up use
 tabular figures (`.tn`), so "4:22" doesn't jiggle into "4:21".
 
-| Role | Size / weight | Example |
-|---|---|---|
-| Display | `clamp(34px, 9vw, 44px)` / 800, tight tracking | "Mumbai to Bengaluru", the big time |
-| Title | 26px / 800 | Page and sheet titles |
-| Headline | 19px / 800 | A card's one line ("Lands in 56 min") |
-| Body | 15.5px / 600 | Sentences, rows |
-| Callout | 13.5px / 600–700 | Secondary lines, tile labels, notes |
-| Label | 12px / 700–800 | Chips; section labels in UPPERCASE with 0.14em tracking |
-| Button | 17px / 700 | `.cta` text |
+| Role | Size / weight | Line height and tracking | Example |
+|---|---|---|---|
+| Display | `clamp(34px, 9vw, 44px)` / 800 | 1.02, −0.03em | "Mumbai to Bengaluru", the big time |
+| Sheet title | 24px / 800 | 1.08, −0.03em | "BOM to BLR" |
+| Big number | 28px / 800 | 1.10 | A stat ("834 km") |
+| Tile value | 17px / 800 | 1.5 | "37m late" in a tile |
+| Top bar title | 15.5px / 700 | 1.5 | "My trips" in the bar |
+| Body | 15.5px / 400 (700 for emphasis) | 1.5 | Sentences, rows |
+| Callout | 13.5px / 400–600 | 1.5; 1.35 in compact rows | Secondary lines, tile labels, notes |
+| Label | 12px / 700–800 | 1.5; UPPERCASE labels +0.14em | Tags; section labels |
+| Button | 17px / 700 | 1 (label trimmed to cap height) | `.cta` text |
+
+Line height falls as size rises: 1.5 to read, 1.08–1.10 for titles and big numbers, 1.02 for
+display. (Measured in the app; `styles.css` still carries older `--t-*` sizes underneath.) Tracking tightens the
+same way: big display text closes up, small uppercase labels open up.
 
 Rules:
 
 - **Nothing under 12px.** That includes AM/PM, "+1" and map labels.
-- Three weights carry the hierarchy: 600 to read, 700 to label, 800 for the one thing to see first.
-  Don't add a fourth.
+- Four weights carry the hierarchy, and no others: 400 to read, 600 for quiet emphasis, 700 to
+  label and act, 800 for the one thing to see first.
 - Sentence case everywhere ("Your booking", not "Your Booking"). Section labels on the You screen
   are the one uppercase style.
 - AM/PM sits smaller beside the time, and "+1" marks a later day. Both come from the shared
@@ -183,6 +204,12 @@ Colour never carries meaning alone: the words always say it too ("37m late").
 Small text never uses Coffee itself: as text it's 3.7:1 on the card colour. Late text and the late
 chip use the darker late ink (`--apricot-ink`, 7.5:1). Coffee stays for fills, dots and lines.
 
+### Making new colours
+
+A tint, hover or dark-mode shade is made from the palette with `color-mix()` in a perceptual space
+(`in oklab` or `in oklch`), not by lowering lightness or adding opacity. Equal steps then look equal
+across hues. Older rules mix in sRGB; they're kept as they are rather than shifted all at once.
+
 ### Dark mode
 
 The page becomes Ink (`#302e2d`) and cards become a raised grey (`#3b3b3b`). Text becomes Card
@@ -222,8 +249,10 @@ live.
 
 It leaves 30 minutes after arrival, and it's built from the same data and words as the trip's page.
 
-**Chip** (24px, pill, 12px/700). Status only: never tappable, never a filter, no hover or press
-state, so it can't look like a button.
+**Tag** (`.chip`, 24px, 6px radius, 12px/700). A status only: never tappable, never a filter, no
+hover or press state. Its small radius keeps it from looking like a capsule you can tap. A
+text-only tag is trimmed to its capitals and centred, like a pill's label. A number badge (the
+Trips tab's count) stays round, by convention.
 
 **Pill.** Something to tap that's smaller than a main button: a filter ("Everyone · Mine · Asha"),
 a time choice, "All my trips", "Add boarding pass", the zone chip beside a time. One component for
@@ -275,6 +304,24 @@ All). Counts sit inside as small chips.
 **Main button** (`.cta`, 52px, 16px radius, 17px/700). The primary one is Lunar Green on Card. The
 secondary one is Card with a hairline. There's at most one primary per screen. Delete is a plain
 red text button, last.
+
+Icons on buttons follow one rule:
+- **Every action shows what it does with one leading icon:** + Add, share, edit, refresh, calendar,
+  copy, trash.
+- **A forward step** ("Find my train", "Continue", "Check live status") shows a **trailing** arrow
+  instead, because its job is to move you on.
+- **A button that only dismisses** ("Cancel", "Not now") has **no icon**: it does nothing, so it
+  shows nothing.
+- Buttons built from a label (error screens) get their icon from `actionIcon()` in `icons.js`, so
+  new ones follow the rule without anyone remembering it.
+
+States:
+- Default.
+- Pressed: a tint and a small scale.
+- Keyboard focus: a ring.
+- Disabled: shown faded, never just greyed text, with the reason said nearby.
+- Working: the words change ("Checking…") but the width doesn't. A button that changes its words
+  keeps a minimum width that fits the longest of them, so nothing beside it jumps.
 
 **Sheet.** It comes up from the bottom and has a grabber, a title and a body. It scrolls inside
 itself, and the page behind stays still. It closes with a swipe down, Back or Escape. A sheet
@@ -373,12 +420,27 @@ Rules:
 
 ## 12. Accessibility
 
-- Hit areas are 44px or more. Visible focus follows the keyboard only (`:focus-visible`); a sheet
-  title that takes focus for screen readers shows no ring.
+- Hit areas are 44px or more. A smaller drawing grows its target invisibly (a pseudo-element),
+  never its looks. WCAG 2.5.8 asks for 24px; Track keeps Apple's 44. A dense grid of equal targets
+  (the date picker's days) is the one allowed exception.
+- Visible focus follows the keyboard only (`:focus-visible`). A sheet title that takes focus for
+  screen readers shows no ring.
 - Every icon button has a label. Charts and maps carry a text summary (`aria-label`). Live changes
   are announced politely (`role="status"`).
-- Contrast is 4.5:1 or more for text: Brown on Card and Ink on Mercury pass. Colour is never the
-  only signal.
+- Contrast is 4.5:1 or more for text (WCAG 2). It's also checked with APCA, which accounts for
+  size and polarity, because small light-on-dark text can pass WCAG and still read washed out:
+
+  | Pair | APCA |
+  |---|---|
+  | Ink on Mercury | Lc 87 |
+  | Brown on Card | Lc 82 |
+  | Brown on Mercury | Lc 71 |
+  | Late ink on Card | Lc 85 |
+  | Card on Lunar Green (button) | Lc 93 |
+  | Dark mode's secondary text (Neutral `#ded3b5`) on dark cards | Lc 72 (the old `#bcb3a6` was 54) |
+
+  Small text aims for Lc 70 or more.
+- Colour is never the only signal.
 - Pinch zoom is off by the owner's choice. In return, no text is under 12px, inputs are 16px, and
   everything wraps instead of truncating.
 - Reduced motion is honoured everywhere.

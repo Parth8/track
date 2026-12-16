@@ -1,5 +1,5 @@
 import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, fmtMin, tzOffset, dayShift, flightNo } from "./util.js";
-import { icons, art, buddy } from "./icons.js";
+import { icons, art, buddy, actionIcon } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
 import { tripLink, readTripPath } from "./links.js";
 import { installSheetDrag } from "./sheet-drag.js";
@@ -1658,9 +1658,9 @@ function sharedCard(s) {
       h(
         "div",
         { class: "shared-actions" },
-        h("button", { type: "button", class: "cta secondary", on: { click: () => navigate({ m: s.mode, v: "journeys" }) } }, "See my trips"),
+        h("button", { type: "button", class: "cta secondary", on: { click: () => navigate({ m: s.mode, v: "journeys" }) } }, svg(icons.ticket), "See my trips"),
         // Two of you on the same train to the same stop: theirs is a trip of its own
-        h("button", { type: "button", class: "cta secondary", on: { click: () => ask() } }, "Add it for someone else")
+        h("button", { type: "button", class: "cta secondary", on: { click: () => ask() } }, svg(icons.user), "Add it for someone else")
       )
     );
     return card;
@@ -3360,7 +3360,7 @@ function paintError(err) {
 
   const actions = d.actions
     .filter(Boolean)
-    .map((a) => h("button", { type: "button", class: `cta${a.secondary ? " secondary" : ""}`, text: a.label, on: { click: a.run } }));
+    .map((a) => h("button", { type: "button", class: `cta${a.secondary ? " secondary" : ""}`, on: { click: a.run } }, actionIcon(a.label) ? svg(actionIcon(a.label)) : null, a.label));
   statusRoot.setAttribute("aria-busy", "false");
   statusRoot.replaceChildren(empty, h("div", { class: "actions" }, actions));
 }

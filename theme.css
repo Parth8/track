@@ -117,7 +117,7 @@
   --raised: #45423e;
   --ink: #fbfbf9;
   --ink-soft: #eee8dc;
-  --muted: #bcb3a6;
+  --muted: #ded3b5; /* Neutral: APCA Lc 72 on dark cards (was #bcb3a6, Lc 54) */
   --hair: #4f4b45;
   --signal: #e3bd90;
   --sun: #e3bd90;
@@ -179,7 +179,7 @@
     --raised: #45423e;
     --ink: #fbfbf9;
     --ink-soft: #eee8dc;
-    --muted: #bcb3a6;
+    --muted: #ded3b5;
     --hair: #4f4b45;
     --signal: #e3bd90;
     --sun: #e3bd90;
@@ -1449,8 +1449,13 @@ label.x-row {
 /* ==========================================================================
    Chips are pills, everywhere
    ========================================================================== */
-:root[data-platform] :is(.chip, .isl-chip, .gate-chip, .ask-chip, .tz-chip, .df-chip, .time-chip, .omni-hint span, .pill-btn, .signal, .hj-count, .jc-when, .jn-src-chips > *, .coach-strip i) {
+/* Shape says what it is: something to tap is a capsule; a status is a tag with a small radius, so
+   "37m late" never looks like a button beside "Everyone" (docs/DESIGN.md, "Chip" and "Pill") */
+:root[data-platform] :is(.ask-chip, .tz-chip, .time-chip, .pill-btn, .omni-hint span) {
   border-radius: 999px !important;
+}
+:root[data-platform] :is(.chip, .isl-chip, .gate-chip, .df-chip, .signal, .hj-count, .jc-when, .jn-src-chips > *, .coach-strip i) {
+  border-radius: var(--r-tag) !important;
 }
 :root[data-platform] .omni-hint span {
   padding: 7px 14px !important;
@@ -3894,6 +3899,7 @@ dialog.wallet::backdrop {
   --h-pill: 36px;
   --h-cta: 52px;
   --h-icon: 44px;
+  --r-tag: 6px; /* a status tag: small, so it can't be mistaken for a capsule you tap */
 }
 
 /* The train page's "Save to My trips": a pill like the others, not a giant icon */
@@ -4256,7 +4262,7 @@ dialog.wallet::backdrop {
    Sizes: 24 (a tiny pill beside a time, hit area grown to 44), 36 (filters,
    small actions), 44 (the pass's actions, the floating Jump).
    ========================================================================== */
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip) {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh) {
   --pill-h: var(--h-pill);
   --pill-ic: 18px;
   box-sizing: border-box;
@@ -4298,7 +4304,7 @@ dialog.wallet::backdrop {
   --pill-ic: 16px;
 }
 /* Leading icon or face: concentric with the start cap */
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip):has(> :is(svg, .face, i):first-child) {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh):has(> :is(svg, .face, i):first-child) {
   padding-inline-start: calc((var(--pill-h) - var(--pill-ic)) / 2) !important;
 }
 /* Trailing icon: concentric with the end cap (the copy icon, the zone chip's ›, the → after All my trips) */
@@ -4306,7 +4312,7 @@ dialog.wallet::backdrop {
 :root[data-platform] .home-jn-all {
   padding-inline-end: calc((var(--pill-h) - var(--pill-ic)) / 2) !important;
 }
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip) > svg {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh) > svg {
   flex: none;
   width: var(--pill-ic);
   height: var(--pill-ic);
@@ -4321,11 +4327,11 @@ dialog.wallet::backdrop {
 
 /* States: a press always answers; hover only where there's a mouse; the focus ring follows the capsule */
 @media (hover: hover) {
-  :root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip):hover {
+  :root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh):hover {
     background-image: linear-gradient(color-mix(in srgb, currentColor 7%, transparent) 0 0);
   }
 }
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .tz-chip):active {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .tz-chip, .jn-live-refresh):active {
   background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
   transform: scale(0.97);
 }
@@ -4333,13 +4339,13 @@ dialog.wallet::backdrop {
 :root[data-platform] .jump:active {
   background-image: linear-gradient(color-mix(in srgb, currentColor 14%, transparent) 0 0);
 }
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip):focus-visible {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 999px !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  :root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .tz-chip):active {
+  :root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .tz-chip, .jn-live-refresh):active {
     transform: none;
   }
 }
@@ -4359,4 +4365,75 @@ dialog.wallet::backdrop {
 }
 :focus-visible {
   outline-color: var(--focus-ring);
+}
+
+
+/* A text-only status tag: its capitals on the true centre, as the pills' labels are. The line is
+   trimmed to cap height and centred in the tag's fixed height (align-content on a block). */
+:root[data-platform] :is(.chip, .isl-chip, .hj-count):not(:has(*)) {
+  display: inline-block !important;
+  height: var(--h-chip) !important;
+  padding-block: 0 !important;
+  line-height: 1 !important;
+  text-box: trim-both cap alphabetic;
+  align-content: center;
+  white-space: nowrap;
+}
+:root[data-platform] .hj-count {
+  height: var(--h-chip) !important;
+  min-height: var(--h-chip) !important;
+}
+
+/* Nested corners run parallel: an inner radius is the outer radius minus the gap between them
+   (docs/DESIGN.md, "Shape"). Measured on the screens; each was larger than its gap allowed. */
+:root[data-platform] .jcard,
+:root[data-platform] .jcard-wrap {
+  border-radius: var(--r-card) !important; /* was 20: off the token. The wrapper (the delete
+     colour behind a swipe) takes the same radius, or its corners show past the card's */
+}
+:root[data-platform] .jcard .jc-date {
+  border-radius: calc(var(--r-card) - 16px) !important; /* 16px in from the card's corner */
+}
+:root[data-platform] .kn-tile .kn-ic {
+  border-radius: calc(var(--r-nest) - 12px) !important; /* 12px in from the tile's corner */
+}
+:root[data-platform] .x-card .x-icon {
+  border-radius: calc(var(--r-card) - 16px) !important;
+}
+:root[data-platform] .jn-entry-wrap .jn-entry-icon,
+:root[data-platform] .hj-pass .home-jn-icon {
+  border-radius: calc(var(--r-card) - 14px) !important;
+}
+
+
+/* Targets a thumb can hit (44px), however small the drawing: the 36px pills, the island's open
+   button, the credit links, the name field (WCAG 2.5.8 asks 24; Apple and Track ask 44) */
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .jn-live-refresh) {
+  position: relative;
+}
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .jn-live-refresh)::before {
+  content: "";
+  display: block !important;
+  position: absolute;
+  inset: -4px -2px;
+}
+.isl-open {
+  position: relative;
+}
+.island.mini .isl-open::before {
+  content: "";
+  position: absolute;
+  inset: -13px -7px;
+}
+.credit-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--h-icon);
+}
+.me-input {
+  min-height: var(--h-icon);
+}
+/* A button that says "Checking…" while it works keeps its width: no shift as the words change */
+:root[data-platform] .jn-live-refresh {
+  min-width: 8.4em;
 }

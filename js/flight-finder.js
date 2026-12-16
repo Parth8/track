@@ -3,7 +3,7 @@
 // Worker caches and shares, so a search costs at most two paid lookups and usually none.
 
 import { h, svg, hm, timeNode, addDays, todayIn, IST, longDate, duration, fmtMin, ago } from "./util.js";
-import { icons, art } from "./icons.js";
+import { icons, art, actionIcon } from "./icons.js";
 import { api, ApiError } from "./api.js";
 import { loadAirports, airportByCode } from "./airports.js";
 import { makerOf, makerBadge } from "./aircraft.js";
@@ -207,7 +207,7 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
           h("p", {
             text: `We couldn't find a direct flight from ${placeOf(r.from, data, "from")} to ${placeOf(r.to, data, "to")} on ${shortDay(r.date)}${tMin != null ? ` after ${atText(r.time)}` : ""}. Try another day or a nearby airport.`,
           }),
-          h("button", { type: "button", class: "cta secondary", text: "Change search", on: { click: () => editSearch() } })
+          h("button", { type: "button", class: "cta secondary", on: { click: () => editSearch() } }, svg(icons.edit), "Change search")
         )
       );
     } else {
@@ -362,7 +362,7 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
         h("h2", { class: "display", text: t }),
         h("p", { text: b })
       ),
-      h("div", { class: "actions" }, actions.map((a) => h("button", { type: "button", class: `cta${a.secondary ? " secondary" : ""}`, text: a.label, on: { click: a.run } })))
+      h("div", { class: "actions" }, actions.map((a) => h("button", { type: "button", class: `cta${a.secondary ? " secondary" : ""}`, on: { click: a.run } }, actionIcon(a.label) ? svg(actionIcon(a.label)) : null, a.label)))
     );
     root.setAttribute("aria-busy", "false");
   }

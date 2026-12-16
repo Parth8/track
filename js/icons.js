@@ -146,3 +146,32 @@ const appleIcons = {
 const platform = typeof document !== "undefined" ? document.documentElement.dataset.platform : "";
 if (platform === "android" || platform === "windows") Object.assign(icons, platformIcons[platform]);
 else Object.assign(icons, appleIcons);
+
+/**
+ * The icon for an action button, from what it says (docs/DESIGN.md, "Main button"): every action
+ * shows what it does; a button that only dismisses (Cancel, Not now, Close) shows nothing.
+ */
+export function actionIcon(label) {
+  const t = String(label || "").toLowerCase();
+  if (/^(cancel|not now|close|no thanks|dismiss|don't ask)/.test(t)) return null;
+  const pick = [
+    [/try again|retry|refresh|check again|try another/, "refresh"],
+    [/run that started|^try (mon|tue|wed|thu|fri|sat|sun)|usual (timetable|schedule)/, "calendar"],
+    [/change|edit/, "edit"],
+    [/search|find/, "search"],
+    [/timetable|schedule|calendar/, "calendar"],
+    [/share/, "share"],
+    [/copy/, "copy"],
+    [/save|keep/, "bookmark"],
+    [/add|new/, "plus"],
+    [/delete|remove/, "trash"],
+    [/live status|track a |track by/, "signal"],
+    [/journey/, "route"],
+    [/my trips|trips|booking/, "ticket"],
+    [/plane/, "plane"],
+    [/train/, "trainFront"],
+    [/today|home|back/, "home"],
+  ];
+  const hit = pick.find(([re]) => re.test(t));
+  return hit ? icons[hit[1]] || null : null;
+}

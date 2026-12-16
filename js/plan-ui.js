@@ -122,7 +122,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
         h(
           "div",
           { class: "pl-offer-acts" },
-          h("button", { type: "button", class: "cta small", on: { click: () => fromChain(chain) } }, "Make them one journey"),
+          h("button", { type: "button", class: "cta small", on: { click: () => fromChain(chain) } }, svg(icons.route), "Make them one journey"),
           h("button", { type: "button", class: "cta small secondary", on: { click: () => (dismiss(key), paintList()) } }, "Not now")
         )
       );
@@ -198,7 +198,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
   async function paintPlan(id, { addNow = false } = {}) {
     const plan = planById(id);
     if (!plan) {
-      root.replaceChildren(h("header", { class: "page-head" }, h("h1", { class: "display", tabindex: "-1", "data-focus": "", text: "Journey not found" })), h("p", { class: "pl-note", text: "It may have been deleted on this phone." }), h("button", { type: "button", class: "cta", on: { click: () => navigate({ v: "plans" }) } }, "All journeys"));
+      root.replaceChildren(h("header", { class: "page-head" }, h("h1", { class: "display", tabindex: "-1", "data-focus": "", text: "Journey not found" })), h("p", { class: "pl-note", text: "It may have been deleted on this phone." }), h("button", { type: "button", class: "cta", on: { click: () => navigate({ v: "plans" }) } }, svg(icons.route), "All journeys"));
       return;
     }
     await loadAirportGeo();
@@ -324,7 +324,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
       { class: `pl-now${state === "now" ? " on" : ""}`, "aria-label": state === "now" ? "On now" : "Next" },
       h("i", { class: `pl-mode m-${l.mode}`, "aria-hidden": "true" }, svg(modeIcon(l.mode))),
       h("div", {}, h("small", { text: state === "now" ? "On now" : "Next" }), h("b", { text: `${legTitle(l)}, ${when}` }), h("span", { text: `${l.from.name} ${timeIn(l.dep, tz)} to ${l.to.name}` })),
-      l.trip ? h("button", { type: "button", class: "cta small", on: { click: () => openTrip(l.trip) } }, "Live status") : null
+      l.trip ? h("button", { type: "button", class: "cta small", on: { click: () => openTrip(l.trip) } }, svg(icons.signal), "Live status") : null
     );
   }
 
@@ -375,9 +375,9 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const tz = l.tz || IST;
     const row = (k, v) => (v ? h("div", { class: "jn-row" }, h("span", { text: k }), h("span", { text: v })) : null);
     const acts = [
-      l.trip ? h("button", { type: "button", class: "cta", on: { click: () => (sheet.d.close(), openTrip(l.trip)) } }, "Live status and details") : null,
+      l.trip ? h("button", { type: "button", class: "cta", on: { click: () => (sheet.d.close(), openTrip(l.trip)) } }, svg(icons.signal), "Live status and details") : null,
       !l.trip && sharedId != null && (l.mode === "train" || l.mode === "flight") && l.no && l.dep
-        ? h("button", { type: "button", class: "cta", on: { click: () => (sheet.d.close(), navigate(l.mode === "train" ? { m: "train", no: l.no, d: dayKey(l.dep, tz), s: l.to.code || null } : { m: "flight", no: l.no, d: dayKey(l.dep, tz) })) } }, "Live status")
+        ? h("button", { type: "button", class: "cta", on: { click: () => (sheet.d.close(), navigate(l.mode === "train" ? { m: "train", no: l.no, d: dayKey(l.dep, tz), s: l.to.code || null } : { m: "flight", no: l.no, d: dayKey(l.dep, tz) })) } }, svg(icons.signal), "Live status")
         : null,
       h("a", { class: "cta secondary", href: mapsTo(l), target: "_blank", rel: "noopener" }, svg(icons.pin), "Directions in Maps"),
       editable && !l.trip ? h("button", { type: "button", class: "cta secondary", on: { click: () => (sheet.d.close(), openLocal(plan.id, l)) } }, svg(icons.edit), "Edit") : null,
@@ -640,6 +640,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
           },
         },
       },
+      svg(editing ? icons.check : icons.plus),
       editing ? "Save changes" : "Add to journey"
     );
     sheet.body.replaceChildren(seg, fromBox, toBox, lineWrap, whenRow, tzNote, err, h("div", { class: "pl-sheet-acts" }, save));
@@ -708,7 +709,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     sheet.title.textContent = "Show where you are?";
     sheet.body.replaceChildren(
       h("p", { class: "pl-lead", text: "Track puts you on this journey's map and keeps up as you move, while this screen is open. Your location stays on this phone: it isn't sent to Track or anyone else." }),
-      h("div", { class: "pl-sheet-acts" }, h("button", { type: "button", class: "cta", on: { click: () => (sheet.d.close(), go()) } }, "Continue"), h("button", { type: "button", class: "cta secondary", on: { click: () => sheet.d.close() } }, "Not now"))
+      h("div", { class: "pl-sheet-acts" }, h("button", { type: "button", class: "cta", on: { click: () => (sheet.d.close(), go()) } }, "Continue", svg(icons.next)), h("button", { type: "button", class: "cta secondary", on: { click: () => sheet.d.close() } }, "Not now"))
     );
     sheet.d.showModal();
   }
@@ -758,7 +759,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
       root.replaceChildren(
         h("header", { class: "page-head" }, h("h1", { class: "display", tabindex: "-1", "data-focus": "", text: "This journey couldn't be opened" })),
         h("p", { class: "pl-note", text: navigator.onLine === false ? "No connection on this phone. Open the link again when you're back online." : "The link may have expired (they last about a year) or been copied only in part." }),
-        h("button", { type: "button", class: "cta", on: { click: () => navigate({ v: "plans" }) } }, "My journeys")
+        h("button", { type: "button", class: "cta", on: { click: () => navigate({ v: "plans" }) } }, svg(icons.route), "My journeys")
       );
       return;
     }

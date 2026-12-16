@@ -2,7 +2,7 @@
 // Tapping a train opens its live status for the right run, with your stop already set.
 
 import { h, svg, clock, hm, timeNode, dayLabel, duration, addDays, todayIn, IST, longDate, ago } from "./util.js";
-import { icons, art } from "./icons.js";
+import { icons, art, actionIcon } from "./icons.js";
 import { api, ApiError } from "./api.js";
 import { loadStations, stationName, stationSource } from "./stations.js";
 import { airportSource } from "./airports.js";
@@ -872,7 +872,7 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
               ? "These trains run on this route on other days. Pick one to jump to its next run."
               : `We couldn't find a direct train from ${nameOf(r.from, data, "from")} to ${nameOf(r.to, data, "to")}. Try a bigger station nearby.`,
           }),
-          others.length ? null : h("button", { type: "button", class: "cta secondary", text: "Change stations", on: { click: () => editSearch() } })
+          others.length ? null : h("button", { type: "button", class: "cta secondary", on: { click: () => editSearch() } }, svg(icons.edit), "Change stations")
         )
       );
     } else {
@@ -1045,7 +1045,7 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
       h(
         "div",
         { class: "actions" },
-        actions.map((a) => h("button", { type: "button", class: `cta${a.secondary ? " secondary" : ""}`, text: a.label, on: { click: a.run } }))
+        actions.map((a) => h("button", { type: "button", class: `cta${a.secondary ? " secondary" : ""}`, on: { click: a.run } }, actionIcon(a.label) ? svg(actionIcon(a.label)) : null, a.label))
       )
     );
     root.setAttribute("aria-busy", "false");
