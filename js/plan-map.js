@@ -146,9 +146,11 @@ export function fitView(bounds, w, h, pad = 40) {
 
 /**
  * Push overlapping boxes ({ x, y, w, h }, centred) apart, mostly up and down. A box marked fixed
- * (a place dot, you) stays where it is and the other moves the whole way. Returns new boxes.
+ * (a place dot, you) stays where it is and the other moves the whole way. `keep` (optional) puts a
+ * box that was pushed off the map back on it after every round, so the push takes the map's edge
+ * into account rather than undoing the separation afterwards. Returns new boxes.
  */
-export function nudge(boxes, gap = 4, rounds = 10) {
+export function nudge(boxes, gap = 4, rounds = 10, keep = null) {
   const out = boxes.map((b) => ({ ...b }));
   for (let r = 0; r < rounds; r++) {
     let moved = false;
@@ -173,9 +175,21 @@ export function nudge(boxes, gap = 4, rounds = 10) {
         }
       }
     }
+    if (keep) for (const b of out) if (!b.fixed) keep(b);
     if (!moved) break;
   }
   return out;
+}
+
+/** Do any two shown, movable boxes still overlap? → the index of the later one, or -1. */
+export function stillCrowded(boxes, gap = 2) {
+  for (let i = 0; i < boxes.length; i++)
+    for (let j = i + 1; j < boxes.length; j++) {
+      const [a, b] = [boxes[i], boxes[j]];
+      if (a.hidden || b.hidden || (a.fixed && b.fixed)) continue;
+      if ((a.w + b.w) / 2 + gap - Math.abs(a.x - b.x) > 0.5 && (a.h + b.h) / 2 + gap - Math.abs(a.y - b.y) > 0.5) return b.fixed ? i : j;
+    }
+  return -1;
 }
 
 /** What a screen reader hears for a leg's pill: "Train 20703, Kacheguda to Yesvantpur, 5:45 AM". */
@@ -657,8 +671,10 @@ export function drawPlanMap(container, opts = {}) {
   }
 
   /* ---- per frame: move what's drawn, and the pills, dots and labels ---- */
-  function place() {
-    if (base) {
+  function place(crowd = 0) {
+    // A fresh layout starts with every pill at full size; a crowded one shrinks pills to icons below
+    if (!crowd) for (const p of pills) p.crowded = false;
+    if (base && !crowd) {
       const s = view.k / base.k;
       const tx = (W / 2) * (1 - s) + (base.x - view.x) * view.k;
       const ty = (H / 2) * (1 - s) + (base.y - view.y) * view.k;
@@ -684,7 +700,7 @@ export function drawPlanMap(container, opts = {}) {
       const b = toScreen(L.pts.at(-1));
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       // A leg only a few pixels long (zoomed far out) gets just its icon
-      const mini = !!p.full && len < Math.max(26, p.full * 0.3);
+      const mini = !!p.full && (len < Math.max(26, p.full * 0.3) || !!p.crowded);
       if (mini !== !!p.mini) {
         p.mini = mini;
         p.el.classList.toggle("is-mini", mini);
@@ -726,9 +742,15 @@ export function drawPlanMap(container, opts = {}) {
       const [x, y] = toScreen(meGeo.w);
       fixed.push({ x, y, w: 20, h: 20, fixed: true });
     }
-    const moved = nudge([...boxes, ...fixed], 4)
-      .slice(0, boxes.length)
-      .map(keepIn);
+    const pushed = nudge([...boxes, ...fixed], 4, 40, keepIn);
+    // Still on top of each other (no room left at the map's edge, or a crowd of places): the later
+    // pill shows just its icon, and the layout runs again. Its full label is in its name and the list.
+    const crowdedAt = stillCrowded(pushed);
+    if (crowdedAt >= 0 && crowdedAt < pills.length && !pills[crowdedAt].crowded && crowd < pills.length) {
+      pills[crowdedAt].crowded = true;
+      return place(crowd + 1);
+    }
+    const moved = pushed.slice(0, boxes.length);
     pills.forEach((p, i) => {
       const b = moved[i];
       const at = b.hidden ? "hidden" : `translate(${f1(b.x - p.w / 2)}px, ${f1(b.y - p.h / 2)}px)`;

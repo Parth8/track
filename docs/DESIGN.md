@@ -292,6 +292,12 @@ entry silently lifts every pill above the size rules. `:where()` fails the other
 older `!important` rules. A pill that needs a bigger target grows it with `::before` (or `::after`
 when `::before` is already drawn).
 
+The grown target needs a positioned element to hang from. Give `position: relative` only to an
+element that has no position of its own. One the page places absolutely (a map's route pill, a
+corner's close or Paste button, MapLibre's credit) already holds its own `::before`, and making
+it relative drops it into the flow: the map's pills landed on each other, and the bubble's close
+sat on its title, until the "covers text" check below caught them.
+
 Restraint:
 - Pills are for tapping. Status is a chip, numbers are a summary card, and a heading is a heading:
   never a pill above a title.
@@ -511,13 +517,36 @@ It never changes:
    - corners that aren't concentric;
    - a label closer than 12px to its button's edge, or an icon off centre in its end (a grid cell,
      such as a calendar day, is held to centred and at least 4px instead);
-   - a label that's cut off.
+   - a label that's cut off;
+   - a control that covers words in its own card, sheet or row, where it's the thing on top (a
+     floating bar or toast, an open list over a form, and a layer hidden wholly behind a card by
+     design aren't counted);
+   - a control that pokes out of its own card.
 
    The rules don't run on a list of screens. They run in every state any test reaches: each time
    a test settles, waits for something, reads it or taps it, in all five looks, once animations
-   end. The last test fails on any break, and names the test and the component. One test opens
-   the states no other test does (the footer bubbles, a photo, an error with its retry, the time
-   sheet's city list, a journey's place suggestions, the iPhone install guide).
+   end. They also run at 320px, and at a tablet's and a desktop's width (from 720px the layout
+   widens and the footer's bubbles float). The last test fails on any break, and names the test
+   and the component; `BREAKS=1` prints each one as it's found.
+
+   Four tests exist only to draw what no other test does:
+   - the states nothing else opens: the footer bubbles, a photo, an error with its retry, the
+     time sheet's city list, a journey's place suggestions, the iPhone install guide;
+   - a flight before, during and after, with every section open: the plane flying in and its
+     flight before, the gate times, recent days with a cancellation and a type change, a live
+     position and flown track, the baggage belt, the plane page in the air, the weather tile;
+   - trips with everything on them: two seats, what changed, a connection, someone else's trip,
+     past trips Track followed, a flight's story with its plane's photo, the coach order, a
+     failed refresh, "Still on board", a journey with a leg under way, overlapping legs, a
+     rename and following you on the map, and the pass caught mid-flip;
+   - the moments in between: lists, results, a plane and a journey still loading, a pass being
+     read, the camera, installing from other iPhone browsers, a copy that failed, and the old
+     address handing over to the new one.
+
+   Every one of the app's component classes is drawn by a test and checked. A few class names
+   in the code aren't components and are left out of the count: `flip.js` (no longer used), the
+   old date readout (hidden on purpose), a box that only measures, wrappers that draw nothing of
+   their own (`display: contents`), and a ring option nothing passes.
 
    Two switches help you check by eye, because rules catch geometry, not everything that looks
    wrong:
@@ -539,12 +568,8 @@ These are known gaps, to be closed as the code is touched. They're listed here s
   Remove each pair together, rather than adding another.
 - Some colours, such as dark mode's `#3b3b3b` cards, are mixes rather than palette hexes.
   They're derived from the palette and must stay that way.
-- About 75 of the app's 874 component classes are never drawn by a test, so the rules have never
-  checked them. They need live data the fixtures don't have yet: a flight in the air with its
-  track (the height chart), a landed flight with its belt, the plane's previous flight, connected
-  journeys and their changes, the weather tile, the train's boarding board and coach strip, the
-  camera reader, the "Still on board" station list, the old-address move card, and a few loading
-  moments. `COVER` lists them; each needs a fixture and a state in a test.
+- `js/flip.js` is imported nowhere, and the search form still fills a date readout that's hidden.
+  Both are left from the old date picker; remove them when that code is next touched.
 - `js/main.js` (about 3,700 lines), `renderFlight` and `worker/worker.js` are large. New features
   go into their own modules, the way `live.js`, `trip-record.js`, `trip-story.js`, `stats-ui.js`
   and `plan-day.js` do.

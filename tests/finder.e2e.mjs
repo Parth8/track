@@ -192,7 +192,12 @@ const cover = async (p) => {
       const out = new Set();
       for (const e of document.querySelectorAll("body *")) {
         const r = e.getBoundingClientRect();
-        if (!r.width || !r.height) continue;
+        // (a straight chart line has no height but is drawn; an empty link stretched over its card
+        // by ::after is drawn as the card)
+        if (!r.width && !r.height) {
+          const a = getComputedStyle(e, "::after");
+          if (!(a.content !== "none" && a.position === "absolute" && e.parentElement?.offsetWidth)) continue;
+        }
         for (const c of e.classList) out.add(c);
       }
       return [...out];
@@ -211,17 +216,30 @@ const auditState = async (p) => {
   if (p.isClosed()) return;
   // Measure what a person sees once things stop moving: let running animations and transitions
   // end first (a looping one, like a breathing dot, never does, so it's left out; 1.5s at most)
+  // (two frames in a row with nothing moving: a transition that starts a frame later is waited for too)
   await p
-    .evaluate(() =>
-      Promise.race([
-        Promise.all(document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))),
-        new Promise((r) => setTimeout(r, 1500)),
-      ])
-    )
+    .evaluate(async () => {
+      const moving = () => document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity);
+      const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+      const until = performance.now() + 1500;
+      let still = 0;
+      while (still < 2 && performance.now() < until) {
+        const m = moving();
+        if (m.length) {
+          still = 0;
+          await Promise.race([Promise.all(m.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, until - performance.now()))]);
+        } else still++;
+        await frame();
+      }
+    })
     .catch(() => {});
   for (const b of await designAudit(p, current.slice(0, 48)).catch(() => [])) {
     const key = b.slice(b.indexOf(": ") + 2);
-    if (!breaks.has(key)) breaks.set(key, b);
+    if (!breaks.has(key)) {
+      breaks.set(key, b);
+      // BREAKS=1 prints each break as it's found, to debug one test alone
+      if (process.env.BREAKS) console.log(`  break: ${b}`);
+    }
   }
   if (!process.env.SHOTS) return;
   const fresh = await p
@@ -2221,6 +2239,63 @@ async function designAudit(p, where) {
         // Main buttons show what they do (a dismissal shows nothing)
         if (e.matches(".cta") && !e.querySelector("svg, .spinner") && !/^(cancel|not now|close|no thanks|dismiss|don't ask)/i.test(e.textContent.trim())) add("main button without an icon", e);
         if (e.matches(".cta") && Math.round(r.height) !== 52 && !e.matches(".small")) add("main button not 52px", e, `${Math.round(r.height)}px`);
+        const floats = (x) => { for (let a = x; a && a !== document.body; a = a.parentElement) if (["fixed", "sticky"].includes(getComputedStyle(a).position)) return true; return false; };
+        // Nothing you tap pokes out of its own card or sheet (a control placed in a card's corner that
+        // lost its place ends up half outside it)
+        const card = e.parentElement?.closest(".card, dialog, .bubble-panel, .x-list");
+        if (card && !floats(e)) {
+          const cr2 = card.getBoundingClientRect();
+          // (a scrolling strip inside the card clips what's beyond its edge: that's scrolled, not out)
+          let clipped = false;
+          for (let a = e.parentElement; a && a !== card; a = a.parentElement) if (getComputedStyle(a).overflowX !== "visible") clipped = true;
+          // (and only where it can be seen: content still being revealed by an opening fold is
+          // clipped away, so something else is on top at its centre)
+          const [qx, qy] = [(b.left + b.right) / 2, (b.top + b.bottom) / 2];
+          const onTop = qx >= 0 && qy >= 0 && qx <= innerWidth && qy <= innerHeight && ((t) => !!t && (t === e || e.contains(t)))(document.elementFromPoint(qx, qy));
+          if (!clipped && onTop && (b.left < cr2.left - 2 || b.right > cr2.right + 2 || b.top < cr2.top - 2 || b.bottom > cr2.bottom + 2))
+            add("outside its card", e, `[${Math.round(b.left)}, ${Math.round(b.right)}] × [${Math.round(b.top)}, ${Math.round(b.bottom)}] in .${String(card.className).split(" ").join(".")} [${Math.round(cr2.left)}, ${Math.round(cr2.right)}] × [${Math.round(cr2.top)}, ${Math.round(cr2.bottom)}]`);
+        }
+        // Nothing you tap sits on top of the words around it (in its own card, sheet or row). Not
+        // counted: a bar or toast that floats over the page by design (fixed or sticky), something
+        // on top of the control (an open list over a form), and a layer hidden wholly behind a
+        // control by design (a trip card over its swipe-to-delete)
+        const box = e.parentElement?.closest("dialog, section, article, li, .card, .bubble-panel, .x-list, header");
+        if (box && !floats(e)) {
+          const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            if (!n.textContent.trim() || e.contains(n) || n.parentElement.closest("[hidden], .sr-only, svg") || n.parentElement.contains(e)) continue;
+            // (text in a closed fold is laid out but clipped away: not there to cover)
+            const fold = n.parentElement.closest("details:not([open])");
+            if (fold && !n.parentElement.closest("summary")) continue;
+            // Only where the text can be seen: inside every clipping box around it
+            let cl = -Infinity, ct = -Infinity, cr = Infinity, cb = Infinity;
+            for (let a = n.parentElement; a && a !== document.body; a = a.parentElement) {
+              const cs = getComputedStyle(a);
+              if (cs.overflowX !== "visible" || cs.overflowY !== "visible") {
+                const ar = a.getBoundingClientRect();
+                cl = Math.max(cl, ar.left), ct = Math.max(ct, ar.top), cr = Math.min(cr, ar.right), cb = Math.min(cb, ar.bottom);
+              }
+            }
+            if (floats(n.parentElement)) continue;
+            const pr = n.parentElement.getBoundingClientRect();
+            if (pr.left >= b.left - 1 && pr.right <= b.right + 1 && pr.top >= b.top - 1 && pr.bottom <= b.bottom + 1) continue;
+            const rg = document.createRange();
+            rg.selectNodeContents(n);
+            const hit = [...rg.getClientRects()].some((q) => {
+              const [x0, x1, y0, y1] = [Math.max(q.left, b.left, cl), Math.min(q.right, b.right, cr), Math.max(q.top, b.top, ct), Math.min(q.bottom, b.bottom, cb)];
+              if (!q.width || x1 - x0 <= 2 || y1 - y0 <= 2) return false;
+              // ...and only where the control is what's on top there
+              const [px, py] = [(x0 + x1) / 2, (y0 + y1) / 2];
+              if (px < 0 || py < 0 || px > innerWidth || py > innerHeight) return false;
+              const top = document.elementFromPoint(px, py);
+              return !!top && (e === top || e.contains(top));
+            });
+            if (hit && shown(n.parentElement)) {
+              add("covers text", e, `over "${n.textContent.trim().slice(0, 24)}"`);
+              break;
+            }
+          }
+        }
         // A label keeps its air: 12px or more at a text end, and an icon or face at an end sits
         // concentric with it, (height - icon) / 2. A label is never cut off.
         // (a box drawn around it: a fill or a border all round, not a row's divider)
@@ -2277,7 +2352,7 @@ async function designAudit(p, where) {
           // Only when the gap is smaller than the outer radius do the two curves meet
           if (dx >= 0 && dy >= 0 && Math.min(dx, dy) < rad(a) && dx <= 28 && dy <= 28 && Math.abs(dx - dy) <= 6) {
             const want = Math.max(0, rad(a) - Math.min(dx, dy));
-            if (Math.abs(ri - want) > 2.5) add("corner not concentric", e, `r${ri} in r${rad(a)}, gap ${Math.round(Math.min(dx, dy))}: want r${Math.round(want)}`);
+            if (Math.abs(ri - want) > 2.5) add("corner not concentric", e, `r${Math.round(ri)} in r${Math.round(rad(a))} (.${String(a.className).split(" ")[0]}), gap ${Math.round(Math.min(dx, dy))}: want r${Math.round(want)}`);
           }
         }
       }
@@ -2375,6 +2450,20 @@ await test("design rules hold on every screen and sheet", async () => {
   for (const [url, where] of [["?v=plans", "journeys, empty, 320"], ["?m=train&by=route", "search, 320"]]) await go(url, where, 900);
   await p.evaluate(() => sessionStorage.removeItem("design-empty"));
   for (const [url, where] of [["", "today, 320"], ["?m=train&v=journeys", "trips, 320"], [`?v=plans&id=${plan.id}`, "a journey, 320"], ["?v=profile", "you, 320"]]) await go(url, where, 1200);
+  // A tablet and a desktop: from 720px the layout widens and the footer's bubbles float
+  for (const [w, h] of [[820, 1180], [1280, 800]]) {
+    await p.setViewportSize({ width: w, height: h });
+    for (const [url, where] of [["", "today"], ["?m=train&v=journeys", "trips"], ["?m=train&by=route", "search"], [`?m=flight&no=6E2131&d=${addDays(day, 2)}`, "flight status"], [`?v=plans&id=${plan.id}`, "a journey"], ["?v=profile", "you"]]) await go(url, `${where}, ${w}`, 1500);
+    await p.goto(SITE);
+    await settle(p, 1200);
+    const chai = p.locator(".bubble-float.chai .bubble-btn");
+    if (await chai.count()) {
+      await chai.click();
+      await settle(p, 800);
+      await look(`floating bubble, ${w}`);
+      await p.keyboard.press("Escape");
+    }
+  }
 
   if (found.length) console.log(`  ${found.length} design rule breaks:\n  ${found.join("\n  ")}`);
   assert.deepEqual(found, []);
@@ -2488,6 +2577,404 @@ await test("every component: the states no other test opens are drawn and held t
     await still.first().click();
     await settle(p, 900);
   }
+  await p.close();
+  assert.ok(true);
+});
+
+// A flight in each phase, with everything a source can send: the plane flying in (and its flight
+// before), the four gate times, recent days with a cancellation and a type change, a live position
+// and a flown track, a baggage belt. Every folded section is opened, so all of it is drawn.
+await test("every component: a flight before, during and after, with every section open", async () => {
+  const origin = { "Access-Control-Allow-Origin": new URL(SITE).origin };
+  const now = Date.now();
+  const iso = (min) => new Date(now + min * 60000).toISOString();
+  const day = istToday();
+  const airport = (code, city, lat, lon, icao) => ({ code, icao, name: city, city, tz: "Asia/Kolkata", lat, lon, sched: null, revised: null, predicted: null, runway: null, terminal: "1", gate: null, checkIn: null, belt: null, actual: null });
+  const base = (no, depMin, arrMin) => ({
+    kind: "flight",
+    number: no,
+    date: day,
+    airline: { name: "IndiGo", iata: "6E" },
+    callsign: `IGO${no.replace(/\D/g, "")}`,
+    status: { phase: "pre", raw: "Expected", source: "aerodatabox", reported: true, lastUpdated: iso(-2), checkedAt: iso(-2), windowMin: 30 },
+    departure: { ...airport("DEL", "Delhi", 28.56, 77.1, "VIDP"), sched: iso(depMin), gate: "42B" },
+    arrival: { ...airport("BLR", "Bengaluru", 13.2, 77.7, "VOBL"), sched: iso(arrMin), liveEta: null },
+    distanceKm: 1709,
+    aircraft: { model: "Airbus A321 NEO", code: "A21N", maker: "Airbus", reg: "VT-IUA", hex: "801234" },
+    position: null,
+    legs: 1,
+    history: [
+      { date: addDays(day, -1), depDelay: 4, arrDelay: 2, type: "A21N" },
+      { date: addDays(day, -2), depDelay: 38, arrDelay: 31, type: "A21N" },
+      { date: addDays(day, -3), cancelled: true, type: "A21N" },
+      { date: addDays(day, -4), depDelay: -6, arrDelay: -9, type: "A320" },
+      { date: addDays(day, -5), depDelay: 12, arrDelay: 6, type: "A21N" },
+      { date: addDays(day, -6), depDelay: 0, arrDelay: -3, type: "A21N" },
+    ],
+  });
+  // A flown path: [lon, lat, feet, km/h, time], climbing out of Delhi
+  const track = (fromMin, n) => Array.from({ length: n }, (_, i) => [77.1 - i * 0.05, 28.56 - i * 0.4, Math.min(37000, 4000 + i * 6000), Math.min(840, 300 + i * 90), iso(fromMin + i * 6)]);
+  const pre = {
+    ...base("6E 901", 150, 315),
+    times: { out: { sched: iso(150), est: iso(165) }, off: { sched: iso(165), est: iso(180) }, on: { sched: iso(300) }, in: { sched: iso(315) } },
+    departure: { ...base("6E 901", 150, 315).departure, revised: iso(165) },
+    inbound: {
+      number: "6E 724",
+      phase: "air",
+      from: { code: "GOI", city: "Goa" },
+      to: { code: "DEL", city: "Delhi" },
+      liveEta: iso(60),
+      progress: 55,
+      times: { out: { sched: iso(-90) }, off: { sched: iso(-80) }, on: { sched: iso(55), est: iso(60) }, in: { sched: iso(62), est: iso(66) } },
+      prev: { number: "6E 300", phase: "pre", from: { code: "HYD", city: "Hyderabad" }, times: { out: { sched: iso(-200), est: iso(-190) }, in: { sched: iso(-120) } } },
+    },
+  };
+  const air = {
+    ...base("6E 902", -70, 95),
+    status: { ...base("6E 902", -70, 95).status, phase: "air", raw: "En route" },
+    departure: { ...base("6E 902", -70, 95).departure, actual: iso(-62), runway: iso(-55) },
+    times: { out: { sched: iso(-70), actual: iso(-62) }, off: { sched: iso(-60), actual: iso(-55) }, on: { sched: iso(85), est: iso(90) }, in: { sched: iso(95), est: iso(98) } },
+    position: { lat: 22.1, lon: 77.3, altFt: 37000, speedKmh: 840, trackDeg: 175, source: "live", at: iso(-0.3), ageSec: 20 },
+    track: track(-55, 9),
+  };
+  const landed = {
+    ...base("6E 903", -200, -30),
+    status: { ...base("6E 903", -200, -30).status, phase: "landed", raw: "Arrived" },
+    departure: { ...base("6E 903", -200, -30).departure, actual: iso(-195), runway: iso(-188) },
+    arrival: { ...base("6E 903", -200, -30).arrival, actual: iso(-28), belt: "7", gate: "12" },
+    times: { out: { sched: iso(-200), actual: iso(-195) }, off: { sched: iso(-190), actual: iso(-188) }, on: { sched: iso(-40), actual: iso(-36) }, in: { sched: iso(-30), actual: iso(-28) } },
+    track: track(-188, 12),
+  };
+  const flights = { 901: pre, 902: air, 903: landed };
+  const plane = { reg: "VT-IUA", icaoType: "A21N", maker: "Airbus", model: "Airbus A321neo", variant: "A321-251NX", owner: "IndiGo", hex: "801234", position: { lat: 22.1, lon: 77.3, altFt: 37000, speedKmh: 840 }, flights: [] };
+
+  const p = await page();
+  // A flight saved five days out: its trip sheet shows the arrival's weather tile (forecasts open later)
+  const later = { id: "ecwx", kind: "flight", no: "6E901", name: "IndiGo", startDate: addDays(day, 5), from: { code: "DEL", name: "Delhi" }, to: { code: "BLR", name: "Bengaluru" }, dep: `${addDays(day, 5)}T04:00:00Z`, arr: `${addDays(day, 5)}T06:45:00Z`, depTz: "Asia/Kolkata", arrTz: "Asia/Kolkata", aircraft: "Boeing 737-800" };
+  await p.addInitScript((t) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("journeys", JSON.stringify([t]));
+  }, later);
+  await p.context().route(`${API}/api/flight**`, (route) => {
+    const no = new URL(route.request().url()).searchParams.get("no") || "";
+    const f = flights[no.replace(/\D/g, "").slice(-3)];
+    return f ? route.fulfill({ status: 200, contentType: "application/json", headers: origin, body: JSON.stringify(f) }) : route.fulfill({ status: 404, contentType: "application/json", headers: origin, body: JSON.stringify({ error: "not_found" }) });
+  });
+  await p.context().route(`${API}/api/aircraft**`, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: origin, body: JSON.stringify(plane) }));
+  for (const no of ["6E901", "6E902", "6E903"]) {
+    await p.goto(`${SITE}?m=flight&no=${no}&d=${day}`);
+    await settle(p, 2500);
+    // Every folded section, open
+    await p.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+    await settle(p, 900);
+    // Your booking code, typed wrong: the field and its note
+    if (no === "6E901" && (await p.locator(".fm-slot").count())) {
+      await p.locator(".fm-slot").first().evaluate((b) => b.click());
+      await settle(p, 400);
+      await p.locator(".fm-input:visible").first().fill("AB");
+      await p.keyboard.press("Enter");
+      await settle(p, 600);
+    }
+  }
+  // The plane, in the air now
+  await p.goto(`${SITE}?m=flight&reg=VT-IUA`);
+  await settle(p, 2000);
+  // The trip five days out, opened from Trips
+  await p.goto(`${SITE}?m=flight&v=journeys`);
+  await settle(p, 1200);
+  await p.locator(".jcard").first().click();
+  await settle(p, 2500);
+  await p.evaluate(() => document.querySelectorAll("dialog[open] details").forEach((d) => (d.open = true)));
+  await settle(p, 900);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+// Trips with everything that can be on them: a booking with two seats, what changed, a connection
+// to the next leg, someone else's trip, past trips Track followed (and a flight's story with its
+// plane's photo); the train page with its coach order and a failed refresh; "Still on board";
+// a journey with a leg under way, legs that overlap, a rename and following you on the map.
+await test("every component: trips, trains and journeys with everything on them", async () => {
+  const origin = { "Access-Control-Allow-Origin": new URL(SITE).origin };
+  const now = Date.now();
+  const iso = (min) => new Date(now + min * 60000).toISOString();
+  const day = istToday();
+  const trainA = {
+    id: "ecA", no: "12786", name: "Ashokapuram - Kacheguda SF Express", startDate: iso(20 * 60).slice(0, 10),
+    from: { code: "KCG", name: "Kacheguda" }, to: { code: "SBC", name: "KSR Bengaluru" },
+    dep: iso(20 * 60), arr: iso(30 * 60), schedMin: 600, cls: "3A", coach: "B3", seat: "59",
+    booking: { pnr: "1234567890", chart: false, at: iso(-60), passengers: [{ n: 1, coach: "B3", berth: "59", berthType: "Upper", booked: "CNF", status: "CNF", kind: "confirmed" }, { n: 2, coach: "B3", berth: "60", berthType: "Side lower", booked: "CNF", status: "CNF", kind: "confirmed" }] },
+    changes: [{ key: "dep", from: iso(20 * 60 - 10), to: iso(20 * 60), at: iso(-120) }, { key: "platform", from: "3", to: "5", at: iso(-60) }],
+  };
+  // The flight on from Bengaluru three hours after the train gets in: a connection
+  const flightB = { id: "ecB", kind: "flight", no: "6E6254", name: "IndiGo", startDate: iso(33 * 60).slice(0, 10), from: { code: "BLR", name: "Bengaluru" }, to: { code: "DEL", name: "Delhi" }, dep: iso(33 * 60), arr: iso(35 * 60 + 45), depTz: "Asia/Kolkata", arrTz: "Asia/Kolkata" };
+  const theirs = { id: "ecC", no: "12785", name: "Kacheguda - Ashokapuram SF Express", for: "Asha Rao", startDate: iso(50 * 60).slice(0, 10), from: { code: "SBC", name: "KSR Bengaluru" }, to: { code: "KCG", name: "Kacheguda" }, dep: iso(50 * 60), arr: iso(61 * 60) };
+  // Three past runs Track followed, for the typical arrival; and a past flight with its story
+  const past = (k, late) => ({ id: `ecP${k}`, no: "12785", name: "Kacheguda - Ashokapuram SF Express", startDate: addDays(day, -10 - k), from: { code: "KCG", name: "Kacheguda" }, to: { code: "SBC", name: "KSR Bengaluru" }, dep: `${addDays(day, -10 - k)}T13:35:00Z`, arr: `${addDays(day, -9 - k)}T00:40:00Z`, schedMin: 665, result: { depSched: `${addDays(day, -10 - k)}T13:35:00Z`, depActual: `${addDays(day, -10 - k)}T13:40:00Z`, arrSched: `${addDays(day, -9 - k)}T00:40:00Z`, arrActual: new Date(Date.parse(`${addDays(day, -9 - k)}T00:40:00Z`) + late * 60000).toISOString(), depDelay: 5, arrDelay: late, travelMin: 665 + late, schedMin: 665, km: 612, complete: true } });
+  const fly = { id: "ecF", kind: "flight", no: "AI2621", name: "Air India", startDate: addDays(day, -3), from: { code: "BOM", name: "Mumbai" }, to: { code: "BLR", name: "Bengaluru" }, dep: `${addDays(day, -3)}T08:20:00Z`, arr: `${addDays(day, -3)}T10:15:00Z`, depTz: "Asia/Kolkata", arrTz: "Asia/Kolkata", km: 834,
+    result: { depSched: `${addDays(day, -3)}T08:20:00Z`, depActual: `${addDays(day, -3)}T08:30:00Z`, arrSched: `${addDays(day, -3)}T10:15:00Z`, arrActual: `${addDays(day, -3)}T10:20:00Z`, depDelay: 10, arrDelay: 5, travelMin: 110, schedMin: 115, km: 834, complete: true, steps: [{ k: "out", s: `${addDays(day, -3)}T08:20:00Z`, a: `${addDays(day, -3)}T08:30:00Z` }, { k: "in", s: `${addDays(day, -3)}T10:15:00Z`, a: `${addDays(day, -3)}T10:20:00Z` }] } };
+  const photo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  const records = { [`flight|AI2621|${addDays(day, -3)}`]: { plane: { reg: "VT-EXA", model: "Airbus A320neo", maker: "Airbus", code: "A20N" }, photo: { src: photo, link: "https://example.org/photo", by: "A photographer" }, usual: { n: 6, within15: 4, median: 7 } } };
+  // A journey: a cab under way now, then a train that leaves before the cab gets in (an overlap),
+  // and stops close together so the map's labels need leader lines
+  const plan = { id: "ecplan", name: "Across Bengaluru", createdAt: iso(-600), updatedAt: iso(-600), legs: [
+    { id: "q1", mode: "car", from: { name: "Home", lat: 12.97, lon: 77.59 }, to: { name: "KSR Bengaluru", code: "SBC", lat: 12.978, lon: 77.57 }, dep: iso(-30), arr: iso(30), tz: "Asia/Kolkata" },
+    { id: "q2", mode: "metro", from: { name: "Majestic", lat: 12.976, lon: 77.572 }, to: { name: "Cubbon Park", lat: 12.98, lon: 77.6 }, dep: iso(20), arr: iso(45), tz: "Asia/Kolkata" },
+    { id: "q3", mode: "walk", from: { name: "Cubbon Park", lat: 12.98, lon: 77.6 }, to: { name: "MG Road", lat: 12.975, lon: 77.607 }, dep: iso(50), arr: iso(65), tz: "Asia/Kolkata" },
+  ] };
+
+  const p = await page();
+  await p.context().grantPermissions(["geolocation"], { origin: new URL(SITE).origin });
+  await p.context().setGeolocation({ latitude: 12.972, longitude: 77.585, accuracy: 600 });
+  await p.addInitScript(([list, recs, pl]) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("journeys", JSON.stringify(list));
+    localStorage.setItem("run-records", JSON.stringify(recs));
+    localStorage.setItem("plans", JSON.stringify([pl]));
+  }, [[trainA, flightB, theirs, past(1, 4), past(2, 22), past(3, 41), fly], records, plan]);
+
+  // Today: the pass says what changed; the trips after it, one of them someone else's
+  await p.goto(SITE);
+  await settle(p, 1500);
+  // Half a swipe at the pass's perforation: the split-flap stage, drawn mid-flip (seen, not
+  // measured: it's turning)
+  await p.evaluate(async () => {
+    const hero = document.querySelector(".home-jn.hero");
+    const foot = hero.querySelector(".hj-foot").getBoundingClientRect();
+    const x = foot.left + foot.width / 2;
+    const y = foot.top + 10;
+    const t = (yy) => new Touch({ identifier: 1, target: hero, clientX: x, clientY: yy });
+    hero.dispatchEvent(new TouchEvent("touchstart", { touches: [t(y)], bubbles: true, cancelable: true }));
+    for (let i = 1; i <= 4; i++) {
+      hero.dispatchEvent(new TouchEvent("touchmove", { touches: [t(y - 15 * i)], bubbles: true, cancelable: true }));
+      await new Promise((ok) => setTimeout(ok, 16));
+    }
+  });
+  await cover(p);
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/zz-flap.png` });
+  await p.evaluate(() => document.querySelector(".home-jn.hero")?.dispatchEvent(new TouchEvent("touchend", { touches: [], bubbles: true, cancelable: true })));
+  await settle(p, 1500);
+
+  // Trips: the connection between the train and the flight on; the train's sheet with both seats
+  // and what changed
+  await p.goto(`${SITE}?m=train&v=journeys`);
+  await settle(p, 1200);
+  await p.locator(".jcard", { hasText: "Ashokapuram - Kacheguda" }).first().click();
+  await settle(p, 2500);
+  await p.keyboard.press("Escape");
+  await settle(p, 600);
+  // Past: the flight's story, with its plane's photo and the days before
+  await p.locator(".segmented button", { hasText: "Past" }).click();
+  await settle(p, 900);
+  await p.locator(".jcard", { hasText: "AI 2621" }).first().click();
+  await settle(p, 2500);
+  await p.evaluate(() => document.querySelectorAll("dialog[open] details").forEach((d) => (d.open = true)));
+  await settle(p, 800);
+  await p.keyboard.press("Escape");
+  await settle(p, 600);
+  // You: the typical arrival, from three followed trips
+  await p.goto(`${SITE}?v=profile`);
+  await settle(p, 1000);
+
+  // A journey: a leg under way, an overlap, labels with leaders; rename it; follow me on the map
+  await p.goto(`${SITE}?v=plans&id=ecplan`);
+  await settle(p, 2500);
+  await p.locator(".pl-rename").click();
+  await settle(p, 600);
+  await p.keyboard.press("Escape");
+  await settle(p, 400);
+  await p.locator(".pl-follow").evaluate((b) => b.click());
+  await settle(p, 900);
+  const go = p.locator("dialog[open] .cta", { hasText: "Continue" });
+  if (await go.count()) {
+    await go.click();
+    await settle(p, 2500);
+  }
+  await p.close();
+
+  // The train page with its coach order, then a refresh that fails while it shows the last one
+  const run = JSON.parse(rec("run-12785-running.json"));
+  run.coaches = [{ code: "KCG", list: ["ENG", "SLR", "GS", "S1", "S2", "S3", "B1", "B2", "B3", "A1", "H1", "GS", "SLR"].map((id) => ({ id })) }];
+  const q = await page();
+  await q.clock.install({ time: new Date("2026-11-06T00:12:00Z") });
+  let fail = false;
+  await q.context().route(`${API}/api/train**`, (route) => (fail ? route.abort("failed") : route.fulfill({ status: 200, contentType: "application/json", headers: origin, body: JSON.stringify(run) })));
+  await q.goto(`${SITE}?m=train&no=12785&d=2026-11-05&s=BNC`);
+  await q.locator(".hero-card").waitFor();
+  await settle(q, 1500);
+  fail = true;
+  await q.locator("#status-refresh").click();
+  await settle(q, 2500);
+  await q.close();
+
+  // "Still on board": the railway last heard from it three stops before yours
+  const quiet = JSON.parse(rec("run-20703-unreported-arrival.json"));
+  const halting = quiet.stops.map((x, i) => (x.halts ? i : -1)).filter((i) => i >= 0);
+  const cut = halting[halting.length - 4];
+  quiet.stops.forEach((x, i) => {
+    if (i > cut) Object.assign(x, { passed: false, actual: { arr: null, dep: null } });
+  });
+  quiet.position = { kmDone: quiet.stops[cut].km, kmTotal: 610, stationCode: quiet.stops[cut].code, stationName: quiet.stops[cut].name, state: "passed", kmPast: 0 };
+  const tripQ = { id: "t20703", no: "20703", name: "Vande Bharat Express", startDate: "2026-12-11", from: { code: "KCG", name: "Kacheguda" }, to: { code: "YPR", name: "Yesvantpur Jn (Bengaluru)" }, dep: "2026-12-11T00:15:00Z", arr: "2026-12-11T08:30:00Z", schedMin: 495, result: { depSched: "2026-12-11T00:15:00Z", depActual: "2026-12-11T00:15:00Z", arrSched: "2026-12-11T08:30:00Z", arrActual: null, arrDelay: 0, complete: false } };
+  const r = await page();
+  await r.clock.setFixedTime(new Date("2026-12-12T12:04:00+05:30"));
+  await r.addInitScript((t) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("journeys", JSON.stringify([t]));
+  }, tripQ);
+  await r.context().route(`${API}/api/train**`, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: origin, body: JSON.stringify(quiet) }));
+  await r.goto(SITE);
+  await settle(r, 2500);
+  if (await r.locator(".ended-go").count()) {
+    await r.locator(".ended-go").click();
+    await r.locator(".tell").waitFor();
+    await settle(r, 800);
+    const still = r.locator(".tell-choice:not(.yes)");
+    if (await still.count()) {
+      await still.first().click();
+      await settle(r, 900);
+    }
+  }
+  await r.close();
+  assert.ok(true);
+});
+
+// The moments in between: lists, results, a plane and a journey still loading; a pass being read;
+// the camera; installing from other iPhone browsers; a copy that couldn't reach the clipboard;
+// and the old address handing everything over to the new one.
+await test("every component: loading, the camera, other browsers and the move to a new address", async () => {
+  const origin = { "Access-Control-Allow-Origin": new URL(SITE).origin };
+  const day = istToday();
+  const slow = (ms) => async (route) => (await new Promise((ok) => setTimeout(ok, ms)), route.fallback());
+  const iphone = (browser = "Version/26.1 Mobile/15E148 Safari/604.1", os = "26_1") => `Mozilla/5.0 (iPhone; CPU iPhone OS ${os} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${browser}`;
+
+  // Adding a train by stations: the station list still loading, then results on their way, with a
+  // train from a nearby station among them
+  let p = await page();
+  await p.route("**/data/stations.json", slow(2500));
+  await p.goto(`${SITE}?m=train&v=journeys`);
+  await settle(p, 600);
+  await p.locator("#journeys-add").click();
+  const sheet = p.locator("#journey-add");
+  await sheet.locator("#jn-from").focus();
+  await settle(p, 500);
+  await sheet.locator("#jn-from-list .st-opt").first().waitFor({ timeout: 10000 });
+  await sheet.locator("#jn-from").fill("ndls");
+  await settle(p);
+  await p.keyboard.press("Enter");
+  await sheet.locator("#jn-to").fill("howrah");
+  await settle(p);
+  await p.keyboard.press("Enter");
+  await sheet.locator("#jn-date").fill(addDays(day, 5));
+  await p.context().route(`${API}/api/between**`, slow(2000));
+  await sheet.locator(".cta", { hasText: "Find my train" }).click();
+  await settle(p, 500);
+  await sheet.locator(".jn-pick button").first().waitFor({ timeout: 10000 });
+  await settle(p, 600);
+  await p.close();
+
+  // Today's trains, each a link to its live run; one train's seats on their way
+  p = await page();
+  await p.context().route(`${API}/api/seats**`, async (route) => (await new Promise((ok) => setTimeout(ok, 2000)), route.fulfill({ status: 503, contentType: "application/json", headers: origin, body: JSON.stringify({ error: "upstream_unavailable" }) })));
+  await p.goto(`${SITE}?m=train&from=NDLS&to=HWH&d=${day}`);
+  await settle(p, 1800);
+  if (await p.locator(".seat-cls").count()) {
+    await p.locator(".seat-cls").first().click();
+    await settle(p, 500);
+  }
+  await settle(p, 2200);
+  // A plane's page, still loading
+  await p.context().route(`${API}/api/aircraft**`, async (route) => (await new Promise((ok) => setTimeout(ok, 2500)), route.fulfill({ status: 404, contentType: "application/json", headers: origin, body: JSON.stringify({ error: "not_found" }) })));
+  await p.goto(`${SITE}?m=flight&reg=VT-IUA`);
+  await settle(p, 600);
+  await settle(p, 2500);
+  // A shared journey, still opening
+  await p.context().route(`${API}/api/short**`, async (route) => (await new Promise((ok) => setTimeout(ok, 2000)), route.fulfill({ status: 404, contentType: "application/json", headers: origin, body: "{}" })));
+  await p.goto(`${SITE}?v=journey&s=AbCdEf1`);
+  await settle(p, 500);
+  await settle(p, 2200);
+  await p.close();
+  // A boarding pass being read (its reader still loading): Today, with a flight today
+  const soon = new Date(Date.now() + 5 * 3600e3).toISOString();
+  const flight = { id: "ecW", kind: "flight", no: "6E6254", name: "IndiGo", startDate: day, from: { code: "BLR", name: "Bengaluru" }, to: { code: "DEL", name: "Delhi" }, dep: soon, arr: new Date(Date.parse(soon) + 165 * 60000).toISOString(), depTz: "Asia/Kolkata", arrTz: "Asia/Kolkata" };
+  p = await page();
+  await p.addInitScript((t) => localStorage.setItem("journeys", JSON.stringify([t])), flight);
+  await p.route("**/vendor/zxing/**", slow(2500));
+  await p.goto(SITE);
+  await settle(p, 1000);
+  await p.locator(".home-pass-btn", { hasText: "Add boarding pass" }).click();
+  await p.locator("#wallet-add[open]").waitFor();
+  const file = p.locator("#wallet-add input[type=file]");
+  if (await file.count()) {
+    await file.setInputFiles({ name: "pass.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
+    await settle(p, 500);
+    await settle(p, 2500);
+  }
+  await p.close();
+
+  // "Copy for my Track app" on an iPhone, when the copy doesn't go through: the link to copy by hand
+  const run = rec("run-12785-running.json");
+  p = await page({ userAgent: iphone() });
+  await p.clock.install({ time: new Date("2026-11-06T00:12:00Z") });
+  await p.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => Promise.reject(new Error("blocked")) } }));
+  await p.context().route(`${API}/api/train**`, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: origin, body: run }));
+  await p.goto(`${SITE}?m=train&no=12785&d=2026-11-05&s=BNC&shared=1`);
+  await p.locator(".shared-card").waitFor();
+  await p.locator(".shared-card .cta", { hasText: "Copy for my Track app" }).click();
+  await settle(p, 700);
+  await p.close();
+
+  // Installing from other iPhone browsers: Firefox's own steps (and Safari as the other way); an
+  // older iPhone where only Safari can add it; and Safari with trips saved, which says where they stay
+  const trip = { id: "ecI", no: "12786", name: "Ashokapuram - Kacheguda SF Express", startDate: addDays(day, 3), from: { code: "SBC", name: "KSR Bengaluru" }, to: { code: "KCG", name: "Kacheguda" }, dep: `${addDays(day, 3)}T12:15:00.000Z`, arr: `${addDays(day, 4)}T00:10:00.000Z` };
+  for (const [ua, trips] of [[iphone("FxiOS/140.0 Mobile/15E148 Safari/605.1.15"), false], [iphone("FxiOS/120.0 Mobile/15E148 Safari/605.1.15", "16_1"), false], [iphone(), true]]) {
+    p = await page({ userAgent: ua });
+    if (trips) await p.addInitScript((t) => localStorage.setItem("journeys", JSON.stringify([t])), trip);
+    await p.goto(SITE);
+    await settle(p, 1000);
+    const install = p.locator(".bubble.install .bubble-btn").first();
+    if (await install.count()) {
+      await install.scrollIntoViewIfNeeded();
+      await install.click();
+      await settle(p, 900);
+    }
+    await p.close();
+  }
+
+  // The camera, with a stand-in one: the frame to hold the code in
+  const cam = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+  try {
+    const ctx = await cam.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, permissions: ["camera"] });
+    await ctx.route(`${API}/**`, (route) => route.fulfill({ status: 404, contentType: "application/json", headers: origin, body: "{}" }));
+    const c = await ctx.newPage();
+    await c.addInitScript((t) => localStorage.setItem("journeys", JSON.stringify([t])), flight);
+    await c.goto(SITE);
+    await settle(c, 1000);
+    await c.locator(".home-pass-btn", { hasText: "Add boarding pass" }).click();
+    await c.locator("#wallet-add[open]").waitFor();
+    await settle(c, 500);
+    const scan = c.locator("#wallet-add button", { hasText: "Scan it" });
+    if (await scan.count()) {
+      await scan.click();
+      await settle(c, 1500);
+    }
+  } finally {
+    await cam.close();
+  }
+
+  // The old address, opened from the old home-screen app on an iPhone: the card that moves it all
+  p = await page({ userAgent: iphone() });
+  await p.addInitScript(() => Object.defineProperty(navigator, "standalone", { get: () => true }));
+  await p.context().route("https://parth8.github.io/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^\/track/, "") || "/";
+    const res = await route.fetch({ url: new URL(path, SITE).href });
+    route.fulfill({ response: res });
+  });
+  await p.goto("https://parth8.github.io/track/");
+  await settle(p, 2500);
   await p.close();
   assert.ok(true);
 });

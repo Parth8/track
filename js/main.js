@@ -1042,10 +1042,11 @@ function paintHomeJourney(opts = {}) {
   const end = (code, name, iso, tz, side) => h("span", { class: "hj-end", "data-side": side }, h("b", { class: "hj-code", text: code }), h("span", { class: "hj-city", text: place(name) }), iso ? timeNode(iso, tz || IST, { cls: "hj-time", shift: shiftOf(iso, tz) }) : null);
   // Tucked under the front pass: the trips after it, round the deck
   const later = deck.length > 1 ? [1, 2].map((k) => deck[(at + k) % deck.length]).filter((x, k, a) => x.id !== j.id && a.findIndex((y) => y.id === x.id) === k) : [];
-  const dayBox = (x) => {
+  // "Wed 16": the weekday and date a later trip leaves, in its own clock
+  const dayText = (x) => {
     const d = new Date(x.dep);
     const tz = x.depTz || IST;
-    return h("span", { class: "hu-day" }, h("small", { text: new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: tz }).format(d) }), h("b", { class: "tn", text: new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: tz }).format(d) }));
+    return `${new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: tz }).format(d)} ${new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: tz }).format(d)}`;
   };
   put(
     slot,
@@ -1097,7 +1098,7 @@ function paintHomeJourney(opts = {}) {
               { class: `hu-row pass-mini ${isFlight(x) ? "flight" : "train"}`, href: tripHref(x), vars: { "--k": String(k) }, "aria-label": `Bring ${x.for ? `${x.for}'s` : "your"} ${isFlight(x) ? "flight" : "train"} ${x.no} to the front`, on: { click: (e) => plainClick(e) && (e.preventDefault(), flipHomeTo(x.id, 1)) } },
               avatar(x.for || null, { size: "s", label: false }),
               h("span", { class: "pm-route" }, h("b", { text: x.from.code }), h("i", { "aria-hidden": "true" }), h("b", { text: (isFlight(x) ? x.to : stopOf(x)).code })),
-              h("span", { class: "hu-text pm-when" }, h("strong", {}, x.for ? h("span", { class: "pm-who", text: `${x.for.replace(/^(dr|mr|mrs|ms|prof)\.?\s+/i, "").split(/\s+/)[0]} ·` }) : null, h("span", { class: "pm-day", text: dayBox(x).textContent.replace(/^(\w{3})(\d+)$/, "$1 $2") })), h("small", {}, timeNode(x.dep, x.depTz || IST))),
+              h("span", { class: "hu-text pm-when" }, h("strong", {}, x.for ? h("span", { class: "pm-who", text: `${x.for.replace(/^(dr|mr|mrs|ms|prof)\.?\s+/i, "").split(/\s+/)[0]} ·` }) : null, h("span", { class: "pm-day", text: dayText(x) })), h("small", {}, timeNode(x.dep, x.depTz || IST))),
               h("span", { class: "sr-only", text: `${place(x.from.name)} to ${place(x.to.name)}, ${isFlight(x) ? "flight" : "train"} ${x.no}` })
             )
           )

@@ -4467,9 +4467,6 @@ dialog.wallet::backdrop {
   inset: -4px -2px;
 }
 /* The map's route pills: a 24px label on the map, a 44px target under the finger */
-:root[data-platform] .pm-pill {
-  position: relative;
-}
 :root[data-platform] .pm-pill::before {
   content: "";
   position: absolute;
@@ -4724,9 +4721,7 @@ dialog.wallet::backdrop {
 .maplibregl-ctrl-attrib a {
   font-size: 12px !important;
 }
-.maplibregl-ctrl-attrib-button {
-  position: relative;
-}
+/* (MapLibre places its credit button absolutely: it holds its own ::after) */
 .maplibregl-ctrl-attrib-button::after {
   content: "";
   position: absolute;
@@ -4870,8 +4865,8 @@ dialog.wallet::backdrop {
   border-radius: max(4px, calc(var(--radius-lg) - 12px));
 }
 /* Drawn small, tapped at 44: the bubble's close, the wallet's Remove, your photo's Remove */
-:root[data-platform] :is(.bubble-close, .wl-remove, .me-photo-x) {
-  position: relative;
+:root[data-platform] :is(.wl-remove, .me-photo-x) {
+  position: relative; /* (the bubble's close is already placed absolutely: it holds its own ::after) */
 }
 :root[data-platform] .bubble-close::after,
 :root[data-platform] :is(.wl-remove, .me-photo-x)::before {
@@ -4889,4 +4884,36 @@ dialog.wallet::backdrop {
 /* The time sheet's city list: rows keep 14px from their edge, like every list row */
 :root[data-platform] .tz-pick button {
   padding-inline: 14px;
+}
+
+/* The baggage belt's big number sits in its card's corner: the card's padding matches its corner
+   (26px), so the tile keeps its own rounded corners without crossing the card's curve */
+:root[data-platform] .belt-hero {
+  padding: max(24px, var(--radius-xl));
+}
+/* "See VT-IUA and its day ›": a link on its own line, with a 44px row to tap */
+:root[data-platform] .plane-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--h-icon);
+  margin-top: 4px;
+}
+/* List rows (You, Search's More): the card's 16px on every side. With 12px above, a row whose text
+   fits one line (a wide screen) set its icon 12px down and 16px in, off its corner's curve */
+:root[data-platform] .x-row {
+  padding-block: var(--pad-card);
+}
+
+/* Placed absolutely where they live, so they hold their own enlarged targets: the map's route pills
+   (placed by the map), the flight page's Paste and the booking summary's pill (top right). A
+   "position: relative" given for those targets moved them into the flow and onto each other. */
+:root[data-platform] .pmap .pm-pill,
+:root[data-platform] .fm-paste,
+:root[data-platform] .jn-summary .pill-btn {
+  position: absolute;
+}
+/* A route pill fits its mode and time ("Cab or car · 10:26 AM" was cut to "10:26 A…"); where pills
+   would crowd, the map shrinks the later one to its icon instead */
+:root[data-platform] .pmap .pm-pill {
+  max-width: 210px;
 }

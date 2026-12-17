@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { project, wobble, arc, fitView, nudge, pillLabel, decodeWorld } from "../js/plan-map.js";
+import { project, wobble, arc, fitView, nudge, stillCrowded, pillLabel, decodeWorld } from "../js/plan-map.js";
 
 const near = (a, b, eps = 1e-9, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg ?? ""} ${a} ≉ ${b}`);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -178,4 +178,24 @@ test("data/world.json: small, and decodes to sensible land and borders", () => {
   assert.ok(tip, "India's southern tip");
   assert.deepEqual(decodeWorld({ land: [[10, 20, 5, -5, 0, 10]], borders: "nope" }), { land: [[[1, 2], [1.5, 1.5], [1.5, 2.5]]], borders: [] });
   assert.deepEqual(decodeWorld(null), { land: [], borders: [] });
+});
+
+test("nudge with the map's edge: pills pushed apart stay apart once kept on the map", () => {
+  // Two pills side by side near the right edge (map 300 wide): pushing one off the edge and then
+  // pulling it back would put it on the other again; separating inside the edge keeps them apart
+  const keep = (b) => ((b.x = Math.min(Math.max(b.x, b.w / 2 + 7), 300 - b.w / 2 - 7)), b);
+  const boxes = [
+    { x: 220, y: 100, w: 140, h: 24 },
+    { x: 240, y: 104, w: 140, h: 24 },
+  ];
+  const out = nudge(boxes, 4, 40, keep);
+  assert.equal(stillCrowded(out), -1, "no two pills overlap");
+  for (const b of out) assert.ok(b.x + b.w / 2 <= 293.01, "and both stay on the map");
+});
+
+test("stillCrowded: finds a pair that still overlaps, the later one; fixed boxes alone don't count", () => {
+  assert.equal(stillCrowded([{ x: 0, y: 0, w: 50, h: 20 }, { x: 10, y: 5, w: 50, h: 20 }]), 1);
+  assert.equal(stillCrowded([{ x: 0, y: 0, w: 50, h: 20 }, { x: 100, y: 0, w: 50, h: 20 }]), -1);
+  assert.equal(stillCrowded([{ x: 0, y: 0, w: 50, h: 20, fixed: true }, { x: 5, y: 0, w: 50, h: 20, fixed: true }]), -1);
+  assert.equal(stillCrowded([{ x: 0, y: 0, w: 50, h: 20 }, { x: 5, y: 0, w: 12, h: 12, fixed: true }]), 0, "a pill on a place: the pill");
 });
