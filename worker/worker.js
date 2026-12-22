@@ -1,7 +1,7 @@
 /**
  * Journey API: one Cloudflare Worker for the train and flight tracker.
  *
- * Routes (GET, plus POST /api/short):
+ * Routes (GET, plus POST /api/short and /api/ride):
  *   /api/health
  *   /api/train?no=12786&date=2026-09-29
  *   /api/flight?no=6E6252&date=2026-09-29
@@ -17,6 +17,8 @@
  *   /api/coaches?no=12786     (the train's published coach order, kept a day)
  *   /api/dayof?no=12786&date=2026-11-14&at=SBC   (today's run at your station: coach order and
  *                              platform from the railway's enquiry system, delays from two more)
+ *   /api/ride?id=…            (the times someone on board passed each station, for whoever has
+ *                              their link; POST { key, no, date, seen, arr } from their phone)
  *   /api/pnr?pnr=1234567890   (a booking's status; the PNR is never logged, and is cached
  *                              only under a hash of it, for 5 minutes)
  *
@@ -87,7 +89,7 @@ export default {
       : {};
 
     if (request.method === "OPTIONS") {
-      const short = url.pathname === "/api/short";
+      const short = url.pathname === "/api/short" || url.pathname === "/api/ride";
       return new Response(null, {
         status: 204,
         headers: {
@@ -100,7 +102,7 @@ export default {
     }
 
     try {
-      if (request.method !== "GET" && !(request.method === "POST" && url.pathname === "/api/short")) throw new ApiError(405, "method_not_allowed", "Only GET is supported.");
+      if (request.method !== "GET" && !(request.method === "POST" && (url.pathname === "/api/short" || url.pathname === "/api/ride"))) throw new ApiError(405, "method_not_allowed", "Only GET is supported.");
       if (url.pathname === "/api/health") return reply({ ok: true, time: new Date().toISOString(), share: true }, 200, cors, 0, env);
 
       // Share links: a page link previews read (WhatsApp, iMessage, Slack), with the trip's live
@@ -141,6 +143,8 @@ export default {
           return reply(await dayOfRoute(url, ctx, env), 200, cors, 60, env);
         case "/api/coaches":
           return reply(await coachesRoute(url, ctx), 200, cors, 3600, env);
+        case "/api/ride":
+          return await rideRoute(request, url, env, cors);
         case "/api/short":
           return await shortRoute(request, url, env, cors);
         case "/api/pnr":
@@ -3827,4 +3831,82 @@ async function shortRoute(request, url, env, cors) {
   await kv.put(`short/${id}`, JSON.stringify({ kind: body.kind, data: body.data, created: new Date(now).toISOString() }), { expirationTtl: SHORT.ttlDays * 86400 });
   if (rateKey) await kv.put(rateKey, String(made + 1), { expirationTtl: 2 * 86400 });
   return reply({ id, url: `${site}j/${id}`, expires: new Date(now + SHORT.ttlDays * 86400e3).toISOString() }, 201, cors, 0, env);
+}
+
+/* ------------------------------------------------------------------ */
+/* Family following: POST/GET /api/ride (js/ride.js)                   */
+/* ------------------------------------------------------------------ */
+
+// Free KV allows about 1,000 writes a day, so a phone's updates are spaced out here as well
+const RIDE = { maxBytes: 12 * 1024, maxSeen: 130, gapMs: 4 * 60000, ttlSec: 3 * 86400, newPerDay: 6 };
+
+/** Only what's asked for is kept: a train, a day, station codes and times. Never a position. */
+function cleanRide(b, now) {
+  const bad = (m) => new ApiError(400, "bad_request", m);
+  if (!/^\d{5}$/.test(b.no || "")) throw bad("no must be a 5-digit train number.");
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(b.date || "") ? Date.parse(`${b.date}T00:00:00+05:30`) : NaN;
+  if (!(day > now - 6 * 86400e3 && day < now + 86400e3)) throw bad("date must be a run that's on now.");
+  const time = (v) => {
+    const t = typeof v === "string" && v.length <= 35 ? Date.parse(v) : NaN;
+    if (!(t >= day - 3600e3 && t <= now + 600e3)) throw bad("A time is missing or outside the run.");
+    return new Date(t).toISOString();
+  };
+  const code = (v) => {
+    if (typeof v !== "string" || !/^[A-Z]{1,6}$/.test(v)) throw bad("A station code isn't right.");
+    return v;
+  };
+  if (!Array.isArray(b.seen) || b.seen.length > RIDE.maxSeen) throw bad("seen must be a list of stations.");
+  const seen = b.seen.map((x) => {
+    if (!x?.arr && !x?.dep) throw bad("A station has no time.");
+    return { code: code(x.code), ...(x.arr ? { arr: time(x.arr) } : {}), ...(x.dep ? { dep: time(x.dep) } : {}) };
+  });
+  return { no: b.no, date: b.date, seen, arr: b.arr ? { code: code(b.arr.code), at: time(b.arr.at) } : null };
+}
+
+async function rideRoute(request, url, env, cors) {
+  const kv = env.QUOTA;
+  if (!kv?.get || !kv?.put) throw new ApiError(503, "ride_off", "Family following isn't switched on here.");
+  const read = async (id) => {
+    try {
+      return JSON.parse((await kv.get(`ride/${id}`)) || "null");
+    } catch {
+      return null;
+    }
+  };
+  if (request.method === "GET") {
+    const id = url.searchParams.get("id") || "";
+    const rec = /^[A-Za-z0-9_-]{22}$/.test(id) ? await read(id) : null;
+    if (!rec) throw new ApiError(404, "not_found", "Nothing has been shared here yet, or it was turned off.");
+    return reply(rec, 200, cors, 0, env);
+  }
+  const tooBig = new ApiError(413, "too_large", "That's too big.");
+  if (Number(request.headers.get("Content-Length")) > RIDE.maxBytes) throw tooBig;
+  const text = await request.text();
+  if (text.length > RIDE.maxBytes) throw tooBig;
+  let b = null;
+  try {
+    b = JSON.parse(text);
+  } catch {
+    /* refused below */
+  }
+  if (!b || typeof b !== "object" || !/^[A-Za-z0-9_-]{32}$/.test(b.key || "")) throw new ApiError(400, "bad_request", "The body must be JSON with a key.");
+  // The link's code is worked out from the key, so having the link doesn't let anyone write
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(b.key)));
+  const id = btoa(String.fromCharCode(...hash)).replace(/\+/g, "-").replace(/\//g, "_").slice(0, 22);
+  if (b.end === true) {
+    await kv.delete(`ride/${id}`);
+    return reply({ ok: true }, 200, cors, 0, env);
+  }
+  const now = Date.now();
+  const ride = cleanRide(b, now);
+  const was = await read(id);
+  if (was && now - Date.parse(was.updated) < RIDE.gapMs && !(ride.arr && !was.arr)) throw new ApiError(429, "too_soon", "Updated a moment ago. Try again in a few minutes.");
+  if (!was) {
+    const rk = (await visitorKey(request))?.replace(/^visitor\//, "riderate/");
+    const made = rk ? Number(await kv.get(rk)) || 0 : 0;
+    if (made >= RIDE.newPerDay) throw new ApiError(429, "ride_limit", `You can share ${RIDE.newPerDay} trips a day. Try again tomorrow.`);
+    if (rk) await kv.put(rk, String(made + 1), { expirationTtl: 2 * 86400 });
+  }
+  await kv.put(`ride/${id}`, JSON.stringify({ ...ride, updated: new Date(now).toISOString() }), { expirationTtl: RIDE.ttlSec });
+  return reply({ ok: true }, 200, cors, 0, env);
 }

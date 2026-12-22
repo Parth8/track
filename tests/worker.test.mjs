@@ -1692,3 +1692,38 @@ test("flights: a board with unseen airports replies without waiting for the airp
   assert.equal(first.status, 200);
   assert.ok(e.QUOTA.map.has("airport/QZX"), "the airport is still remembered");
 });
+
+/* ---------- /api/ride: family following ---------- */
+
+const rideKey = "k".repeat(32);
+const rideDay = () => new Date(Date.now() + 5.5 * 3600e3 - 86400e3).toISOString().slice(0, 10);
+const rideBody = (over = {}) => ({ key: rideKey, no: "12785", date: rideDay(), seen: [{ code: "YNK", dep: new Date(Date.now() - 600e3).toISOString() }], ...over });
+
+test("family following: times go in with the key, come out with the link's code, and are deleted on stop", async () => {
+  const { rideId } = await import("../js/ride.js");
+  const id = await rideId(rideKey);
+  assert.equal((await shortCall("GET", `/api/ride?id=${id}`)).status, 404);
+  assert.equal((await shortCall("POST", "/api/ride", { body: rideBody({ lat: 12.9, name: "x", pnr: "1234567890" }) })).status, 200);
+  const got = await shortCall("GET", `/api/ride?id=${id}`);
+  assert.deepEqual(Object.keys(got.body).sort(), ["arr", "date", "no", "seen", "updated"], "nothing else is kept");
+  assert.equal(got.body.seen[0].code, "YNK");
+  // The link's code isn't a key
+  assert.equal((await shortCall("POST", "/api/ride", { body: rideBody({ key: id }) })).status, 400);
+  // Too soon, unless it's the arrival
+  assert.equal((await shortCall("POST", "/api/ride", { body: rideBody() })).status, 429);
+  const arr = { code: "SBC", at: new Date().toISOString() };
+  assert.equal((await shortCall("POST", "/api/ride", { body: rideBody({ arr }) })).status, 200);
+  assert.equal((await shortCall("GET", `/api/ride?id=${id}`)).body.arr.code, "SBC");
+  assert.equal((await shortCall("POST", "/api/ride", { body: { key: rideKey, end: true } })).status, 200);
+  assert.equal((await shortCall("GET", `/api/ride?id=${id}`)).status, 404);
+});
+
+test("family following: bad reports are refused, and new ones are limited per visitor", async () => {
+  const far = new Date(Date.now() + 86400e3).toISOString();
+  for (const over of [{ no: "1" }, { date: "2020-01-01" }, { seen: "x" }, { seen: [{ code: "YNK" }] }, { seen: [{ code: "<b>", dep: far }] }, { seen: [{ code: "YNK", dep: far }] }, { seen: Array(131).fill({ code: "A", dep: new Date().toISOString() }) }])
+    assert.equal((await shortCall("POST", "/api/ride", { body: rideBody(over) })).status, 400, JSON.stringify(over).slice(0, 60));
+  const from = (i) => shortCall("POST", "/api/ride", { body: rideBody({ key: String(i).repeat(32) }), ipAddr: "10.3.0.1" });
+  for (let i = 0; i < 6; i++) assert.equal((await from(i)).status, 200);
+  assert.equal((await from(7)).status, 429);
+  assert.equal((await shortCall("POST", "/api/ride", { body: rideBody({ key: "z".repeat(32) }), origin: "https://evil.example" })).status, 403);
+});

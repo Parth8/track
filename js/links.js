@@ -26,14 +26,16 @@ export const shareBase = () => (HOME && !/^(localhost|127\.0\.0\.1)$/.test(globa
  * { mode, no, date: "2026-12-11", stop, board } -> "https://.../track/t/20703-11Dec-YPR", or with
  * where they board along the way, "…/t/20703-11Dec-SBC-YPR" (board, then stop)
  */
-export function tripLink({ mode, no, date, stop = null, board = null }, base = shareBase()) {
+export function tripLink({ mode, no, date, stop = null, board = null, ride = null }, base = shareBase()) {
   const [, m, d] = date.split("-").map(Number);
   const day = `${d}${MONTHS[m - 1]}`;
   const code = String(no).toUpperCase().replace(/\s+/g, "");
   const train = mode !== "flight";
   const via = train && stop && board && board !== stop ? `-${String(board).toUpperCase()}` : "";
-  return `${base}${train ? "t" : "f"}/${code}-${day}${stop && train ? `${via}-${String(stop).toUpperCase()}` : ""}`;
+  return `${base}${train ? "t" : "f"}/${code}-${day}${stop && train ? `${via}-${String(stop).toUpperCase()}` : ""}${ride ? `#f=${ride}` : ""}`;
 }
+/** The code for following a phone on board (ride.js), after the # so no server on the way sees it. */
+export const rideIn = (hash) => /^#f=([A-Za-z0-9_-]{22})$/.exec(hash || "")?.[1] || null;
 
 /** A link's path back to the trip, or null. today: "2026-12-08", for the year. */
 export function readTripPath(pathname, today) {
@@ -60,8 +62,8 @@ export function readTripPath(pathname, today) {
 }
 
 /** The app's own address for a trip: what the short link opens. */
-export function appUrl({ mode, no, date, stop, board }, base = appBase()) {
-  const q = new URLSearchParams({ m: mode, no, d: date, ...(stop ? { s: stop } : {}), ...(board ? { b: board } : {}) });
+export function appUrl({ mode, no, date, stop, board, ride }, base = appBase()) {
+  const q = new URLSearchParams({ m: mode, no, d: date, ...(stop ? { s: stop } : {}), ...(board ? { b: board } : {}), ...(ride ? { f: ride } : {}) });
   return `${base}?${q}`;
 }
 

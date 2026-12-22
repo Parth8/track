@@ -96,6 +96,9 @@ export class MemoryKV {
   async get(k) {
     return this.map.has(k) ? this.map.get(k) : null;
   }
+  async delete(k) {
+    this.map.delete(k);
+  }
   async put(k, v) {
     this.puts++;
     this.map.set(k, String(v));

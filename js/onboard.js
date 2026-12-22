@@ -14,6 +14,8 @@ import { peek, put } from "./live.js";
 import { journeyById, updateJourney, stopOf } from "./journeys.js";
 import { tellArrival, withTravellerReports } from "./run-end.js";
 import { km as kmBetween } from "./plans.js";
+import { startRide, stopRide, rideTrouble } from "./ride.js";
+import { tripLink } from "./links.js";
 
 const MIN = 60000;
 const OFF_KM = 3; // further than this from the line between two stations: not on this line
@@ -88,6 +90,7 @@ let watchId = null;
 let last = null; // { km, at } of the newest good fix
 let state = null; // what the card says
 const cards = new Set();
+let said = null; // what just happened with the family link (the page redraws under the card)
 const say = (s) => {
   state = s;
   for (const c of cards) c.el.isConnected || c.fresh ? c.paint() : cards.delete(c);
@@ -108,6 +111,7 @@ export function stopOnboard() {
 }
 
 export function startOnboard(j) {
+  said = null;
   if (watchId != null) stopOnboard();
   trip = { id: j.id, no: j.no, date: j.startDate };
   last = null;
@@ -182,6 +186,41 @@ export function onboardCard(j) {
   const el = h("section", { class: "onb", "aria-label": "Where you are" });
   const c = { el, fresh: true, paint };
   setTimeout(() => (c.fresh = false), 1000);
+  /** Let family follow: the link, and turning it off. */
+  function family(stop) {
+    const on = journeyById(j.id)?.ride;
+    const btn = (icon, text, run) => h("button", { type: "button", class: "cta small secondary", on: { click: run } }, svg(icon), text);
+    const send = async () => {
+      said = null;
+      const ride = await startRide(journeyById(j.id));
+      const to = stopOf(journeyById(j.id));
+      const url = tripLink({ mode: "train", no: j.no, date: j.startDate, stop: to.code, board: j.from.code, ride });
+      const text = `Follow my train ${j.no} to ${to.name}:`;
+      try {
+        if (navigator.share) await navigator.share({ text, url });
+        else await navigator.clipboard.writeText(`${text} ${url}`), (said = "Link copied. Send it to whoever's following.");
+      } catch (e) {
+        if (e?.name !== "AbortError") said = `Copy this link: ${url}`;
+      }
+      say(state); // whichever card is on the page now
+    };
+    const note = said || (on && rideTrouble()) || (on ? "Whoever has your link sees when you pass each station. It's deleted after 3 days." : "Family can follow too. They see when you pass each station, never where you are.");
+    return [
+      h("p", { class: "onb-note", role: "status", text: note }),
+      h(
+        "div",
+        { class: "onb-acts" },
+        btn(icons.share, on ? "Send link again" : "Let family follow", send),
+        on
+          ? btn(icons.close, "Stop sharing", async () => {
+              said = (await stopRide(j)) ? "Sharing is off, and the times are deleted." : "Couldn't reach Track's server, so it's still on. Try again when you have signal.";
+              say(state); // whichever card is on the page now
+            })
+          : null,
+        stop
+      ),
+    ];
+  }
   function paint() {
     const mine = trip?.id === j.id;
     const s = mine || state?.error ? state : null;
@@ -192,7 +231,7 @@ export function onboardCard(j) {
         row("On board? Follow it from this phone", s?.error || "For when the railway goes quiet. Your location stays on this phone, and it works while Track is open on screen."),
         h("button", { type: "button", class: "cta secondary", on: { click: () => startOnboard(j) } }, svg(icons.pin), "I'm on board")
       );
-    const stop = h("button", { type: "button", class: "cta small secondary", on: { click: stopOnboard } }, svg(icons.close), "Stop");
+    const stop = h("button", { type: "button", class: "cta small secondary", on: { click: stopOnboard } }, svg(icons.close), "Stop tracking");
     if (s?.km == null)
       return void el.replaceChildren(s?.off !== undefined ? row("Not on this train's line", s.off ? `This phone is about ${s.off} km from it.` : null) : row("Finding you…", s?.weak ? "No clear signal yet. A window seat helps." : null), stop);
     const left = Math.max(0, s.to.km - s.km);
@@ -206,7 +245,7 @@ export function onboardCard(j) {
         [`After ${s.from.name}`, s.kmh ? `${s.kmh} km/h` : null, `this phone, ${ago(new Date(s.at).toISOString())}`].filter(Boolean).join(" · "),
         seen ? `${seen.dep ? (seen.halts ? "Left" : "Passed") : "Reached"} ${seen.name} ${clock(seen.at)}${late == null ? "" : Math.abs(late) < 5 ? ", on time" : `, ${fmtMin(late)} ${late > 0 ? "late" : "early"}`}` : "How late it is shows at the next station."
       ),
-      stop
+      ...family(stop)
     );
   }
   cards.add(c);

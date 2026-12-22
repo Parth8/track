@@ -116,12 +116,12 @@ function pnrAnswer(u) {
 
 // Flight search is switched on (key + KV store) unless a test says otherwise.
 const QUOTA = new MemoryKV();
-async function callWorker(url, origin, env = {}, ip = "10.0.0.1") {
+async function callWorker(url, origin, env = {}, ip = "10.0.0.1", post = null) {
   const real = globalThis.fetch;
   globalThis.fetch = upstream;
   try {
     // each test page calls from its own address, so the Worker's rate limit never trips across tests
-    return await worker.fetch(new Request(url, { headers: { Origin: origin, "CF-Connecting-IP": ip } }), { ALLOWED_ORIGINS: origin, ADB_KEY: "test", QUOTA, ...env }, { waitUntil() {} });
+    return await worker.fetch(new Request(url, { headers: { Origin: origin, "CF-Connecting-IP": ip }, ...(post ? { method: "POST", body: post } : {}) }), { ALLOWED_ORIGINS: origin, ADB_KEY: "test", QUOTA, ...env }, { waitUntil() {} });
   } finally {
     globalThis.fetch = real;
   }
@@ -182,7 +182,7 @@ async function page({ width = 390, height = 844, dark = !!process.env.DARK, loca
     if (url.includes("/api/train") || url.includes("/api/weather") || (url.includes("/api/flight?") && !env.flightStatus))
       return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "not_found", message: "Not in this test." }) });
     const { flightStatus, ...workerEnv } = env;
-    const res = await callWorker(url, origin, workerEnv, ip);
+    const res = await callWorker(url, origin, workerEnv, ip, url.includes("/api/ride") && route.request().method() === "POST" ? route.request().postData() : null);
     route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() });
   });
   const p = await ctx.newPage();
@@ -1255,6 +1255,78 @@ await test("tracker: on board, this phone says where the train is and how late",
   assert.equal(await card.getByRole("button", { name: "I'm on board" }).count(), 1);
   assert.deepEqual(p.errors, []);
   await p.context().close();
+});
+
+await test("family following: the phone on board shares station times, and home sees them", async () => {
+  const run = JSON.parse(rec("run-12785-running.json"));
+  const line = run.stops.filter((x) => x.lat && x.lon);
+  const i = line.findIndex((x) => !x.passed && !x.halts && x.sched.arr);
+  const [a, b, c] = [line[i - 1], line[i], line[i + 1]];
+  const mid = (x, y, f) => ({ latitude: x.lat + f * (y.lat - x.lat), longitude: x.lon + f * (y.lon - x.lon), accuracy: 15 });
+  const halts = run.stops.filter((x) => x.halts);
+  const [from, to] = [halts[0], halts.at(-1)];
+  // The server checks times against its own clock: the run is moved to now
+  const now = new Date();
+  const shift = now - Date.parse("2026-11-06T00:12:00Z");
+  const move = (t) => (t ? new Date(Date.parse(t) + shift).toISOString() : t);
+  for (const x of run.stops) for (const k of ["sched", "actual", "expected"]) for (const e of ["arr", "dep"]) if (x[k]?.[e]) x[k][e] = move(x[k][e]);
+  run.status.lastUpdated = move(run.status.lastUpdated);
+  const date = new Date(Date.parse(from.sched.dep) + 5.5 * 3600e3).toISOString().slice(0, 10); // the day it left, in India
+  run.date = date;
+  const open = async () => {
+    const p = await page();
+    await p.clock.install({ time: now });
+    await p.context().route(`${API}/api/train**`, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": new URL(SITE).origin }, body: JSON.stringify(run) }));
+    return p;
+  };
+  {
+    const p = await open();
+    await p.context().grantPermissions(["geolocation"], { origin: new URL(SITE).origin });
+    await p.context().setGeolocation(mid(a, b, 0.9));
+    await p.addInitScript((j) => {
+      navigator.share = undefined;
+      navigator.clipboard.writeText = async (t) => void (window.__copied = t);
+      localStorage.getItem("journeys") || localStorage.setItem("journeys", JSON.stringify([j]));
+    }, { id: "fam1", no: "12785", startDate: date, from: { code: from.code, name: from.name }, to: { code: to.code, name: to.name }, dep: from.sched.dep, arr: to.sched.arr, pnr: "1234567890" });
+    await p.goto(`${SITE}?m=train&no=12785&d=${date}&s=${to.code}`);
+    await p.locator(".onb").getByRole("button", { name: "I'm on board" }).click();
+    await p.locator(".onb").getByRole("button", { name: "Let family follow" }).click();
+    await p.getByText("Link copied").waitFor();
+    if (process.env.SHOTS) await p.locator(".onb").screenshot({ path: `${process.env.SHOTS}/fam-on.png` });
+    const url = (await p.evaluate(() => window.__copied)).split(" ").pop();
+    assert.match(url, /\/t\/12785-[^#]+#f=[A-Za-z0-9_-]{22}$/);
+    const key = await p.evaluate(() => JSON.parse(localStorage.getItem("journeys"))[0].ride.key);
+    assert.ok(!url.includes(key), "the link can't be used to write");
+
+    const q = await open();
+    const { readTripPath, appUrl, rideIn } = await import("../js/links.js");
+    const u = new URL(url);
+    await q.goto(appUrl({ ...readTripPath(u.pathname, date), ride: rideIn(u.hash) }, SITE) + "&shared=1");
+    await q.getByText("Someone on board is sharing with you").waitFor();
+    assert.doesNotMatch(q.url(), /[?&]f=/, "the code doesn't stay in the address");
+
+    // The train passes a station the railway never reports
+    await p.clock.fastForward(60000);
+    await p.context().setGeolocation(mid(b, c, 0.1));
+    await p.waitForFunction((n) => document.querySelector(".onb")?.innerText.includes(`Passed ${n}`), b.name);
+    // (the phones' clocks jump ahead; the server's doesn't, so its last write is made older)
+    for (const [k, v] of QUOTA.map) if (k.startsWith("ride/")) QUOTA.map.set(k, JSON.stringify({ ...JSON.parse(v), updated: new Date(now - 600000).toISOString() }));
+    await p.clock.fastForward(10 * 60000);
+    await settle(p, 500);
+    await q.clock.fastForward(10 * 60000);
+    await q.locator(".now-fresh", { hasText: "From a phone on board" }).waitFor({ timeout: 8000 });
+    assert.match(await q.locator(".now-card").innerText(), new RegExp(`Passed ${b.name}`));
+    if (process.env.SHOTS) await q.locator(".now-card").screenshot({ path: `${process.env.SHOTS}/fam-home.png` });
+    const kept = [...QUOTA.map.entries()].filter(([k]) => k.startsWith("ride/")).map(([, v]) => JSON.stringify(v)).join();
+    assert.ok(kept.includes(b.code) && !/1234567890|lat|lon|fam1/.test(kept), kept.slice(0, 300));
+
+    await p.getByRole("button", { name: "Stop sharing" }).click();
+    await p.getByText("Sharing is off, and the times are deleted.").waitFor();
+    assert.equal([...QUOTA.map.keys()].filter((k) => k.startsWith("ride/")).length, 0);
+    assert.deepEqual([...p.errors, ...q.errors], []);
+    await p.context().close();
+    await q.context().close();
+  }
 });
 
 await test("tracker: the stops after yours fold behind a chevron, and open again", async () => {

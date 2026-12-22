@@ -1,4 +1,5 @@
 import { onboardCard } from "./onboard.js";
+import { followedFor } from "./ride.js";
 import { trainInsightCard } from "./insight-ui.js";
 import { recentRunsCard } from "./know.js";
 import { h, svg, clock, clockDay, dayLabel, dateKey, duration, ago, delayChip, isLateTone, fmtMin, pointAtKm, timeNode, dayShift, IST, LATE_FROM } from "./util.js";
@@ -225,10 +226,12 @@ export function renderTrain(run, ctx) {
   if (j.status.lastUpdated && phase !== "not_started") {
     const checked = j.status.checkedAt ? `, checked ${ago(j.status.checkedAt)}` : "";
     now.append(
-      h("p", { class: `now-fresh${stale || unreported ? " stale" : ""}` }, h("i"), j.status.byPhone ? "From this phone's location" : j.status.toldByYou ? `From what ${who(ctx) ? `${who(ctx)}` : "you"} told Track${checked}` : `Railway report ${ago(j.status.lastUpdated)}${checked}`)
+      h("p", { class: `now-fresh${stale || unreported ? " stale" : ""}` }, h("i"), j.status.byRider ? `From a phone on board, ${ago(j.status.lastUpdated)}` : j.status.byPhone ? "From this phone's location" : j.status.toldByYou ? `From what ${who(ctx) ? `${who(ctx)}` : "you"} told Track${checked}` : `Railway report ${ago(j.status.lastUpdated)}${checked}`)
     );
   }
   if (byYou && ctx.onUntell) now.append(h("button", { type: "button", class: "now-undo", on: { click: ctx.onUntell } }, svg(icons.edit), "Change what you told Track"));
+  const followed = phase !== "arrived" && !past ? followedFor(run.number, run.date) : null;
+  if (followed && !followed.seen?.length && !followed.arr) now.append(h("p", { class: "now-fresh" }, h("i"), "Someone on board is sharing with you. Their times show here once their phone sends one"));
   node.append(now);
   // Your own trip, from half an hour before it leaves until you get in: follow it from this phone
   const leaves = Date.parse(ctx.journey?.dep || "");

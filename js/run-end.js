@@ -20,6 +20,7 @@
 
 import { loadJourneys, updateJourney, isFlight } from "./journeys.js";
 import { nowDelay } from "./projection.js";
+import { followedFor } from "./ride.js";
 
 const MIN = 60000;
 export const ASK_AFTER_MIN = 30; // this long past its expected time with no report: ask
@@ -40,17 +41,20 @@ export function withTravellerReports(run, no = run?.number, date = run?.date) {
   // Always start again from the railway's own answer, so a changed or withdrawn report leaves no trace
   const base = run.raw || run;
   const told = toldFor(String(no), date).map((j) => j.told);
+  // Someone on board lets you follow them: their phone's times count the same way (ride.js)
+  const ride = followedFor(String(no), date);
+  if (ride?.seen?.length || ride?.arr) told.push({ seen: ride.seen.map((x) => ({ ...x, gps: true, at: x.dep || x.arr })), arr: ride.arr, by: "rider" });
   if (!told.length) return base;
   const j = structuredClone(base);
   Object.defineProperty(j, "raw", { value: base, enumerable: false });
   const halts = j.stops.filter((s) => s.halts);
   let newest = j.status?.lastUpdated ? Date.parse(j.status.lastUpdated) : 0;
   let furthest = -1;
-  const mark = (code, at, { pf = null, arrived = false, gps = null } = {}) => {
+  const mark = (code, at, { pf = null, arrived = false, gps = null, by = "you" } = {}) => {
     const i = j.stops.findIndex((s) => s.code === code);
     if (i < 0 || !at) return;
     const s = j.stops[i];
-    if ((s.actual?.arr || s.actual?.dep) && s.by !== "you") return; // the railway reported it: that stands
+    if ((s.actual?.arr || s.actual?.dep) && s.by !== "you" && s.by !== "rider") return; // the railway reported it: that stands
     s.actual = { ...(s.actual || {}), arr: s.sched?.arr ? at : null, dep: arrived || !s.sched?.dep ? null : at };
     // Measured on board (onboard.js): the times it was reached and left, each only if seen
     if (gps) s.actual = { arr: gps.arr || null, dep: gps.dep || null };
@@ -58,19 +62,19 @@ export function withTravellerReports(run, no = run?.number, date = run?.date) {
     s.expected = { arr: null, dep: null };
     if (pf && !s.platform) s.platform = String(pf);
     s.passed = true;
-    s.by = "you";
+    s.by = by;
     // Everything before it is behind the train too
     for (let k = 0; k < i; k++) j.stops[k].passed = true;
     furthest = Math.max(furthest, i);
     const t = Date.parse(at);
     if (t > newest) {
       newest = t;
-      j.status = { ...j.status, lastUpdated: new Date(t).toISOString(), delayMin: (gps ? s.delay.dep ?? s.delay.arr : s.delay.arr ?? s.delay.dep) ?? j.status?.delayMin ?? null, toldByYou: true, byPhone: !!gps };
+      j.status = { ...j.status, lastUpdated: new Date(t).toISOString(), delayMin: (gps ? s.delay.dep ?? s.delay.arr : s.delay.arr ?? s.delay.dep) ?? j.status?.delayMin ?? null, toldByYou: true, byPhone: !!gps && by === "you", byRider: by === "rider" };
     }
   };
   for (const t of told) {
-    for (const seen of t.seen || []) mark(seen.code, seen.at, seen.gps ? { gps: seen } : {});
-    if (t.arr) mark(t.arr.code, t.arr.at, { pf: t.arr.pf, arrived: true });
+    for (const seen of t.seen || []) mark(seen.code, seen.at, { gps: seen.gps ? seen : null, by: t.by });
+    if (t.arr) mark(t.arr.code, t.arr.at, { pf: t.arr.pf, arrived: true, by: t.by });
   }
   if (furthest >= 0 && j.status?.toldByYou) {
     // Yours is the newest word on this train: the railway's older forecasts for the stops ahead

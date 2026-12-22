@@ -1,7 +1,7 @@
 import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, fmtMin, tzOffset, dayShift, flightNo } from "./util.js";
 import { icons, art, buddy, actionIcon } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
-import { tripLink, readTripPath } from "./links.js";
+import { tripLink, readTripPath, rideIn } from "./links.js";
 import { installSheetDrag } from "./sheet-drag.js";
 import { VERSION } from "./version.js";
 import { HOME, movedAway, packAll, unpack, applyParcel, isParcel } from "./move.js";
@@ -19,7 +19,7 @@ import { insightCard } from "./insight-ui.js";
 import { travelInsights } from "./insights.js";
 import { answer } from "./ask.js";
 import { arrivalPlace, arrivalWeather, liveStatus, describeChange, forgetLive, sharedRun } from "./know.js";
-import { get as getLive, watch as watchLive, watchAll as watchAllLive, liveKey, resetLive } from "./live.js";
+import { get as getLive, peek as peekLive, put as putLive, watch as watchLive, watchAll as watchAllLive, liveKey, resetLive } from "./live.js";
 import { statsCard, travelFacts } from "./stats-ui.js";
 import { planAhead, flightFromRecord } from "./plan-day.js";
 import { monthBars, splitBar } from "./charts.js";
@@ -31,6 +31,7 @@ import { createIsland } from "./island.js";
 import { withTravellerReports, untellArrival } from "./run-end.js";
 import { flightCadence } from "./cadence.js";
 import { resumeOnboard } from "./onboard.js";
+import { followRide, followedFor, checkRides } from "./ride.js";
 import { openAddPass, openWallet } from "./wallet.js";
 import { passesFor, onPassesChange, passesForBackup, clearPasses, restorePasses, savePasses } from "./passes.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
@@ -229,16 +230,16 @@ function readTrackLink(value) {
   try {
     const u = new URL(/^https?:/.test(v) ? v : `https://${v}`);
     const short = readTripPath(u.pathname, today());
-    if (short) return short;
+    if (short) return { ...short, ride: rideIn(u.hash) };
     const p = u.searchParams;
     const mode = p.get("m");
-    if ((mode === "train" || mode === "flight") && p.get("no") && /^\d{4}-\d{2}-\d{2}$/.test(p.get("d") || "")) return { mode, no: p.get("no").toUpperCase(), date: p.get("d"), stop: p.get("s") || null };
+    if ((mode === "train" || mode === "flight") && p.get("no") && /^\d{4}-\d{2}-\d{2}$/.test(p.get("d") || "")) return { mode, no: p.get("no").toUpperCase(), date: p.get("d"), stop: p.get("s") || null, ride: p.get("f") };
   } catch {
     /* not a link */
   }
   return null;
 }
-const openShared = (t) => navigate({ m: t.mode, no: t.no, d: t.date, s: t.stop || null, shared: "1" });
+const openShared = (t) => navigate({ m: t.mode, no: t.no, d: t.date, s: t.stop || null, f: t.ride || null, shared: "1" });
 // Pasting a shared link is enough: no need to press Go
 omniIn.addEventListener("paste", () =>
   setTimeout(() => {
@@ -1685,7 +1686,7 @@ function sharedCard(s) {
     return card;
   }
   const copyForApp = async () => {
-    const link = tripLink({ mode: s.mode, no: s.no, date: s.date, stop: s.mode === "train" ? s.stop || null : null, board: s.mode === "train" ? s.board || null : null });
+    const link = tripLink({ mode: s.mode, no: s.no, date: s.date, stop: s.mode === "train" ? s.stop || null : null, board: s.mode === "train" ? s.board || null : null, ride: s.mode === "train" ? followedFor(s.no, s.date)?.id : null });
     let ok = false;
     try {
       await navigator.clipboard.writeText(link);
@@ -1934,10 +1935,21 @@ watchAllLive((data, { kind, key }) => {
   if (mine && !views.plans.hidden) plansView?.paint();
 });
 resumeOnboard();
+/** Runs followed from a phone on board: looked at every 5 minutes while Track is open. */
+function lookForRides() {
+  if (document.hidden) return;
+  checkRides((no, date) => {
+    const run = peekLive("train", no, date);
+    if (run) putLive("train", no, date, withTravellerReports(run, no, date)); // every screen follows
+  });
+}
+setInterval(lookForRides, 5 * 60000);
+lookForRides();
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
   refreshPinned();
   autoPinToday();
+  lookForRides();
   // A home-screen app can sit open for days: look for a newer Track now and then
   if (Date.now() - updateLooked > 6 * 3600000) checkForUpdate();
 });
@@ -2331,6 +2343,13 @@ function backToSearch() {
 
 
 function route(opts = {}) {
+  // A link from someone on board: follow their phone's times, and keep the code out of the address
+  const at = new URL(location.href);
+  if (at.searchParams.has("f")) {
+    if (followRide(at.searchParams.get("no") || "", at.searchParams.get("d") || "", at.searchParams.get("f"))) lookForRides();
+    at.searchParams.delete("f");
+    history.replaceState(history.state, "", at);
+  }
   const r = current();
   if (r.badDate && badDateSaid !== location.search) {
     badDateSaid = location.search;
