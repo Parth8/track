@@ -158,9 +158,11 @@ const tOf = (iso) => (iso ? Date.parse(iso) : NaN);
 export function legStates(legs, now = Date.now()) {
   let next = false;
   return legs.map((l) => {
-    const dep = tOf(l.dep);
+    // By the latest times known (a late train isn't done at its timetable time), else the planned ones
+    const dep = tOf(l.expDep || l.dep);
+    const planned = tOf(l.expArr || l.arr);
     // A leg with no arrival is counted as an hour long, a walk or ride with no times as unknown
-    const arr = Number.isFinite(tOf(l.arr)) ? tOf(l.arr) : Number.isFinite(dep) ? dep + 60 * 60000 : NaN;
+    const arr = Number.isFinite(planned) ? planned : Number.isFinite(dep) ? dep + 60 * 60000 : NaN;
     if (Number.isFinite(arr) && arr <= now) return "done";
     if (Number.isFinite(dep) && dep <= now) return "now";
     if (!next) {
@@ -175,7 +177,7 @@ export function legStates(legs, now = Date.now()) {
 export function planSummary(plan, now = Date.now()) {
   const legs = plan.legs;
   const deps = legs.map((l) => tOf(l.dep)).filter(Number.isFinite);
-  const arrs = legs.map((l) => tOf(l.arr || l.dep)).filter(Number.isFinite);
+  const arrs = legs.map((l) => tOf(l.expArr || l.arr || l.dep)).filter(Number.isFinite);
   const start = deps.length ? Math.min(...deps) : null;
   const end = arrs.length ? Math.max(...arrs) : null;
   const states = legStates(legs, now);
@@ -212,20 +214,21 @@ export function samePlace(a, b) {
 /**
  * What lies between leg a and the next leg b, by the times you have for them (never a judgement
  * of whether it's long enough: that depends on traffic and queues Track can't see):
- *  { kind: "change", minutes, overlap, place }   overlap: the next leaves before this one gets in
+ *  { kind: "change", minutes, planned, overlap, place }   overlap: the next leaves before this one
+ *                                    gets in. minutes is by the latest times, planned by the saved ones
  *  { kind: "gap", from, to, km }      the next leg starts somewhere else: how do you get there?
  *  { kind: "stay", minutes, place }   more than 12 hours: a night or more there
  *  null                              nothing to say (times missing)
  */
 export function between(a, b) {
-  const end = tOf(a.arr || "");
-  const start = tOf(b.dep || "");
-  const minutes = Number.isFinite(end) && Number.isFinite(start) ? Math.round((start - end) / 60000) : null;
-  if (!samePlace(a.to, b.from)) return { kind: "gap", from: a.to, to: b.from, km: km(a.to, b.from), minutes };
+  const mins = (end, start) => (Number.isFinite(tOf(end)) && Number.isFinite(tOf(start)) ? Math.round((tOf(start) - tOf(end)) / 60000) : null);
+  const planned = mins(a.arr, b.dep);
+  const minutes = mins(a.expArr || a.arr, b.expDep || b.dep);
+  if (!samePlace(a.to, b.from)) return { kind: "gap", from: a.to, to: b.from, km: km(a.to, b.from), minutes, planned };
   if (minutes == null) return null;
   const place = a.to.name;
   if (minutes > 12 * 60) return { kind: "stay", minutes, place };
-  return { kind: "change", minutes, overlap: minutes < 0, place };
+  return { kind: "change", minutes, planned, overlap: minutes < 0, place };
 }
 
 /**

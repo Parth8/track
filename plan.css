@@ -1132,3 +1132,62 @@
   flex: none;
   color: #675547;
 }
+
+/* What a late or cancelled leg does to the rest of the journey: on Today and on the journey */
+.pl-knock {
+  display: flex;
+  gap: 12px;
+  margin: var(--gap-card) 0;
+  background: color-mix(in srgb, #e3bd90 34%, var(--card));
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  text-decoration: none;
+}
+.pl-knock-ic svg {
+  width: 22px;
+  height: 22px;
+}
+.pl-knock-txt {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+.pl-knock small {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+.pl-knock b {
+  font-size: 16px;
+}
+.pl-knock ul {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pl-knock .missed,
+.pl-leg-now {
+  color: #743b30;
+  font-weight: 700;
+}
+.pl-leg-now {
+  font-size: 13.5px;
+}
+:root[data-theme="dark"] .pl-knock .missed,
+:root[data-theme="dark"] .pl-leg-now {
+  color: color-mix(in srgb, #743b30 30%, #eee8dc);
+}
+.pl-knock-age {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+html:root[data-platform] #omni-hint .hint-pill[hidden] {
+  display: none !important;
+}

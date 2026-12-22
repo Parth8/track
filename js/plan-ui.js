@@ -1,7 +1,7 @@
 // Journeys: the list, one journey (its map, its legs, what lies between them), adding a leg, and
 // a journey someone shared. Loaded when you first open the Journeys tab.
 
-import { h, svg, clock, duration, fmtMin, addDays, todayIn, IST, flightNo } from "./util.js";
+import { h, svg, clock, duration, fmtMin, LATE_FROM, addDays, todayIn, IST, flightNo } from "./util.js";
 import { icons } from "./icons.js";
 import { drawPlanMap, modeIcon } from "./plan-map.js";
 import {
@@ -32,10 +32,12 @@ import {
 import { shortLink, fetchShort, unpackShare } from "./links.js";
 import { deviceZone, zoneCity, offsetMin } from "./tz.js";
 import { api } from "./api.js";
+import { withExpected, knockOns } from "./knock-on.js";
+import { knockCard } from "./knock-ui.js";
 
-const LOCAL_MODES = ["bus", "car", "metro", "ferry", "walk", "other"];
+const LOCAL_MODES = ["train", "bus", "car", "metro", "ferry", "walk", "other"];
 const NOUN = { train: "train", flight: "flight", bus: "bus", car: "ride", metro: "metro", ferry: "ferry", walk: "walk", other: "leg" };
-const LINE_HINT = { bus: "Bus number or operator", car: "Cab, taxi or who's driving", metro: "Line, like Purple line", ferry: "Ferry or operator", walk: "", other: "What it is" };
+const LINE_HINT = { train: "Train name or number on your ticket", bus: "Bus number or operator", car: "Cab, taxi or who's driving", metro: "Line, like Purple line", ferry: "Ferry or operator", walk: "", other: "What it is" };
 
 /* ---------------- where places are ---------------- */
 
@@ -60,10 +62,7 @@ const dayKey = (iso, tz) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).f
 const mapsTo = (leg) => {
   const q = (p) => (Number.isFinite(p.lat) ? `${p.lat},${p.lon}` : encodeURIComponent(p.name));
   const how = leg.mode === "walk" ? "walking" : leg.mode === "car" ? "driving" : "transit";
-  const apple = /iP(hone|ad|od)|Mac/.test(navigator.userAgent) && "ontouchend" in document;
-  return apple
-    ? `https://maps.apple.com/?saddr=${q(leg.from)}&daddr=${q(leg.to)}&dirflg=${how === "walking" ? "w" : how === "driving" ? "d" : "r"}`
-    : `https://www.google.com/maps/dir/?api=1&origin=${q(leg.from)}&destination=${q(leg.to)}&travelmode=${how}`;
+  return `https://www.google.com/maps/dir/?api=1&origin=${q(leg.from)}&destination=${q(leg.to)}${leg.mode ? `&travelmode=${how}` : ""}`;
 };
 
 const timeIn = (iso, tz) => (iso ? clock(iso, tz || IST) : "");
@@ -73,13 +72,13 @@ const sameZone = (a, b) => a === b || zoneWord(a) === zoneWord(b);
 
 /* ================================================================== */
 
-export function createPlansView({ root, navigate, toast, tripById, allTrips, openAddTrip, tripStage, openTrip }) {
+export function createPlansView({ root, navigate, toast, tripById, allTrips, openAddTrip, tripStage, openTrip, refreshLegs }) {
   let map = null;
   let watch = null;
   let me = null;
   let showing = null; // { id } or { shared }
   let mapBoxEl = null;
-  const resolved = (plan) => plan.legs.map((l) => resolveLeg(l, tripById, geo));
+  const resolved = (plan) => plan.legs.map((l) => withExpected(resolveLeg(l, tripById, geo)));
 
   onPlansChange(() => {
     if (!root.hidden && showing && !showing.shared) paint();
@@ -205,6 +204,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     // Stations this phone hasn't seen on a run yet: read the run (trains are free) to place them
     placeTrains(plan);
     drawPlan(plan, { editable: true });
+    refreshLegs?.(resolved(plan).map((l) => l.trip).filter(Boolean));
     if (addNow) {
       openAddLeg(plan.id);
       // The sheet is open now: take "add" out of the address, so Back or a reload doesn't reopen it
@@ -279,6 +279,9 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const nx = at >= 0 ? at : states.indexOf("next");
     const nowCard = nx >= 0 && legs[nx].dep ? nowLine(legs[nx], states[nx], now) : null;
 
+    // Something's late or cancelled, and it reaches the legs after it: said first
+    const knock = knockCard(knockOns(legs, now));
+
     // The legs, with what lies between each pair
     const list = h("ol", { class: "pl-legs" });
     legs.forEach((l, i) => {
@@ -300,7 +303,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     );
     const sharedBanner = sharedId != null ? h("p", { class: "pl-shared", role: "note", text: "Someone shared this journey with you. It's only on your phone if you save it." }) : null;
 
-    root.replaceChildren(...[head, sharedBanner, mapBox, h("div", { class: "pl-map-foot" }, drawn.length ? follow : null), mapNote, nowCard, list, acts].filter(Boolean));
+    root.replaceChildren(...[head, sharedBanner, knock, mapBox, h("div", { class: "pl-map-foot" }, drawn.length ? follow : null), mapNote, nowCard, list, acts].filter(Boolean));
 
     if (reuse) map.update({ legs: mapLegs, me });
     else {
@@ -317,13 +320,14 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
 
   function nowLine(l, state, now) {
     const tz = l.tz || IST;
-    const mins = Math.round((Date.parse(l.dep) - now) / 60000);
-    const when = state === "now" ? (l.arr ? `due at ${l.to.name} ${timeIn(l.arr, l.arrTz || tz)}` : "on now") : mins < 60 * 36 ? `in ${duration(mins * 60000)}` : `on ${dayShort(l.dep, tz)}`;
+    const dep = l.expDep || l.dep;
+    const mins = Math.round((Date.parse(dep) - now) / 60000);
+    const when = state === "now" ? (l.arr ? `due at ${l.to.name} ${timeIn(l.expArr || l.arr, l.arrTz || tz)}` : "on now") : mins < 60 * 36 ? `in ${duration(mins * 60000)}` : `on ${dayShort(dep, tz)}`;
     return h(
       "section",
       { class: `pl-now${state === "now" ? " on" : ""}`, "aria-label": state === "now" ? "On now" : "Next" },
       h("i", { class: `pl-mode m-${l.mode}`, "aria-hidden": "true" }, svg(modeIcon(l.mode))),
-      h("div", {}, h("small", { text: state === "now" ? "On now" : "Next" }), h("b", { text: `${legTitle(l)}, ${when}` }), h("span", { text: `${l.from.name} ${timeIn(l.dep, tz)} to ${l.to.name}` })),
+      h("div", {}, h("small", { text: state === "now" ? "On now" : "Next" }), h("b", { text: `${legTitle(l)}, ${when}` }), h("span", { text: `${l.from.name} ${timeIn(dep, tz)} to ${l.to.name}` })),
       l.trip ? h("button", { type: "button", class: "cta small", on: { click: () => openTrip(l.trip) } }, svg(icons.signal), "Live status") : null
     );
   }
@@ -332,9 +336,11 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const tz = l.tz || IST;
     const atz = l.arrTz || tz;
     const st = l.trip ? tripStage(l.trip) : null;
-    const chip = st === "onway" ? { cls: "live", text: "On its way" } : st === "arrived" || st === "past" ? { cls: "ok", text: l.mode === "flight" ? "Landed" : "Arrived" } : st === "unreported" ? { cls: "info", text: "Not reported" } : state === "done" ? { cls: "info", text: "Done" } : null;
+    const chip = l.cancelled ? { cls: "bad", text: "Cancelled" } : st === "onway" ? { cls: "live", text: "On its way" } : st === "arrived" || st === "past" ? { cls: "ok", text: l.mode === "flight" ? "Landed" : "Arrived" } : st === "unreported" ? { cls: "info", text: "Not reported" } : state === "done" ? { cls: "info", text: "Done" } : null;
     const zone = !sameZone(tz, deviceZone()) ? ` (${zoneWord(tz)} time)` : "";
     const times = l.dep ? `${dayShort(l.dep, tz)} · ${timeIn(l.dep, tz)}${l.arr ? ` to ${dayKey(l.arr, atz) !== dayKey(l.dep, tz) ? `${dayShort(l.arr, atz)}, ` : ""}${timeIn(l.arr, atz)}` : ""}${zone}` : "No time set";
+    const slip = l.arr && l.expArr && !l.cancelled ? Math.round((Date.parse(l.expArr) - Date.parse(l.arr)) / 60000) : 0;
+    const now = slip >= LATE_FROM ? `${l.arrived ? "Got in" : "Now due"} ${timeIn(l.expArr, atz)}, ${fmtMin(slip)} late` : null;
     const open = () => openLeg(l, plan, editable, sharedId);
     return h(
       "li",
@@ -342,13 +348,17 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
       h("span", { class: `pl-dot m-${l.mode}`, "aria-hidden": "true" }, svg(modeIcon(l.mode))),
       h(
         "button",
-        { type: "button", class: "pl-leg-main", on: { click: open }, "aria-label": `${legTitle(l)}, ${l.from.name} to ${l.to.name}. ${times}.${chip ? ` ${chip.text}.` : ""}` },
+        { type: "button", class: "pl-leg-main", on: { click: open }, "aria-label": `${legTitle(l)}, ${l.from.name} to ${l.to.name}. ${times}.${now ? ` ${now}.` : ""}${chip ? ` ${chip.text}.` : ""}` },
         h("span", { class: "pl-leg-top", "aria-hidden": "true" }, h("b", { text: legTitle(l) }), chip ? h("span", { class: `chip small ${chip.cls}`, text: chip.text }) : null),
         h("span", { class: "pl-leg-route", "aria-hidden": "true", text: `${l.from.name} to ${l.to.name}` }),
-        h("span", { class: "pl-leg-time", "aria-hidden": "true", text: times })
+        h("span", { class: "pl-leg-time", "aria-hidden": "true", text: times }),
+        now ? h("span", { class: "pl-leg-now", "aria-hidden": "true", text: now }) : null
       )
     );
   }
+
+  /** The time between two legs when the latest times have moved it. */
+  const gapNow = (b) => `${b.minutes < 0 ? `The next leg now leaves ${fmtMin(b.minutes)} before this one gets in` : `${fmtMin(b.minutes)} between legs now`}${b.planned >= 0 ? `, planned ${fmtMin(b.planned)}` : ""}.`;
 
   function betweenRow(b, plan, a, next, editable) {
     if (b.kind === "gap") {
@@ -356,12 +366,15 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
       return h(
         "li",
         { class: "pl-between gap" },
-        h("span", { text: `From ${b.from.name} to ${b.to.name}${far}: how will you get there?` }),
+        h("span", { text: `From ${b.from.name} to ${b.to.name}${far}: how will you get there?${b.minutes != null && b.minutes !== b.planned ? ` ${gapNow(b)}` : ""}` }),
+        h("a", { class: "cta small secondary", href: mapsTo({ from: b.from, to: b.to }), target: "_blank", rel: "noopener" }, svg(icons.pin), "Google Maps"),
         editable ? h("button", { type: "button", class: "cta small secondary", on: { click: () => openLocal(plan.id, { mode: b.km != null && b.km < 1.5 ? "walk" : "car", from: b.from, to: b.to, dep: a.arr || null }) } }, svg(icons.plus), "Add it") : null
       );
     }
     if (b.kind === "stay") return h("li", { class: "pl-between stay" }, h("span", { text: `${duration(b.minutes * 60000)} in ${b.place}` }));
     // The time between them as planned; whether it's enough depends on traffic and queues
+    const moved = b.minutes !== b.planned;
+    if (moved) return h("li", { class: `pl-between${b.overlap ? " overlap" : ""}`, role: "note" }, h("span", { text: b.overlap ? gapNow(b) : `At ${b.place}: ${gapNow(b)}` }));
     if (b.overlap) return h("li", { class: "pl-between overlap", role: "note" }, h("span", { text: `By the times saved, the next leg leaves ${fmtMin(-b.minutes)} before this one gets in.` }));
     return h("li", { class: "pl-between" }, h("span", { text: `${fmtMin(b.minutes)} at ${b.place} between legs, as planned` }));
   }
@@ -379,7 +392,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
       !l.trip && sharedId != null && (l.mode === "train" || l.mode === "flight") && l.no && l.dep
         ? h("button", { type: "button", class: "cta", on: { click: () => (sheet.d.close(), navigate(l.mode === "train" ? { m: "train", no: l.no, d: dayKey(l.dep, tz), s: l.to.code || null } : { m: "flight", no: l.no, d: dayKey(l.dep, tz) })) } }, svg(icons.signal), "Live status")
         : null,
-      h("a", { class: "cta secondary", href: mapsTo(l), target: "_blank", rel: "noopener" }, svg(icons.pin), "Directions in Maps"),
+      h("a", { class: "cta secondary", href: mapsTo(l), target: "_blank", rel: "noopener" }, svg(icons.pin), "Directions in Google Maps"),
       editable && !l.trip ? h("button", { type: "button", class: "cta secondary", on: { click: () => (sheet.d.close(), openLocal(plan.id, l)) } }, svg(icons.edit), "Edit") : null,
       editable
         ? h(
@@ -446,7 +459,8 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
       yours.length ? h("div", { class: "pl-picks" }, yours.map(tripBtn)) : null,
       h("p", { class: "sheet-label", text: "Something new" }),
       h("div", { class: "pl-modes-grid" }, MODES.map(modeBtn)),
-      h("p", { class: "pl-note", text: "Trains and flights are looked up and saved in Trips too, so they get live status. Everything else is just what you type." })].filter(Boolean)
+      h("button", { type: "button", class: "cta secondary", on: { click: () => openLocal(planId, { mode: "train" }) } }, svg(modeIcon("train")), "Add a train outside India"),
+      h("p", { class: "pl-note", text: "Indian trains and flights anywhere are looked up and saved in Trips too, so they get live status. Everything else keeps the times you type." })].filter(Boolean)
     );
     if (!sheet.d.open) sheet.d.showModal();
   }
@@ -790,11 +804,13 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
 
   function paint() {
     if (!showing) return;
+    if (root.contains(document.activeElement) && document.activeElement.matches(".pl-name-input")) return; // you're typing its name
     if (showing.id) drawPlan(planById(showing.id) || { name: "", legs: [] }, { editable: true, keepView: true });
     else paintList();
   }
 
   return {
+    paint,
     /** r: { id, add, s, hash } */
     open(r) {
       if (r.s != null || r.hash) {

@@ -173,8 +173,8 @@ async function swipeDown(p, sel, dy = 220) {
 }
 
 // UA=... runs the whole suite as another device (an iPhone), in its look
-async function page({ width = 390, height = 844, dark = !!process.env.DARK, locale = "en-IN", env = {}, userAgent = process.env.UA } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, colorScheme: dark ? "dark" : "light", locale, ...(userAgent ? { userAgent } : {}) });
+async function page({ width = 390, height = 844, dark = !!process.env.DARK, locale = "en-IN", env = {}, userAgent = process.env.UA, timezoneId } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, colorScheme: dark ? "dark" : "light", locale, ...(timezoneId ? { timezoneId } : {}), ...(userAgent ? { userAgent } : {}) });
   const origin = new URL(SITE).origin;
   const ip = `10.1.${Math.floor(++pages / 250)}.${pages % 250}`;
   await ctx.route(`${API}/**`, async (route) => {
@@ -2120,6 +2120,58 @@ await test("boarding passes: read from a picture, filed with the flight, shown f
   assert.equal(JSON.parse(await p.evaluate(() => localStorage.getItem("journeys")))[0].seat, "14C", "the seat filled in from the pass");
   assert.deepEqual(p.errors, []);
   await p.close();
+});
+
+await test("journeys: a late flight says what it does to the train after it, on Today and in the journey", async () => {
+  const p = await page();
+  await p.addInitScript(() => {
+    const at = (min) => new Date(Date.now() + min * 60000).toISOString();
+    const NRT = { name: "Tokyo Narita", code: "NRT", lat: 35.7653, lon: 140.3856 };
+    const TYO = { name: "Tokyo Station", lat: 35.6812, lon: 139.7671 };
+    const day = at(-300).slice(0, 10);
+    localStorage.setItem("journeys", JSON.stringify([{ id: "kn1", kind: "flight", no: "AI306", name: "Air India", startDate: day, from: { code: "DEL", name: "Delhi" }, to: { code: "NRT", name: "Tokyo Narita" }, dep: at(-300), arr: at(60), depTz: "Asia/Kolkata", arrTz: "Asia/Tokyo", lastSeen: { dep: at(-300), arr: at(150) } }]));
+    localStorage.setItem("plans", JSON.stringify([{ id: "knplan", name: "Japan", createdAt: at(0), updatedAt: at(0), legs: [
+      { id: "l1", mode: "flight", tripId: "kn1", no: "AI306", from: { name: "Delhi", code: "DEL" }, to: NRT, dep: at(-300), arr: at(60) },
+      { id: "l2", mode: "metro", line: "Narita Express", from: NRT, to: TYO, dep: at(120), arr: at(180), tz: "Asia/Tokyo" },
+      { id: "l3", mode: "train", line: "Nozomi 45", from: TYO, to: { name: "Kyoto", lat: 34.9858, lon: 135.7588 }, dep: at(240), arr: at(375), tz: "Asia/Tokyo" },
+    ] }]));
+  });
+  await p.goto(SITE);
+  await settle(p, 900);
+  const card = p.locator("#home-knock .pl-knock");
+  const says = /AI 306 now lands .*1h 30m late[\s\S]*Narita Express leaves .*30m before you get in \(planned 1h\)[\s\S]*Nozomi 45 leaves .*1h 30m after you get in \(planned 3h\)/;
+  assert.match(await card.innerText(), says);
+  assert.match(await card.innerText(), /From an earlier check/, 'how old the news is');
+  assert.doesNotMatch(await card.innerText(), /miss|enough|tight/i, "times only, never a verdict");
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/knock-home.png`, fullPage: true });
+  await card.click();
+  await settle(p, 1200);
+  assert.match(await p.locator("#view-plans .pl-knock").innerText(), says);
+  assert.match(await p.locator(".pl-leg").first().innerText(), /Now due .*1h 30m late/);
+  assert.match(await p.locator(".pl-between.overlap").innerText(), /now leaves 30m before this one gets in, planned 1h/);
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/knock-plan.png`, fullPage: true });
+  // A train outside India is typed in, not looked up
+  await p.getByRole("button", { name: "Add a leg" }).click();
+  await settle(p, 400);
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/knock-add.png` });
+  await p.getByRole("button", { name: "Add a train outside India" }).click();
+  assert.equal(await p.locator("dialog[open] .pl-seg [aria-checked=true]").innerText(), "Train");
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/knock-local.png` });
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
+
+await test("Indian Railways leads only when it's yours", async () => {
+  for (const [zone, hint, tab] of [["Asia/Kolkata", "Train, flight or PNR", "?m=train"], ["Asia/Tokyo", "Flight number", "?m=flight"]]) {
+    const p = await page({ timezoneId: zone });
+    await p.goto(SITE);
+    await settle(p, 500);
+    assert.equal(await p.locator("#omni-q").getAttribute("placeholder"), hint);
+    assert.equal(await p.locator("#omni-hint .hint-pill", { hasText: "PNR" }).isVisible(), zone === "Asia/Kolkata");
+    assert.equal(await p.locator('.tab[data-tab="search"]').getAttribute("href"), tab);
+    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/rail-${zone.slice(5)}.png` });
+    await p.context().close();
+  }
 });
 
 await test("journeys: trips that connect become one journey, a missing link is added, and it's shared without any PNR", async () => {

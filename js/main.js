@@ -33,6 +33,8 @@ import { flightCadence } from "./cadence.js";
 import { openAddPass, openWallet } from "./wallet.js";
 import { passesFor, onPassesChange, passesForBackup, clearPasses, restorePasses, savePasses } from "./passes.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
+import { withExpected, knockOns } from "./knock-on.js";
+import { knockCard } from "./knock-ui.js";
 import { loadPlans, resolveLeg, planSummary, onPlansChange, legTitle } from "./plans.js";
 import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, snapshotJourneys, restoreJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane, boardDay } from "./journeys.js";
 
@@ -135,7 +137,7 @@ const TABS = ["home", "journeys", "plans", "search", "profile"];
 const DEPTH = { home: 0, journeys: 0, plans: 0, search: 0, profile: 0, ask: 1, results: 1, status: 2 };
 let lastTarget = null;
 let activeTab = "home";
-let lastMode = "train";
+let lastMode = null; // the one you last used; until then, trains where Indian Railways is yours
 let flip = null;
 let session = null;
 let prefill = null; // number and date carried back from the status screen
@@ -274,13 +276,25 @@ omni.addEventListener("submit", (e) => {
   if (q.kind === "flight") return navigate({ m: "flight", no: q.no, d: phoneToday() });
   navigate({ m: "flight", reg: q.reg });
 });
+// Indian Railways first when it's yours: a phone on India's time, or a saved train. Everyone else
+// starts from flights; trains and PNRs still work when typed.
+const railFirst = () => /^Asia\/(Kolkata|Calcutta)$/.test(deviceZone()) || sortedJourneys("all").some((j) => !isFlight(j));
+const omniHint = () => (railFirst() ? "Train, flight or PNR" : "Flight number");
+function paintRailFirst() {
+  const rail = railFirst();
+  omniIn.placeholder = omniHint();
+  for (const s of document.querySelectorAll("#omni-hint [data-rail]")) s.hidden = !rail;
+  $("#jn-entry-add").lastChild.textContent = rail ? "Add a trip: PNR, train or flight" : "Add a trip: flight or train";
+}
+paintRailFirst();
+onJourneysChange(paintRailFirst);
 // The examples under the box fill it in
 for (const ex of document.querySelectorAll("#omni-hint span")) {
   ex.setAttribute("role", "button");
   ex.tabIndex = 0;
   const fill = () => {
     omniIn.value = ex.textContent === "PNR" ? "" : ex.textContent;
-    omniIn.placeholder = ex.textContent === "PNR" ? "Your 10-digit PNR" : "Train, flight or PNR";
+    omniIn.placeholder = ex.textContent === "PNR" ? "Your 10-digit PNR" : omniHint();
     omniIn.focus();
   };
   ex.addEventListener("click", fill);
@@ -950,21 +964,23 @@ function paintHomePlan() {
   const tripById = (id) => journeyById(id);
   const live = loadPlans()
     .map((p) => {
-      const legs = p.legs.map((l) => resolveLeg(l, tripById));
+      const legs = p.legs.map((l) => withExpected(resolveLeg(l, tripById)));
       return { p, legs, sum: planSummary({ legs }, now) };
     })
     .filter(({ sum }) => sum.stage === "on" || (sum.stage === "planned" && sum.start && sum.start - now < 36 * 3600000))
     .sort((a, b) => (a.sum.start ?? 0) - (b.sum.start ?? 0))[0];
+  const open = live && { href: `?v=plans&id=${live.p.id}`, go: () => navigate({ v: "plans", id: live.p.id }) };
+  put($("#home-knock"), live && knockCard(knockOns(live.legs, now), open));
   if (!live || live.legs.length < 2) return put(box, null);
   const at = live.sum.states.findIndex((s) => s === "now" || s === "next");
   const l = at >= 0 ? live.legs[at] : null;
   const tz = l?.tz || IST;
-  const what = l ? `${live.sum.states[at] === "now" ? "Now" : "Next"}: ${legTitle(l)} to ${l.to.name}${l.dep ? `, ${clock(l.dep, tz)}` : ""}` : "";
+  const what = l ? `${live.sum.states[at] === "now" ? "Now" : "Next"}: ${legTitle(l)} to ${l.to.name}${l.dep ? `, ${clock(l.expDep || l.dep, tz)}` : ""}` : "";
   put(
     box,
     h(
       "a",
-      { class: "home-plan", href: `?v=plans&id=${live.p.id}`, on: { click: (e) => (e.preventDefault(), navigate({ v: "plans", id: live.p.id })) } },
+      { class: "home-plan", href: open.href, on: { click: (e) => (e.preventDefault(), open.go()) } },
       h("span", { class: "home-plan-ic", "aria-hidden": "true" }, svg(icons.route)),
       h("span", { class: "home-plan-txt" }, h("small", { text: `Journey · leg ${at + 1} of ${live.legs.length}` }), h("b", { text: live.p.name }), what ? h("span", { text: what }) : null),
       h("span", { class: "x-chev", "aria-hidden": "true" }, svg(icons.next))
@@ -1914,6 +1930,7 @@ watchAllLive((data, { kind, key }) => {
   const mine = sortedJourneys("all").some((j) => liveKey(isFlight(j) ? "flight" : "train", j.no, j.startDate) === key);
   if (mine && !views.home.hidden) paintHomeJourney();
   if (mine && !views.journeys.hidden) journeysView.paint();
+  if (mine && !views.plans.hidden) plansView?.paint();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
@@ -2394,6 +2411,8 @@ async function openPlans(r) {
         allTrips: () => sortedJourneys("all"),
         tripStage,
         openTrip: (j) => journeySheets.openDetail(j.id),
+        // On the day, the trips in a journey are looked up as it opens (live.js keeps to each run's pace)
+        refreshLegs: (trips) => trips.filter((j) => isLiveNow(j)).forEach((j) => getLive(isFlight(j) ? "flight" : "train", j.no, j.startDate).catch(() => null)),
         openAddTrip: (kind, then) => journeySheets.openAdd(null, { kind, then }),
       })
     );
@@ -2415,7 +2434,7 @@ function syncTabs(r) {
     if (on) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
-  const mode = r.mode || lastMode;
+  const mode = r.mode || lastMode || (railFirst() ? "train" : "flight");
   if (r.mode) lastMode = r.mode;
   $('#tabbar [data-tab="search"]').href = `?m=${mode}`;
   $('#tabbar [data-tab="journeys"]').href = `?m=${mode}&v=journeys`;

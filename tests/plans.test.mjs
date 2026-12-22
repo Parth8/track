@@ -50,7 +50,7 @@ test("between legs: the time as planned, a missing link, a night there", () => {
   assert.ok(g.km > 15 && g.km < 30, String(g.km));
   // With a cab to the airport in between, each change is checked against its own minimum
   const cab = { mode: "car", from: YPR, to: BLR, dep: "2026-12-11T08:45:00Z", arr: "2026-12-11T09:45:00Z" };
-  assert.deepEqual(P.between(train, cab), { kind: "change", minutes: 15, overlap: false, place: "Yesvantpur Jn" });
+  assert.deepEqual(P.between(train, cab), { kind: "change", minutes: 15, planned: 15, overlap: false, place: "Yesvantpur Jn" });
   // Only the time as planned: no "tight" or "too short" from a guessed minimum
   assert.equal("verdict" in P.between(cab, fly) || "need" in P.between(cab, fly), false);
   assert.equal(P.between(cab, { ...fly, dep: "2026-12-11T09:30:00Z" }).overlap, true);

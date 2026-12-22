@@ -3860,6 +3860,7 @@ button.jn-pass .x-chev {
 :root[data-platform] #ask-entry,
 :root[data-platform] .now-card,
 :root[data-platform] .home-plan,
+:root[data-platform] .pl-knock,
 :root[data-platform] .pl-card,
 :root[data-platform] .first-trip,
 :root[data-platform] .pl-map {
@@ -3875,6 +3876,7 @@ button.jn-pass .x-chev {
 }
 /* One inner padding */
 :root[data-platform] .home-plan,
+:root[data-platform] .pl-knock,
 :root[data-platform] button.jn-pass,
 :root[data-platform] .jcard,
 :root[data-platform] .pl-card,
@@ -3892,7 +3894,7 @@ button.jn-pass .x-chev {
 :root[data-platform] .jn-list {
   gap: var(--gap-card) !important;
 }
-#omni-error + #home-ended:empty + #home-journey:empty + #home-plan:empty + .ask-entry,
+#omni-error + #home-ended:empty + #home-knock:empty + #home-journey:empty + #home-plan:empty + .ask-entry,
 .home-plan,
 .first-trip {
   margin-top: var(--gap-card) !important;
@@ -5047,4 +5049,12 @@ li,
 .tz-face.night .tz-pin {
   stroke: #eee8dc;
   fill: #eee8dc;
+}
+/* Three rows of choices: a rounded box around 44px capsules, not one stretched capsule. Each look's
+   button corner (12, or 22 on iPhone) plus the 4px gap */
+:root[data-platform] .pl-seg {
+  border-radius: 16px !important;
+}
+:root[data-platform="ios"] .pl-seg {
+  border-radius: calc(var(--h-icon) / 2 + 4px) !important;
 }

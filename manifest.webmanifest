@@ -1,7 +1,7 @@
 {
   "name": "Track: live trains and flights",
   "short_name": "Track",
-  "description": "Live Indian train running status and worldwide flight tracking: your stop, delays, platforms, gates and baggage belts. No ads, no cookies, no sign-ups.",
+  "description": "Your whole journey in one place, anywhere: flights worldwide, live Indian trains, and what a delay does to the rest of your trip. No ads, no cookies, no sign-ups.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
