@@ -1446,7 +1446,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
   function kindTabs(kind) {
     return h(
       "div",
-      { class: "segmented jn-kind", role: "radiogroup", "aria-label": "What are you adding?" },
+      { class: "segmented two jn-kind", role: "radiogroup", "aria-label": "What are you adding?" },
       [
         ["train", "Train", icons.trainFront],
         ["flight", "Flight", icons.plane],

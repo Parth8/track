@@ -379,7 +379,7 @@ export function renderTrain(run, ctx) {
       h(
         "div",
         { class: "tl-info" },
-        h("p", { class: "tl-name" }, i === 0 ? endBadge("leave") : isMine ? endBadge("arrive") : null, s.name, h("span", { class: "tl-code", text: s.code })),
+        h("p", { class: "tl-name" }, i === 0 ? endBadge("leave") : isMine ? endBadge("arrive") : null, `${s.name} `, h("span", { class: "tl-code", text: s.code })),
         h("p", { class: "tl-meta tn", text: meta.join(", ") }),
         chip ? h("span", { class: `chip ${chip.cls}`, text: chip.text }) : null
       ),

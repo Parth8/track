@@ -3602,7 +3602,7 @@ dialog.wallet::backdrop {
   display: grid;
   gap: 8px;
 }
-.jn-pass {
+button.jn-pass {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -3616,7 +3616,7 @@ dialog.wallet::backdrop {
   text-align: left;
   cursor: pointer;
 }
-.jn-pass img {
+button.jn-pass img {
   flex: none;
   width: 40px;
   height: 40px;
@@ -3626,16 +3626,16 @@ dialog.wallet::backdrop {
   padding: 3px;
   image-rendering: pixelated;
 }
-.jn-pass b {
+button.jn-pass b {
   display: block;
   font-size: 15.5px;
 }
-.jn-pass small {
+button.jn-pass small {
   display: block;
   font-size: 12px;
   opacity: 0.75;
 }
-.jn-pass .x-chev {
+button.jn-pass .x-chev {
   margin-left: auto;
   color: #e3bd90;
 }
@@ -3938,7 +3938,7 @@ dialog.wallet::backdrop {
 }
 /* One inner padding */
 :root[data-platform] .home-plan,
-:root[data-platform] .jn-pass,
+:root[data-platform] button.jn-pass,
 :root[data-platform] .jcard,
 :root[data-platform] .pl-card,
 :root[data-platform] .ask-entry,
@@ -4831,7 +4831,7 @@ dialog.wallet::backdrop {
   border-radius: max(4px, calc(var(--radius-lg) - 16px));
 }
 :root[data-platform] .kn-route-ic {
-  border-radius: max(4px, calc(var(--radius-lg) - 14px));
+  border-radius: max(4px, calc(20px - 14px));
 }
 :root[data-platform] .tl-hint {
   border-radius: max(4px, calc(var(--radius-lg) - 12px));
@@ -4916,4 +4916,203 @@ dialog.wallet::backdrop {
    would crowd, the map shrinks the later one to its icon instead */
 :root[data-platform] .pmap .pm-pill {
   max-width: 210px;
+}
+
+/* ---- iPhone review ---- */
+/* Hidden is hidden, whatever display a component sets (the island drew an empty chip) */
+:root[data-platform] [hidden][hidden]:not([hidden="until-found"]) {
+  display: none !important;
+}
+.isl-chip:empty {
+  display: none !important;
+}
+/* The hit area reused an old decorative ::before: no dot */
+:root[data-platform] .ask-chip::before {
+  width: auto;
+  height: auto;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* The current tab's mark is a capsule in every look (iPhone squeezed it to 22px) */
+:root[data-platform="ios"] .tab-ic {
+  width: 52px;
+  height: 30px;
+}
+/* An icon beside a label sits on the label's centre, not its baseline */
+:root[data-platform] :is(.ms-tab, .by-toggle button, .jn-entry-add) > span[data-icon] {
+  display: grid;
+  place-items: center;
+  line-height: 0;
+}
+:root[data-platform] :is(.ms-tab, .by-toggle button, .jn-entry-add) > span[data-icon] svg {
+  vertical-align: 0;
+  margin: 0;
+}
+/* "+1" on a coloured pass: white, as its time */
+:root[data-platform] .home-jn.hero .hj-pass sup.plus {
+  color: #fff;
+}
+/* The face hangs off the mode icon: the title clears it */
+.home-jn.hero .hj-top > .face + .hj-label {
+  margin-left: 6px;
+}
+/* The booking card shares ".empty" with the empty screens: its text reads from the left */
+.jn-bk.empty {
+  align-items: start;
+  text-align: left;
+}
+.jn-bk.empty p {
+  max-width: none;
+  margin: 0;
+}
+/* Headings: the page's 20px gutter, a section's air above, a card's gap below */
+:root[data-platform] .jn-month,
+:root[data-platform] .jn-group-label {
+  margin-inline: 0 !important;
+}
+:root[data-platform] .section-title {
+  margin: 24px 0 12px;
+}
+:root[data-platform] .section-title + .section-sub {
+  margin: -8px 0 12px;
+}
+:root[data-platform] .rc-count {
+  margin: 16px 0 10px;
+  padding: 0;
+}
+:root[data-platform] .flight-head {
+  padding-inline: 0;
+}
+/* Result card foot: Save, then a gap, then when it goes live */
+:root[data-platform] .tc-foot {
+  gap: 12px;
+}
+.tc-later svg {
+  flex: none;
+}
+/* A trip card's tag and whose trip it is */
+:root[data-platform] .jc-top + .jc-for {
+  margin-top: 4px;
+}
+/* A flight's ends in the trip sheet: the rail marks them; the place gets the width */
+.jn-legs .jn-leg-place .end-badge {
+  display: none;
+}
+.jn-leg-sub {
+  white-space: nowrap;
+}
+/* Time and zone on one line; when they can't be, both start at the left edge */
+:root[data-platform] .leg-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 28px;
+}
+:root[data-platform] .leg-time .tz-chip {
+  margin-left: 0;
+}
+/* Tiles read from the top */
+.jn-tile {
+  align-content: start;
+}
+/* "Why?" sits in a sentence: a small pill, so the line keeps its height */
+:root[data-platform] .fresh-why {
+  --pill-h: var(--h-chip);
+}
+:root[data-platform] .fresh-why::before {
+  inset: -10px -4px;
+}
+:root[data-platform] .x-icon.ask.buddy {
+  width: 40px;
+  height: 40px;
+}
+/* The rail passes behind a leg's icon, not through it */
+.pl-dot.m-flight {
+  background: color-mix(in srgb, #e3bd90 40%, var(--card));
+}
+.pl-dot.m-train {
+  background: color-mix(in srgb, #3c4d3a 16%, var(--card));
+}
+.bubble.install {
+  --glow-soft: rgba(60, 77, 58, 0.18);
+  --glow-ring: rgba(60, 77, 58, 0.3);
+}
+/* No lone last word */
+p,
+small,
+li,
+.jn-hint,
+.tc-later,
+.pl-between {
+  text-wrap: pretty;
+}
+/* Dark: unknown gate and belt, and whose trip, in readable ink */
+:root[data-theme="dark"] .signal.dim {
+  background: #4a4540;
+  color: #ded3b5;
+}
+:root[data-theme="dark"] .jn-for-line.mine {
+  color: #ded3b5 !important;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .signal.dim {
+    background: #4a4540;
+    color: #ded3b5;
+  }
+  :root:not([data-theme="light"]) .jn-for-line.mine {
+    color: #ded3b5 !important;
+  }
+}
+:root[data-platform="ios"] .tabbar .tab {
+  min-height: 44px;
+}
+/* A flight's end in the sheet: city, code, time and zone on one line at 390 */
+.jn-legs .jn-leg {
+  gap: 8px;
+}
+.jn-legs .jn-leg-time:has(.tz-chip) {
+  font-size: 15.5px;
+}
+.jn-legs .jn-leg-time .tz-chip {
+  margin-left: 4px;
+}
+:root[data-platform] .maker-filter {
+  margin: 12px 0 0;
+}
+.fc-meta .maker {
+  margin-right: 4px;
+}
+/* Pages that already space their sections with a gap */
+:root[data-platform] .status-body > .section-title {
+  margin: 8px 0 -4px;
+}
+.other-list + .fold-btn {
+  margin-top: 12px;
+}
+.pf-row a {
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+}
+.st-card .run-chart {
+  margin: 0;
+}
+/* A leading "1" carries its tabular space: line it up with the text above */
+.phase-banner .big {
+  margin-left: -4px;
+}
+/* A station's code: spaced from its name, flush left when it wraps under it */
+.tl-code {
+  margin-left: 0;
+  padding: 0;
+}
+/* The night clock face in the palette's ink, not navy */
+.tz-face.night .tz-face-bg {
+  fill: #302e2d;
+  stroke: #675547;
+}
+.tz-face.night .tz-hand,
+.tz-face.night .tz-pin {
+  stroke: #eee8dc;
+  fill: #eee8dc;
 }

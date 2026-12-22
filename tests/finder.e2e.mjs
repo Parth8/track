@@ -131,8 +131,14 @@ const results = [];
 // ONLY="some words" runs just the tests whose names contain them
 const ONLY = process.env.ONLY || "";
 let current = "";
+let nth = 0;
 async function test(name, fn) {
   if (ONLY && !name.includes(ONLY)) return;
+  // SHARD=1/4 runs every fourth test, to split the suite across processes (the last always runs)
+  if (process.env.SHARD && !name.startsWith("design rules hold in every state")) {
+    const [i, n] = process.env.SHARD.split("/").map(Number);
+    if (nth++ % n !== i - 1) return;
+  }
   current = name;
   try {
     await fn();
@@ -166,7 +172,8 @@ async function swipeDown(p, sel, dy = 220) {
   );
 }
 
-async function page({ width = 390, height = 844, dark = false, locale = "en-IN", env = {}, userAgent } = {}) {
+// UA=... runs the whole suite as another device (an iPhone), in its look
+async function page({ width = 390, height = 844, dark = !!process.env.DARK, locale = "en-IN", env = {}, userAgent = process.env.UA } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, colorScheme: dark ? "dark" : "light", locale, ...(userAgent ? { userAgent } : {}) });
   const origin = new URL(SITE).origin;
   const ip = `10.1.${Math.floor(++pages / 250)}.${pages % 250}`;
@@ -2340,7 +2347,7 @@ async function designAudit(p, where) {
       }
       // Nested corners run parallel: inner = outer - gap (circles exempt)
       const ri = rad(e);
-      if (ri >= 2 && r.height >= 30 && painted(e) && !(Math.abs(r.width - r.height) < 2 && ri >= r.width / 2 - 1)) {
+      if (ri >= 2 && r.height >= 30 && painted(e) && !(Math.abs(r.width - r.height) < 2 && ri >= r.width / 2 - 1) && !e.matches(".tab-ic")) {
         let a = e.parentElement;
         while (a && !(painted(a) && rad(a) >= 2)) a = a.parentElement;
         // (scrolled content passes under a corner; it doesn't sit in it)
@@ -2361,7 +2368,8 @@ async function designAudit(p, where) {
   }, where);
 }
 
-await test("design rules hold on every screen and sheet", async () => {
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1";
+for (const [who, opts] of [["", {}], [", iPhone", { userAgent: IPHONE }], [", iPhone dark", { userAgent: IPHONE, dark: true }]]) await test(`design rules hold on every screen and sheet${who}`, async () => {
   const found = [];
   const day = istToday();
   const soon = new Date(Date.now() + 5 * 3600e3).toISOString();
@@ -2374,7 +2382,7 @@ await test("design rules hold on every screen and sheet", async () => {
       result: { depSched: "2026-12-05T13:35:00Z", depActual: "2026-12-05T13:40:00Z", arrSched: "2026-12-06T00:40:00Z", arrActual: "2026-12-06T01:10:00Z", depDelay: 5, arrDelay: 30, travelMin: 690, schedMin: 665, km: 612, complete: true, stations: [{ c: "KCG", n: "Kacheguda", km: 0, ad: "2026-12-05T13:40:00Z", d: 5 }, { c: "DMM", n: "Dharmavaram", km: 400, sa: "2026-12-05T20:00:00Z", aa: "2026-12-05T20:30:00Z", sd: "2026-12-05T20:02:00Z", ad: "2026-12-05T20:32:00Z", d: 30 }, { c: "SBC", n: "KSR Bengaluru", km: 612, sa: "2026-12-06T00:40:00Z", aa: "2026-12-06T01:10:00Z", d: 30 }] } },
   ];
   const plan = { id: "pdesign1", name: "Bengaluru to Delhi", createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z", legs: [{ id: "l1", mode: "car", from: { name: "Home", lat: 12.97, lon: 77.59 }, to: { name: "Bengaluru airport", code: "BLR", lat: 13.2, lon: 77.7 }, dep: soon, arr: soon, tz: "Asia/Kolkata" }, { id: "l2", mode: "flight", no: "6E6254", tripId: "jdfl", from: { name: "Bengaluru", code: "BLR", lat: 13.2, lon: 77.7 }, to: { name: "Delhi", code: "DEL", lat: 28.56, lon: 77.1 }, dep: soon, arr: new Date(Date.parse(soon) + 165 * 60000).toISOString(), tz: "Asia/Kolkata" }] };
-  const p = await page({ env: { flightStatus: true } });
+  const p = await page({ env: { flightStatus: true }, ...opts });
   await p.addInitScript(([list, plans]) => {
     if (sessionStorage.getItem("design-empty")) return;
     if (!localStorage.getItem("journeys")) localStorage.setItem("journeys", JSON.stringify(list));

@@ -548,6 +548,11 @@ It never changes:
    old date readout (hidden on purpose), a box that only measures, wrappers that draw nothing of
    their own (`display: contents`), and a ring option nothing passes.
 
+   The main screens run in the default look and on an iPhone, light and dark. `UA=<an iPhone's>`
+   runs the whole suite in that look, and `SHARD=1/3` splits it across processes: run both looks
+   before shipping. Never reuse a class name for a second component (`.jn-pass`, `.empty`): the
+   later rules land on both.
+
    Two switches help you check by eye, because rules catch geometry, not everything that looks
    wrong:
    - `SHOTS=<folder>` saves a crop of every component the first time it's drawn. Look at all of
