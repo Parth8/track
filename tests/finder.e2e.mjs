@@ -1221,6 +1221,42 @@ await test("journeys: the way in shows your next trip, and adds one from a PNR",
   assert.deepEqual(p.errors, []);
 });
 
+await test("tracker: on board, this phone says where the train is and how late", async () => {
+  const run = JSON.parse(rec("run-12785-running.json"));
+  const line = run.stops.filter((x) => x.lat && x.lon);
+  const i = line.findIndex((x) => !x.passed && !x.halts && x.sched.arr);
+  const [a, b, c] = [line[i - 1], line[i], line[i + 1]];
+  const mid = (x, y, f = 0.5) => ({ latitude: x.lat + f * (y.lat - x.lat), longitude: x.lon + f * (y.lon - x.lon), accuracy: 15 });
+  const halts = run.stops.filter((x) => x.halts);
+  const from = halts[0];
+  const to = halts.at(-1);
+  const p = await page();
+  await p.context().grantPermissions(["geolocation"], { origin: new URL(SITE).origin });
+  await p.context().setGeolocation(mid(a, b, 0.9));
+  await p.clock.install({ time: new Date("2026-11-06T00:12:00Z") });
+  await p.context().route(`${API}/api/train**`, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": new URL(SITE).origin }, body: JSON.stringify(run) }));
+  await p.addInitScript((j) => localStorage.getItem("journeys") || localStorage.setItem("journeys", JSON.stringify([j])), { id: "ob1", no: "12785", name: "Ashokapuram Express", startDate: "2026-11-05", from: { code: from.code, name: from.name }, to: { code: to.code, name: to.name }, dep: from.sched.dep, arr: to.sched.arr });
+  await p.goto(`${SITE}?m=train&no=12785&d=2026-11-05&s=${to.code}`);
+  const card = p.locator(".onb");
+  await card.waitFor();
+  assert.match(await card.innerText(), /Your location stays on this phone/);
+  if (process.env.SHOTS) await card.screenshot({ path: `${process.env.SHOTS}/onb-off.png` });
+  await card.getByRole("button", { name: "I'm on board" }).click();
+  await p.waitForFunction((n) => document.querySelector(".onb")?.innerText.includes(n), b.name);
+  assert.match(await card.innerText(), /How late it is shows at the next station/);
+  await p.clock.fastForward(60000);
+  await p.context().setGeolocation(mid(b, c, 0.1));
+  await p.waitForFunction((n) => document.querySelector(".onb")?.innerText.includes(`Passed ${n}`), b.name);
+  assert.match(await p.locator(".now-fresh").innerText(), /From this phone's location/);
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/onb-on.png`, fullPage: true });
+  await p.context().setGeolocation({ latitude: 28.6, longitude: 77.2, accuracy: 15 });
+  await p.waitForFunction(() => /Not on this train's line/.test(document.querySelector(".onb")?.innerText));
+  await card.getByRole("button", { name: "Stop" }).click();
+  assert.equal(await card.getByRole("button", { name: "I'm on board" }).count(), 1);
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
+
 await test("tracker: the stops after yours fold behind a chevron, and open again", async () => {
   const run = rec("run-12785-running.json"); // 12785 on 6 Nov, recorded while it ran
   const p = await page();

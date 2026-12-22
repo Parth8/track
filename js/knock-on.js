@@ -6,6 +6,8 @@ import { peek, stampOf } from "./live.js";
 import { flightSnapshot, runSnapshot } from "./journeys.js";
 import { flightArrival, LATE_FROM } from "./util.js";
 import { legStates } from "./plans.js";
+import { projectRun } from "./projection.js";
+import { withTravellerReports } from "./run-end.js";
 
 const t = (iso) => (iso ? Date.parse(iso) : NaN);
 const DAY_MIN = 24 * 60;
@@ -16,7 +18,7 @@ export function expectedTimes(j) {
   const data = peek(fl ? "flight" : "train", j.no, j.startDate);
   // A copy built from the timetable or another day says nothing about this one
   const live = data && !data.status?.planned && !data.status?.past ? data : null;
-  const snap = live ? (fl ? { ...flightSnapshot(live), arr: flightArrival(live).time } : runSnapshot(j, live)) : {};
+  const snap = live ? (fl ? { ...flightSnapshot(live), arr: flightArrival(live).time } : runSnapshot(j, projectRun(withTravellerReports(live, j.no, j.startDate)))) : {};
   const seen = j.lastSeen || {};
   const stop = (j.stopOverride || j.to)?.code;
   const seenArr = !seen.stop || seen.stop === stop ? seen.arr : null; // the arrival seen was for another stop

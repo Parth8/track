@@ -46,13 +46,15 @@ export function withTravellerReports(run, no = run?.number, date = run?.date) {
   const halts = j.stops.filter((s) => s.halts);
   let newest = j.status?.lastUpdated ? Date.parse(j.status.lastUpdated) : 0;
   let furthest = -1;
-  const mark = (code, at, { pf = null, arrived = false } = {}) => {
+  const mark = (code, at, { pf = null, arrived = false, gps = null } = {}) => {
     const i = j.stops.findIndex((s) => s.code === code);
     if (i < 0 || !at) return;
     const s = j.stops[i];
-    if (s.actual?.arr || s.actual?.dep) return; // the railway reported it: that stands
+    if ((s.actual?.arr || s.actual?.dep) && s.by !== "you") return; // the railway reported it: that stands
     s.actual = { ...(s.actual || {}), arr: s.sched?.arr ? at : null, dep: arrived || !s.sched?.dep ? null : at };
-    s.delay = { arr: s.sched?.arr ? late(s.sched.arr, at) : null, dep: s.actual.dep ? late(s.sched.dep, at) : null };
+    // Measured on board (onboard.js): the times it was reached and left, each only if seen
+    if (gps) s.actual = { arr: gps.arr || null, dep: gps.dep || null };
+    s.delay = { arr: s.actual.arr ? late(s.sched?.arr, s.actual.arr) : null, dep: s.actual.dep ? late(s.sched?.dep, s.actual.dep) : null };
     s.expected = { arr: null, dep: null };
     if (pf && !s.platform) s.platform = String(pf);
     s.passed = true;
@@ -63,11 +65,11 @@ export function withTravellerReports(run, no = run?.number, date = run?.date) {
     const t = Date.parse(at);
     if (t > newest) {
       newest = t;
-      j.status = { ...j.status, lastUpdated: new Date(t).toISOString(), delayMin: s.delay.arr ?? s.delay.dep ?? j.status?.delayMin ?? null, toldByYou: true };
+      j.status = { ...j.status, lastUpdated: new Date(t).toISOString(), delayMin: (gps ? s.delay.dep ?? s.delay.arr : s.delay.arr ?? s.delay.dep) ?? j.status?.delayMin ?? null, toldByYou: true, byPhone: !!gps };
     }
   };
   for (const t of told) {
-    for (const seen of t.seen || []) mark(seen.code, seen.at);
+    for (const seen of t.seen || []) mark(seen.code, seen.at, seen.gps ? { gps: seen } : {});
     if (t.arr) mark(t.arr.code, t.arr.at, { pf: t.arr.pf, arrived: true });
   }
   if (furthest >= 0 && j.status?.toldByYou) {
@@ -79,6 +81,8 @@ export function withTravellerReports(run, no = run?.number, date = run?.date) {
     }
   }
   if (furthest >= 0) {
+    // You've been on it past a station: it's running, whatever the railway hasn't said yet
+    if (j.status?.phase === "not_started") j.status = { ...j.status, phase: "running" };
     const s = j.stops[furthest];
     const total = j.position?.kmTotal || halts.at(-1)?.km;
     if (Number.isFinite(s.km) && s.km >= (j.position?.kmDone ?? 0)) j.position = { ...(j.position || {}), kmDone: s.km, kmTotal: total, stationCode: s.code, stationName: s.name, state: "passed", kmPast: 0 };

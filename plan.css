@@ -1191,3 +1191,36 @@
 html:root[data-platform] #omni-hint .hint-pill[hidden] {
   display: none !important;
 }
+
+/* On board: where this phone says the train is */
+.onb {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  margin-top: var(--gap-card);
+  padding: var(--pad-card);
+  border-radius: var(--r-card);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.onb-row {
+  display: flex;
+  gap: 12px;
+}
+.onb-ic svg {
+  width: 22px;
+  height: 22px;
+}
+.onb-txt {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.onb-txt b {
+  font-size: 16px;
+}
+.onb-txt span {
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+}

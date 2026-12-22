@@ -30,6 +30,7 @@ import { createFlightResults, flightRouteRange } from "./flight-finder.js";
 import { createIsland } from "./island.js";
 import { withTravellerReports, untellArrival } from "./run-end.js";
 import { flightCadence } from "./cadence.js";
+import { resumeOnboard } from "./onboard.js";
 import { openAddPass, openWallet } from "./wallet.js";
 import { passesFor, onPassesChange, passesForBackup, clearPasses, restorePasses, savePasses } from "./passes.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
@@ -1932,6 +1933,7 @@ watchAllLive((data, { kind, key }) => {
   if (mine && !views.journeys.hidden) journeysView.paint();
   if (mine && !views.plans.hidden) plansView?.paint();
 });
+resumeOnboard();
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
   refreshPinned();
@@ -2723,6 +2725,7 @@ function paint() {
           stop: s.stop,
           foldOpen: s.foldOpen,
           journey: savedHere(s),
+          onboard: true,
           // You told Track how it ended (or where the train is): fold it in and show it everywhere
           onTold: (msg) => {
             s.data = withTravellerReports(s.data, s.no, s.date || today());
@@ -2967,6 +2970,7 @@ function mountLive(el, j) {
       stop: s.stop,
       foldOpen: s.foldOpen,
       journey: mine,
+      onboard: true,
       onTold: (msg) => {
         s.data = withTravellerReports(s.data, j.no, j.startDate);
         draw();

@@ -647,7 +647,8 @@ export function runSnapshot(j, data) {
   return {
     stop: b?.code || null, // which stop the arrival facts are for (see noteChanges)
     dep: t(a, "dep"),
-    arr: t(b, "arr"),
+    // After your own report the source's forecasts are dropped: the bare timetable isn't news
+    arr: data?.status?.toldByYou && b && !b.actual?.arr && !b.expected?.arr ? null : t(b, "arr"),
     platform: a?.platform || null,
     toPlatform: b?.platform || null,
     cancelled: data?.status?.phase === "cancelled" ? true : null,
