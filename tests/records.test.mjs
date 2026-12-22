@@ -77,19 +77,6 @@ test("a flight's plane, path, gates and usual record are kept for the trip, comp
   assert.equal(R.runRecord("flight", "AI2621", "2026-12-14"), null);
 });
 
-test("records from a backup: only known shapes, only the photo host the page may load", () => {
-  reset();
-  const n = R.importRecords({
-    "flight|AI2621|2026-12-14": { plane: { reg: "VT-TQA", evil: { x: 1 } }, photo: { src: "https://evil.example/x.jpg" }, track: [[1, 2, 3, 4, 5], ["<b>", 1]] },
-    "nonsense": { plane: { reg: "X" } },
-  });
-  assert.equal(n, 1);
-  const r = R.runRecord("flight", "AI2621", "2026-12-14");
-  assert.deepEqual(r.plane, { reg: "VT-TQA" });
-  assert.equal(r.photo, undefined);
-  assert.deepEqual(r.track, [[1, 2, 3, 4, 5]]);
-});
-
 test("adding a trip you already have never wipes its seat, booking code or notes", () => {
   reset();
   const j = J.addJourney({ ...trip, seat: "12A", bookingCode: "Q7XK2P", notes: "window" });

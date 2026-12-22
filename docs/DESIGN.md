@@ -573,8 +573,8 @@ These are known gaps, to be closed as the code is touched. They're listed here s
   Remove each pair together, rather than adding another.
 - Some colours, such as dark mode's `#3b3b3b` cards, are mixes rather than palette hexes.
   They're derived from the palette and must stay that way.
-- `js/flip.js` is imported nowhere, and the search form still fills a date readout that's hidden.
-  Both are left from the old date picker; remove them when that code is next touched.
+- The search form still fills a date readout that's hidden. It's left from the old date picker;
+  remove it when that code is next touched.
 - `js/main.js` (about 3,700 lines), `renderFlight` and `worker/worker.js` are large. New features
   go into their own modules, the way `live.js`, `trip-record.js`, `trip-story.js`, `stats-ui.js`
   and `plan-day.js` do.

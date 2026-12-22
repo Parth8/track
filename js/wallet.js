@@ -156,6 +156,7 @@ export function openAddPass({ trip = null, toast = () => {}, onSaved = () => {} 
     save.addEventListener("click", async () => {
       save.disabled = true;
       try {
+        let unsaved = false; // a trip storage wouldn't take
         const recs = await savePasses(p, { format: pass.format, img, who });
         // The flights, in My trips: found, or added from the live flight data (one lookup each)
         for (const l of p.legs) {
@@ -174,15 +175,16 @@ export function openAddPass({ trip = null, toast = () => {}, onSaved = () => {} 
           }
           try {
             const f = await getLive("flight", l.flight, l.date);
-            if (f?.departure?.sched) addJourney(flightJourney(f, { seat: l.seat || null, bookingCode: l.pnr || null, for: who }));
-            else toast(`Saved. ${fmtFlight(l.flight)} on that day has no schedule yet, so no trip was added. Add the flight later and the pass joins it.`);
+            if (f?.departure?.sched) {
+              if (!addJourney(flightJourney(f, { seat: l.seat || null, bookingCode: l.pnr || null, for: who }))) unsaved = true;
+            } else toast(`Saved. ${fmtFlight(l.flight)} on that day has no schedule yet, so no trip was added. Add the flight later and the pass joins it.`);
           } catch {
             toast(`Saved. ${fmtFlight(l.flight)} couldn't be looked up just now; add the flight and the pass will be with it.`);
           }
         }
         d.close();
         onSaved(recs);
-        toast(recs.length > 1 ? "Boarding passes saved" : "Boarding pass saved", { label: "Show", run: () => openWallet({ flight: recs[0].flight, date: recs[0].date, toast }) });
+        toast(unsaved ? "Pass saved, but the trip couldn't be. Storage may be full or blocked." : recs.length > 1 ? "Boarding passes saved" : "Boarding pass saved", { label: "Show", run: () => openWallet({ flight: recs[0].flight, date: recs[0].date, toast }) });
       } catch {
         save.disabled = false;
         fail("Couldn't save the pass on this phone.");

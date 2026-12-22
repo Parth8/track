@@ -496,7 +496,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
       const suggest = async (q) => {
         if (q.length < 3 || navigator.onLine === false) return void (sugg.hidden = true);
         asked = q;
-        const got = await api("/api/place", { q, near: near() }, { timeout: 8000, retries: 0 }).catch(() => null);
+        const got = await api("/api/place", { q, near: near() }, { timeout: 8000, retries: 1 }).catch(() => null);
         if (asked !== q || !got?.places?.length) return void (sugg.hidden = !got?.places?.length ? true : sugg.hidden);
         sugg.replaceChildren(
           ...got.places.map((pl) =>

@@ -8,5 +8,7 @@ tools
 node_modules
 wrangler.jsonc
 .assetsignore
+.gitignore
+.wrangler
 *.md
 docs

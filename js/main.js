@@ -19,7 +19,7 @@ import { insightCard } from "./insight-ui.js";
 import { travelInsights } from "./insights.js";
 import { answer } from "./ask.js";
 import { arrivalPlace, arrivalWeather, liveStatus, describeChange, forgetLive, sharedRun } from "./know.js";
-import { get as getLive, watch as watchLive, watchAll as watchAllLive, liveKey } from "./live.js";
+import { get as getLive, watch as watchLive, watchAll as watchAllLive, liveKey, resetLive } from "./live.js";
 import { statsCard, travelFacts } from "./stats-ui.js";
 import { planAhead, flightFromRecord } from "./plan-day.js";
 import { monthBars, splitBar } from "./charts.js";
@@ -668,10 +668,10 @@ $("#data-clear").addEventListener("click", () => {
   // "No copy anywhere else": nor here. Ask's answers about bookings and the live copies go too
   try {
     localStorage.removeItem("ask-log");
-    localStorage.removeItem("live-copies");
   } catch {
     /* storage blocked: nothing was kept */
   }
+  resetLive(); // memory as well as storage, or the next save writes them back
   // Their boarding passes go too (nothing personal left behind); Undo brings both back
   clearPasses()
     .catch(() => [])
@@ -1499,7 +1499,7 @@ let updateLooked = 0;
 async function checkForUpdate() {
   updateLooked = Date.now();
   try {
-    const text = await fetch(new URL("./js/version.js", location.href), { cache: "no-store" }).then((r) => (r.ok ? r.text() : ""));
+    const text = await fetch(new URL(`./js/version.js?__net=${Date.now()}`, location.href), { cache: "no-store" }).then((r) => (r.ok ? r.text() : ""));
     const latest = /VERSION\s*=\s*"([^"]+)"/.exec(text)?.[1];
     if (!latest || latest === VERSION) return;
     $("#app-refresh").classList.add("has-update");
@@ -1872,12 +1872,13 @@ async function refreshPinned(force = false) {
   let done = false;
   try {
     const data = await getLive(p.mode, p.no, p.date, { maxAgeMs: 15000 });
+    const seen = lastPinData === data; // watchAllLive already built and saved the island from this copy
     lastPinData = data;
-    const view = pinView(p, data);
+    const view = seen ? null : pinView(p, data);
     if (!still()) return;
-    savePin({ ...pinned, island: view.island });
+    if (!seen) savePin({ ...pinned, island: view.island });
     done = p.mode === "train" ? data.status?.phase === "arrived" || pinOver(pinned) : !MODES.flight.refreshMs(data) || pinOver(pinned);
-    syncIsland();
+    if (!seen) syncIsland();
   } catch {
     /* keep the saved copy: the island shows how old it is */
   }

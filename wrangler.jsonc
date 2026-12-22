@@ -2,7 +2,7 @@
 // (The live-data API is a separate Worker, journey-api, in worker/.)
 {
   "name": "trackapp",
-  "compatibility_date": "2025-06-01",
+  "compatibility_date": "2026-12-01",
   // Runs only for share links (run_worker_first): previews for chat apps, a 200 for people
   "main": "site/worker.js",
   "assets": {

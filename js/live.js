@@ -55,10 +55,6 @@ const freshFor = (kind, d) => (kind === "flight" ? Math.max(MIN_MS, flightCadenc
 export function peek(kind, no, date) {
   return runs.get(liveKey(kind, no, date))?.data || null;
 }
-/** When we last heard from the source about this run (ms), 0 when never. */
-export function heardAt(kind, no, date) {
-  return runs.get(liveKey(kind, no, date))?.at || 0;
-}
 
 /**
  * The run's latest copy. `fresh` asks the source itself (the Refresh button); `maxAgeMs` says how
@@ -128,7 +124,7 @@ export function put(kind, no, date, d) {
   return accept(kind, liveKey(kind, no, date), d);
 }
 
-/** For tests: start from nothing. */
+/** Start from nothing: "Delete all trips", and tests. */
 export function resetLive() {
   runs.clear();
   try {

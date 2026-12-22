@@ -326,12 +326,8 @@ body {
 .tm,
 .p-stat strong,
 .kn-tile b,
-.hu-day b,
-.flip-half span,
-.flip-flap span,
 .ring-val,
 .hero-time,
-.big-time,
 .leg-time,
 .phase-banner .big {
   font-family: var(--font-display) !important;
@@ -348,7 +344,6 @@ body {
 /* Smaller headings */
 .in-title,
 .kn-card > b,
-.mode-name,
 .x-title,
 .ask-entry strong,
 .p-empty strong,
@@ -491,13 +486,8 @@ body {
 :root[data-platform] .home-jn.hero .hj-foot::after {
   background: var(--paper);
 }
-:root[data-platform] .hu-row::after,
-:root[data-platform] .hu-row:has(.hu-kind.flight)::after {
+:root[data-platform] .hu-row::after {
   background: var(--signal);
-}
-.hu-kind.train,
-.hu-kind.flight {
-  color: var(--ink);
 }
 
 /* Train and Flight cards: white, ink drawings */
@@ -506,10 +496,6 @@ body {
   background: var(--card) !important;
   color: var(--ink) !important;
   box-shadow: 0 0 0 1px var(--hair) !important;
-}
-:root[data-platform] .mode-card .mode-go {
-  background: var(--signal);
-  color: #302e2d;
 }
 
 /* Ask Track */
@@ -647,9 +633,7 @@ body {
 /* Explore and You */
 .x-icon,
 .x-icon.train,
-.x-icon.flight,
-.mode-card.train .mode-art,
-.mode-card.flight .mode-art {
+.x-icon.flight {
   background: color-mix(in srgb, var(--ink) 7%, var(--card));
   color: var(--ink);
 }
@@ -1122,14 +1106,6 @@ dialog::backdrop {
   font-size: 17px;
   white-space: nowrap;
 }
-/* You: the five travel times in one row */
-.travel-seg {
-  grid-template-columns: repeat(5, 1fr) !important;
-}
-.travel-seg button {
-  padding: 0 4px;
-  font-size: 13.5px;
-}
 /* Leaving after: the time field matches the date field */
 .time-input {
   min-height: 48px;
@@ -1188,19 +1164,6 @@ dialog::backdrop {
 :root[data-platform] .pass-mini:active {
   transform: scale(calc(0.98 - var(--k, 0) * 0.04));
 }
-.pm-ic {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  background: rgba(248, 247, 243, 0.14);
-}
-.pm-ic svg {
-  width: 16px;
-  height: 16px;
-}
 .pm-route {
   display: flex;
   align-items: center;
@@ -1250,29 +1213,6 @@ dialog::backdrop {
   background: #3c4d3a;
   color: #fbfbf9;
   box-shadow: 0 14px 28px -20px rgba(48, 46, 45, 0.6);
-}
-.me-avatar {
-  flex: none;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: #e3bd90;
-  color: #302e2d;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-.me-avatar svg {
-  width: 26px;
-  height: 26px;
-}
-.me-avatar.small {
-  width: 40px;
-  height: 40px;
-  font-size: 15.5px;
-  background: color-mix(in srgb, #e3bd90 55%, var(--card));
 }
 .me-text {
   display: grid;
@@ -3349,9 +3289,6 @@ dialog.wallet::backdrop {
   font-weight: 700;
   opacity: 0.8;
 }
-.wl-top-gap {
-  width: 44px;
-}
 .wl-track {
   display: flex;
   overflow-x: auto;
@@ -3952,8 +3889,7 @@ button.jn-pass .x-chev {
 }
 /* One gap between stacked cards */
 :root[data-platform] .pl-cards,
-:root[data-platform] .jn-list,
-:root[data-platform] .gtk-list {
+:root[data-platform] .jn-list {
   gap: var(--gap-card) !important;
 }
 #omni-error + #home-ended:empty + #home-journey:empty + #home-plan:empty + .ask-entry,
@@ -4242,7 +4178,6 @@ button.jn-pass .x-chev {
   }
 }
 
-
 /* ==========================================================================
    Pills (docs/DESIGN.md, "Pill"): one capsule for every tappable pill, its
    geometry worked out from its height rather than typed in per pill.
@@ -4362,7 +4297,6 @@ button.jn-pass .x-chev {
   outline-color: var(--focus-ring);
 }
 
-
 /* A text-only status tag: its capitals on the true centre, as the pills' labels are. The line is
    trimmed to cap height and centred in the tag's fixed height (align-content on a block). */
 :root[data-platform] :is(.chip, .isl-chip, .hj-count):not(:has(*)) {
@@ -4403,7 +4337,6 @@ button.jn-pass .x-chev {
   border-radius: 8px !important;
 }
 
-
 /* Targets a thumb can hit (44px), however small the drawing: the 36px pills, the island's open
    button, the credit links, the name field (WCAG 2.5.8 asks 24; Apple and Track ask 44) */
 :root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .jn-live-refresh) {
@@ -4435,7 +4368,6 @@ button.jn-pass .x-chev {
 :root[data-platform] .jn-live-refresh {
   min-width: 8.4em;
 }
-
 
 /* ==========================================================================
    The design sweep (tests: "design rules hold on every screen and sheet")
@@ -4499,7 +4431,7 @@ button.jn-pass .x-chev {
 }
 
 /* No text under 12px: tab labels and count, the island's top line, AM/PM and +1, counts, initials */
-:root[data-platform] :is(.tab-lbl, .tab > span:not(.tab-ic), .tab-badge, .isl-top-text, .ampm, sup.plus, .plus, .jn-count, .face, .ch-tick, .hj-name, .hj-label) {
+:root[data-platform] :is(.tab > span:not(.tab-ic), .tab-badge, .isl-top-text, .ampm, sup.plus, .plus, .jn-count, .face, .ch-tick, .hj-name, .hj-label) {
   font-size: max(12px, 1em) !important;
 }
 :root[data-platform] :is(.tab-badge, .jn-count, .face, .isl-top-text, .ampm, sup.plus, .ch-tick) {

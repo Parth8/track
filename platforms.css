@@ -1,6 +1,6 @@
 /* ================================================================
    Platform designs
-   Track keeps its own identity everywhere (Fraunces for the big times
+   Track keeps its own identity everywhere (Manrope for the big times
    and codes, signal yellow for what changed, status colours) and
    wears each platform's design language around it:
 
@@ -973,7 +973,6 @@
   border-radius: 4px;
 }
 [data-platform="windows"] .x-icon,
-[data-platform="windows"] .mode-art,
 [data-platform="windows"] .home-jn.hero .home-jn-icon {
   border-radius: 4px;
 }

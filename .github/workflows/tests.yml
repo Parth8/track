@@ -10,11 +10,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Unit tests (app, worker, site)
         run: node --test tests/*.test.mjs
       - name: Worker and site scripts parse
-        run: node --check worker/worker.js && node --check site/worker.js
+        # Modules are named .js with no package.json, so plain --check passes broken ones: read them as modules
+        run: |
+          for f in worker/worker.js site/worker.js js/*.js; do
+            if [ "$f" = js/theme.js ]; then node --check "$f" || exit 1
+            else node --input-type=module --check < "$f" || { echo "broken: $f"; exit 1; }
+            fi
+          done
+          node --check sw.js

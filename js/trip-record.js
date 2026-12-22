@@ -126,28 +126,6 @@ export function keepRunRecord(kind, no, date, patch) {
   return true;
 }
 
-/** Records for a set of runs, for the backup file. */
-export function recordsFor(keys) {
-  const all = load();
-  return Object.fromEntries(keys.filter((k) => all[k]).map((k) => [k, all[k]]));
-}
-
-/** Records from a backup file: plain values only, shapes checked, sizes capped. */
-export function importRecords(obj) {
-  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return 0;
-  let n = 0;
-  for (const [k, v] of Object.entries(obj).slice(0, MAX)) {
-    const m = /^(flight|train)\|([A-Z0-9]{2,8})\|(\d{4}-\d{2}-\d{2})$/.exec(k);
-    if (!m || !v || typeof v !== "object" || JSON.stringify(v).length > 8000) continue;
-    const clean = {};
-    for (const key of ["plane", "dep", "arr", "plan", "flown", "usual", "photo"]) if (v[key] && typeof v[key] === "object" && !Array.isArray(v[key])) clean[key] = Object.fromEntries(Object.entries(v[key]).filter(([, x]) => ["string", "number", "boolean"].includes(typeof x)));
-    if (Array.isArray(v.track)) clean.track = v.track.filter((p) => Array.isArray(p) && p.every((x) => x == null || Number.isFinite(x))).slice(0, 120);
-    if (clean.photo?.src && !/^https:\/\/t\.plnspttrs\.net\//.test(clean.photo.src)) delete clean.photo; // only the source the page may load
-    if (keepRunRecord(m[1], m[2], m[3], clean)) n++;
-  }
-  return n;
-}
-
 /** Forget everything (Delete everything clears storage too; this keeps the memory copy honest). */
 export function resetRecords() {
   memo = {};

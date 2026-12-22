@@ -332,7 +332,9 @@ async function trainRoute(url, ctx) {
     // ~16 s), so it's kept as a short last resort rather than a first stop that holds everything up.
     const ntes = (n, d, o, c) => within(6000, fromNtes(n, d, o, c));
     Object.defineProperty(ntes, "name", { value: "fromNtes" });
-    const order = [fromRailYatri, ntes];
+    const railYatri = (n, d, o, c) => within(9000, fromRailYatri(n, d, o, c)); // a hang mustn't outlast the app's own wait
+    Object.defineProperty(railYatri, "name", { value: "fromRailYatri" });
+    const order = [railYatri, ntes];
     const failures = [];
     for (const source of order) {
       try {
@@ -920,7 +922,7 @@ async function fetchFlight(env, ctx, raw, date) {
   try {
     res = await getWithRetry(`https://${host}/flights/number/${raw}/${date}?withAircraftImage=false&withLocation=true&dateLocalRole=Departure`, {
       headers: { "X-RapidAPI-Key": env.ADB_KEY, "X-RapidAPI-Host": host, Accept: "application/json" },
-    });
+    }, { timeout: 8000, retries: 0 }); // paid and counted once, so sent once
   } catch {
     throw new ApiError(502, "upstream_unavailable", "Flight data is slow right now. Try again shortly.");
   }
@@ -1650,7 +1652,7 @@ async function airportInfo(env, code) {
     return a;
   }
   const host = env.ADB_HOST || "aerodatabox.p.rapidapi.com";
-  if (!kv?.get || !ADB_HOSTS.has(host)) return null;
+  if (!env.ADB_KEY || !kv?.get || !ADB_HOSTS.has(host)) return null; // no key (free=1, previews): no paid call
   await spend(env, null, "airport");
   const res = await getWithRetry(`https://${host}/airports/iata/${code}`, {
     headers: { "X-RapidAPI-Key": env.ADB_KEY, "X-RapidAPI-Host": host, Accept: "application/json" },
@@ -1844,11 +1846,14 @@ function partialNote(err) {
   return err instanceof ApiError ? err.message : "Part of the day couldn't be loaded. Try again shortly.";
 }
 
+const boardQueue = new Map();
+
 /** One half-day of an airport's departure board: a paid lookup, so cached and counted. */
 function departureSlot(env, ctx, request, from, date, slot, { kind = "search", item = null, maxAgeMs = null } = {}) {
   const today = istToday();
   const ttl = date === today ? 900 : date < today ? 3600 : 21600;
-  return cached(ctx, `fids/${from}/${date}/${slot}`, ttl, async () => {
+  const name = `fids/${from}/${date}/${slot}`;
+  const load = (cacheCtx) => cached(cacheCtx, name, ttl, async () => {
     const host = env.ADB_HOST || "aerodatabox.p.rapidapi.com";
     if (!ADB_HOSTS.has(host)) throw new ApiError(503, "flights_not_configured", "Flight tracking is not switched on yet.");
     await spend(env, request, kind, item);
@@ -1858,7 +1863,7 @@ function departureSlot(env, ctx, request, from, date, slot, { kind = "search", i
     try {
       res = await getWithRetry(`https://${host}/flights/airports/iata/${from}/${date}T${a}/${date}T${b}?${q}`, {
         headers: { "X-RapidAPI-Key": env.ADB_KEY, "X-RapidAPI-Host": host, Accept: "application/json" },
-      }, { timeout: 12000, retries: 1 });
+      }, { timeout: 12000, retries: 0 }); // paid and counted once, so sent once
     } catch (err) {
       log("warn", "departures failed", from, date, slot, String(err && err.message));
       throw new ApiError(502, "upstream_unavailable", "Flight schedules are slow right now. Try again shortly.");
@@ -1875,6 +1880,20 @@ function departureSlot(env, ctx, request, from, date, slot, { kind = "search", i
     ctx.waitUntil(rememberAirports(env, departures.map((f) => f.arrival?.airport)).catch(() => {}));
     return { departures, status: {} };
   }, maxAgeMs != null ? { fresh: true, floorMs: maxAgeMs } : {});
+  return cacheGet(name).then((held) => {
+    if (held && (maxAgeMs == null || held.age < maxAgeMs)) return held.data;
+    // One lookup per board at a time: whoever waited finds the copy the first one paid for.
+    const turn = (boardQueue.get(name) || Promise.resolve()).then(async () => {
+      const writes = [];
+      const data = await load({ waitUntil: (p) => (writes.push(p), ctx.waitUntil(p)) });
+      await Promise.all(writes).catch(() => {}); // in the cache before the next one looks
+      return data;
+    });
+    const tail = turn.catch(() => {}).then(() => boardQueue.get(name) === tail && boardQueue.delete(name));
+    boardQueue.set(name, tail);
+    ctx.waitUntil(tail); // the turn must finish even if the first visitor leaves
+    return turn;
+  });
 }
 
 /* ---------- the flight-data budget ---------- */
@@ -1932,13 +1951,13 @@ async function spendOne(env, request, kind, item, { noCopy = false } = {}) {
   if (kind === "search" && left <= SEARCH_KEEP)
     throw new ApiError(503, "search_paused", "Flight search is resting until tomorrow so live tracking keeps working. Tracking by flight number still works.");
   // One flight can't eat the day: at most a few paid refreshes each.
-  if (kind === "track" && item) {
-    const fk = `calls/${istToday()}/${item}`;
-    const n = Number(await kv.get(fk)) || 0;
+  const fk = kind === "track" && item ? `calls/${istToday()}/${item}` : null;
+  let n = 0;
+  if (fk) {
+    n = Number(await kv.get(fk)) || 0;
     // With no copy of it anywhere to fall back on, one more lookup beats an error.
     if (n >= intEnv(env.FLIGHT_PER_FLIGHT_DAILY, PER_FLIGHT_DAILY_DEFAULT) + (noCopy ? 2 : 0))
       throw new ApiError(503, "flight_rest", "This flight has had its updates for today, so we're showing the latest we have.");
-    await kv.put(fk, String(n + 1), { expirationTtl: 2 * 86400 });
   }
   // Each visitor can bring in a few *new* flights or searches a day; refreshing ones they follow is free of that.
   if (kind !== "airport") {
@@ -1958,6 +1977,8 @@ async function spendOne(env, request, kind, item, { noCopy = false } = {}) {
       }
     }
   }
+  // Counted only now: a refused visitor mustn't use up the flight's refreshes.
+  if (fk) await kv.put(fk, String(n + 1), { expirationTtl: 2 * 86400 });
   // KV isn't atomic across Workers, so a busy minute can overshoot by a call or two. Fine for a monthly budget.
   await kv.put(key, String(used + 1), { expirationTtl: 45 * 86400 });
 }
@@ -2107,7 +2128,7 @@ export async function findByPosition(ctx, flight) {
     const r = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(cs)}`, { headers: { "User-Agent": "journey-tracker/1.0" }, signal: AbortSignal.timeout(3500) }).catch(() => null);
     const fr = r?.ok ? (await r.json().catch(() => null))?.response?.flightroute : null;
     const out = { from: fr?.origin?.iata_code || null, to: fr?.destination?.iata_code || null };
-    ctx.waitUntil(idPut(`csroute/${cs}`, out, 6 * 3600));
+    if (r?.ok || r?.status === 404) ctx.waitUntil(idPut(`csroute/${cs}`, out, 6 * 3600)); // a failure isn't "no route"
     return out;
   };
   const sure = [];
@@ -2467,15 +2488,29 @@ function normaliseSeats(q, body) {
  * ODbL). near=lat,lon puts places near there first; it's rounded to about 10 km and not kept.
  * → { places: [{ name, label, lat, lon, kind }] }
  */
+/** A free source failing is its outage (502, and any stale copy), not our bug. */
+async function orUnavailable(message, ask) {
+  try {
+    return await ask();
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    log("warn", "upstream failed", String(err && err.message));
+    throw new ApiError(502, "upstream_unavailable", message);
+  }
+}
+
 async function placeRoute(url, ctx) {
   const q = String(url.searchParams.get("q") || "").replace(/\s+/g, " ").trim().slice(0, 80);
   if (q.length < 3) throw new ApiError(400, "invalid_place", "Type at least 3 letters of the place.");
   const near = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(url.searchParams.get("near") || "");
   const bias = near ? `&lat=${Number(near[1]).toFixed(1)}&lon=${Number(near[2]).toFixed(1)}` : "";
   return cached(ctx, `place/${encodeURIComponent(q.toLowerCase())}${bias}`, TTL.place, async () => {
-    const res = await getWithRetry(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&lang=en${bias}`, { headers: { "User-Agent": UA } });
-    if (!res.ok) throw new Error(`places ${res.status}`);
-    const body = await res.json();
+    // Photon drops connections now and then: several quick tries, then say so plainly.
+    const body = await orUnavailable("Place search is slow right now. Try again shortly.", async () => {
+      const res = await getWithRetry(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&lang=en${bias}`, { headers: { "User-Agent": UA } }, { timeout: 2000, retries: 3 });
+      if (!res.ok) throw new Error(`places ${res.status}`);
+      return res.json();
+    });
     const seen = new Set();
     const places = [];
     for (const f of body?.features || []) {
@@ -2509,9 +2544,11 @@ async function weatherRoute(url, ctx) {
       past_days: "1",
       forecast_days: "3",
     });
-    const res = await getWithRetry(`https://api.open-meteo.com/v1/forecast?${q}`);
-    if (!res.ok) throw new Error(`weather ${res.status}`);
-    const w = await res.json();
+    const w = await orUnavailable("Weather is slow right now. Try again shortly.", async () => {
+      const res = await getWithRetry(`https://api.open-meteo.com/v1/forecast?${q}`);
+      if (!res.ok) throw new Error(`weather ${res.status}`);
+      return res.json();
+    });
     return {
       tz: w.timezone,
       offsetSec: w.utc_offset_seconds,
@@ -2585,14 +2622,18 @@ async function aircraftRoute(url, ctx, env) {
   if (!reg && !hex) throw new ApiError(400, "invalid_reg", "Registrations look like VT-IIK, N12345 or G-EUUA.");
   const getJson = (u, ua = UA) =>
     getWithRetry(u, { headers: { "User-Agent": ua, Accept: "application/json" } }, { timeout: 6000, retries: 0 })
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null);
+      .then((r) => {
+        if (r.ok) return r.json();
+        if (r.status === 404) return null;
+        throw new Error(`upstream ${r.status}`); // a failure is never cached as "nothing known"
+      });
   // Transponder code from the registration (kept a month)
   if (!hex && reg) {
     const hx = await cached(ctx, `reghex/${reg}`, 30 * 86400, async () => {
       for (const g of regGuesses(reg)) {
-        const r = await getWithRetry(`https://hexdb.io/reg-hex?reg=${encodeURIComponent(g)}`, { headers: { "User-Agent": UA } }, { timeout: 6000, retries: 0 }).catch(() => null);
-        const t = r?.ok ? (await r.text()).trim() : "";
+        const r = await getWithRetry(`https://hexdb.io/reg-hex?reg=${encodeURIComponent(g)}`, { headers: { "User-Agent": UA } }, { timeout: 6000, retries: 0 });
+        if (!r.ok && r.status !== 404) throw new Error(`upstream ${r.status}`);
+        const t = r.ok ? (await r.text()).trim() : "";
         if (/^[0-9A-F]{6}$/i.test(t)) return { hex: t.toLowerCase(), status: {} };
       }
       return { hex: null, status: {} };
@@ -2685,12 +2726,17 @@ async function airWeatherRoute(url, ctx) {
   const icao = (url.searchParams.get("icao") || "").toUpperCase();
   if (!/^[A-Z0-9]{4}$/.test(icao)) throw new ApiError(400, "invalid_airport", "Airport codes here are the 4-letter ICAO ones, like VOHS.");
   return cached(ctx, `airwx/${icao}`, 600, async () => {
+    let failed = false; // "no report" only when the source actually said so
     const get = (kind) =>
       getWithRetry(`https://aviationweather.gov/api/data/${kind}?ids=${icao}&format=json`, { headers: { "User-Agent": "journey-tracker/1.0", Accept: "application/json" } }, { timeout: 6000, retries: 0 })
-        .then((r) => (r.ok && r.status !== 204 ? r.json() : []))
+        .then((r) => {
+          if (!r.ok && r.status !== 404) throw new Error(`status ${r.status}`);
+          return r.ok && r.status !== 204 ? r.json() : [];
+        })
         .then((x) => (Array.isArray(x) ? x[0] : null))
-        .catch(() => null);
+        .catch(() => ((failed = true), null));
     const [m, t] = await Promise.all([get("metar"), get("taf")]);
+    if (!m && !t && failed) throw new ApiError(502, "upstream_unavailable", "Airport weather is slow right now. Try again shortly.");
     if (!m && !t) throw new ApiError(404, "not_found", "No weather report from this airport.");
     return { icao, ...airWeatherOf(m, t), status: {} };
   });
@@ -2722,13 +2768,16 @@ async function coachesRoute(url, ctx) {
   const no = (url.searchParams.get("no") || "").trim();
   if (!/^\d{5}$/.test(no)) throw new ApiError(400, "invalid_train", "Train numbers have 5 digits.");
   return cached(ctx, `coaches/${no}`, TTL.coaches, async () => {
+    let failed = false; // "no coach order" only when every source actually answered
     const get = async (name, u, headers = {}) => {
       try {
         const res = await getWithRetry(u, { headers: { "User-Agent": UA, ...headers } }, { timeout: 10000, retries: 1 });
+        if (res.status === 404) return null;
         if (!res.ok) throw new Error(`status ${res.status}`);
         return await res.text();
       } catch (err) {
         log("warn", "coaches source failed", name, no, String(err && err.message));
+        failed = true;
         return null;
       }
     };
@@ -2737,6 +2786,7 @@ async function coachesRoute(url, ctx) {
         return await railYatriTimetable(no);
       } catch (err) {
         log("warn", "coaches source failed", "railyatri", no, String(err && err.message));
+        failed = true;
         return null;
       }
     };
@@ -2754,6 +2804,7 @@ async function coachesRoute(url, ctx) {
     ].filter(Boolean);
     const order = coachConsensus(read);
     const stops = mergeStops(ry ? railYatriStops(ry) : null, ct ? confirmTktStops(ct) : null);
+    if (!order && !stops && failed) throw new ApiError(502, "upstream_unavailable", "Coach order sources aren't answering right now. Try again shortly.");
     if (!order && !stops) throw new ApiError(404, "no_coach_order", "There's no published coach order for this train.");
     return { kind: "coaches", no, ...(order || { coaches: null, engineFirst: null, agreement: null, sources: [] }), stops, status: {} };
   });

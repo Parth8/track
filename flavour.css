@@ -84,45 +84,6 @@
   background: linear-gradient(165deg, var(--blue-tint), color-mix(in srgb, var(--blue-tint) 55%, var(--card))) !important;
   color: var(--blue-deep) !important;
 }
-:root[data-platform] .mode-art {
-  width: auto;
-  height: 74px;
-  padding: 0;
-  background: none !important;
-  justify-items: start;
-  place-items: center start;
-}
-:root[data-platform] .mode-art svg {
-  width: auto;
-  height: 100%;
-}
-:root[data-platform] .mode-art .art-cloud {
-  display: inline;
-}
-:root[data-platform] .mode-name {
-  font-size: 26px;
-  color: inherit;
-}
-:root[data-platform] .mode-hint {
-  color: inherit;
-  opacity: 0.78;
-}
-:root[data-platform] .mode-hint i {
-  color: inherit;
-}
-:root[data-platform] .mode-go {
-  display: grid;
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  width: 36px;
-  height: 36px;
-  background: color-mix(in srgb, var(--card) 80%, transparent);
-}
-:root[data-platform] .mode-go svg {
-  width: 17px;
-  height: 17px;
-}
 
 /* Your next trip: a boarding pass */
 :root[data-platform] .home-jn.hero {
@@ -249,9 +210,6 @@
   bottom: 0;
   width: 6px;
   background: var(--mint);
-}
-:root[data-platform] .hu-row:has(.hu-kind.flight)::after {
-  background: var(--blue);
 }
 :root[data-platform] .hu-row + .hu-row::before {
   display: none;
@@ -381,7 +339,6 @@
   border-radius: 26px;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent), 0 14px 32px -24px rgba(0, 0, 0, 0.45);
 }
-
 
 .in-kicker {
   font-family: var(--hand);
@@ -523,20 +480,6 @@
   color: var(--muted);
 }
 
-/* ---------- Train and Flight cards: the drawing sized in pixels (Safari ignores % here) ---------- */
-:root[data-platform] .mode-art {
-  height: 64px;
-  max-width: 100%;
-  overflow: visible;
-}
-:root[data-platform] .mode-art svg {
-  height: 64px !important;
-  width: auto !important;
-  max-width: 120px;
-}
-:root[data-platform] .mode-foot {
-  margin-top: 10px;
-}
 
 /* ================================================================
    Know before you go (trip sheets)

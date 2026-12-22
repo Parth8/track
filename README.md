@@ -113,7 +113,6 @@ js/
   flight.js           Flight status screen (phase-based layout)
   map.js              Lazy MapLibre map, pastel restyle, route and marker
   loader.js           Journey-style loading animation
-  flip.js             Split-flap date picker
   api.js              Worker client: timeout, one retry, error normalisation
   util.js             Safe DOM builder, time zones, geometry
   icons.js            Static, trusted SVG only
@@ -146,7 +145,7 @@ vendor/zxing/         @zxing/library 0.23.0: reads boarding pass barcodes (loade
 vendor/bwip-js/       bwip-js 4.11.4: redraws a pass's barcode crisp (loaded only when adding a pass)
 vendor/pdfjs/         pdf.js 5.4.624 (legacy build): opens an airline's PDF boarding pass (loaded only for PDFs)
 sw.js                 Service worker: Track works offline (network first, kept copies when there's no signal)
-fonts/                Manrope, the app's one typeface (self-hosted); older Fraunces, Plus Jakarta Sans and Caveat files remain
+fonts/                Manrope, the app's one typeface (self-hosted)
 ```
 
 ---
@@ -445,9 +444,6 @@ To refresh the station list, save NTES's station list (the `arrStationList` arra
 | @zxing/library | 0.23.0 | Apache-2.0 (`vendor/zxing/LICENSE`) |
 | bwip-js | 4.11.4 | MIT (`vendor/bwip-js/LICENSE`) |
 | pdf.js (pdfjs-dist) | 5.4.624 | Apache-2.0 (`vendor/pdfjs/LICENSE`) |
-| Fraunces | Variable (Fontsource 5.3.0) | SIL Open Font License 1.1 |
-| Plus Jakarta Sans | Variable (Fontsource 5.3.0) | SIL Open Font License 1.1 |
-| Caveat | 400, Latin subset (Fontsource 5.3.0) | SIL Open Font License 1.1 |
 
 Track is not affiliated with Indian Railways, any airline, or any provider above. Always confirm times at the station or with your airline.
 

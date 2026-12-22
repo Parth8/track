@@ -2978,8 +2978,9 @@ await test("every component: loading, the camera, other browsers and the move to
   await p.addInitScript(() => Object.defineProperty(navigator, "standalone", { get: () => true }));
   await p.context().route("https://parth8.github.io/**", async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^\/track/, "") || "/";
-    const res = await route.fetch({ url: new URL(path, SITE).href });
-    route.fulfill({ response: res });
+    // (the page may close while its service worker is still fetching)
+    const res = await route.fetch({ url: new URL(path, SITE).href }).catch(() => null);
+    if (res) await route.fulfill({ response: res }).catch(() => {});
   });
   await p.goto("https://parth8.github.io/track/");
   await settle(p, 2500);

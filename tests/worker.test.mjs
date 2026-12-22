@@ -851,14 +851,17 @@ test("coaches: a list read from the other end is the same rake, and then the eng
   assert.equal(body.engineFirst, null);
 });
 
-test("coaches: any one source down, the others still answer; all down, a clear 404", async () => {
+test("coaches: any one source down, the others still answer; all down, says so", async () => {
   serveCoaches({ erail: null, etrain: null });
   const one = await get("/api/coaches?no=12786");
   assert.equal(one.body.agreement, "single");
   assert.equal(one.body.coaches.find((c) => c.id === "B3").cls, "3A");
   caches.default.store.clear();
   serveCoaches({ erail: null, etrain: null, confirmtkt: null, tt: null });
-  assert.deepEqual([(await get("/api/coaches?no=12786")).body.error], ["no_coach_order"]);
+  const none = await get("/api/coaches?no=12786");
+  assert.deepEqual([none.status, none.body.error], [502, "upstream_unavailable"], "an outage isn't 'no coach order'");
+  serveCoaches({ erail: "", etrain: "", confirmtkt: "", tt: "{}" });
+  assert.equal((await get("/api/coaches?no=12786")).body.error, "no_coach_order", "every source answered, with nothing");
 });
 
 test("coaches: another train's record, or a coach that doesn't read cleanly, is never used", async () => {
@@ -1575,4 +1578,117 @@ test("a plane with a coded callsign is found by position only when every check a
   assert.equal(await run([{ ...ours, track: 320 }], { AIC7BN: ["BOM", "BLR"] }), null);
   // Two planes that both pass: no guessing between them
   assert.equal(await run([ours, { ...ours, flight: "AIC5RQ", r: "VT-TQH", hex: "801409" }], { AIC7BN: ["BOM", "BLR"], AIC5RQ: ["BOM", "BLR"] }), null);
+});
+
+/* ---------- failures stay failures, and paid calls stay counted ---------- */
+
+test("places: two dropped connections then an answer works; always failing is a 502", async () => {
+  let n = 0;
+  upstream.set("photon.komoot.io", () => (++n < 3 ? new Response("down", { status: 503 }) : new Response('{"features":[]}')));
+  assert.equal((await get("/api/place?q=yesvantpur")).status, 200);
+  upstream.set("photon.komoot.io", () => new Response("slow down", { status: 429 }));
+  const r = await get("/api/place?q=qutubminar");
+  assert.deepEqual([r.status, r.body.error], [502, "upstream_unavailable"]);
+});
+
+test("weather: an outage is a 502, not our error", async () => {
+  upstream.set("open-meteo", () => new Response("down", { status: 503 }));
+  const r = await get("/api/weather?lat=12.9&lon=77.5");
+  assert.deepEqual([r.status, r.body.error], [502, "upstream_unavailable"]);
+});
+
+test("planes: a brief hexdb failure isn't remembered as 'nothing known'", async () => {
+  let down = true;
+  const hexdb = (body) => () => (down ? new Response("down", { status: 503 }) : new Response(body));
+  upstream.set("hexdb.io/reg-hex", hexdb("801408"));
+  upstream.set("hexdb.io/api/v1/aircraft/", hexdb('{"Registration":"VT-IIK","Manufacturer":"Airbus"}'));
+  upstream.set("planespotters", () => new Response('{"photos":[]}'));
+  const look = () => get("/api/aircraft?reg=VT-IIK", { with: { FA_PAGE: "off" } });
+  assert.equal((await look()).body.maker, null);
+  down = false;
+  const again = await look();
+  assert.deepEqual([again.body.hex, again.body.maker], ["801408", "Airbus"]);
+});
+
+test("airport weather: an outage is a 502; 'no report' only when the source says so", async () => {
+  upstream.set("aviationweather.gov", () => new Response("down", { status: 503 }));
+  assert.equal((await get("/api/airwx?icao=VOHS")).status, 502);
+  upstream.set("aviationweather.gov", () => new Response(null, { status: 204 }));
+  assert.equal((await get("/api/airwx?icao=VOHS")).status, 404);
+});
+
+test("budget: a refused visitor doesn't use up a flight's refreshes", async () => {
+  serveAll();
+  const e = flightEnv({ FLIGHT_VISITOR_DAILY: "0", FLIGHT_PER_FLIGHT_DAILY: "1" });
+  const d = addDays(istToday(), 3);
+  for (let i = 0; i < 3; i++) assert.equal((await get(`/api/flight?no=AI2820&date=${d}`, { with: e })).status, 429);
+  assert.ok(![...e.QUOTA.map.keys()].some((k) => k.startsWith("calls/")));
+  assert.equal((await get(`/api/flight?no=AI2820&date=${d}`, { with: { ...e, FLIGHT_VISITOR_DAILY: "3" } })).status, 200);
+});
+
+test("budget: a free=1 look never spends a paid call, not even on an airport's name", async () => {
+  const fresh = (await import("../worker/worker.js?free")).default; // no airport remembered in memory
+  serveAll();
+  const e = { ...env, ...flightEnv() };
+  const d = addDays(istToday(), 2);
+  const call = async (path) => {
+    const res = await fresh.fetch(new Request(`https://journey-api.example${path}`, { headers: { "CF-Connecting-IP": `10.0.0.${ip}`, Origin: ORIGIN } }), e, ctx);
+    await Promise.all(pending.splice(0));
+    return res;
+  };
+  await call(`/api/flights?from=DEL&to=BLR&date=${d}&after=17:00`);
+  e.QUOTA.map.delete("airport/DEL");
+  const before = [e.QUOTA.map.get(month()), paid().length];
+  await call(`/api/flight?no=6E2516&date=${d}&free=1`);
+  assert.deepEqual([e.QUOTA.map.get(month()), paid().length], before);
+});
+
+test("budget: a failing paid lookup is sent once and counted once", async () => {
+  upstream.set("aerodatabox", () => new Response("down", { status: 503 }));
+  upstream.set("adsb", () => new Response('{"ac":[]}'));
+  for (const path of [`/api/flight?no=ZZ999&date=${addDays(istToday(), 3)}`, `/api/flights?from=DEL&to=BLR&date=${addDays(istToday(), 3)}&after=17:00`]) {
+    calls = [];
+    const e = flightEnv();
+    e.QUOTA.map.set("airport/DEL", JSON.stringify(DEL_AIRPORT));
+    await get(path, { with: e });
+    assert.equal(paid().length, 1, path);
+    assert.equal(e.QUOTA.map.get(month()), "1", path);
+  }
+});
+
+test("flights: searches at the same moment share one paid board", async () => {
+  serveAll();
+  const e = flightEnv();
+  e.QUOTA.map.set("airport/DEL", JSON.stringify(DEL_AIRPORT));
+  const path = `/api/flights?from=DEL&to=BLR&date=${addDays(istToday(), 5)}&after=17:00`;
+  const all = await Promise.all([1, 2, 3, 4].map(() => get(path, { with: e })));
+  assert.deepEqual(all.map((r) => r.status), [200, 200, 200, 200]);
+  assert.equal(paid().filter((u) => u.includes("/flights/airports/")).length, 1);
+});
+
+test("flights: a board with unseen airports replies without waiting for the airport writes", async () => {
+  serveAll();
+  const e = flightEnv();
+  e.QUOTA.map.set("airport/DEL", JSON.stringify(DEL_AIRPORT));
+  const board = JSON.stringify({ departures: [{ number: "6E 1", arrival: { airport: { iata: "QZX", timeZone: "Asia/Kolkata" } } }] });
+  const served = globalThis.fetch;
+  globalThis.fetch = async (url) => (String(url).includes("/flights/airports/iata/DEL/") ? new Response(board, { headers: { "Content-Type": "application/json" } }) : served(url));
+  const put = e.QUOTA.put.bind(e.QUOTA);
+  let release;
+  const slow = new Promise((r) => (release = r));
+  e.QUOTA.put = async (key, ...rest) => {
+    if (key.startsWith("airport/")) await slow;
+    return put(key, ...rest);
+  };
+  const path = `/api/flights?from=DEL&to=BLR&date=${addDays(istToday(), 6)}&after=17:00`;
+  const reply = worker.fetch(new Request(`https://journey-api.example${path}`, { headers: { "CF-Connecting-IP": `10.0.0.${ip}`, Origin: ORIGIN } }), { ...env, ...e }, ctx);
+  let timer;
+  const first = await Promise.race([reply, new Promise((r) => (timer = setTimeout(r, 2000, "blocked")))]);
+  clearTimeout(timer);
+  release();
+  await reply;
+  await Promise.all(pending.splice(0));
+  assert.notEqual(first, "blocked");
+  assert.equal(first.status, 200);
+  assert.ok(e.QUOTA.map.has("airport/QZX"), "the airport is still remembered");
 });

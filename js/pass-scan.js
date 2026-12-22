@@ -346,6 +346,3 @@ export async function drawBarcode(text, format = "qr_code") {
   B.toCanvas(canvas, { bcid, text, scale: bcid === "pdf417" ? 3 : 6, ...(bcid === "pdf417" ? { columns: 6, rowmult: 2 } : {}), paddingwidth: 0, paddingheight: 0, backgroundcolor: "FFFFFF" });
   return canvas.toDataURL("image/png");
 }
-
-/** One camera frame, read the camera's quick way (for tests, and anything else holding a frame). */
-export const readFrame = (canvas) => readCanvas(canvas, { quick: true });

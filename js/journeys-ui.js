@@ -1324,7 +1324,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
               if (code.value && !/^[A-Z0-9]{5,8}$/.test(code.value)) return void ((ferr.textContent = "Booking codes have 5 to 8 letters and numbers."), (ferr.hidden = false));
               if (seat.value && !/^\d{1,2}[A-K]$/.test(seat.value)) return void ((ferr.textContent = "Seats look like 14C."), (ferr.hidden = false));
               const fields = { bookingCode: code.value || null, seat: seat.value || null, notes: notes.value.trim() || null, for: who.value() };
-              const saved = editingJ ? (updateJourney(editingJ.id, fields), journeyById(editingJ.id)) : addJourney({ ...base, ...fields });
+              const saved = editingJ ? (updateJourney(editingJ.id, fields) ? journeyById(editingJ.id) : null) : addJourney({ ...base, ...fields });
               if (!saved) return void ((ferr.textContent = "Couldn't save on this device. Storage may be full or blocked."), (ferr.hidden = false));
               add.d.close();
               toast(editingJ ? "Trip updated" : "Saved to My trips");

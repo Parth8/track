@@ -401,6 +401,3 @@ export async function answer(question, deps) {
     chips: SUGGEST.start.slice(0, 4),
   };
 }
-
-/** Today's date in India, for questions without one. */
-export const todayIST = (now = Date.now()) => dateKey(new Date(now).toISOString());

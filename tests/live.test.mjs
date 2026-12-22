@@ -59,3 +59,14 @@ test("the last copy is kept on the phone and reused as the starting point", asyn
   const saved = JSON.parse(mem.get("live-copies"));
   assert.equal(saved["flight|AI2621|2026-12-14"].data.status.delayArr, 31);
 });
+
+test("delete all trips: a reset leaves nothing for the next save to write back", async () => {
+  live.resetLive();
+  replies = [flight("2026-12-14T09:40:00Z", 31), flight("2026-12-14T09:50:00Z", 5)];
+  await live.get("flight", "AI2621", "2026-12-14");
+  live.resetLive();
+  await live.get("flight", "AI101", "2026-12-14");
+  const stored = [...mem.values()].join();
+  assert.ok(stored.includes("AI101"), "the new run is saved");
+  assert.ok(!stored.includes("AI2621"), "the deleted one isn't");
+});

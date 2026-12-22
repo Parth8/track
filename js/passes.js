@@ -144,8 +144,3 @@ export async function restorePasses(recs) {
   await tx("readwrite", (s) => recs.forEach((r) => s.put(r)));
   changed();
 }
-
-/** Which flights have passes: a Set of "FLIGHT|DATE", for drawing badges without awaiting each. */
-export async function passKeys() {
-  return new Set((await allPasses()).map((p) => `${p.flight}|${p.date}`));
-}
