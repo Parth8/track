@@ -2491,6 +2491,8 @@ function normaliseSeats(q, body) {
  * Photon (photon.komoot.io), which searches OpenStreetMap's data (© OpenStreetMap contributors,
  * ODbL). near=lat,lon puts places near there first; it's rounded to about 10 km and not kept.
  * → { places: [{ name, label, lat, lon, kind }] }
+ * Photon drops many connections (about half, December 2026). When every try fails, towns and
+ * areas come from Open-Meteo's place names, marked townsOnly: it has no landmarks or streets.
  */
 /** A free source failing is its outage (502, and any stale copy), not our bug. */
 async function orUnavailable(message, ask) {
@@ -2508,13 +2510,17 @@ async function placeRoute(url, ctx) {
   if (q.length < 3) throw new ApiError(400, "invalid_place", "Type at least 3 letters of the place.");
   const near = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(url.searchParams.get("near") || "");
   const bias = near ? `&lat=${Number(near[1]).toFixed(1)}&lon=${Number(near[2]).toFixed(1)}` : "";
-  return cached(ctx, `place/${encodeURIComponent(q.toLowerCase())}${bias}`, TTL.place, async () => {
-    // Photon drops connections now and then: several quick tries, then say so plainly.
+  // A backup answer is kept a minute, so the full one comes back as soon as Photon does
+  return cached(ctx, `place/${encodeURIComponent(q.toLowerCase())}${bias}`, (d) => (d.townsOnly ? 60 : TTL.place), async () => {
     const body = await orUnavailable("Place search is slow right now. Try again shortly.", async () => {
-      const res = await getWithRetry(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&lang=en${bias}`, { headers: { "User-Agent": UA } }, { timeout: 2000, retries: 3 });
-      if (!res.ok) throw new Error(`places ${res.status}`);
-      return res.json();
+      const tries = getWithRetry(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&lang=en${bias}`, { headers: { "User-Agent": UA } }, { timeout: 2000, retries: 3 }).catch(() => null);
+      const res = await Promise.race([tries, new Promise((r) => setTimeout(r, 5000, null))]); // someone's waiting
+      if (res?.ok) return res.json();
+      const towns = await townsNamed(q, near);
+      if (!towns.length) throw new Error(`places ${res?.status || "unreachable"}`); // not "no such place"
+      return { towns };
     });
+    if (body?.towns) return { places: body.towns, townsOnly: true };
     const seen = new Set();
     const places = [];
     for (const f of body?.features || []) {
@@ -2528,7 +2534,22 @@ async function placeRoute(url, ctx) {
       places.push({ name: String(p.name).slice(0, 80), label: label.slice(0, 120), lat: +lat.toFixed(5), lon: +lon.toFixed(5), kind: p.osm_value || p.type || null });
     }
     return { places: places.slice(0, 5) };
-  });
+  }, { keepStale: false });
+}
+
+/** Towns and areas by name (Open-Meteo, from GeoNames): that exact name first, then any within about 300 km of near, then the biggest. */
+async function townsNamed(q, near) {
+  const res = await getWithRetry(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=10&language=en&format=json`, {}, { timeout: 2500, retries: 0 });
+  if (!res.ok) throw new Error(`towns ${res.status}`);
+  const away = (p) => (near && Math.hypot(p.lat - near[1], (p.lon - near[2]) * Math.cos((near[1] * Math.PI) / 180)) < 3 ? 0 : 1);
+  const other = (p) => (p.name.toLowerCase() === q.toLowerCase() ? 0 : 1);
+  const seen = new Set();
+  return ((await res.json()).results || [])
+    .filter((r) => r.name && Number.isFinite(r.latitude) && Number.isFinite(r.longitude))
+    .map((r) => ({ name: String(r.name).slice(0, 80), label: [r.name, r.admin1, r.country].filter((x, i, a) => x && a.indexOf(x) === i).join(", ").slice(0, 120), lat: +r.latitude.toFixed(5), lon: +r.longitude.toFixed(5), kind: "town" }))
+    .sort((a, b) => other(a) - other(b) || away(a) - away(b))
+    .filter((p) => !seen.has(p.label) && seen.add(p.label))
+    .slice(0, 5);
 }
 
 async function weatherRoute(url, ctx) {

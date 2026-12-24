@@ -1257,6 +1257,29 @@ await test("tracker: on board, this phone says where the train is and how late",
   await p.context().close();
 });
 
+await test("a leg's place search: says when only towns answer, or nothing does", async () => {
+  const p = await page();
+  let answer = null;
+  await p.context().route(`${API}/api/place**`, (route) =>
+    route.fulfill({ status: answer ? 200 : 502, contentType: "application/json", headers: { "Access-Control-Allow-Origin": new URL(SITE).origin }, body: JSON.stringify(answer || { error: "upstream_unavailable", message: "down" }) })
+  );
+  await p.goto(`${SITE}?v=plans`);
+  await p.locator(".cta", { hasText: "New journey" }).click();
+  await p.locator(".cta", { hasText: /Add the first leg|Add a leg/ }).first().evaluate((b) => b.click());
+  await p.locator(".pl-modebtn", { hasText: "Cab or car" }).evaluate((b) => b.click());
+  const field = p.locator(".pl-field").first();
+  await field.locator("input").fill("Gateway of India");
+  await field.getByText("Place search isn't answering").waitFor();
+  answer = { places: [{ name: "Indiranagar", label: "Indiranagar, Karnataka, India", lat: 12.97, lon: 77.64, kind: "town" }], townsOnly: true };
+  await field.locator("input").fill("Indiranagar");
+  await field.getByText("Showing towns and areas only").waitFor();
+  if (process.env.SHOTS) await field.screenshot({ path: `${process.env.SHOTS}/place.png` });
+  await field.getByRole("option").click();
+  await field.getByText("On the map: Indiranagar, Karnataka, India").waitFor();
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
+
 await test("family following: the phone on board shares station times, and home sees them", async () => {
   const run = JSON.parse(rec("run-12785-running.json"));
   const line = run.stops.filter((x) => x.lat && x.lon);

@@ -273,7 +273,7 @@ Built from the origin's departure board (AeroDataBox FIDS) in two 12-hour slots.
 Current conditions, hourly forecast and sunrise and sunset for the next few days, in the location's own time zone.
 
 ### `GET /api/place?q=vidhana%20soudha&near=12.97,77.60`
-Places by name for a journey's legs (a street, a landmark, a metro station, a hotel), from Photon, which searches OpenStreetMap data (© OpenStreetMap contributors, ODbL). `near` puts places near there first; the Worker rounds it to about 10 km and doesn't keep it. Fewer than 3 letters is `400 invalid_place`. Cached a week per query.
+Places by name for a journey's legs (a street, a landmark, a metro station, a hotel), from Photon, which searches OpenStreetMap data (© OpenStreetMap contributors, ODbL). `near` puts places near there first; the Worker rounds it to about 10 km and doesn't keep it. Fewer than 3 letters is `400 invalid_place`. Cached a week per query. When Photon can't be reached, towns and areas come from Open-Meteo's place names instead, with `townsOnly: true` (kept a minute); if that has none either, it's `502 upstream_unavailable`.
 ```json
 { "places": [{ "name": "Vidhana Soudha", "label": "Vidhana Soudha, Bengaluru, Karnataka", "lat": 12.9797, "lon": 77.5913, "kind": "station" }] }
 ```
@@ -435,7 +435,7 @@ To refresh the station list, save NTES's station list (the `arrStationList` arra
 | Live aircraft positions | [adsb.lol](https://adsb.lol), [adsb.fi](https://adsb.fi) | ODbL (adsb.lol); non-commercial with credit (adsb.fi) |
 | Map tiles | [OpenFreeMap](https://openfreemap.org), [OpenMapTiles](https://openmaptiles.org) | Free, attribution required |
 | Map data | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | ODbL |
-| Weather | [Open-Meteo](https://open-meteo.com) | CC BY 4.0 |
+| Weather, and town names when place search is down | [Open-Meteo](https://open-meteo.com) | CC BY 4.0 |
 
 ### Bundled third-party code and fonts
 | Component | Version | Licence |

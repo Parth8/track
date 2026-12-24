@@ -510,8 +510,12 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
       const suggest = async (q) => {
         if (q.length < 3 || navigator.onLine === false) return void (sugg.hidden = true);
         asked = q;
-        const got = await api("/api/place", { q, near: near() }, { timeout: 8000, retries: 1 }).catch(() => null);
-        if (asked !== q || !got?.places?.length) return void (sugg.hidden = !got?.places?.length ? true : sugg.hidden);
+        const got = await api("/api/place", { q, near: near() }, { timeout: 10000, retries: 1 }).catch(() => null);
+        if (asked !== q || picked || input.value.trim() !== q) return; // typed on, or already chosen
+        // Say when the search itself is down, so it doesn't read as "no such place"
+        if (!got) note.textContent = "Place search isn't answering. You can still use what you typed.";
+        else if (got.townsOnly) note.textContent = "Showing towns and areas only: landmark search isn't answering.";
+        if (!got?.places?.length) return void (sugg.hidden = true);
         sugg.replaceChildren(
           ...got.places.map((pl) =>
             h(

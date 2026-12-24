@@ -1587,6 +1587,17 @@ test("places: two dropped connections then an answer works; always failing is a 
   upstream.set("photon.komoot.io", () => (++n < 3 ? new Response("down", { status: 503 }) : new Response('{"features":[]}')));
   assert.equal((await get("/api/place?q=yesvantpur")).status, 200);
   upstream.set("photon.komoot.io", () => new Response("slow down", { status: 429 }));
+  // Towns stand in, those near you first, and say what they are
+  const town = (name, admin1, country, latitude, longitude) => ({ name, admin1, country, latitude, longitude });
+  upstream.set("geocoding-api.open-meteo.com", () => new Response(JSON.stringify({ results: [town("Majestic", "Kentucky", "United States", 37.5, -82.1), town("Majestic", "Karnataka", "India", 12.97, 77.57)] })));
+  const t = await get("/api/place?q=majestic&near=12.9,77.6");
+  assert.equal(t.body.townsOnly, true);
+  assert.deepEqual(t.body.places.map((p) => p.label), ["Majestic, Karnataka, India", "Majestic, Kentucky, United States"]);
+  // The name asked for comes before one that's only like it, however near
+  upstream.set("geocoding-api.open-meteo.com", () => new Response(JSON.stringify({ results: [town("Shibuyancun", "Shaanxi", "China", 34, 108), town("Shibuya", "Tokyo", "Japan", 35.66, 139.7)] })));
+  assert.equal((await get("/api/place?q=shibuya&near=12.9,77.6")).body.places[0].label, "Shibuya, Tokyo, Japan");
+  // No town of that name isn't "no such place"
+  upstream.set("geocoding-api.open-meteo.com", () => new Response("{}"));
   const r = await get("/api/place?q=qutubminar");
   assert.deepEqual([r.status, r.body.error], [502, "upstream_unavailable"]);
 });
