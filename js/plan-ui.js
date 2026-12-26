@@ -1,7 +1,7 @@
 // Journeys: the list, one journey (its map, its legs, what lies between them), adding a leg, and
 // a journey someone shared. Loaded when you first open the Journeys tab.
 
-import { h, svg, clock, duration, fmtMin, LATE_FROM, addDays, todayIn, IST, flightNo } from "./util.js";
+import { closeOnBackdrop, h, svg, clock, duration, fmtMin, LATE_FROM, addDays, todayIn, IST, flightNo } from "./util.js";
 import { icons } from "./icons.js";
 import { drawPlanMap, modeIcon } from "./plan-map.js";
 import {
@@ -640,10 +640,12 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
         class: "cta",
         on: {
           click: async () => {
+            if (save.disabled) return;
             err.hidden = true;
             if (!from?.name) return void ((err.textContent = "Where does it start?"), (err.hidden = false));
             if (!to?.name) return void ((err.textContent = "Where does it go?"), (err.hidden = false));
             // Typed and saved straight away: place them now (a station or airport this phone knows)
+            save.disabled = true; // (placing them can take a moment: a second tap mustn't add it twice)
             const quiet = { set textContent(_) {} };
             if (!Number.isFinite(from.lat)) from = (await placeFromText(from.name, quiet)) || from;
             if (!Number.isFinite(to.lat)) to = (await placeFromText(to.name, quiet)) || to;
@@ -652,6 +654,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
             if (dep && arr && Date.parse(arr) <= Date.parse(dep)) arr = new Date(Date.parse(arr) + 86400000).toISOString(); // past midnight
             const fields = { mode, line: mode === "walk" ? null : line.value.trim() || null, from, to, dep, arr, tz, arrTz: tz };
             const ok = editing ? updateLeg(planId, editing.id, fields) : addLeg(planId, fields);
+            save.disabled = false;
             if (!ok) return void ((err.textContent = "Couldn't save on this device. Storage may be full or blocked."), (err.hidden = false));
             sheet.d.close();
             toast(editing ? "Leg updated" : `${MODE_NAME[mode]} added`);
@@ -843,7 +846,7 @@ function makeSheet(id) {
   const closeBtn = h("button", { type: "button", class: "icon-btn", "aria-label": "Close" }, svg(icons.close));
   const d = h("dialog", { class: "sheet jn-sheet pl-sheet", id, "aria-labelledby": titleId }, h("div", { class: "sheet-inner" }, h("span", { class: "sheet-grab", "aria-hidden": "true" }), h("div", { class: "sheet-head" }, title, closeBtn), body));
   closeBtn.addEventListener("click", () => d.close());
-  d.addEventListener("click", (e) => e.target === d && d.close());
+  closeOnBackdrop(d);
   document.body.append(d);
   return { d, title, body };
 }

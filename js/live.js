@@ -36,7 +36,7 @@ function load() {
 }
 function save() {
   try {
-    const list = [...runs.entries()].filter(([, e]) => e.data).sort((a, b) => (b[1].savedAt || 0) - (a[1].savedAt || 0)).slice(0, KEEP);
+    const list = [...runs.entries()].filter(([, e]) => e.data && e.savedAt).sort((a, b) => (b[1].savedAt || 0) - (a[1].savedAt || 0)).slice(0, KEEP);
     localStorage.setItem(STORE, JSON.stringify(Object.fromEntries(list.map(([k, e]) => [k, { data: e.data, savedAt: e.savedAt }]))));
   } catch {
     /* full or blocked: the copy still lives in memory */
@@ -69,7 +69,7 @@ export function get(kind, no, date, { fresh = false, maxAgeMs, free = false } = 
   if (!fresh && e.errAt && now - e.errAt < FAIL_MS) return e.data && e.at ? Promise.resolve(e.data) : Promise.reject(e.err);
   // free: only reading a schedule for another day, so never a paid lookup (the worker keeps to free sources)
   const p = api(`/api/${kind}`, { no, date, fresh: fresh ? "1" : null, free: free && kind === "flight" ? "1" : null }, { timeout: 25000, retries: fresh ? 0 : 1 })
-    .then((d) => accept(kind, k, d))
+    .then((d) => accept(kind, k, d, { keep: !free }))
     .catch((err) => {
       e.err = err;
       e.errAt = Date.now();
@@ -83,7 +83,7 @@ export function get(kind, no, date, { fresh = false, maxAgeMs, free = false } = 
 }
 
 /** Take a reply, unless it's older than what we hold. Returns the copy every screen should show. */
-function accept(kind, k, d) {
+function accept(kind, k, d, { keep = true } = {}) {
   const e = entry(k);
   e.at = Date.now();
   e.err = null;
@@ -92,8 +92,11 @@ function accept(kind, k, d) {
   const had = e.data;
   if (had && stampOf(d) && stampOf(had) && stampOf(d) < stampOf(had)) return had; // an older fallback copy: keep ours
   e.data = d;
-  e.savedAt = Date.now();
-  save();
+  // (a look back at another day isn't kept on the phone: it would push out today's flight)
+  if (keep || e.savedAt) {
+    e.savedAt = Date.now();
+    save();
+  }
   for (const fn of watchers.get(k) || []) safe(fn, d);
   for (const fn of anyWatchers) safe(fn, d, { kind, key: k });
   return d;
@@ -122,6 +125,11 @@ export function watchAll(fn) {
 /** Put a copy in that came another way (a traveller's report merged in), and tell every screen. */
 export function put(kind, no, date, d) {
   return accept(kind, liveKey(kind, no, date), d);
+}
+
+/** The traveller asked again: the last failures no longer hold a new look back. */
+export function forgetErrors() {
+  for (const e of runs.values()) e.errAt = 0;
 }
 
 /** Start from nothing: "Delete all trips", and tests. */

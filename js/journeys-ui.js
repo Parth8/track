@@ -2,8 +2,10 @@
 // a trip's details, and the sheet for adding or editing one. Everything stays on this device.
 
 import { openAddPass, openWallet } from "./wallet.js";
+import { airlineMark } from "./airline.js";
+import { catchUpFlight } from "./catch-up.js";
 import { passesFor } from "./passes.js";
-import { h, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion, LATE_FROM, delayTone, tzOffset, flightNo } from "./util.js";
+import { closeOnBackdrop, h, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion, LATE_FROM, delayTone, tzOffset, flightNo } from "./util.js";
 import { icons } from "./icons.js";
 import { api, ApiError } from "./api.js";
 import { get as getLive } from "./live.js";
@@ -20,7 +22,7 @@ import { pickRange, dayHint } from "./dates.js";
 import { avatar, peopleBook, setPerson, personPhoto, myPhoto, canPickContact, pickContact, photoInput } from "./people.js";
 import {
   isFlight,
-  flightJourney, flownOn,
+  flightJourney, flownOn, historyRow,
   loadJourneys,
   addJourney,
   updateJourney,
@@ -563,7 +565,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
         ),
         h("span", { class: `jc-for${j.for ? "" : " mine"}` }, avatar(j.for || null, { size: "xs", label: false }), j.for ? `${j.for}'s trip` : "Your trip"),
         h("span", { class: "jc-route" }, h("b", { text: shortPlace(j.from.name) }), h("span", { class: "jc-arrow", text: " to " }), h("b", { text: shortPlace(j.to.name) })),
-        h("span", { class: "jc-train" }, fl ? svg(icons.plane) : svg(icons.trainFront), h("span", { class: "tn", text: fl ? flightNo(j.no) : j.no }), ` ${j.name}`),
+        h("span", { class: "jc-train" }, fl ? airlineMark(j.no, "s", j.startDate) : svg(icons.trainFront), h("span", { class: "tn", text: fl ? flightNo(j.no) : j.no }), ` ${j.name}`),
         // A past trip shows its real times, so its real length too (the timetable's goes with planned times)
         tripFacts({ km: j.noTimes ? j.km : null, ms: past && r?.travelMin > 0 ? r.travelMin * 60000 : tripMin(j) > 0 ? tripMin(j) * 60000 : null, overnight: dayShift(arr, bd, tzTo(j)) > 0 }),
         seatLine || bkChip || j.notes
@@ -908,7 +910,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       h("div", { class: "sheet-inner" }, h("span", { class: "sheet-grab", "aria-hidden": "true" }), h("div", { class: "sheet-head" }, title, closeBtn), body)
     );
     closeBtn.addEventListener("click", () => d.close());
-    d.addEventListener("click", (e) => e.target === d && d.close());
+    closeOnBackdrop(d);
     document.body.append(d);
     return { d, title, body };
   }
@@ -1137,6 +1139,11 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
 
   function openFlightDetail(j) {
     const past = isPast(j);
+    // Not open when it landed? How it went is fetched now, and the page fills in
+    if (past)
+      catchUpFlight(j).then((got) => {
+        if (got && detail.d.open && detail.d.dataset.id === j.id) openDetail(j.id);
+      });
     const r = j.result;
     const bd = boardDate(j);
     detail.title.textContent = `${j.from.code} to ${j.to.code}`;
@@ -1157,7 +1164,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           "div",
           {},
           h("p", { class: "jn-leg-place" }, endBadge(side === "from" ? "leave" : "arrive"), h("b", { text: a.name }), h("span", { class: "tc-code", text: a.code })),
-          h("p", { class: "jn-leg-sub", text: [j.noTimes ? "" : side === "from" ? "Leaves the gate" : "Reaches the gate", side === "to" && r?.belt ? `Belt ${r.belt}` : null].filter(Boolean).join(" · ") })
+          h("p", { class: "jn-leg-sub", text: j.noTimes ? "" : side === "from" ? "Leaves the gate" : "Reaches the gate" })
         ),
         j.noTimes ? null : h(
           "div",
@@ -1170,7 +1177,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     };
     const overnight = dayShift(j.arr, bd, tzTo(j)) > 0;
     const nodes = [
-      h("p", { class: "jn-sub" }, h("b", {}, svg(icons.plane), ` ${flightNo(j.no)} ${j.name}`), h("span", { text: withYear(bd) })),
+      h("p", { class: "jn-sub" }, h("b", {}, airlineMark(j.no, "m", j.startDate), ` ${flightNo(j.no)} ${j.name}`), h("span", { text: withYear(bd) })),
       tripWhoLine(j),
       h(
         "div",
@@ -1198,7 +1205,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       } else {
         if (j.noTimes) nodes.push(h("p", { class: "jn-fine", text: "Added from your boarding pass. A pass's code has no times, and flight records only go back about two weeks." }));
         const late = !j.noTimes && j.createdAt && Date.parse(j.createdAt) - Date.parse(j.dep) > 14 * 864e5;
-        if (!j.noTimes) nodes.push(h("p", { class: "jn-fine", text: late ? "You added this flight after it flew. Flight records go back about two weeks, so how it went isn't known; the times above are the schedule's." : "We couldn't record how this flight went. Open it in the app during or soon after the flight next time." }));
+        if (!j.noTimes) nodes.push(h("p", { class: "jn-fine", text: late ? "You added this flight after it flew. Flight records go back about two weeks, so how it went isn't known; the times above are the schedule's." : "No record of how this flight went. Track looks for one for two weeks after the day; the times above are the schedule's." }));
         // Still: where it went, and the plane if Track saw it
         nodes.push(...flightStory(j, { tzFrom: tzFrom(j), tzTo: tzTo(j) }));
       }
@@ -1355,7 +1362,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
             tripFacts({ ms: tripMin(base) > 0 ? tripMin(base) * 60000 : null, overnight: dayShift(base.arr, bd, tzTo(base)) > 0 })
           ),
           h("p", { class: "jn-summary-r" }, endBadge("leave"), `${base.from.name} to ${base.to.name}`),
-          h("p", { class: "jn-summary-n" }, svg(icons.plane), h("b", { class: "tn", text: ` ${flightNo(base.no)}` }), ` ${base.name}`)
+          h("p", { class: "jn-summary-n" }, airlineMark(base.no, "m"), h("b", { class: "tn", text: ` ${flightNo(base.no)}` }), ` ${base.name}`)
         ),
         h("div", { class: "jn-two" }, h("div", {}, h("label", { class: "field-label", for: "jn-fcode", text: "Booking code" }), code), h("div", {}, h("label", { class: "field-label", for: "jn-fseat", text: "Seat" }), seat)),
         who.node,
@@ -1398,7 +1405,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           const move = (iso) => (iso ? new Date(Date.parse(iso) + shift).toISOString() : iso);
           base = { ...base, startDate: date.value, dep: move(base.dep), arr: move(base.arr), ...(back ? {} : { planned: true }) };
         }
-        const rec = back ? (f.history || []).find((r) => r.date === date.value) : null;
+        const rec = back ? historyRow(f, base) || (f.history || []).find((r) => r.date === date.value && r.cancelled) : null;
         if (rec && !rec.cancelled) {
           base = flownOn(base, rec);
         }
@@ -1960,10 +1967,12 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     pnrIn.addEventListener("keydown", (e) => e.key === "Enter" && byPnr());
 
     async function byPnr() {
+      if (pnrBtn.disabled) return;
       const p = pnrIn.value.replace(/\D/g, "");
       pnrErr.hidden = true;
       if (p.length !== 10) return void ((pnrErr.textContent = "A PNR has 10 digits. You'll find it at the top of your ticket or booking SMS."), (pnrErr.hidden = false), pnrIn.focus());
       pnrBtn.disabled = true;
+      const gone = () => !add.d.open || !pnrBtn.isConnected; // the sheet was closed, or shows something else now
       // The first look-up of a booking can take a while: RailYatri fetches it from the railway
       // then. Say what's happening as it goes, rather than leave a spinner to guess at.
       const say = (text) => pnrBtn.replaceChildren(h("span", { class: "spinner", "aria-hidden": "true" }), text);
@@ -1985,7 +1994,10 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           await new Promise((r) => setTimeout(r, 6000));
           data = await api("/api/pnr", { pnr: p, fresh: 1 }, { timeout: 45000, retries: 0 });
         }
-        chosen = await journeyFromPnr(data, p);
+        if (gone()) return;
+        const found = await journeyFromPnr(data, p);
+        if (gone()) return;
+        chosen = found;
         stepDetails();
       } catch (e) {
         pnrErr.textContent = pnrError(e);

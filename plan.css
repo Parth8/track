@@ -237,7 +237,7 @@
   min-width: 0;
   max-width: 170px;
   margin: 0;
-  padding: 0 9px 0 7px;
+  padding: 0 8px 0 8px;
   border: 1px solid var(--pm-pill-line);
   border-radius: 999px;
   background: var(--pm-pill);
@@ -369,7 +369,7 @@
   min-height: 0;
   min-width: 38px;
   margin: 0;
-  padding: 0 11px;
+  padding: 0 12px;
   border: 1px solid var(--pm-pill-line);
   border-radius: 999px;
   background: var(--pm-btn);
@@ -484,13 +484,13 @@
 /* ================================================================== */
 .pl-cards {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 .pl-card {
   display: grid;
   gap: 4px;
   width: 100%;
-  padding: 14px 16px;
+  padding: 16px;
   border: 0;
   border-radius: var(--radius-lg, 22px);
   background: var(--card);
@@ -589,7 +589,7 @@
   display: grid;
   gap: 6px;
   margin-bottom: 12px;
-  padding: 14px 16px;
+  padding: 16px;
   border-radius: var(--radius-lg, 22px);
   background: color-mix(in srgb, #e3bd90 30%, var(--card));
   color: var(--ink);
@@ -624,7 +624,7 @@
   margin-top: 16px;
 }
 .pl-sheet-acts {
-  margin-top: 14px;
+  margin-top: 12px;
 }
 .pl-sheet-acts > * {
   flex: 1 1 100%;
@@ -640,7 +640,7 @@
   display: grid;
   justify-items: start;
   gap: 8px;
-  padding: 18px;
+  padding: 16px;
   border-radius: var(--radius-lg, 22px);
   background: var(--card);
   box-shadow: var(--shadow);
@@ -719,7 +719,7 @@
 }
 .pl-map {
   height: min(52vh, 380px);
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .pl-map-foot {
   display: flex;
@@ -731,7 +731,7 @@
   align-items: center;
   gap: 6px;
   min-height: 40px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid var(--hair);
   border-radius: 999px;
   background: var(--card);
@@ -751,8 +751,8 @@
   color: #eee8dc;
 }
 .pl-shared {
-  margin: 10px 0 0;
-  padding: 10px 14px;
+  margin: 8px 0 0;
+  padding: 12px 16px;
   border-radius: var(--r-nest, 16px);
   background: color-mix(in srgb, #e3bd90 30%, var(--card));
   font-size: 13.5px;
@@ -763,7 +763,7 @@
   align-items: center;
   gap: 12px;
   margin-top: 12px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: var(--r-card, 24px);
   background: var(--card);
   box-shadow: var(--shadow);
@@ -799,7 +799,7 @@
   position: relative;
   display: grid;
   gap: 6px;
-  margin: 14px 0 0;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -815,7 +815,7 @@
   position: relative;
   display: flex;
   align-items: stretch;
-  gap: 10px;
+  gap: 8px;
 }
 .pl-dot {
   z-index: 1;
@@ -846,7 +846,7 @@
   flex: 1;
   gap: 2px;
   min-width: 0;
-  padding: 10px 14px;
+  padding: 12px 16px;
   border: 0;
   border-radius: 16px;
   background: var(--card);
@@ -887,7 +887,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-left: 46px;
+  margin-left: 48px;
   padding: 6px 0;
   color: var(--muted);
   font-size: 13.5px;
@@ -923,7 +923,7 @@
 .pl-modebtn {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 48px;
   padding: 8px 12px;
   border: 1px solid var(--hair);
@@ -962,7 +962,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   min-height: 40px;
 }
 .pl-seg svg {
@@ -972,7 +972,7 @@
 .pl-field {
   display: grid;
   gap: 4px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   min-width: 0;
 }
 .pl-field[hidden] {
@@ -1023,7 +1023,7 @@
 .pl-loading {
   display: grid;
   place-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 60px 0;
   color: var(--muted);
 }
@@ -1038,8 +1038,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 10px;
-  padding: 12px 14px;
+  margin-top: 8px;
+  padding: 12px 16px;
   border-radius: var(--radius-lg, 20px);
   background: var(--card);
   box-shadow: var(--shadow);
@@ -1115,7 +1115,7 @@
   gap: 8px;
   width: 100%;
   min-height: 44px;
-  padding: 6px 10px;
+  padding: 6px 12px;
   border: 0;
   border-radius: 11px; /* 16 less the 5 around it */
   background: none;
@@ -1374,7 +1374,7 @@ html:root[data-platform] #omni-hint .hint-pill[hidden] {
   bottom: 10px;
   display: grid;
   justify-items: center;
-  padding: 5px 12px;
+  padding: 4px 12px;
   border: 3px solid #743b30;
   border-radius: 10px;
   color: #743b30;
@@ -1440,5 +1440,172 @@ html:root[data-platform] #omni-hint .hint-pill[hidden] {
   }
   to {
     top: 92%;
+  }
+}
+
+/* An airline's logo: one square tile, the same soft corner at every size (airline.js) */
+.al-mark {
+  --al: 20px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  width: var(--al);
+  height: var(--al);
+  border-radius: calc(var(--al) * 0.26);
+  background: #fff;
+  overflow: hidden;
+  isolation: isolate;
+  vertical-align: middle;
+}
+.al-m {
+  --al: 28px;
+}
+.al-l {
+  --al: 40px;
+}
+.al-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* a hairline inside the edge, so white and dark logos sit on any pass the same way */
+.al-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(48, 46, 45, 0.12);
+}
+.al-mark.none {
+  background: color-mix(in srgb, #e3bd90 26%, transparent);
+}
+.al-mark.none svg,
+.al-mark.none + * svg {
+  margin: 0;
+}
+.al-mark.none svg {
+  width: 58% !important;
+  height: 58% !important;
+  margin: 0 !important;
+}
+.jc-train .al-mark {
+  margin-right: 8px;
+}
+.jn-sub b:has(.al-mark),
+.jn-summary-n:has(.al-mark),
+.al-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wl-air {
+  gap: 8px;
+  min-width: 0;
+}
+.wl-air-t {
+  display: grid;
+  min-width: 0;
+}
+.wl-air-t b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.wl-air-t b:empty {
+  display: none;
+}
+.wl-air-t small {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.wl-day {
+  flex: none;
+}
+/* Today's pass: the logo is the icon, in the same place and size */
+.home-jn-icon:has(.al-mark:not(.none)) {
+  background: none !important;
+}
+.home-jn-icon .al-mark {
+  --al: 100%;
+  border-radius: inherit;
+}
+.home-jn-icon .al-mark.none {
+  background: none;
+}
+.home-jn-icon .al-mark.none::after {
+  box-shadow: none;
+}
+.jn-sheet .jn-sub:has(> b > .al-mark),
+.jn-summary:has(.al-mark) .jn-summary-n {
+  margin-top: 4px;
+}
+/* whose trip: the face sits on the logo's very corner, so the logo stays readable */
+.home-jn.hero .hj-top:has(.al-mark) > .face {
+  left: 30px;
+  top: 30px;
+  width: 18px;
+  height: 18px;
+}
+.home-jn.hero .hj-top:has(.al-mark):has(> .face) .home-jn-icon {
+  margin-right: 8px;
+}
+.tc-name:has(.al-mark) {
+  align-items: center;
+}
+/* A narrow phone: a time takes its own line under its airport, never over it */
+@media (max-width: 359px) {
+  .jn-legs .jn-leg {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .jn-legs .jn-leg-time {
+    grid-column: 2;
+    justify-items: start;
+  }
+  .rc-ends strong {
+    font-size: 17px;
+  }
+}
+.jn-legs .jn-leg-time > span:has(.tz-chip) {
+  display: inline-flex;
+  align-items: center;
+}
+/* Four facts on Today's pass: two rows of two, never three and a straggler */
+:root[data-platform] .hj-fields.four {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.pl-fail {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  padding: 24px 16px;
+}
+/* The tucked-in tab bar: five tabs share its width, so the lit one stays inside it */
+:root[data-platform="ios"] body.bar-min .tabbar .tab {
+  min-width: 0;
+}
+:root[data-platform="ios"] body.bar-min .tabbar .tab-ic {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 0;
+  transform: translateY(10px); /* the labels are hidden: centred without them */
+}
+:root[data-platform="ios"] .tabbar .tab-ic {
+  transition: transform var(--dur-base) var(--ease-out);
+}
+/* The empty Journeys icon in dark: the same sand as the other icons there */
+:root[data-theme="dark"] .pl-empty-ic {
+  background: color-mix(in srgb, #e3bd90 16%, transparent);
+  color: #e3bd90;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pl-empty-ic {
+    background: color-mix(in srgb, #e3bd90 16%, transparent);
+    color: #e3bd90;
   }
 }

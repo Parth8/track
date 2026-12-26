@@ -5,7 +5,7 @@
 //   zoneChip(iso, tz, opts)   a small tappable label beside a time that opens the converter
 //   openConverter({ iso, places })   the time in each place, your own, and any cities you add
 
-import { h, svg, clock } from "./util.js";
+import { closeOnBackdrop, h, svg, clock } from "./util.js";
 import { icons } from "./icons.js";
 
 /** The short name people use for a zone at that moment ("BST" in summer, "GMT" in winter). */
@@ -153,7 +153,7 @@ export function openConverter({ iso, from, places = [] }) {
   for (const tip of document.querySelectorAll(".tz-hint")) tip.remove();
   if (!dialog) {
     dialog = h("dialog", { class: "sheet tz-sheet", "aria-labelledby": "tz-title" });
-    dialog.addEventListener("click", (e) => e.target === dialog && dialog.close());
+    closeOnBackdrop(dialog);
     document.body.append(dialog);
   }
   const at = new Date(iso);

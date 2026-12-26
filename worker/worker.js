@@ -214,8 +214,18 @@ function reply(body, status, cors, maxAge, env) {
 /* ------------------------------------------------------------------ */
 
 const buckets = new Map();
+/** Who's asking, for limits: an IPv4 address, or an IPv6 network (/64), since one home or phone holds a whole /64. */
+export function visitorAddress(request) {
+  const ip = request?.headers?.get("CF-Connecting-IP") || "";
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [head, tail = ""] = ip.toLowerCase().split("::");
+  const a = head ? head.split(":") : [];
+  const b = tail ? tail.split(":") : [];
+  const full = ip.includes("::") ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a;
+  return `${full.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
 async function rateLimit(request, env) {
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ip = visitorAddress(request) || "unknown";
   if (env.LIMITER && typeof env.LIMITER.limit === "function") {
     const { success } = await env.LIMITER.limit({ key: ip });
     if (!success) throw new ApiError(429, "rate_limited", "Too many requests. Try again in a minute.");
@@ -681,8 +691,9 @@ function parseNtes(html, no, date) {
 // Names travellers know, where the flight data has another (it calls Akasa Air "Starlight Airline").
 const AIRLINE_NAME = {
   "6E": "IndiGo", AI: "Air India", IX: "Air India Express", QP: "Akasa Air", SG: "SpiceJet", "9I": "Alliance Air",
-  S5: "Star Air", I7: "IndiaOne Air", "2T": "TruJet", G8: "Go First", UK: "Vistara",
+  S5: "Star Air", I7: "IndiaOne Air", G8: "Go First", UK: "Vistara",
 };
+const NONE_S = 4 * 3600; // how long "no such flight" holds before a paid lookup asks again
 const airlineName = (iata, given) => AIRLINE_NAME[iata] || given || iata;
 
 const AIRLINE_ICAO = {
@@ -746,6 +757,10 @@ async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
     const old = (await cacheGet(`${key}/stale`))?.data || null;
     const now = Date.now();
 
+    // No such flight, a paid lookup said so in the last few hours: the same answer, not paid for again
+    const none = `none/${key}`;
+    if (!old && (await cacheGet(none))) throw new ApiError(404, "not_found", `No flight ${raw} found on ${date}.`);
+
     // In the air, people want the position, and that's free. No paid calls until it has landed.
     if (old && mayBeFlying(old)) {
       const live = await livePosition(ctx, old).catch(() => null);
@@ -803,6 +818,8 @@ async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
         flight = await fetchFlight(env, ctx, raw, date);
         putFlight(ctx, key, flight);
       } catch (err) {
+        if (err instanceof ApiError && err.code === "not_found")
+          ctx.waitUntil(caches.default.put(cacheKey(none), new Response("{}", { headers: { "Cache-Control": `max-age=${NONE_S}` } })).catch(() => {}));
         const saveable = err instanceof ApiError && ["flights_resting", "flight_rest", "visitor_limit", "quota_exhausted", "upstream_unavailable"].includes(err.code);
         if (!old || !(saveable || !(err instanceof ApiError))) throw err;
         flight = restingCopy(old, err);
@@ -985,7 +1002,7 @@ async function spendFaOne(env, request, item) {
   if (!kv || typeof kv.get !== "function") return;
   const mk = `fa/${istToday().slice(0, 7)}`;
   const used = Number(await kv.get(mk)) || 0;
-  if (used >= intEnv(env.FA_MONTHLY_CAP, FA_CAP_DEFAULT)) throw new ApiError(503, "fa_resting", "FlightAware lookups are used up for this month.");
+  if (used >= allowanceToday(intEnv(env.FA_MONTHLY_CAP, FA_CAP_DEFAULT))) throw new ApiError(503, "fa_resting", "FlightAware lookups are used up for now.");
   const fk = `fa-calls/${istToday()}/${item}`;
   const n = Number(await kv.get(fk)) || 0;
   if (n >= intEnv(env.FA_PER_FLIGHT_DAILY, FA_PER_FLIGHT_DEFAULT)) throw new ApiError(503, "fa_flight_rest", "This flight has had its FlightAware checks for today.");
@@ -1159,12 +1176,28 @@ export function faHistory(list, date) {
       const inn = x.actual_in || x.actual_on;
       return {
         date: localDay(x.scheduled_out || x.scheduled_off, x.origin?.timezone),
+        from: x.origin?.code_iata || null,
+        to: x.destination?.code_iata || null,
         cancelled: !!x.cancelled,
         diverted: !!x.diverted,
         out: x.scheduled_out && out ? { sched: x.scheduled_out, actual: out } : null,
         in: x.scheduled_in && inn ? { sched: x.scheduled_in, actual: inn } : null,
         depDelay: x.scheduled_out && out ? Math.round((Date.parse(out) - Date.parse(x.scheduled_out)) / 60000) : null,
         arrDelay: x.scheduled_in && inn ? Math.round((Date.parse(inn) - Date.parse(x.scheduled_in)) / 60000) : null,
+        type: x.aircraft_type || null,
+        reg: x.registration || null,
+        ...pastExtras({
+          off: { sched: x.scheduled_off, actual: x.actual_off },
+          on: { sched: x.scheduled_on, actual: x.actual_on },
+          depGate: x.gate_origin,
+          depTerminal: x.terminal_origin,
+          arrGate: x.gate_destination,
+          arrTerminal: x.terminal_destination,
+          belt: x.baggage_claim,
+          eteMin: faMin(x.filed_ete),
+          speedKmh: Number.isFinite(x.filed_airspeed) ? Math.round(x.filed_airspeed * 1.852) : null,
+          altitudeFt: Number.isFinite(x.filed_altitude) ? x.filed_altitude * 100 : null,
+        }),
       };
     })
     .sort((a, b) => (a.date < b.date ? 1 : -1))
@@ -1386,6 +1419,29 @@ function faPhase(e) {
   return "pre";
 }
 
+/** The rest of a past day's row, for a trip looked at afterwards: only what the source reported. */
+function pastExtras({ off, on, depGate, depTerminal, arrGate, arrTerminal, belt, eteMin, speedKmh, altitudeFt }) {
+  const kept = (o) => {
+    const e = Object.entries(o).filter(([, v]) => v != null && v !== "");
+    return e.length ? Object.fromEntries(e) : null;
+  };
+  return Object.fromEntries(
+    Object.entries({
+      off: off?.actual ? { sched: off.sched || null, actual: off.actual } : null,
+      on: on?.actual ? { sched: on.sched || null, actual: on.actual } : null,
+      dep: kept({ gate: depGate, terminal: depTerminal }),
+      arr: kept({ gate: arrGate, terminal: arrTerminal, belt }),
+      plan: kept({ eteMin, speedKmh, altitudeFt }),
+    }).filter(([, v]) => v)
+  );
+}
+/** What a FlightAware page filed for a flight: air time, cruise speed and height. */
+const faPlan = (p) => ({
+  eteMin: Number.isFinite(p?.ete) && p.ete > 0 ? Math.round(p.ete / 60) : null,
+  speedKmh: Number.isFinite(p?.speed) && p.speed > 0 ? Math.round(p.speed * 1.852) : null,
+  altitudeFt: Number.isFinite(p?.altitude) && p.altitude > 0 ? p.altitude * 100 : null,
+});
+
 /** What happened on each recent day, newest first (the same shape as AeroAPI's history). */
 export function faPageHistory(rows, date) {
   return (rows || [])
@@ -1398,6 +1454,8 @@ export function faPageHistory(rows, date) {
       const si = faIso(r.gateArrivalTimes?.scheduled);
       return {
         date: d,
+        from: r.origin?.iata || null,
+        to: r.destination?.iata || null,
         cancelled: !!r.cancelled,
         diverted: !!r.diverted,
         out: so && out ? { sched: so, actual: out } : null,
@@ -1407,6 +1465,15 @@ export function faPageHistory(rows, date) {
         // Which plane flew it that day: its type always, its registration when published
         type: r.aircraft?.type || r.aircraftType || null,
         reg: r.aircraft?.tail || null,
+        ...pastExtras({
+          off: faSet(r.takeoffTimes),
+          on: faSet(r.landingTimes),
+          depGate: r.origin?.gate,
+          depTerminal: r.origin?.terminal,
+          arrGate: r.destination?.gate,
+          arrTerminal: r.destination?.terminal,
+          ...faPlan(r.flightPlan),
+        }),
       };
     })
     .sort((a, b) => (a.date < b.date ? 1 : -1))
@@ -1446,7 +1513,8 @@ export function faPageFlight(data, raw, date) {
     };
   }
   const gc = [dep.lat, dep.lon, arr.lat, arr.lon].every(Number.isFinite) ? Math.round(haversineKm(dep.lat, dep.lon, arr.lat, arr.lon)) : null;
-  const typeCode = (full ? main.aircraft?.type : e.aircraft?.type) || main.aircraft?.type || null;
+  // (another day's plane isn't this day's: its row names its own type)
+  const typeCode = (full ? main.aircraft?.type : e.aircraft?.type || e.aircraftType) || null;
   return {
     kind: "flight",
     number: `${iata} ${no}`,
@@ -1468,16 +1536,12 @@ export function faPageFlight(data, raw, date) {
     arrival: { ...arr, sched: t.in.sched || t.on.sched, revised: inBest || null, runway: t.on.actual, terminal: e.destination?.terminal || null, gate: e.destination?.gate || null, checkIn: null, belt: null, actual: t.on.actual || t.in.actual || null },
     times: t,
     distanceKm: gc ?? (Number.isFinite(main.flightPlan?.directDistance) ? Math.round(main.flightPlan.directDistance * 1.609) : null),
-    aircraft: { model: aircraftName(typeCode), code: typeCode, reg: (full && main.aircraft?.tail) || e.aircraft?.tail || null, hex: null, maker: main.aircraft?.typeDetails?.manufacturer || null },
-    plan: full
-      ? {
-          eteMin: Number.isFinite(main.flightPlan?.ete) ? Math.round(main.flightPlan.ete / 60) : null,
-          speedKmh: Number.isFinite(main.flightPlan?.speed) ? Math.round(main.flightPlan.speed * 1.852) : null,
-          altitudeFt: Number.isFinite(main.flightPlan?.altitude) ? main.flightPlan.altitude * 100 : null,
-          distanceKm: Number.isFinite(main.flightPlan?.directDistance) ? Math.round(main.flightPlan.directDistance * 1.609) : null,
-          route: main.flightPlan?.route || null,
-        }
-      : null,
+    aircraft: { model: aircraftName(typeCode), code: typeCode, reg: (full && main.aircraft?.tail) || e.aircraft?.tail || null, hex: null, maker: (full && main.aircraft?.typeDetails?.manufacturer) || null },
+    plan: {
+      ...faPlan(e.flightPlan),
+      distanceKm: Number.isFinite(e.flightPlan?.directDistance) ? Math.round(e.flightPlan.directDistance * 1.609) : null,
+      route: e.flightPlan?.route || null,
+    },
     track: full && Array.isArray(main.track) && phase !== "pre" ? main.track.filter((p) => p?.coord).filter((_, i, a) => a.length <= 160 || i % Math.ceil(a.length / 160) === 0 || i === a.length - 1).map((p) => [p.coord[0], p.coord[1], Number.isFinite(p.alt) ? p.alt * 100 : null, Number.isFinite(p.gs) ? Math.round(p.gs * 1.852) : null, faIso(p.timestamp)]) : null,
     progress: full && main.distance?.elapsed != null && main.distance?.remaining != null ? Math.round((main.distance.elapsed / Math.max(1, main.distance.elapsed + main.distance.remaining)) * 100) : null,
     history: faPageHistory(rows, date),
@@ -1920,7 +1984,7 @@ function allowanceToday(cap) {
 }
 
 async function visitorKey(request) {
-  const ip = request?.headers?.get("CF-Connecting-IP");
+  const ip = visitorAddress(request);
   if (!ip) return null;
   // A one-way hash of the address and day: enough to count, useless for anything else.
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${ip}|${istToday()}|journey`));

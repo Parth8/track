@@ -69,6 +69,9 @@ export function makerBadge(maker) {
 }
 
 /** One line of facts about a type: "Narrow-body jet · 2 jet engines · 150–194 seats · first flew 2014". */
+/** "A20N" → "A320neo", without the maker. */
+export const typeName = (code) => TYPES[String(code || "").toUpperCase()]?.name || "";
+
 export function typeLine(code) {
   const t = TYPES[String(code || "").toUpperCase()];
   if (!t) return null;
@@ -91,12 +94,13 @@ export function usualType(history, aircraftName) {
 
 /** The photo of a plane, credited to its photographer as Planespotters asks, linking to it. */
 export function planePhoto(photo, reg) {
-  if (!photo?.src) return null;
+  if (!/^https:\/\//.test(photo?.src || "")) return null;
+  const link = /^https:\/\/([\w-]+\.)?planespotters\.net\//.test(photo.link || "") ? photo.link : "https://www.planespotters.net/";
   return h(
     "figure",
     { class: "plane-photo" },
     h("img", { src: photo.src, alt: `${reg}, photographed`, loading: "lazy", referrerPolicy: "no-referrer" }),
-    h("figcaption", {}, "Photo: ", h("a", { href: photo.link, target: "_blank", rel: "noopener noreferrer", text: `${photo.by || "Planespotters"} / Planespotters.net` }))
+    h("figcaption", {}, "Photo: ", h("a", { href: link, target: "_blank", rel: "noopener noreferrer", text: `${photo.by || "Planespotters"} / Planespotters.net` }))
   );
 }
 

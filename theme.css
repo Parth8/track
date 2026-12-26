@@ -532,7 +532,7 @@ body {
   background: #3c4d3a !important;
   box-shadow: 0 14px 28px -20px rgba(48, 46, 45, 0.6) !important;
   border-radius: 20px;
-  padding: 14px 16px;
+  padding: 16px;
 }
 :root[data-platform] .ask-entry .ask-spark {
   width: 44px;
@@ -662,7 +662,7 @@ body {
 /* The chai and install notes: board capitals, not handwriting */
 .bubble-note {
   font-family: var(--font-body) !important;
-  font-size: 11px !important;
+  font-size: 12px !important;
   font-weight: 800;
   
   letter-spacing: 0.1em;
@@ -724,7 +724,7 @@ dialog::backdrop {
   white-space: nowrap;
   margin-left: auto;
   font-size: 12px;
-  padding: 3px 9px;
+  padding: 4px 8px;
 }
 .hj-foot-row .hj-live[hidden] {
   display: none;
@@ -739,7 +739,7 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: 10px;
   font-size: 13.5px;
   font-weight: 700;
@@ -770,7 +770,7 @@ dialog::backdrop {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 8px;
-  padding: 8px 0 8px 18px;
+  padding: 8px 0 8px 16px;
   font-size: 14.5px;
   font-weight: 600;
   color: var(--ink);
@@ -820,7 +820,7 @@ dialog::backdrop {
   display: flex;
   gap: 12px;
   align-items: stretch;
-  margin: -4px 0 -4px 26px;
+  margin: -4px 0 -4px 24px;
   padding: 2px 0;
 }
 .jn-cn-line {
@@ -863,7 +863,7 @@ dialog::backdrop {
   position: relative;
   display: grid;
   gap: 12px;
-  padding: 16px 16px 14px;
+  padding: 16px 16px 16px;
   border-radius: 24px;
   background: var(--card);
   box-shadow: 0 0 0 1px var(--hair), 0 10px 24px -20px rgba(48, 46, 45, 0.35);
@@ -888,7 +888,7 @@ dialog::backdrop {
 }
 .df-rel {
   justify-self: start;
-  padding: 3px 10px;
+  padding: 4px 12px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink) 7%, var(--card));
   color: var(--ink-soft, #5b5545);
@@ -969,8 +969,8 @@ dialog::backdrop {
 .df-day {
   display: grid;
   justify-items: center;
-  gap: 3px;
-  padding: 6px 0 7px;
+  gap: 4px;
+  padding: 6px 0 8px;
   border: 0;
   border-radius: 16px;
   background: none;
@@ -1019,9 +1019,9 @@ dialog::backdrop {
 .df-hint {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
+  gap: 8px;
   margin: 0;
-  padding: 10px 12px;
+  padding: 12px;
   border-radius: 14px;
   font-size: 13.5px;
   font-weight: 600;
@@ -1036,7 +1036,7 @@ dialog::backdrop {
   flex: none;
   width: 8px;
   height: 8px;
-  margin-top: 5px;
+  margin-top: 4px;
   border-radius: 50%;
   background: var(--c-good);
 }
@@ -1111,7 +1111,7 @@ dialog::backdrop {
   min-height: 48px;
   border: 0;
   border-radius: 14px;
-  padding: 0 14px;
+  padding: 0 16px;
   background: var(--card);
   box-shadow: 0 0 0 1px var(--hair);
   color: var(--ink);
@@ -1124,7 +1124,7 @@ dialog::backdrop {
   display: grid;
   gap: 0;
   margin-top: -14px;
-  padding: 0 10px;
+  padding: 0 12px;
   position: relative;
   z-index: 0;
 }
@@ -1133,7 +1133,7 @@ dialog::backdrop {
   align-items: center;
   gap: 12px;
   min-height: 62px;
-  padding: 22px 16px 10px !important;
+  padding: 24px 16px 12px !important;
   margin-top: -12px;
   border-radius: 0 0 20px 20px !important;
   color: #fbfbf9;
@@ -1207,7 +1207,7 @@ dialog::backdrop {
 .me-card {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 16px;
   border-radius: 22px;
   background: #3c4d3a;
@@ -1285,7 +1285,7 @@ label.x-row {
   align-items: center;
   gap: 12px;
   margin-top: 8px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: 16px;
   background: color-mix(in srgb, var(--signal) 22%, var(--card));
   color: var(--ink);
@@ -1315,13 +1315,13 @@ label.x-row {
 .hero-time-row {
   flex-direction: column;
   align-items: flex-start !important;
-  gap: 10px !important;
+  gap: 8px !important;
 }
 .hero-when {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 6px 8px;
   text-align: left !important;
   padding-bottom: 0 !important;
   min-width: 0;
@@ -1431,7 +1431,7 @@ label.x-row {
 .jn-leg-dot {
   position: relative;
   z-index: 1;
-  margin-top: 3px;
+  margin-top: 4px;
 }
 /* below the last dot, the line is covered: it stops at the dot */
 .jn-legs > .jn-leg:last-child::after {
@@ -1451,6 +1451,13 @@ label.x-row {
 .view > .section-label,
 .view .section-label {
   margin: 32px 0 12px !important;
+}
+/* Straight in a screen, the 12px between its parts already counts: still 32 above, 12 below */
+.view > .section-label {
+  margin: 20px 0 0 !important;
+}
+#profile-people > .section-label {
+  margin-top: 20px !important;
 }
 .view > :is(.x-list, .x-card, .segmented, .ask-entry, #profile-people) {
   margin-bottom: 0;
@@ -1510,11 +1517,11 @@ label.x-row {
   .sheet .sheet-grab {
     width: 44px;
     height: 5px;
-    margin: 0 auto 14px;
+    margin: 0 auto 12px;
     background: color-mix(in srgb, var(--ink) 22%, transparent);
   }
   .sheet .sheet-inner {
-    padding-top: 10px;
+    padding-top: 12px;
   }
 }
 
@@ -1534,7 +1541,7 @@ label.x-row {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 16px;
   cursor: pointer;
 }
 .run-detail > summary::-webkit-details-marker {
@@ -1603,7 +1610,7 @@ label.x-row {
 .run-stops {
   list-style: none;
   margin: 0;
-  padding: 6px 16px 14px;
+  padding: 6px 16px 16px;
   display: grid;
   position: relative;
 }
@@ -1613,7 +1620,7 @@ label.x-row {
   grid-template-columns: 14px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: start;
-  padding: 9px 0;
+  padding: 8px 0;
 }
 /* the line between halts, behind the dots */
 .run-stop::before {
@@ -1797,7 +1804,7 @@ label.x-row {
 }
 .person-face {
   flex: none;
-  padding: 10px 0 10px 14px;
+  padding: 12px 0 12px 16px;
   cursor: pointer;
   border-radius: 50%;
 }
@@ -1811,7 +1818,7 @@ label.x-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px 12px 0;
+  padding: 12px 16px 12px 0;
   border: 0;
   background: none;
   color: inherit;
@@ -1841,9 +1848,9 @@ label.x-row {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   min-height: 36px;
-  padding: 0 14px 0 8px;
+  padding: 0 16px 0 8px;
   border-radius: 999px;
   border: 0;
   background: var(--card);
@@ -1855,7 +1862,7 @@ label.x-row {
   cursor: pointer;
 }
 .who-chip:not(:has(.face, svg)) {
-  padding-left: 14px;
+  padding-left: 16px;
 }
 .who-chip.on {
   background: #3c4d3a;
@@ -1882,8 +1889,8 @@ label.x-row {
 .jn-for-line {
   display: flex !important;
   align-items: center;
-  gap: 10px;
-  margin: 4px 0 10px !important;
+  gap: 8px;
+  margin: 4px 0 8px !important;
   font-size: 13.5px !important;
 }
 .jn-for-line > span:not(.face) {
@@ -1985,7 +1992,7 @@ label.x-row {
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
-  padding: 0 14px !important;
+  padding: 0 16px !important;
   line-height: 1;
 }
 
@@ -1994,7 +2001,7 @@ label.x-row {
    ========================================================================== */
 .people-add {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   margin-top: 12px;
 }
 #profile-people .x-list + .people-add {
@@ -2039,7 +2046,7 @@ label.x-row {
   padding: 0 16px;
 }
 .people-how > summary {
-  padding: 14px 0;
+  padding: 16px 0;
   font-weight: 700;
   font-size: 13.5px;
   cursor: pointer;
@@ -2054,7 +2061,7 @@ label.x-row {
   line-height: 1.45;
 }
 .people-how p {
-  margin: 4px 0 14px;
+  margin: 4px 0 12px;
   font-size: 12px;
   color: var(--muted);
 }
@@ -2140,7 +2147,7 @@ label.x-row {
   display: flex;
   justify-content: center;
   gap: 6px;
-  margin: 14px 0 0;
+  margin: 12px 0 0;
 }
 .deck-dots i {
   width: 6px;
@@ -2162,7 +2169,7 @@ label.x-row {
   gap: 8px;
   width: max-content;
   min-height: 44px;
-  margin: 14px auto 0 !important;
+  margin: 12px auto 0 !important;
   padding: 0 20px !important;
   border-radius: 999px !important;
   background: var(--card) !important;
@@ -2266,7 +2273,6 @@ label.x-row {
   margin: 28px 4px 0 !important;
   font-size: 12px;
   color: var(--muted);
-  opacity: 0.8;
 }
 
 /* ==========================================================================
@@ -2276,7 +2282,7 @@ label.x-row {
   display: grid;
   gap: 12px;
   margin-bottom: 16px;
-  padding: 18px;
+  padding: 16px;
   border-radius: 24px;
   background: color-mix(in srgb, #e3bd90 32%, var(--card));
   box-shadow: 0 0 0 1px color-mix(in srgb, #a57956 25%, transparent);
@@ -2284,7 +2290,7 @@ label.x-row {
 .shared-kicker {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   margin: 0;
   font-size: 12px;
   font-weight: 800;
@@ -2312,7 +2318,7 @@ label.x-row {
 }
 .shared-steps {
   margin: 0;
-  padding-left: 22px;
+  padding-left: 24px;
   display: grid;
   gap: 6px;
   font-size: 15.5px;
@@ -2326,7 +2332,7 @@ label.x-row {
 }
 .shared-link {
   margin: 0;
-  padding: 10px 12px;
+  padding: 12px;
   border-radius: 12px;
   background: var(--card);
   font-size: 13.5px;
@@ -2365,7 +2371,7 @@ body {
 }
 /* One line, a little wider than tall: the trip, its time, and how it's doing */
 .island.mini {
-  padding: 5px 6px 5px 5px;
+  padding: 4px 6px 4px 4px;
   border-radius: 999px;
   max-width: min(330px, calc(100vw - 32px));
 }
@@ -2375,7 +2381,7 @@ body {
 }
 .island.mini .isl-row {
   align-items: center;
-  gap: 9px;
+  gap: 8px;
 }
 .island.mini .isl-icon {
   width: 32px;
@@ -2424,7 +2430,7 @@ body {
   flex: none;
   max-width: 110px;
   margin-left: 4px;
-  padding: 5px 10px !important;
+  padding: 4px 12px !important;
   font-size: 12px !important;
   white-space: nowrap;
   overflow: hidden;
@@ -2494,8 +2500,8 @@ body {
    Ink card, sand accents: the same family as the island it came from.
    ========================================================================== */
 .tell {
-  margin: 0 0 14px;
-  padding: 20px 18px 18px;
+  margin: 0 0 12px;
+  padding: 20px 16px 16px;
   border-radius: 26px;
   background: #302e2d;
   color: #eee8dc;
@@ -2519,12 +2525,12 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 .tell-kicker {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -2544,7 +2550,7 @@ body {
   color: rgba(238, 232, 220, 0.55);
 }
 .tell-q {
-  margin: 10px 0 6px;
+  margin: 8px 0 6px;
   font-size: 23px;
   line-height: 1.18;
   font-weight: 800;
@@ -2563,15 +2569,15 @@ body {
 }
 .tell-choices {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   margin-top: 16px;
 }
 .tell-choice {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
-  padding: 14px 16px;
+  padding: 16px;
   border-radius: 20px;
   border: 1px solid rgba(238, 232, 220, 0.12);
   background: rgba(238, 232, 220, 0.06);
@@ -2618,7 +2624,7 @@ body {
   height: 20px;
 }
 .tell-step {
-  margin: 18px 0 8px;
+  margin: 16px 0 8px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -2684,7 +2690,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .tell .tell-quick {
   border: 1px solid rgba(238, 232, 220, 0.16);
@@ -2693,7 +2699,7 @@ body {
   font: inherit;
   font-size: 13.5px;
   font-weight: 600;
-  padding: 7px 12px;
+  padding: 8px 12px;
   cursor: pointer;
 }
 .tell .tell-quick.on {
@@ -2704,8 +2710,8 @@ body {
 .tell-field {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 14px;
+  gap: 8px;
+  padding: 0 16px;
   border-radius: 16px;
   background: rgba(238, 232, 220, 0.07);
   color: #e3bd90;
@@ -2763,7 +2769,7 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: 16px;
   border: 1px solid rgba(238, 232, 220, 0.1);
   background: rgba(238, 232, 220, 0.05);
@@ -2800,7 +2806,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   margin-top: 20px;
 }
 .tell-back {
@@ -2808,7 +2814,7 @@ body {
   align-items: center;
   gap: 6px;
   height: 48px;
-  padding: 0 14px 0 10px;
+  padding: 0 16px 0 12px;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -2846,7 +2852,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 10px;
+  margin-top: 8px;
   padding: 0;
   border: 0;
   background: none;
@@ -2870,12 +2876,12 @@ body {
 }
 #home-ended {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   margin: 0 0 16px;
 }
 .ended-card {
   display: flex;
-  gap: 14px;
+  gap: 12px;
   padding: 16px;
   border-radius: 24px;
   background: #302e2d;
@@ -2944,7 +2950,7 @@ body {
   height: 16px;
 }
 .ended-go.in-sheet {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .ended-skip {
   height: 40px;
@@ -3035,7 +3041,7 @@ body {
    ========================================================================== */
 .wl-add-body {
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 .wl-lead {
   margin: 0;
@@ -3048,12 +3054,12 @@ body {
 }
 .wl-ways {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 .wl-way {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
   padding: 16px;
   border-radius: 22px;
@@ -3106,7 +3112,7 @@ body {
 }
 .wl-more[open] {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 .wl-paste {
   font-family: ui-monospace, Menlo, monospace;
@@ -3128,7 +3134,7 @@ body {
 .wl-reading {
   display: grid;
   justify-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 36px 0;
   color: var(--muted, #675547);
 }
@@ -3155,8 +3161,8 @@ body {
 .wl-review {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px;
+  gap: 12px;
+  padding: 16px;
   border-radius: 22px;
   background: var(--card, #fbfbf9);
   border: 1px solid var(--hair);
@@ -3188,7 +3194,7 @@ body {
 .wl-leg {
   display: grid;
   gap: 2px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: 18px;
   background: color-mix(in srgb, #ded3b5 35%, transparent);
 }
@@ -3222,7 +3228,7 @@ body {
 }
 .wl-who-chip {
   height: 38px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: 999px;
   border: 1px solid var(--hair);
   background: var(--card, #fbfbf9);
@@ -3239,7 +3245,7 @@ body {
 }
 .wl-actions {
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 .wl-actions .cta {
   flex: 1;
@@ -3308,7 +3314,7 @@ dialog.wallet::backdrop {
   overflow-y: auto;
 }
 .wl-head {
-  padding: 18px 18px 16px;
+  padding: 16px 16px 16px;
   border-radius: 26px 26px 0 0;
   background: #675547;
   color: #fbfbf9;
@@ -3317,7 +3323,7 @@ dialog.wallet::backdrop {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-size: 13.5px;
   font-weight: 700;
 }
@@ -3337,8 +3343,8 @@ dialog.wallet::backdrop {
 .wl-route {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 14px 0 12px;
+  gap: 8px;
+  margin: 12px 0 12px;
 }
 .wl-end {
   display: grid;
@@ -3414,8 +3420,8 @@ dialog.wallet::backdrop {
 .wl-body {
   position: relative;
   display: grid;
-  gap: 14px;
-  padding: 18px 18px 16px;
+  gap: 12px;
+  padding: 16px 16px 16px;
   border-radius: 0 0 26px 26px;
   background: #fbfbf9;
   color: #302e2d;
@@ -3441,7 +3447,7 @@ dialog.wallet::backdrop {
 .wl-code {
   display: grid;
   place-items: center;
-  padding: 18px;
+  padding: 16px;
   border-radius: 18px;
   background: #fff;
   border: 1px solid #ded3b5;
@@ -3506,7 +3512,7 @@ dialog.wallet::backdrop {
   align-items: center;
   gap: 8px;
   height: 46px;
-  padding: 0 18px;
+  padding: 0 16px;
   border-radius: 999px;
   border: 0;
   background: #302e2d;
@@ -3533,7 +3539,7 @@ dialog.wallet::backdrop {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
 }
 .jn-passes {
   display: grid;
@@ -3544,7 +3550,7 @@ button.jn-pass {
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: 18px;
   border: 0;
   background: #302e2d;
@@ -3560,7 +3566,7 @@ button.jn-pass img {
   object-fit: contain;
   background: #fff;
   border-radius: 8px;
-  padding: 3px;
+  padding: 4px;
   image-rendering: pixelated;
 }
 button.jn-pass b {
@@ -3589,16 +3595,16 @@ button.jn-pass .x-chev {
 
 /* The whole pass, code included, on one screen (no scrolling at the gate) */
 .wl-head {
-  padding: 14px 16px 12px;
+  padding: 16px 16px 12px;
 }
 .wl-route {
-  margin: 8px 0 10px;
+  margin: 8px 0 8px;
 }
 .wl-end b {
   font-size: 40px;
 }
 .wl-fields.head {
-  padding-top: 10px;
+  padding-top: 12px;
 }
 .wl-field b {
   font-size: 17px;
@@ -3607,8 +3613,8 @@ button.jn-pass .x-chev {
   font-size: 24px;
 }
 .wl-body {
-  gap: 10px;
-  padding: 14px 16px 12px;
+  gap: 8px;
+  padding: 16px 16px 12px;
 }
 .wl-code {
   padding: 12px;
@@ -3715,8 +3721,8 @@ button.jn-pass .x-chev {
 .board-row {
   display: grid;
   gap: 2px;
-  margin: -2px -4px 14px;
-  padding: 12px 14px;
+  margin: -2px -4px 12px;
+  padding: 12px 16px;
   border-radius: 16px;
   background: color-mix(in srgb, #e3bd90 34%, var(--card));
   color: var(--ink);
@@ -3769,7 +3775,7 @@ button.jn-pass .x-chev {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 10px 2px 0;
+  margin: 8px 2px 0;
   color: var(--muted);
   font-size: 13.5px;
   font-weight: 700;
@@ -3783,7 +3789,7 @@ button.jn-pass .x-chev {
   display: grid;
   gap: 8px;
   margin-top: 6px;
-  padding: 18px;
+  padding: 16px;
   border-radius: var(--radius-lg, 20px);
   background: var(--card);
   box-shadow: var(--shadow);
@@ -3840,7 +3846,7 @@ button.jn-pass .x-chev {
   align-items: center;
   gap: 6px;
   height: var(--h-pill);
-  padding: 0 14px;
+  padding: 0 16px;
 }
 .save-run .pill-btn svg {
   width: 16px;
@@ -3887,7 +3893,7 @@ button.jn-pass .x-chev {
   padding: var(--pad-card) !important;
 }
 :root[data-platform] .hero-card {
-  padding: 18px var(--pad-card) var(--pad-card) !important;
+  padding: 16px var(--pad-card) var(--pad-card) !important;
 }
 /* One gap between stacked cards */
 :root[data-platform] .pl-cards,
@@ -3912,7 +3918,7 @@ button.jn-pass .x-chev {
   align-items: center;
 }
 :root[data-platform] .chip.small {
-  padding: 0 9px !important;
+  padding: 0 8px !important;
 }
 :root[data-platform] .isl-chip {
   height: var(--h-chip) !important;
@@ -3942,7 +3948,7 @@ button.jn-pass .x-chev {
 }
 :root[data-platform] .fresh-why,
 :root[data-platform] .jn-copy {
-  padding: 0 14px !important;
+  padding: 0 16px !important;
 }
 
 /* Buttons */
@@ -4056,7 +4062,7 @@ button.jn-pass .x-chev {
 .home-pass-row {
   align-items: center;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 12px;
 }
 :root[data-platform] .home-pass-row > .home-jn-all,
 :root[data-platform] .home-pass-row > .home-pass-btn {
@@ -4494,7 +4500,7 @@ button.jn-pass .x-chev {
 .tc-times {
   container-type: inline-size;
   grid-template-columns: auto minmax(16px, 1fr) auto !important;
-  gap: 4px 10px !important;
+  gap: 4px 8px !important;
 }
 .tc-t {
   font-size: clamp(20px, calc((100cqi - 44px) / 10.3), 30px) !important;
@@ -4734,7 +4740,7 @@ button.jn-pass .x-chev {
   overflow: visible;
   text-overflow: clip;
   line-height: 1.25;
-  padding-block: 3px;
+  padding-block: 4px;
 }
 
 /* The seat panel: its text at 12px, the quota switch at 36 with a 44px target. Its padding is the
@@ -4817,7 +4823,7 @@ button.jn-pass .x-chev {
 }
 /* The time sheet's city list: rows keep 14px from their edge, like every list row */
 :root[data-platform] .tz-pick button {
-  padding-inline: 14px;
+  padding-inline: 16px;
 }
 
 /* The baggage belt's big number sits in its card's corner: the card's padding matches its corner
@@ -4912,7 +4918,7 @@ button.jn-pass .x-chev {
   margin: -8px 0 12px;
 }
 :root[data-platform] .rc-count {
-  margin: 16px 0 10px;
+  margin: 16px 0 8px;
   padding: 0;
 }
 :root[data-platform] .flight-head {

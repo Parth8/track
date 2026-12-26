@@ -1,11 +1,11 @@
-import { h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, fmtMin, tzOffset, dayShift, flightNo } from "./util.js";
+import { closeOnBackdrop, h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, fmtMin, tzOffset, dayShift, flightNo } from "./util.js";
 import { icons, art, buddy, actionIcon } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
 import { tripLink, readTripPath, rideIn } from "./links.js";
 import { installSheetDrag } from "./sheet-drag.js";
 import { VERSION } from "./version.js";
-import { HOME, movedAway, packAll, unpack, applyParcel, isParcel } from "./move.js";
-import { avatar, myPhoto, setMyPhoto, setPerson, personPhoto, photoInput, canPickContact, pickContacts, peopleBook, removePerson, importContactFiles } from "./people.js";
+import { HOME, movedAway, packAll, unpack, applyParcel, parcelTrips, isParcel } from "./move.js";
+import { avatar, myPhoto, setMyPhoto, setPerson, personPhoto, photoInput, canPickContact, pickContacts, peopleBook, realPeople, removePerson, importContactFiles } from "./people.js";
 import { pickRange, dayHint, dayKind, EARLIEST, LATEST_DAYS } from "./dates.js";
 import { createDateField } from "./datefield.js";
 import { createLoader } from "./loader.js";
@@ -19,7 +19,7 @@ import { insightCard } from "./insight-ui.js";
 import { travelInsights } from "./insights.js";
 import { answer } from "./ask.js";
 import { arrivalPlace, arrivalWeather, liveStatus, describeChange, forgetLive, sharedRun } from "./know.js";
-import { get as getLive, peek as peekLive, put as putLive, watch as watchLive, watchAll as watchAllLive, liveKey, resetLive } from "./live.js";
+import { get as getLive, forgetErrors, peek as peekLive, put as putLive, watch as watchLive, watchAll as watchAllLive, liveKey, resetLive } from "./live.js";
 import { statsCard, travelFacts } from "./stats-ui.js";
 import { planAhead, flightFromRecord } from "./plan-day.js";
 import { monthBars, splitBar } from "./charts.js";
@@ -33,12 +33,15 @@ import { flightCadence } from "./cadence.js";
 import { resumeOnboard } from "./onboard.js";
 import { followRide, followedFor, checkRides } from "./ride.js";
 import { openAddPass, openWallet } from "./wallet.js";
+import { airlineMark } from "./airline.js";
+import { allRecords, clearRecords, importRecords } from "./trip-record.js";
+import { catchUpFlights } from "./catch-up.js";
 import { passesFor, onPassesChange, passesForBackup, clearPasses, restorePasses, savePasses } from "./passes.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
 import { withExpected, knockOns } from "./knock-on.js";
 import { knockCard } from "./knock-ui.js";
 import { loadPlans, resolveLeg, planSummary, onPlansChange, legTitle } from "./plans.js";
-import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, snapshotJourneys, restoreJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane, boardDay } from "./journeys.js";
+import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, snapshotJourneys, restoreJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane, boardDay, departsFrom } from "./journeys.js";
 
 const today = () => todayIn(IST);
 // Journeys (plan-ui.js), loaded the first time the tab opens; declared here because route() runs early
@@ -164,7 +167,7 @@ for (const t of ["gesturestart", "gesturechange", "gestureend"]) document.addEve
 if (isParcel(decodeURIComponent(location.hash.slice(1)))) {
   const parcel = decodeURIComponent(location.hash.slice(1));
   history.replaceState(history.state, "", location.pathname + location.search);
-  queueMicrotask(() => takeParcel(parcel));
+  queueMicrotask(() => takeParcel(parcel, { ask: true }));
 }
 // Explore was folded into Search: old links and shortcuts land there
 if (new URLSearchParams(location.search).get("v") === "explore") history.replaceState(history.state, "", "?m=train");
@@ -620,7 +623,7 @@ $("#data-export").addEventListener("click", async () => {
       /* skip what can't be read */
     }
   }
-  const text = exportJourneys({ passes: await passesForBackup().catch(() => []), plans: loadPlans(), settings: keep });
+  const text = exportJourneys({ passes: await passesForBackup().catch(() => []), plans: loadPlans(), records: allRecords(), settings: keep });
   const name = `track-trips-${today()}.json`;
   const file = new File([text], name, { type: "application/json" });
   try {
@@ -644,32 +647,44 @@ $("#data-import-file").addEventListener("change", async (e) => {
   try {
     const text = await f.text();
     const r = importJourneys(text);
-    const passes = await importPasses(text).catch(() => 0);
+    const { n: passes, missed } = await importPasses(text).catch(() => ({ n: 0, missed: 0 }));
     let plans = 0;
     let people = 0;
-    try {
-      const data = JSON.parse(text);
-      plans = (await import("./plans.js")).importPlans(data?.plans);
-      // People merged by name (the ones on this phone win); name, photo and looks only if unset here
-      const st = data?.settings && typeof data.settings === "object" ? data.settings : {};
-      if (typeof st.people === "string") {
-        const here = JSON.parse(localStorage.getItem("people") || "{}");
-        const came = JSON.parse(st.people) || {};
-        const fresh = Object.keys(came).filter((k) => !(k in here)).length;
-        localStorage.setItem("people", JSON.stringify({ ...came, ...here }));
-        people = fresh; // counted once they're really saved (a full phone throws above)
+    const data = JSON.parse(text);
+    const store = (k, v) => {
+      try {
+        localStorage.setItem(k, v);
+        return true;
+      } catch {
+        r.full = true; // no room: said below, never dropped quietly
+        return false;
       }
-      for (const k of ["myName", "myPhoto", "theme", "clock"]) if (typeof st[k] === "string" && localStorage.getItem(k) == null) localStorage.setItem(k, st[k]);
-      // What arrived shows at once: the look, your name and photo, the people on passes
-      if (["light", "dark", "auto"].includes(localStorage.getItem("theme"))) setTheme(localStorage.getItem("theme"));
-    } catch {
-      /* nothing more in it */
+    };
+    if (!importRecords(data?.records)) r.full = true;
+    plans = (await import("./plans.js")).importPlans(data?.plans);
+    if (plans === null) r.full = true;
+    // People merged by name (the ones on this phone win); name, photo and looks only if unset here
+    const st = data?.settings && typeof data.settings === "object" ? data.settings : {};
+    if (typeof st.people === "string") {
+      let came = {};
+      try {
+        came = realPeople(JSON.parse(st.people));
+      } catch {
+        /* not people */
+      }
+      const here = peopleBook();
+      const fresh = Object.keys(came).filter((k) => !(k in here)).length;
+      if (fresh && store("people", JSON.stringify({ ...came, ...here }))) people = fresh;
     }
+    for (const k of ["myName", "myPhoto", "theme", "clock"]) if (typeof st[k] === "string" && localStorage.getItem(k) == null) store(k, st[k]);
+    // What arrived shows at once: the look, your name and photo, the people on passes
+    if (["light", "dark", "auto"].includes(localStorage.getItem("theme"))) setTheme(localStorage.getItem("theme"));
     const what = [r.added ? `${r.added} trip${r.added === 1 ? "" : "s"}` : null, plans ? `${plans} journey${plans === 1 ? "" : "s"}` : null, people ? `${people} ${people === 1 ? "person" : "people"}` : null, passes ? `${passes} boarding pass${passes === 1 ? "" : "es"}` : null].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1");
     paintMe();
     syncYouTab();
     if (!views.home.hidden) paintHomeJourney();
-    toast(what ? `Imported ${what}${r.skipped ? `, skipped ${r.skipped}` : ""}` : "No trips found in that file");
+    const left = r.full ? ". This phone's storage is full, so not everything could be saved" : missed ? `. ${missed} boarding pass${missed === 1 ? "" : "es"} couldn't be read` : r.skipped ? `, skipped ${r.skipped}` : "";
+    toast(what ? `Imported ${what}${left}` : r.full ? "Nothing imported: this phone's storage is full" : "No trips found in that file");
   } catch (err) {
     toast(err.message);
   }
@@ -681,6 +696,7 @@ $("#data-clear").addEventListener("click", () => {
   // Undo puts back exactly what was stored: every field, the same ids (journeys point to them)
   const backup = snapshotJourneys();
   clearJourneys();
+  const recordsBack = clearRecords();
   // "No copy anywhere else": nor here. Ask's answers about bookings and the live copies go too
   try {
     localStorage.removeItem("ask-log");
@@ -691,7 +707,7 @@ $("#data-clear").addEventListener("click", () => {
   // Their boarding passes go too (nothing personal left behind); Undo brings both back
   clearPasses()
     .catch(() => [])
-    .then((passes) => toast(`Deleted ${n} trip${n === 1 ? "" : "s"}`, { label: "Undo", run: () => (restoreJourneys(backup), restorePasses(passes)) }));
+    .then((passes) => toast(`Deleted ${n} trip${n === 1 ? "" : "s"}`, { label: "Undo", run: () => (recordsBack(), restoreJourneys(backup), restorePasses(passes)) }));
 });
 
 // Everything Track keeps here, gone: the stores, the boarding passes, the offline copies. Nothing
@@ -725,7 +741,7 @@ function keepForOffline() {
     const reg = await navigator.serviceWorker.ready.catch(() => null);
     // Plus what Journeys loads only when its tab opens: a journey link must open with no signal
     // on a phone that has never opened the tab
-    const later = ["./plan-ui.js", "./plan-map.js", "./plans.js", "./links.js", "./tz.js", "../data/world.json", "../data/airport-geo.json", "../plan.css"].map((u) => new URL(u, import.meta.url).href);
+    const later = ["./plan-ui.js", "./plan-map.js", "./plans.js", "./links.js", "./tz.js", "../data/world.json", "../data/airport-geo.json", "../data/airlines.json", "../plan.css"].map((u) => new URL(u, import.meta.url).href);
     const keep = [location.href.split("#")[0], ...performance.getEntriesByType("resource").map((e) => e.name), ...later].filter((u) => u.startsWith(location.origin) && !/\/api\//.test(u));
     reg?.active?.postMessage({ keep: [...new Set(keep)] });
   };
@@ -742,14 +758,14 @@ async function importPasses(text) {
   try {
     data = JSON.parse(text);
   } catch {
-    return 0;
+    return { n: 0, missed: 0 };
   }
   const list = Array.isArray(data?.passes) ? data.passes.filter((p) => p && typeof p.raw === "string") : [];
-  if (!list.length) return 0;
+  if (!list.length) return { n: 0, missed: 0 };
   const { parseBcbp, dateLegs, dayOfYear } = await import("./bcbp.js");
   const { drawBarcode } = await import("./pass-scan.js");
   let n = 0;
-  for (const p of list.slice(0, 100)) {
+  for (const p of list.slice(0, 500)) {
     // Read as of when it was first added, so an older pass keeps its year
     const then = Date.parse(p.addedAt || "");
     const parsed = parseBcbp(p.raw, Number.isFinite(then) && then <= Date.now() ? then : Date.now());
@@ -757,10 +773,11 @@ async function importPasses(text) {
     // Newer backups say the day itself (an old pass, whose year you picked)
     if (/^\d{4}-\d\d-\d\d$/.test(p.date || "") && dayOfYear(Number(p.date.slice(0, 4)), parsed.legs[0].day) === p.date) dateLegs(parsed, p.date);
     const img = await drawBarcode(parsed.raw, p.format).catch(() => null);
-    await savePasses(parsed, { format: p.format || "qr_code", img, who: typeof p.who === "string" ? p.who : null, addedAt: Number.isFinite(then) && then <= Date.now() ? new Date(then).toISOString() : null });
-    n++;
+    // (one that can't be stored doesn't stop the rest)
+    const kept = await savePasses(parsed, { format: p.format || "qr_code", img, who: typeof p.who === "string" ? p.who : null, addedAt: Number.isFinite(then) && then <= Date.now() ? new Date(then).toISOString() : null }).catch(() => null);
+    if (kept) n++;
   }
-  return n;
+  return { n, missed: list.length - n };
 }
 
 /** You: what your saved trips add up to. */
@@ -1045,7 +1062,7 @@ function paintHomeJourney(opts = {}) {
   // Boarding-pass fields: what you'd look for at the station or the gate
   const pf = j.booking?.platform || j.platform || null;
   const fields = fl
-    ? [["Flight", fmtFlight(j.no)], ["Seat", j.seat], ["Gate", j.gate || "Later"], ["Terminal", j.terminal]]
+    ? [["Flight", fmtFlight(j.no)], ["Seat", j.seat], ["Gate", departsFrom(j).gate || "Later"], ["Terminal", departsFrom(j).terminal]]
     : [["Coach", j.coach], ["Seat", j.seat], ["Class", j.cls], ["Platform", pf]];
   const shown = fields.filter(([, v]) => v);
   // Something moved in the last 6 hours: say what, on the pass itself
@@ -1079,7 +1096,7 @@ function paintHomeJourney(opts = {}) {
       h(
         "span",
         { class: "hj-top" },
-        h("span", { class: "home-jn-icon" }, svg(fl ? icons.plane : icons.trainFront), live ? h("i", { class: "live-dot", "aria-hidden": "true" }) : null),
+        h("span", { class: "home-jn-icon" }, fl ? airlineMark(j.no, "l", j.startDate) : svg(icons.trainFront), live ? h("i", { class: "live-dot", "aria-hidden": "true" }) : null),
         avatar(j.for || null, { size: "s" }),
         // The date stays on one line ("Wed 16 Dec", never "Wed 16 / Dec")
         h("small", { class: "hj-label" }, `${j.for ? `${j.for}'s` : at === 0 && tripStage(j) === "ahead" ? "Your next" : "Your"} ${fl ? "flight" : "train"} · `, h("span", { class: "nobr", text: when })),
@@ -1096,12 +1113,12 @@ function paintHomeJourney(opts = {}) {
       h(
         "span",
         { class: "hj-foot" },
-        shown.length > 1 ? h("span", { class: "hj-fields" }, shown.map(([k, v]) => h("span", { class: "hj-field", "data-k": k }, h("small", { text: k }), h("b", { class: "tn", text: v })))) : null,
+        shown.length > 1 ? h("span", { class: `hj-fields${shown.length === 4 ? " four" : ""}` }, shown.map(([k, v]) => h("span", { class: "hj-field", "data-k": k }, h("small", { text: k }), h("b", { class: "tn", text: v })))) : null,
         recents.map((c) => h("span", { class: "hj-changed" }, svg(icons.info), `${describeChange(c, j)} · ${ago(c.at)}`)),
         h(
           "span",
           { class: "hj-foot-row" },
-          h("span", { class: "hj-name", text: [`${fl ? fmtFlight(j.no) : j.no} ${j.name}`.trim(), shown.length > 1 ? (bk && bk.cls !== "ok" ? bk.text : null) : seat].filter(Boolean).join(" · ") }),
+          h("span", { class: "hj-name", text: [fl ? (shown.length > 1 ? j.name : `${fmtFlight(j.no)} ${j.name}`.trim()) || fmtFlight(j.no) : `${j.no} ${j.name}`.trim(), shown.length > 1 ? (bk && bk.cls !== "ok" ? bk.text : null) : seat].filter(Boolean).join(" · ") }),
           liveChip,
           h("span", { class: "hj-go" }, "Live status", svg(icons.next))
         )
@@ -1192,6 +1209,7 @@ function paintHomeJourney(opts = {}) {
         if (!v) return;
         let box = slot.querySelector(`.hj-field[data-k="${k}"]`);
         if (!box && fieldsBox && fieldsBox.children.length < 4) fieldsBox.append((box = h("span", { class: "hj-field", "data-k": k }, h("small", { text: label }), h("b", { class: "tn" }))));
+        fieldsBox?.classList.toggle("four", fieldsBox.children.length === 4);
         const b = box?.querySelector("b");
         if (!b) return;
         box.querySelector("small").textContent = label;
@@ -1548,9 +1566,12 @@ syncYouTab();
 /* ------------------------------------------------------------------ */
 
 /** Your trips and settings, arriving from the old address: in the link, or pasted. */
-async function takeParcel(text) {
+async function takeParcel(text, { ask = false } = {}) {
   const parcel = await unpack(text);
   if (!parcel) return toast("That doesn't look like your trips from Track. Copy them again from the old Track.");
+  // Anyone can make a link, so one that carries trips is opened only if you say so
+  const bring = parcelTrips(parcel);
+  if (ask && !confirm(`This link adds ${bring ? `${bring} trip${bring === 1 ? "" : "s"}, ` : ""}people and settings to Track on this phone. Add them only if you're moving from your old Track.`)) return;
   const n = applyParcel(parcel);
   paintHomeJourney();
   syncYouTab();
@@ -2070,9 +2091,7 @@ document.addEventListener("click", (e) => {
 });
 
 $("#sources-close").addEventListener("click", () => sources.close());
-sources.addEventListener("click", (e) => {
-  if (e.target === sources) sources.close();
-});
+closeOnBackdrop(sources);
 
 // Back closes a sheet, the way it does in every phone app, instead of leaving the page under it.
 // Each sheet adds a history entry as it opens; closing it any other way (swipe, Escape, a button)
@@ -2197,7 +2216,7 @@ route();
 // booking that's due (a waitlist moving, a chart coming out).
 (window.requestIdleCallback || ((fn) => setTimeout(fn, 1500)))(() => {
   recordFinished();
-  fillUpcoming();
+  fillUpcoming().then(catchUpFlights);
   checkForUpdate();
   // Works with no signal: boarding passes and saved trips open at the gate (see sw.js)
   keepForOffline();
@@ -2443,7 +2462,11 @@ async function openPlans(r) {
       plansView = await plansLoading;
     } catch {
       plansLoading = null;
-      views.plans.replaceChildren(h("p", { class: "pl-note", text: "Journeys couldn't load. Check your connection and try again." }));
+      const again = () => (window.removeEventListener("online", again), activeTab === "plans" && openPlans(r));
+      window.addEventListener("online", again, { once: true });
+      views.plans.replaceChildren(
+        h("div", { class: "pl-fail" }, h("p", { class: "pl-note", text: "Journeys couldn't load. Check your connection and try again." }), h("button", { type: "button", class: "cta secondary", on: { click: again } }, svg(icons.refresh), "Try again"))
+      );
       return;
     }
   }
@@ -2574,7 +2597,7 @@ async function openPlane(r) {
     $("#status-sub").textContent = [a.maker, a.model?.replace(new RegExp(`^${a.maker} `), "")].filter(Boolean).join(" ") || "Aircraft";
     statusRoot.replaceChildren(renderPlanePage(a, { onOpenFlight: (no, d) => navigate({ m: "flight", no, d }) }), h("footer", { class: "status-foot" }, h("button", { type: "button", class: "link-quiet", "data-open": "sources", text: "Sources and credits" })));
   } catch (e) {
-    statusRoot.replaceChildren(h("div", { class: "empty compact" }, h("h2", { class: "display", text: e instanceof ApiError && e.code === "not_found" ? `No plane found as ${r.reg}` : "Couldn't look this plane up" }), h("p", { text: e instanceof ApiError && e.code === "not_found" ? "Check the registration: it's painted near the tail, like VT-IIK or N784AV." : "Try again in a moment." })));
+    statusRoot.replaceChildren(h("div", { class: "empty compact" }, h("h2", { class: "display", text: e instanceof ApiError && e.code === "not_found" ? `No plane found as ${r.reg}` : "Couldn't look this plane up" }), h("p", { text: e instanceof ApiError && e.code === "not_found" ? "Check the registration: it's painted near the tail, like VT-IIK or N784AV." : "Check your connection and try again." }), e instanceof ApiError && e.code === "not_found" ? null : h("button", { type: "button", class: "cta", on: { click: () => openPlane(r) } }, svg(icons.refresh), "Try again")));
   } finally {
     statusRoot.setAttribute("aria-busy", "false");
   }
@@ -2591,6 +2614,7 @@ function openStatus(r) {
     return;
   }
   stopSession();
+  document.title = `${r.mode === "flight" ? fmtFlight(r.no) : r.no} · Track`; // its own name while it loads
   session = { ...r, data: null, error: null, loadedAt: 0, foldOpen: false, mapCtl: null, mapEl: null, loader: null };
   $("#status-title").textContent = r.mode === "train" ? `Train ${r.no}` : fmtFlight(r.no);
   $("#status-sub").textContent = longDate(r.date || today());
@@ -2732,6 +2756,7 @@ function retryNow() {
   const s = session;
   if (!s) return;
   clearInterval(s.retryTick);
+  forgetErrors(); // asking again means asking, not repeating the last error
   load();
 }
 
@@ -2828,7 +2853,7 @@ function paint() {
   // A day the live source doesn't cover yet: say this is the timetable, and when live starts
   if (s.data.status?.past) {
     const words = s.data.status.record
-      ? "From the flight's record: when it really left the gate and arrived. Gates and belts aren't kept."
+      ? "From the flight's record: when it really left and arrived, with whatever else was reported that day."
       : s.mode === "train"
         ? "Live records go back 3 days, so this is the timetable for that day, not how it ran."
         : "Flight records go back about two weeks, so this is the schedule for that day, not how it went.";
@@ -3346,7 +3371,7 @@ function describe(err, s) {
         icon: icons.offline,
         title: navigator.onLine === false ? "No connection on this phone" : "Couldn't reach live data",
         body: `Track's live data couldn't be reached from this phone. Trying again by itself.${fromSaved}`,
-        retryIn: 30,
+        retryIn: 60,
         actions: [tryNow, edit],
       };
     case "timeout":
@@ -3354,7 +3379,7 @@ function describe(err, s) {
         icon: icons.signal,
         title: "The connection is too slow right now",
         body: `Live status didn't arrive in time on this connection. Trying again by itself.${fromSaved}`,
-        retryIn: 30,
+        retryIn: 60,
         actions: [tryNow, edit],
       };
     case "bad_reply":
@@ -3362,7 +3387,7 @@ function describe(err, s) {
         icon: icons.signal,
         title: "Live data came back incomplete",
         body: `The reply was cut short or missing parts, so there's nothing reliable to show yet. Trying again by itself.${fromSaved}`,
-        retryIn: 30,
+        retryIn: 60,
         actions: [tryNow, edit],
       };
     case "upstream_unavailable":
@@ -3372,7 +3397,7 @@ function describe(err, s) {
         body: isTrain
           ? "The railway feeds didn't answer in time. It happens at busy hours and usually clears within a minute."
           : "The flight data service didn't answer in time. It usually clears within a minute.",
-        retryIn: 30,
+        retryIn: 60,
         actions: [tryNow, edit],
       };
     default:
@@ -3380,7 +3405,7 @@ function describe(err, s) {
         icon: icons.info,
         title: "Something went sideways",
         body: "We hit an unexpected snag on our side. Trying again usually fixes it.",
-        retryIn: 30,
+        retryIn: 60,
         actions: [tryNow, edit],
       };
   }
@@ -3714,9 +3739,7 @@ function openSharePreview(blob, name, url, text) {
 }
 const s_alt = (text) => `Share card: ${text.replace(/ Live:.*$/, "")}`;
 $("#share-close").addEventListener("click", () => shareSheet.close());
-shareSheet.addEventListener("click", (e) => {
-  if (e.target === shareSheet) shareSheet.close();
-});
+closeOnBackdrop(shareSheet);
 
 let toastTimer;
 /** A short message at the top. With an action (like Undo), it stays a little longer and can be tapped. */

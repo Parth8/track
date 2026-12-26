@@ -77,7 +77,9 @@ added" where nothing could be added.
 
 ## 3. Layout and spacing
 
-Everything sits on a **4px grid**, using a few fixed steps.
+Everything sits on a **4px grid**, using a few fixed steps: 4, 8, 12, 16, 20, 24, 32, 40. Two half steps, 2px and
+6px, are only for the inside of a small part (a number and its unit, a chip's icon). The same idea as
+Material's 8dp layout grid with 4dp for small parts; tests/spacing.test.mjs holds the CSS to it.
 
 | Token | Value | Use |
 |---|---|---|

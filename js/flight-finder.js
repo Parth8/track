@@ -2,6 +2,7 @@
 // Tapping a flight opens its live status. Built from the origin's departure board, which the
 // Worker caches and shares, so a search costs at most two paid lookups and usually none.
 
+import { airlineMark } from "./airline.js";
 import { h, svg, hm, timeNode, addDays, todayIn, IST, longDate, duration, fmtMin, ago } from "./util.js";
 import { icons, art, actionIcon } from "./icons.js";
 import { api, ApiError } from "./api.js";
@@ -181,7 +182,7 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
           ? h("span", { class: "fc-now" }, svg(icons.clock), `Now leaves ${hm(f.dep.revisedLocal)}${f.arr.revisedLocal ? ` · lands ${hm(f.arr.revisedLocal)}` : ""}`)
           : null,
         arrShift > 0 ? h("span", { class: "tc-night" }, svg(icons.moon), "Overnight") : null,
-        h("span", { class: "tc-name" }, h("span", { class: "tc-no tn", text: f.number }), h("span", { text: f.airline.name })),
+        h("span", { class: "tc-name" }, airlineMark(f.number), h("span", { class: "tc-no tn", text: f.number }), h("span", { text: f.airline.name })),
         f.aircraft ? h("span", { class: "fc-meta" }, makerBadge(makerOf(f.aircraft)), " ", f.aircraft) : null
       ),
       h("span", { class: "tc-foot", "aria-hidden": "true" }, h("span", { class: "tc-go" }, "Track live", svg(icons.next)))

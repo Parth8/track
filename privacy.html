@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>Privacy · Track</title>
+  <title>Privacy and terms · Track</title>
   <meta name="description" content="What Track keeps, what it sends and to whom. No accounts, no cookies, no ads, no analytics.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <style>
@@ -31,7 +31,7 @@
 <body>
 <main>
   <a class="back" href="./?v=profile">← Back to Track</a>
-  <h1>Privacy</h1>
+  <h1>Privacy and terms</h1>
   <p class="lede">No accounts, no cookies, no ads, no analytics. What you save stays on your phone.</p>
 
   <section>
@@ -51,7 +51,7 @@
     <ul>
       <li><b>A train or flight number and a date</b>, to fetch its live status from public sources: Indian Railways' enquiry pages, RailYatri, ConfirmTkt, etrain.info, erail.in, FlightAware, AeroDataBox, community aircraft trackers (adsb.lol, adsb.fi, adsbdb, hexdb), Planespotters, Open-Meteo, the US Aviation Weather Center, and airport websites that publish gate and belt numbers.</li>
       <li><b>A PNR, only when you ask for its booking status.</b> The server passes it to RailYatri's PNR page. The answer is kept for 5 minutes, filed under a scrambled form of the PNR, then dropped. Track's code never logs a PNR.</li>
-      <li><b>A place name you type in the journey planner</b>, passed to Photon (OpenStreetMap data) for suggestions.</li>
+      <li><b>A place name you type in the journey planner</b>, passed to Photon (OpenStreetMap data) for suggestions, or to Open-Meteo when Photon doesn't answer.</li>
       <li><b>The times you passed stations, only if you tap "Let family follow".</b> Whoever has your link can see them, with the train and the day. Never your location or your name. They're deleted when you stop sharing, or 3 days after the last one.</li>
       <li><b>A trip you choose to share as a short link.</b> It's kept for up to 400 days so the link works. The server refuses PNRs, booking codes, passenger details and notes in it.</li>
     </ul>
@@ -66,6 +66,22 @@
   <section>
     <h2>Delete it all</h2>
     <p>In Track, open <b>You</b> and choose <b>Delete everything on this phone</b>. Your browser's "clear site data" does the same. There's no copy of your trips anywhere else to delete.</p>
+  </section>
+
+  <section id="terms">
+    <h2>Terms</h2>
+    <ul>
+      <li>Track is free, for planning and following your own trips and those of people you know.</li>
+      <li>Times, gates, platforms, belts and maps come from other services and can be wrong, late or missing. Track comes as it is, with no guarantee: check with the railway, airline or airport before you act on anything here.</li>
+      <li>Track doesn't sell tickets and isn't part of your booking.</li>
+      <li>Please don't use scripts to pull data through Track's server. It limits how much one visitor can ask for, so it stays free for everyone.</li>
+      <li>Airline names and logos belong to the airlines. They're here only to show whose flight it is.</li>
+    </ul>
+  </section>
+
+  <section id="contact">
+    <h2>Contact</h2>
+    <p>Something wrong, a question, or a request about your data? <a href="https://github.com/Parth8/track/issues/new" rel="noopener noreferrer">Write to us on GitHub</a>. Anyone can read what's posted there, so leave out PNRs, booking codes and phone numbers.</p>
   </section>
 
   <p><small>Track isn't affiliated with Indian Railways, IRCTC, any airline or any data source. Times come from those sources and can be wrong or late: check with the railway or airline before you travel.</small></p>

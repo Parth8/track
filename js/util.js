@@ -290,3 +290,10 @@ export function flightArrival(f) {
 
 /** A flight number as people write it: "6E 6254", "AI 2621". One format everywhere. */
 export const flightNo = (no) => String(no || "").replace(/^([A-Z0-9]{2})(\d)/, "$1 $2");
+
+/** A tap outside a sheet closes it, except the second tap of a double tap on the button that opened it. */
+export function closeOnBackdrop(d) {
+  let openedAt = 0;
+  new MutationObserver(() => d.open && (openedAt = performance.now())).observe(d, { attributes: true, attributeFilter: ["open"] });
+  d.addEventListener("click", (e) => e.target === d && performance.now() - openedAt > 400 && d.close());
+}

@@ -63,20 +63,22 @@ test("connections: same place, the time between them by the timetables, never a 
 });
 
 test("your data: export, import (merged, validated), and delete", async () => {
-  const { addJourney, exportJourneys, importJourneys, clearJourneys, loadJourneys } = await import("../js/journeys.js");
+  const { addJourney, updateJourney, exportJourneys, importJourneys, clearJourneys, loadJourneys } = await import("../js/journeys.js");
   store.clear();
   addJourney({ ...base });
   const file = exportJourneys();
   clearJourneys();
   assert.equal(loadJourneys().length, 0);
   const r = importJourneys(file);
-  assert.deepEqual(r, { added: 1, skipped: 0 });
-  // Importing the same file again updates, doesn't double
-  importJourneys(file);
+  assert.deepEqual(r, { added: 1, skipped: 0, full: false });
+  // Importing the same file again doesn't double, and never undoes a newer edit on this phone
+  updateJourney(loadJourneys()[0].id, { notes: "newer", seat: null });
+  importJourneys(JSON.stringify({ journeys: JSON.parse(file).journeys.map((j) => ({ ...j, notes: "older", seat: "14C" })) }));
+  assert.deepEqual([loadJourneys()[0].notes, loadJourneys()[0].seat], ["newer", "14C"], "gaps filled, edits kept");
   assert.equal(loadJourneys().length, 1);
   // Junk is skipped; a non-export is refused
   const junk = JSON.stringify({ journeys: [{ no: "<img onerror=x>", from: {}, to: {} }, { ...base, no: "AI101", evil: "<script>" }] });
-  assert.deepEqual(importJourneys(junk), { added: 1, skipped: 1 });
+  assert.deepEqual(importJourneys(junk), { added: 1, skipped: 1, full: false });
   assert.equal(loadJourneys().find((j) => j.no === "AI101").evil, undefined, "unknown fields are dropped");
   assert.throws(() => importJourneys("not json"), /isn't a Track export/);
 });
@@ -146,4 +148,32 @@ test("a planned day (another day's timetable) never logs a change; the real day 
   recordFlight(planned);
   recordFlight({ ...planned, departure: { ...planned.departure, terminal: "1", gate: "42" }, aircraft: { model: "Airbus A320neo" }, status: { phase: "pre" } });
   assert.deepEqual(loadJourneys()[0].changes || [], [], "no plane or terminal swap that never happened");
+});
+
+test("a backup and this phone's copy of one flight: real times and the whole run win, whichever has them", async () => {
+  const { addJourney, importJourneys, clearJourneys, loadJourneys } = await import("../js/journeys.js");
+  const timed = { kind: "flight", no: "SQ26", name: "Singapore Airlines", startDate: "2026-12-10", from: { code: "FRA", name: "Frankfurt" }, to: { code: "JFK", name: "New York" }, dep: "2026-12-10T07:20:00Z", arr: "2026-12-10T16:00:00Z", depTz: "Europe/Berlin", arrTz: "America/New_York" };
+  const pass = { ...timed, dep: "2026-12-10T12:00:00Z", arr: "2026-12-10T12:00:00Z", depTz: "UTC", arrTz: "UTC", noTimes: true };
+  for (const [here, file] of [[timed, pass], [pass, timed]]) {
+    clearJourneys();
+    addJourney({ ...here });
+    importJourneys(JSON.stringify({ journeys: [file] }));
+    const [j, ...more] = loadJourneys();
+    assert.equal(more.length, 0);
+    assert.deepEqual([j.dep, j.arr, j.depTz, j.arrTz, !!j.noTimes], [timed.dep, timed.arr, timed.depTz, timed.arrTz, false]);
+  }
+  clearJourneys();
+  addJourney({ ...timed, result: { depActual: "2026-12-10T07:30:00Z", arrActual: null, complete: false } });
+  importJourneys(JSON.stringify({ journeys: [{ ...timed, result: { depActual: "2026-12-10T07:30:00Z", arrActual: "2026-12-10T15:50:00Z", complete: true } }] }));
+  assert.equal(loadJourneys()[0].result.arrActual, "2026-12-10T15:50:00Z");
+  clearJourneys();
+});
+
+test("a damaged trip loses only its damaged parts", async () => {
+  const { tidyTrip } = await import("../js/journeys.js");
+  const good = { id: "j12345", no: "12786", seat: "14C", classes: ["3A"], changes: [{ at: "x" }], result: { stations: [{ c: "SBC" }], complete: true } };
+  assert.equal(tidyTrip(good), good, "a sound trip is left as it is");
+  assert.deepEqual(tidyTrip({ ...good, for: {}, pnr: 5, aircraft: 5, changes: 5, result: { stations: "x", steps: [null], complete: true }, classes: [1, "SL"] }), {
+    id: "j12345", no: "12786", seat: "14C", classes: ["SL"], result: { stations: undefined, steps: [], complete: true },
+  });
 });

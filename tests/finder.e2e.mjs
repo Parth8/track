@@ -2279,7 +2279,7 @@ await test("old boarding passes: each scan becomes a past trip, with the year as
   await shot("year");
   await sheet.getByRole("radio", { name: "2018, a Monday" }).or(sheet.getByRole("button", { name: "Earlier" })).first().click();
   if (await add.isDisabled()) await sheet.getByRole("radio", { name: "2018, a Monday" }).click();
-  assert.match(await sheet.locator(".wl-ticket").innerText(), /Jet Airways 9W 411[\s\S]*Mon,? 30 Apr 2018[\s\S]*Mumbai[\s\S]*Bengaluru/);
+  assert.match(await sheet.locator(".wl-ticket").innerText(), /Jet Airways\s+9W 411[\s\S]*Mon,? 30 Apr 2018[\s\S]*Mumbai[\s\S]*Bengaluru/);
   await shot("ready");
   await add.click();
   await sheet.getByText("is in your past trips").waitFor();
@@ -2287,7 +2287,9 @@ await test("old boarding passes: each scan becomes a past trip, with the year as
   await shot("added");
   // Straight on to the next card, whose code says its year
   await pick(1);
-  await sheet.getByRole("button", { name: "Add trip" }).waitFor({ timeout: 20000 });
+  await sheet.getByText("The code says the year ends in 3.").waitFor({ timeout: 20000 });
+  assert.equal(await sheet.locator(".wl-year-chip").count(), 2, "2023 or 2013");
+  await sheet.getByRole("radio", { name: /^2023/ }).click();
   assert.match(await sheet.locator(".wl-ticket").innerText(), /19 Jul 2023/);
   await sheet.getByRole("button", { name: "Add trip" }).click();
   await sheet.getByText("from 2 old trips").waitFor();
@@ -2310,6 +2312,140 @@ await test("old boarding passes: each scan becomes a past trip, with the year as
   await settle(p, 500);
   assert.doesNotMatch(await p.locator("dialog[open]").innerText(), /\d:\d\d|Invalid|NaN/);
   assert.equal(looked, 0, "no look-up for a flight this old");
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
+
+await test("asking again really asks: a train and a plane that failed, and a damaged backup opens nothing blank", async () => {
+  const p = await page();
+  let asked = 0;
+  const bad = (route) => (asked++, route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: "{oops" }));
+  await p.context().route(`${API}/api/train?**`, bad);
+  await p.context().route(`${API}/api/aircraft**`, bad);
+  await p.goto(`${SITE}?m=train&no=12786`);
+  await p.getByRole("button", { name: "Try again now" }).waitFor();
+  asked = 0;
+  await p.getByRole("button", { name: "Try again now" }).click();
+  await p.waitForTimeout(400);
+  assert.ok(asked > 0, "the button sends a new request");
+  await p.goto(`${SITE}?m=flight&reg=VT-IIK`);
+  await p.locator("#view-status").getByRole("button", { name: "Try again" }).waitFor();
+  asked = 0;
+  await p.locator("#view-status").getByRole("button", { name: "Try again" }).click();
+  await p.waitForTimeout(400);
+  assert.ok(asked > 0);
+  // Import: wrong types inside good trips, and a person who isn't one
+  const day = addDays(istToday(), -3);
+  const trip = { kind: "flight", no: "SQ26", name: "Singapore Airlines", startDate: day, from: { code: "FRA", name: "Frankfurt" }, to: { code: "JFK", name: "New York" }, dep: `${day}T07:20:00Z`, arr: `${day}T16:00:00Z`, for: {}, pnr: 5, aircraft: 5, changes: 5, result: { stations: "x", steps: 5 } };
+  await p.goto(`${SITE}?v=profile`);
+  await settle(p, 600);
+  await p.locator("#data-import-file").setInputFiles({ name: "t.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ journeys: [trip], records: { [`flight|SQ26|${day}`]: { track: [null], plane: { model: 5 } } }, plans: 5, passes: {}, settings: { people: '{"mum":null}' } })) });
+  await p.locator("#toast, .toast").filter({ hasText: "Imported 1 trip" }).first().waitFor();
+  await p.goto(`${SITE}?m=flight&v=journeys&f=past`);
+  await settle(p, 600);
+  await p.getByRole("button", { name: /^Past/ }).or(p.getByRole("tab", { name: /^Past/ })).or(p.getByText(/^Past/)).first().click();
+  await p.locator(".jcard").first().click();
+  await p.locator("dialog[open]").getByText("Frankfurt").first().waitFor();
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
+
+await test("add a trip: a late PNR answer never takes over the sheet, and a double tap doesn't close it", async () => {
+  const p = await page();
+  let asked = 0;
+  let answer;
+  await p.context().route(`${API}/api/pnr**`, (route) => (asked++, (answer = () => route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ pnr: "1234567890", no: "12786", name: "Kacheguda Express", from: { code: "SBC", name: "KSR Bengaluru" }, to: { code: "KCG", name: "Kacheguda" }, boardDate: istToday(), passengers: [] }) }))));
+  await p.goto(`${SITE}?m=train&v=journeys`);
+  await settle(p, 900);
+  await p.getByRole("button", { name: /^Add a trip/ }).first().dblclick();
+  await settle(p, 500);
+  const add = p.locator("#journey-add");
+  assert.ok(await add.evaluate((d) => d.open), "the second tap of a double tap leaves it open");
+  await add.locator("#jn-pnr-find").fill("1234567890");
+  await p.keyboard.press("Enter");
+  await p.keyboard.press("Enter");
+  await p.waitForTimeout(300);
+  assert.equal(asked, 1, "one look-up");
+  await p.keyboard.press("Escape");
+  await settle(p, 400);
+  await p.getByRole("button", { name: /^Add a trip/ }).first().click();
+  await settle(p, 400);
+  await add.locator("#jn-pnr-find").fill("55");
+  await answer();
+  await p.waitForTimeout(1500);
+  assert.equal(await add.locator("#jn-pnr-find").inputValue(), "55", "what you're typing stays");
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
+
+await test("past flights: how they went is filled in after the day, from free sources, with the airline's logo", async () => {
+  const p = await page();
+  const day = istToday();
+  const [d1, d6] = [addDays(day, -1), addDays(day, -6)];
+  const trip = (id, no, name, d, more = {}) => ({ id, kind: "flight", no, name, startDate: d, from: { code: "BLR", name: "Bengaluru" }, to: { code: "DEL", name: "Delhi" }, dep: `${d}T04:00:00.000Z`, arr: `${d}T06:45:00.000Z`, depTz: "Asia/Kolkata", arrTz: "Asia/Kolkata", schedMin: 165, km: 1700, ...more });
+  await p.addInitScript((list) => localStorage.getItem("journeys") || localStorage.setItem("journeys", JSON.stringify(list)), [
+    trip("pa", "6E903", "IndiGo", d1), trip("pb", "LH754", "Lufthansa", d6), trip("pc", "ZZ12", "Unknown Air", addDays(day, -40)), trip("pn", "SQ503", "Singapore Airlines", addDays(day, 1), { seat: "14C" }),
+  ]);
+  const asked = [];
+  const run = (d, a, b) => ({ sched: `${d}T${a}:00.000Z`, actual: `${d}T${b}:00.000Z` });
+  const flight = (no, d, more) => ({
+    number: no, date: d, status: { phase: "landed", raw: "Landed", source: "flightaware-web", updatedAt: `${d}T07:00:00Z`, delayDep: 10, delayArr: 20 }, airline: { name: "IndiGo" },
+    departure: { code: "BLR", name: "Bengaluru", city: "Bengaluru", tz: "Asia/Kolkata", lat: 13.2, lon: 77.7, sched: `${d}T04:00:00.000Z`, actual: `${d}T04:10:00.000Z`, gate: "22", terminal: "1" },
+    arrival: { code: "DEL", name: "Delhi", city: "Delhi", tz: "Asia/Kolkata", lat: 28.56, lon: 77.1, sched: `${d}T06:45:00.000Z`, actual: `${d}T07:05:00.000Z`, gate: "41", terminal: "3", belt: "7" },
+    times: { out: run(d, "04:00", "04:10"), off: run(d, "04:12", "04:24"), on: run(d, "06:35", "06:55"), in: run(d, "06:45", "07:05") },
+    aircraft: { model: "Airbus A321neo", code: "A21N", reg: "VT-IUA" }, distanceKm: 1700, history: [], seats: { business: 12, economy: 208 }, codeshares: ["QF 8001"], ...more,
+  });
+  await p.context().route(`${API}/api/flight**`, (route) => {
+    const q = new URL(route.request().url()).searchParams;
+    asked.push([q.get("no"), q.get("date"), q.get("free")]);
+    const ok = (f) => route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(f) });
+    if (q.get("no") === "6E903" && q.get("date") === d1) return ok(flight("6E 903", d1));
+    if (q.get("no") === "LH754" && q.get("date") === day)
+      return ok(flight("LH 754", day, { status: { phase: "scheduled", raw: "Scheduled", source: "flightaware-web" }, times: {}, history: [{ date: d6, out: run(d6, "04:00", "04:31"), in: run(d6, "06:45", "07:09"), depDelay: 31, arrDelay: 24, type: "A20N", off: run(d6, "04:10", "04:44"), on: run(d6, "06:35", "07:01"), dep: { gate: "B24", terminal: "1" }, arr: { gate: "12", terminal: "3" }, plan: { eteMin: 141, speedKmh: 850, altitudeFt: 36000 }, reg: "D-AINA" }] }));
+    return route.fulfill({ status: 404, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: '{"error":"not_found"}' });
+  });
+  const shot = async (n, el) => process.env.SHOTS && (el || p).screenshot({ path: `${process.env.SHOTS}/past-${n}.png` });
+  await p.goto(SITE);
+  await settle(p, 1200);
+  assert.equal(await p.locator(".hj-top .al-mark img").first().evaluate((i) => i.complete && i.naturalWidth), 132, "the airline's logo on Today's pass");
+  await shot("home");
+  const saved = (id) => p.evaluate((k) => JSON.parse(localStorage.getItem("journeys")).find((j) => j.id === k), id);
+  for (let i = 0; i < 40 && !(await saved("pb")).result; i++) await p.waitForTimeout(300);
+  assert.deepEqual([(await saved("pa")).result.arrDelay, (await saved("pb")).result.arrDelay, (await saved("pc")).result ?? null], [20, 24, null]);
+  assert.ok(asked.filter((a) => a[1] < day || a[0] === "LH754").every((a) => a[2] === "1"), "free sources only");
+  assert.ok(!asked.some((a) => a[0] === "ZZ12"), "too old to look up");
+  const before = asked.length;
+  await p.goto(`${SITE}?m=train&v=journeys`);
+  await settle(p, 900);
+  await p.locator(".jn-tabs").getByRole("radio", { name: /Past/ }).click();
+  await settle(p, 500);
+  await shot("list");
+  const text = {};
+  for (const no of ["6E 903", "LH 754", "ZZ 12"]) {
+    await p.locator(".jcard", { hasText: no }).click();
+    await settle(p, 1200);
+    text[no] = await p.locator("dialog[open]").innerText();
+    await shot(no.replace(" ", ""));
+    if (process.env.SHOTS) {
+      await p.locator("dialog[open]").evaluate((d) => [d, ...d.querySelectorAll("*")].forEach((e) => e.scrollHeight > e.clientHeight + 40 && (e.scrollTop = 620)));
+      await settle(p, 400);
+      await shot(`${no.replace(" ", "")}b`);
+    }
+    await p.keyboard.press("Escape");
+    await settle(p, 500);
+  }
+  assert.match(text["6E 903"], /A321neo[\s\S]*VT-IUA/);
+  assert.match(text["6E 903"], /220[\s\S]*12 business, 208 economy/);
+  assert.match(text["6E 903"], /Belt 7/);
+  assert.match(text["6E 903"], /QF 8001/);
+  assert.match(text["LH 754"], /D-AINA/);
+  assert.match(text["LH 754"], /Not recorded for this flight: the path it flew\./);
+  assert.match(text["LH 754"], /B24 → 12[\s\S]*T1 → T3/, "gates and terminals, as on a live flight");
+  assert.match(text["LH 754"], /2h 17m[\s\S]*in the air, planned 2h 21m/);
+  assert.match(text["LH 754"], /Minute by minute/);
+  assert.match(text["ZZ 12"], /Not recorded for this flight/);
+  assert.doesNotMatch(Object.values(text).join(" "), /Invalid|NaN|undefined|null/);
+  assert.ok(asked.slice(before).every((a) => a[0] === "SQ503" || a[0] === "6E903"), `not asked again: ${JSON.stringify(asked.slice(before))}`);
   assert.deepEqual(p.errors, []);
   await p.context().close();
 });
@@ -2387,7 +2523,7 @@ await test("journeys: trips that connect become one journey, a missing link is a
   const [dep, arr] = await p.evaluate(({ a, b }) => [a, b].map((iso) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso))), { a: `${day}T08:45:00Z`, b: `${day}T09:45:00Z` });
   await p.locator("dialog[open] input[type=time]").first().fill(dep);
   await p.locator("dialog[open] input[type=time]").nth(1).fill(arr);
-  await p.getByRole("button", { name: "Add to journey" }).click();
+  await p.getByRole("button", { name: "Add to journey" }).dblclick(); // twice is still one leg
   await settle(p, 800);
   const legs = await p.locator(".pl-legs").innerText();
   assert.match(legs, /15m at Yesvantpur Jn between legs, as planned/);

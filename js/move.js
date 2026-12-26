@@ -60,6 +60,21 @@ export async function unpack(text) {
   }
 }
 
+// What Track itself saves. Anything else in a parcel is ignored, whoever made it.
+const OURS = new Set("journeys people plans passes rides-followed run-records live-copies myName myPhoto theme look clock tzHintSeen tzCities onboard pinned autopin-off flightMine planeMaker station-geo ask-log plans-offers-off plans-location-ok".split(" "));
+const place = (x) => !!x && typeof x.code === "string" && typeof x.name === "string";
+const aTrip = (j) => !!j && typeof j.id === "string" && typeof j.no === "string" && place(j.from) && place(j.to) && !Number.isNaN(Date.parse(j.dep)) && /^\d{4}-\d{2}-\d{2}$/.test(j.startDate || "");
+const read = (v, fallback) => {
+  try {
+    return JSON.parse(v) ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+const listOf = (v) => (Array.isArray(v) ? v : []);
+/** How many trips a parcel would bring, to ask before it's opened. */
+export const parcelTrips = (parcel) => listOf(read(parcel?.data?.journeys, [])).filter(aTrip).length;
+
 /**
  * Put a parcel's contents into this site's storage. Nothing here is lost: trips are merged by
  * id, people by name; any other setting this site already has stays as it is.
@@ -67,25 +82,18 @@ export async function unpack(text) {
  */
 export function applyParcel(parcel, store = globalThis.localStorage) {
   const data = parcel?.data || {};
-  const json = (v, fallback) => {
-    try {
-      return JSON.parse(v) ?? fallback;
-    } catch {
-      return fallback;
-    }
-  };
   let trips = 0;
   for (const [k, v] of Object.entries(data)) {
-    if (typeof v !== "string") continue;
+    if (typeof v !== "string" || !OURS.has(k)) continue;
     if (k === "journeys") {
-      const here = json(store.getItem(k), []);
-      const came = json(v, []);
+      const here = listOf(read(store.getItem(k), []));
+      const came = listOf(read(v, []));
       const ids = new Set(here.map((j) => j.id));
-      const add = came.filter((j) => j && j.id && !ids.has(j.id));
+      const add = came.filter((j) => aTrip(j) && !ids.has(j.id));
       trips = add.length;
       store.setItem(k, JSON.stringify([...here, ...add]));
     } else if (k === "people") {
-      store.setItem(k, JSON.stringify({ ...json(v, {}), ...json(store.getItem(k), {}) }));
+      store.setItem(k, JSON.stringify({ ...read(v, {}), ...read(store.getItem(k), {}) }));
     } else if (store.getItem(k) == null) store.setItem(k, v);
   }
   return trips;

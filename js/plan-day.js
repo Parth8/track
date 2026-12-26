@@ -7,14 +7,17 @@ import { tzOffset } from "./util.js";
 /** A past flight from its record: the day's real schedule and when it really left and arrived. */
 export function flightFromRecord(p, rec) {
   if (rec.cancelled) return { status: { ...p.status, phase: "cancelled", planned: false, past: true, reported: true } };
-  const dep = { ...p.departure, sched: rec.out?.sched || p.departure.sched, revised: rec.out?.actual || null, actual: rec.out?.actual || null };
-  const arr = { ...p.arrival, sched: rec.in?.sched || p.arrival.sched, revised: rec.in?.actual || null, actual: rec.in?.actual || null };
+  const dep = { ...p.departure, ...(rec.dep || {}), sched: rec.out?.sched || p.departure.sched, revised: rec.out?.actual || null, actual: rec.out?.actual || null };
+  const arr = { ...p.arrival, ...(rec.arr || {}), sched: rec.in?.sched || p.arrival.sched, revised: rec.in?.actual || null, actual: rec.in?.actual || null };
   // The plane that flew that day, only when the day's own record names it (often it doesn't)
   const plane = rec.reg || rec.type ? { ...(p.aircraft || {}), reg: rec.reg || null, code: rec.type || p.aircraft?.code || null } : p.aircraft;
   return {
     departure: dep,
     arrival: arr,
     aircraft: plane,
+    // Take-off and landing too, and the plan filed for that day, when the record has them
+    times: Object.fromEntries(["out", "off", "on", "in"].map((k) => [k, { sched: rec[k]?.sched || p.times?.[k]?.sched || null, est: null, actual: rec[k]?.actual || null }])),
+    plan: rec.plan ? { ...rec.plan } : null,
     status: { ...p.status, phase: rec.diverted ? "diverted" : arr.actual ? "landed" : "air", planned: false, past: true, record: true, reported: true, leftGate: !!dep.actual, delayDep: rec.depDelay, delayArr: rec.arrDelay },
   };
 }

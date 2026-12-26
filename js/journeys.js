@@ -23,10 +23,36 @@ const MAX = 300; // a few hundred trips is about 150 KB, far under what a browse
 export function loadJourneys() {
   try {
     const list = JSON.parse(localStorage.getItem(KEY) || "[]");
-    return Array.isArray(list) ? list.filter((j) => j && j.id && j.no && j.dep).map((j) => onlyReported(arrivesAfter(j))) : [];
+    return Array.isArray(list) ? list.filter((j) => j && j.id && j.no && j.dep && j.from && j.to).map((j) => onlyReported(arrivesAfter(tidyTrip(j)))) : [];
   } catch {
     return [];
   }
+}
+
+// What each part of a trip is made of. One of another type (a damaged backup, a link someone made)
+// is left out, so it can't stop a screen from opening.
+const isText = (v) => typeof v === "string";
+const isNum = (v) => Number.isFinite(v);
+const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+const TYPES = [
+  [isText, "kind name arr depTz arrTz fromArr cls coach seat pnr bookingCode notes for aircraft createdAt filledAt gate terminal caughtAt"],
+  [isNum, "schedMin km"],
+  [isObj, "stopOverride booking result lastSeen travellers timeCheck coachOrder told"],
+  [Array.isArray, "changes classes"],
+].flatMap(([ok, names]) => names.split(" ").map((k) => [k, ok]));
+const LISTS = [["changes"], ["result", "stations"], ["result", "steps"], ["booking", "passengers"], ["coachOrder", "coaches"], ["coachOrder", "stops"]];
+export function tidyTrip(j) {
+  let out = j;
+  const own = () => (out === j ? (out = { ...j }) : out);
+  for (const [k, ok] of TYPES) if (j[k] != null && !ok(j[k])) delete own()[k];
+  for (const [a, b] of LISTS) {
+    const v = b ? out[a]?.[b] : out[a];
+    if (v == null || (Array.isArray(v) && !v.some((x) => x == null || (a !== "coachOrder" && !isObj(x))))) continue;
+    const good = Array.isArray(v) ? v.filter((x) => x != null && (a === "coachOrder" || isObj(x))) : undefined;
+    own()[a] = b ? { ...out[a], [b]: good } : good;
+  }
+  if (out.classes?.some((c) => !isText(c))) own().classes = out.classes.filter(isText);
+  return out;
 }
 
 /**
@@ -77,7 +103,7 @@ const listeners = new Set();
 export const onJourneysChange = (fn) => listeners.add(fn);
 const changed = () => listeners.forEach((fn) => fn());
 
-export function addJourney(j) {
+export function addJourney(j, { keepMine = false } = {}) {
   const list = loadJourneys();
   // The same train, day and stations for the same person is the same trip: update it rather than
   // keep two. Someone else on that train (Mum and Dad together, or you and them) is their own trip.
@@ -88,7 +114,16 @@ export function addJourney(j) {
   const fresh = Object.fromEntries(Object.entries(arrivesAfter(j)).filter(([, v]) => v != null && v !== ""));
   // A trip from a backup keeps its id when it's free, so journeys that point to it still find it
   const id = dupe?.id || (typeof j.id === "string" && /^j[a-z0-9]{4,20}$/.test(j.id) && !list.some((x) => x.id === j.id) ? j.id : `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
-  const entry = { ...(dupe || {}), ...fresh, id, createdAt: dupe?.createdAt || fresh.createdAt || new Date().toISOString() };
+  // (from a backup, what this phone has wins: the file only fills the gaps)
+  const mine = keepMine && dupe ? Object.fromEntries(Object.entries(dupe).filter(([, v]) => v != null && v !== "")) : {};
+  const entry = { ...(dupe || {}), ...fresh, ...mine, id, createdAt: dupe?.createdAt || fresh.createdAt || new Date().toISOString() };
+  if (dupe) {
+    // Times go together, from the copy that has them: an old pass (noTimes) never hides real ones
+    const src = !!dupe.noTimes !== !!fresh.noTimes ? (dupe.noTimes ? fresh : dupe) : keepMine ? dupe : null;
+    if (src) for (const k of ["dep", "arr", "depTz", "arrTz", "schedMin", "noTimes"]) src[k] == null ? delete entry[k] : (entry[k] = src[k]);
+    // How it went: the whole run beats a part of it
+    if (keepMine && fresh.result?.complete && !dupe.result?.complete) entry.result = fresh.result;
+  }
   const next = dupe ? list.map((x) => (x.id === dupe.id ? entry : x)) : [...list, entry];
   const ok = saveAll(next);
   if (ok) changed();
@@ -337,6 +372,9 @@ export function flightJourney(f, extra = {}) {
   };
 }
 
+/** Gate out, take-off, landing, gate in, from a past day's record: the same steps a live flight keeps. */
+export const rowSteps = (rec) => ["out", "off", "on", "in"].map((k) => ({ k, s: rec[k]?.sched || null, a: rec[k]?.actual || null })).filter((x) => x.a);
+
 /** The same trip with how that day really went, from the flight's record (about two weeks of them). */
 export function flownOn(base, rec) {
   const mins = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 60000) : null);
@@ -347,7 +385,7 @@ export function flownOn(base, rec) {
     dep,
     arr,
     schedMin: mins(dep, arr) ?? base.schedMin,
-    result: { depSched: dep, depActual: rec.out?.actual || null, arrSched: arr, arrActual: rec.in?.actual || null, depDelay: rec.depDelay, arrDelay: rec.arrDelay, travelMin: mins(rec.out?.actual, rec.in?.actual), schedMin: mins(dep, arr), km: base.km ?? null, complete: !!(rec.out?.actual && rec.in?.actual), recordedAt: new Date().toISOString() },
+    result: { depSched: dep, depActual: rec.out?.actual || null, arrSched: arr, arrActual: rec.in?.actual || null, depDelay: rec.depDelay, arrDelay: rec.arrDelay, travelMin: mins(rec.out?.actual, rec.in?.actual), schedMin: mins(dep, arr), km: base.km ?? null, steps: rowSteps(rec), complete: !!(rec.out?.actual && rec.in?.actual), recordedAt: new Date().toISOString() },
   };
 }
 
@@ -375,15 +413,26 @@ export const passJourney = (leg, { name = "", from, to, km = null, ...extra }) =
 /** Saved flight trips for this flight on this day. */
 export const flightTrips = (number, date) => loadJourneys().filter((j) => isFlight(j) && j.no === number.replace(/\s+/g, "") && j.startDate === date);
 
+/** Saved trips on this very flight: a number can fly two legs in a day, so the airports must match too. */
+const sameLeg = (j, from, to) => (!from || !j.from?.code || from === j.from.code) && (!to || !j.to?.code || to === j.to.code);
+const tripsOn = (f) => flightTrips(f.number, f.date).filter((j) => sameLeg(j, f.departure?.code, f.status?.phase === "diverted" ? null : f.arrival?.code));
+/** That day's row in a flight's recent history, for a trip between these airports; null when it can't be told apart. */
+export function historyRow(f, trip) {
+  const rows = (f?.history || []).filter((x) => x.date === trip.startDate && !x.cancelled && !x.diverted);
+  const named = rows.filter((x) => x.from && x.to);
+  if (named.length) return named.find((x) => x.from === trip.from.code && x.to === trip.to.code) || null;
+  return rows.length === 1 && f.departure?.code === trip.from.code && f.arrival?.code === trip.to.code ? rows[0] : null;
+}
+
 /** Keep how a saved flight went, once it has left: gate and landing times against the plan. */
 export function recordFlight(f) {
   if (f?.number && liveData(f)) {
-    for (const j of flightTrips(f.number, f.date)) noteChanges(j, flightSnapshot(f));
+    for (const j of tripsOn(f)) noteChanges(j, flightSnapshot(f));
     // What the flight really was (plane, path, gates), kept for the trip once the day is history
-    if (flightTrips(f.number, f.date).length) keepRunRecord("flight", f.number, f.date, distilFlight(f));
+    if (tripsOn(f).length) keepRunRecord("flight", f.number, f.date, distilFlight(f));
   }
   if (!f?.number || !["air", "landed"].includes(f.status?.phase) || !liveData(f)) return;
-  for (const j of flightTrips(f.number, f.date)) {
+  for (const j of tripsOn(f)) {
     if (j.result?.complete) continue;
     // Gate out only: FlightAware's "actual departure" is the take-off (both its API and its page)
     const out = f.times?.out?.actual || (/^flightaware/.test(f.status.source || "") ? null : f.departure.actual);
@@ -673,6 +722,9 @@ export function flightSnapshot(f) {
   };
 }
 
+/** Gate and terminal you leave from: the live ones last seen on this phone, so a lost signal never takes them away. */
+export const departsFrom = (j) => ({ gate: j?.gate || j?.lastSeen?.gate || null, terminal: j?.terminal || j?.lastSeen?.terminal || null });
+
 /** The watched facts from a train run, at your stations. */
 export function runSnapshot(j, data) {
   const halts = (data?.stops || []).filter((x) => x.halts);
@@ -771,8 +823,8 @@ export function exportJourneys(extra = {}) {
 
 /**
  * Trips from an exported file, merged: a trip you already have (same train or flight, day and
- * stations) is updated, not doubled. Anything that isn't a trip is skipped.
- * → { added, skipped }
+ * stations) only has its gaps filled, not doubled. Anything that isn't a trip is skipped.
+ * → { added, skipped, full }
  */
 export function importJourneys(text) {
   let data;
@@ -787,6 +839,7 @@ export function importJourneys(text) {
   const iso = (x) => typeof x === "string" && !Number.isNaN(Date.parse(x));
   let added = 0;
   let skipped = 0;
+  let full = false; // good trips this phone had no room for
   for (const j of list.slice(0, 500)) {
     const ok = j && typeof j.no === "string" && /^[A-Z0-9]{2,8}$/.test(j.no) && code(j.from) && code(j.to) && iso(j.dep) && /^\d{4}-\d{2}-\d{2}$/.test(j.startDate || "");
     if (!ok) {
@@ -799,10 +852,10 @@ export function importJourneys(text) {
     const clean = Object.fromEntries(keep.filter((k) => j[k] !== undefined).map((k) => [k, j[k]]));
     clean.from = { code: j.from.code, name: j.from.name };
     clean.to = { code: j.to.code, name: j.to.name };
-    if (addJourney(clean)) added++;
-    else skipped++;
+    if (addJourney(tidyTrip(clean), { keepMine: true })) added++;
+    else (skipped++, (full = true));
   }
-  return { added, skipped };
+  return { added, skipped, full };
 }
 
 /** The saved trips exactly as stored, and putting them back as they were (Undo after Delete all). */

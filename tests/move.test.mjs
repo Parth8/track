@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { packAll, unpack, applyParcel, isParcel } from "../js/move.js";
+import { packAll, unpack, applyParcel, parcelTrips, isParcel } from "../js/move.js";
 
 const store = (init = {}) => {
   const m = new Map(Object.entries(init));
@@ -26,12 +26,24 @@ test("moving address: everything packs into one parcel and unpacks the same", as
   assert.equal(await unpack("hello"), null);
 });
 
+const trip = (id) => ({ id, no: "20703", startDate: "2026-12-11", dep: "2026-12-11T00:15:00Z", from: { code: "KCG", name: "Kacheguda" }, to: { code: "YPR", name: "Yesvantpur Jn" } });
+
 test("moving address: nothing at the new address is lost; trips merge, settings there stay", async () => {
-  const parcel = await unpack(await packAll(store({ journeys: JSON.stringify([{ id: "a" }, { id: "b" }]), people: JSON.stringify({ mum: { name: "Mum" } }), theme: "dark", myName: "Parth" })));
-  const fresh = store({ journeys: JSON.stringify([{ id: "b" }, { id: "c" }]), people: JSON.stringify({ riya: { name: "Riya" } }), theme: "light" });
+  const parcel = await unpack(await packAll(store({ journeys: JSON.stringify([trip("a"), trip("b")]), people: JSON.stringify({ mum: { name: "Mum" } }), theme: "dark", myName: "Parth" })));
+  const fresh = store({ journeys: JSON.stringify([trip("b"), trip("c")]), people: JSON.stringify({ riya: { name: "Riya" } }), theme: "light" });
   assert.equal(applyParcel(parcel, fresh), 1, "one trip new to this address");
   assert.deepEqual(JSON.parse(fresh.getItem("journeys")).map((j) => j.id), ["b", "c", "a"]);
   assert.deepEqual(Object.keys(JSON.parse(fresh.getItem("people"))).sort(), ["mum", "riya"]);
   assert.equal(fresh.getItem("theme"), "light", "a choice made here stays");
   assert.equal(fresh.getItem("myName"), "Parth", "and what's missing comes across");
+});
+
+test("moving address: a made-up parcel can't add broken trips or keys Track doesn't use", async () => {
+  const parcel = await unpack(await packAll(store({ journeys: JSON.stringify([{ id: "x", no: "1", dep: "2026-12-11T00:15:00Z" }, null, trip("ok")]), evil: "1", myName: "A" })));
+  assert.equal(parcelTrips(parcel), 1);
+  const here = store();
+  assert.equal(applyParcel(parcel, here), 1);
+  assert.deepEqual(JSON.parse(here.getItem("journeys")).map((j) => j.id), ["ok"]);
+  assert.equal(here.getItem("evil"), null);
+  assert.equal(applyParcel({ data: { journeys: '{"a":1}' } }, store()), 0, "not a list");
 });

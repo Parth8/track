@@ -57,10 +57,6 @@ const listeners = new Set();
 export const onPassesChange = (fn) => listeners.add(fn);
 const changed = () => listeners.forEach((fn) => fn());
 
-/** Airlines by the code on a pass, for a flight too old to look up. */
-const AIRLINES = { "6E": "IndiGo", AI: "Air India", IX: "Air India Express", UK: "Vistara", SG: "SpiceJet", QP: "Akasa Air", G8: "Go First", I5: "AirAsia India", "9W": "Jet Airways", S5: "Star Air", "9I": "Alliance Air", EK: "Emirates", EY: "Etihad", QR: "Qatar Airways", FZ: "flydubai", G9: "Air Arabia", SV: "Saudia", GF: "Gulf Air", WY: "Oman Air", KU: "Kuwait Airways", SQ: "Singapore Airlines", TR: "Scoot", TG: "Thai Airways", FD: "Thai AirAsia", MH: "Malaysia Airlines", AK: "AirAsia", D7: "AirAsia X", VN: "Vietnam Airlines", VJ: "VietJet Air", GA: "Garuda Indonesia", CX: "Cathay Pacific", JL: "Japan Airlines", NH: "ANA", KE: "Korean Air", OZ: "Asiana Airlines", CA: "Air China", MU: "China Eastern", CZ: "China Southern", UL: "SriLankan Airlines", BG: "Biman Bangladesh", RA: "Nepal Airlines", BA: "British Airways", VS: "Virgin Atlantic", U2: "easyJet", FR: "Ryanair", W6: "Wizz Air", LH: "Lufthansa", LX: "SWISS", OS: "Austrian", AF: "Air France", KL: "KLM", IB: "Iberia", VY: "Vueling", TP: "TAP Air Portugal", AY: "Finnair", SK: "SAS", LO: "LOT", TK: "Turkish Airlines", PC: "Pegasus", ET: "Ethiopian Airlines", KQ: "Kenya Airways", SA: "South African Airways", MS: "EgyptAir", UA: "United", AA: "American Airlines", DL: "Delta", WN: "Southwest", B6: "JetBlue", AS: "Alaska Airlines", AC: "Air Canada", QF: "Qantas", JQ: "Jetstar", VA: "Virgin Australia", NZ: "Air New Zealand", LA: "LATAM", AV: "Avianca", CM: "Copa Airlines", AM: "Aeromexico" };
-export const airlineName = (code) => AIRLINES[code] || "";
-
 /** Every pass, soonest flight first. */
 let lastGood = null; // what the last good read found: shown if the store can't be read just now
 export async function allPasses() {

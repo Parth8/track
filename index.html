@@ -7,7 +7,7 @@
   <!-- 1. Your Worker address. Edit here AND in connect-src below if it changes. -->
   <meta name="api-base" content="https://journey-api.8parthaggarwal1999.workers.dev">
   <!-- Must match js/version.js: a page and code from two releases notice it and reload once -->
-  <meta name="app-version" content="2026.12.26.1">
+  <meta name="app-version" content="2026.12.26.2">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://t.plnspttrs.net; font-src 'self'; connect-src 'self' https://journey-api.8parthaggarwal1999.workers.dev https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="no-referrer">
 
@@ -86,6 +86,9 @@
   <link rel="modulepreload" href="js/knock-on.js">
   <link rel="modulepreload" href="js/onboard.js">
   <link rel="modulepreload" href="js/ride.js">
+  <link rel="modulepreload" href="js/airline.js">
+  <link rel="modulepreload" href="js/airline-codes.js">
+  <link rel="modulepreload" href="js/catch-up.js">
   <link rel="modulepreload" href="js/knock-ui.js">
   <link rel="modulepreload" href="js/journeys.js">
   <link rel="modulepreload" href="js/icons-platform.js">
@@ -193,7 +196,8 @@
 
       <p class="section-label">About Track</p>
       <div class="x-list">
-        <a class="x-row" href="privacy.html"><span class="x-icon" data-icon="info"></span><span class="x-text"><strong>Privacy</strong><small>What stays on this phone, and what's sent where</small></span><span class="x-chev" data-icon="next"></span></a>
+        <a class="x-row" href="privacy.html"><span class="x-icon" data-icon="info"></span><span class="x-text"><strong>Privacy and terms</strong><small>What stays on this phone, and what's sent where</small></span><span class="x-chev" data-icon="next"></span></a>
+        <a class="x-row" href="https://github.com/Parth8/track/issues/new" rel="noopener noreferrer" target="_blank"><span class="x-icon" data-icon="message"></span><span class="x-text"><strong>Report a problem</strong><small>Opens GitHub, where anyone can read it: leave out PNRs</small></span><span class="x-chev" data-icon="next"></span></a>
         <button type="button" class="x-row" data-open="sources"><span class="x-icon" data-icon="info"></span><span class="x-text"><strong>Sources and credits</strong><small>Where every number comes from, and how fresh it is</small></span><span class="x-chev" data-icon="next"></span></button>
         <a class="x-row" href="https://buymeacoffee.com/parth8" rel="noopener noreferrer" target="_blank"><span class="x-icon" data-icon="cup"></span><span class="x-text"><strong>Chip in for a chai</strong><small>Track is free, with no ads</small></span><span class="x-chev" data-icon="next"></span></a>
       </div>
@@ -409,7 +413,7 @@
       <div class="src-row"><span>Places in Journeys</span><span>Photon, OpenStreetMap</span></div>
       <div class="src-row"><span>Weather</span><span>Open-Meteo, CC BY 4.0</span></div>
       <div class="src-row"><span>Icons on Android, and on Windows</span><span>Material Symbols (Google, Apache 2.0); Fluent UI System Icons (Microsoft, MIT)</span></div>
-      <p>Flight data by <a href="https://www.flightaware.com" rel="noopener noreferrer" target="_blank">FlightAware</a> and <a href="https://aerodatabox.com" rel="noopener noreferrer" target="_blank">AeroDataBox</a>. Aircraft positions from <a href="https://adsb.lol" rel="noopener noreferrer" target="_blank">adsb.lol</a> (ODbL) and <a href="https://adsb.fi" rel="noopener noreferrer" target="_blank">adsb.fi</a>. Map data © <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap</a> contributors. Weather by <a href="https://open-meteo.com" rel="noopener noreferrer" target="_blank">Open-Meteo</a>. Places in Journeys found by <a href="https://photon.komoot.io" rel="noopener noreferrer" target="_blank">Photon</a> in OpenStreetMap data, or by Open-Meteo (GeoNames) when that's down.</p>
+      <p>Flight data by <a href="https://www.flightaware.com" rel="noopener noreferrer" target="_blank">FlightAware</a> and <a href="https://aerodatabox.com" rel="noopener noreferrer" target="_blank">AeroDataBox</a>. Aircraft positions from <a href="https://adsb.lol" rel="noopener noreferrer" target="_blank">adsb.lol</a> (ODbL) and <a href="https://adsb.fi" rel="noopener noreferrer" target="_blank">adsb.fi</a>. Map data © <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap</a> contributors. Weather by <a href="https://open-meteo.com" rel="noopener noreferrer" target="_blank">Open-Meteo</a>. Airline logos belong to their airlines. Places in Journeys found by <a href="https://photon.komoot.io" rel="noopener noreferrer" target="_blank">Photon</a> in OpenStreetMap data, or by Open-Meteo (GeoNames) when that's down.</p>
       <p class="sheet-label">How fresh is it?</p>
       <p>Live data costs us a little every time we check, so Track checks at a calm pace and speeds up when it matters: as a train nears your stop, and in the hours before a flight leaves. A plane in the air is followed live for free. Keeping it gentle is how Track stays free, with no ads, for everyone.</p>
       <p>Not affiliated with Indian Railways, any airline, or the providers above. Times can be wrong, so confirm at the station or with your airline.</p>

@@ -38,6 +38,8 @@ test("a past day from the flight's record: its own times, and its plane only whe
   assert.equal(r.departure.actual, "2026-12-10T10:45:00.000Z");
   assert.equal(r.status.phase, "landed");
   assert.equal(r.aircraft.reg, "VT-ANO");
+  const full = flightFromRecord(p, { ...rec, off: { sched: null, actual: "2026-12-01T05:00:00Z" }, dep: { gate: "B24", terminal: "1" }, arr: { gate: "12" }, plan: { eteMin: 141 } });
+  assert.deepEqual([full.departure.gate, full.departure.terminal, full.arrival.gate, full.times.off.actual, full.plan.eteMin], ["B24", "1", "12", "2026-12-01T05:00:00Z", 141]);
   const none = flightFromRecord(p, { ...rec, reg: null, type: null });
   assert.equal(none.aircraft.reg, null, "no registration recorded: none shown");
   assert.equal(flightFromRecord(p, { ...rec, cancelled: true }).status.phase, "cancelled");

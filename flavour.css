@@ -48,7 +48,7 @@
 /* Example chips, like luggage tags */
 :root[data-platform] .omni-hint span {
   position: relative;
-  padding-left: 22px;
+  padding-left: 24px;
   background: var(--card);
   color: var(--deep);
   border: 0;
@@ -70,7 +70,7 @@
 /* Train and Flight: the illustrated cards are back, in their own colours */
 :root[data-platform] .mode-card {
   min-height: 188px;
-  padding: 16px 16px 14px;
+  padding: 16px 16px 16px;
   border-radius: 26px;
   box-shadow: none !important;
   overflow: hidden;
@@ -104,8 +104,8 @@
 /* the coloured upper part: top line and the route, one block */
 :root[data-platform] .home-jn.hero .hj-pass {
   display: grid;
-  gap: 14px;
-  padding: 14px 18px 18px;
+  gap: 12px;
+  padding: 16px 16px 16px;
   border-radius: 26px 26px 0 0;
   background: var(--pass);
   color: #fff;
@@ -165,7 +165,7 @@
 /* the tear line, with a notch on each side */
 :root[data-platform] .home-jn.hero .hj-foot {
   position: relative;
-  padding: 12px 18px 14px;
+  padding: 12px 16px 16px;
   border-top: 2px dashed color-mix(in srgb, var(--ink) 14%, transparent);
   color: var(--ink-soft);
 }
@@ -200,7 +200,7 @@
   border-radius: 16px !important;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent), 0 6px 16px -12px rgba(0, 0, 0, 0.3);
   overflow: hidden;
-  padding-left: 18px;
+  padding-left: 16px;
 }
 :root[data-platform] .hu-row::after {
   content: "";
@@ -271,7 +271,7 @@
 /* Follow-ups, like luggage tags */
 .ask-chip {
   position: relative;
-  padding-left: 22px;
+  padding-left: 24px;
   border: 0;
   border-radius: 8px 999px 999px 8px;
   background: var(--apricot-soft);
@@ -427,7 +427,7 @@
 /* ---------- The boarding pass: fields, then the train or flight and the way in ---------- */
 :root[data-platform] .home-jn.hero .hj-foot {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 .hj-fields {
   display: grid;
@@ -462,7 +462,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   font-size: 13.5px;
   font-weight: 600;
   color: var(--ink-soft);
@@ -486,7 +486,7 @@
    ================================================================ */
 .know {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   margin: 6px 0 4px;
 }
 .know .in-kicker {
@@ -548,13 +548,13 @@
 }
 .kn-more {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 .kn-more:empty {
   display: none;
 }
 .kn-card {
-  padding: 14px 16px;
+  padding: 16px;
   border-radius: 20px;
   background: var(--card);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
@@ -575,14 +575,14 @@
   color: var(--muted);
 }
 .kn-chart .chart {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .kn-chart .in-readout {
   margin-top: 4px;
 }
 .kn-line {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: flex-start;
   font-size: 14.5px;
   color: var(--ink-soft);
@@ -624,7 +624,7 @@
 }
 .kn-wx {
   display: flex;
-  gap: 14px;
+  gap: 12px;
   align-items: center;
 }
 .kn-wx.day {
@@ -660,7 +660,7 @@
 .kn-status {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-size: 13.5px;
   font-weight: 600;
   color: var(--muted);

@@ -19,6 +19,9 @@ function wellFormed(path, b) {
   if (!b || typeof b !== "object") return false;
   if (path === "/api/train") return !!b.number && Array.isArray(b.stops) && b.stops.length > 1 && !!b.status;
   if (path === "/api/flight") return !!b.number && !!b.departure && !!b.arrival && !!b.status;
+  if (path === "/api/between") return Array.isArray(b.trains);
+  if (path === "/api/flights") return Array.isArray(b.flights);
+  if (path === "/api/aircraft") return !!b.reg;
   return true;
 }
 
@@ -33,7 +36,7 @@ export async function api(path, params = {}, { timeout = 20000, retries = 1 } = 
     const timer = setTimeout(() => ctrl.abort(), timeout);
     try {
       const res = await fetch(url, { signal: ctrl.signal, credentials: "omit", referrerPolicy: "no-referrer" });
-      const body = await res.json().catch(() => ({}));
+      const body = await res.json().catch(() => null);
       // A reply cut short or missing what every screen needs is an error, not an empty journey
       if (res.ok && !wellFormed(path, body)) throw new ApiError("bad_reply", "Live data came back incomplete.", 502);
       if (res.ok) {
@@ -43,7 +46,7 @@ export async function api(path, params = {}, { timeout = 20000, retries = 1 } = 
         if (path === "/api/train") return withTravellerReports(body, params.no, params.date);
         return body;
       }
-      last = new ApiError(body.error || "http_error", body.message || "Something went wrong.", res.status);
+      last = new ApiError(body?.error || "http_error", body?.message || "Something went wrong.", res.status);
       if (res.status < 500) throw last;
     } catch (err) {
       if (err instanceof ApiError && err.status && err.status < 500) throw err;

@@ -25,8 +25,9 @@ const save = () => {
     const keep = Object.entries(memo).sort((a, b) => (b[1]?.at || 0) - (a[1]?.at || 0)).slice(0, MAX);
     memo = Object.fromEntries(keep);
     localStorage.setItem(KEY, JSON.stringify(memo));
+    return true;
   } catch {
-    /* full or blocked: the record still lives for this visit */
+    return false; // full or blocked: the record still lives for this visit
   }
 };
 
@@ -55,7 +56,7 @@ export function cutTrack(track, max = 60) {
 }
 
 /** How this flight ran over the days before, frozen as it was then: days counted, on-time days, typical delay. */
-function historyOf(list) {
+export function historyOf(list) {
   const days = (Array.isArray(list) ? list : []).filter((d) => !d.cancelled && Number.isFinite(d.arrDelay));
   if (days.length < 3) return null;
   const sorted = days.map((d) => d.arrDelay).sort((a, b) => a - b);
@@ -77,7 +78,24 @@ export function distilFlight(f) {
     plan: some({ eteMin: f.plan?.eteMin, altFt: f.plan?.altitudeFt, speedKmh: f.plan?.speedKmh, route: f.plan?.route }),
     flown: some({ peakFt: alts.length ? Math.max(...alts) : null, topKmh: speeds.length ? Math.max(...speeds) : null }),
     track,
+    seats: some({ first: f.seats?.first, business: f.seats?.business, economy: f.seats?.economy }),
+    codeshares: f.codeshares?.length ? f.codeshares.slice(0, 8) : null,
     usual: historyOf(f.history),
+  };
+}
+
+/** The same, from a past day's row in the flight's own record (up to two weeks back). */
+export function distilRow(rec, f = {}) {
+  return {
+    plane: some({ code: rec.type, reg: rec.reg }),
+    dep: some({ terminal: rec.dep?.terminal, gate: rec.dep?.gate }),
+    arr: some({ terminal: rec.arr?.terminal, gate: rec.arr?.gate, belt: rec.arr?.belt }),
+    plan: some({ eteMin: rec.plan?.eteMin, altFt: rec.plan?.altitudeFt, speedKmh: rec.plan?.speedKmh }),
+    codeshares: f.codeshares?.length ? f.codeshares.slice(0, 8) : null,
+    usual: historyOf((f.history || []).filter((x) => x.date < rec.date)),
+    // The day's full record has been read, so nothing more will come (a backend older than this
+    // app sends only the gate times: then it's asked again later)
+    row: rec.off || rec.on || rec.dep || rec.arr || rec.plan ? 1 : null,
   };
 }
 
@@ -99,6 +117,55 @@ export function stretches(stations) {
     out.push({ from: a.n, to: b.n, km: b.km - a.km, min, kmh: ((b.km - a.km) / min) * 60, lost: Number.isFinite(a.d) && Number.isFinite(b.d) ? b.d - a.d : null });
   }
   return out;
+}
+
+/** Every record, for a backup file. */
+export const allRecords = () => load();
+/** Forget them all ("Delete all trips"); returns what puts them back. */
+export function clearRecords() {
+  const was = load();
+  memo = {};
+  save();
+  return () => ((memo = was), save());
+}
+/** Records from a backup: only the fields and types Track itself writes, and what this phone knows wins.
+ * → false when this phone had no room for them */
+const TEXT = (v) => (typeof v === "string" && v.length <= 400) || undefined;
+const NUM = (v) => Number.isFinite(v) || undefined;
+const EITHER = (v) => TEXT(v) || NUM(v);
+const SHAPE = {
+  plane: { model: TEXT, code: TEXT, reg: TEXT, maker: TEXT, regFrom: TEXT },
+  dep: { terminal: EITHER, gate: EITHER },
+  arr: { terminal: EITHER, gate: EITHER, belt: EITHER },
+  plan: { eteMin: NUM, altFt: NUM, speedKmh: NUM, route: (v) => typeof v === "string" || undefined },
+  flown: { peakFt: NUM, topKmh: NUM },
+  seats: { first: NUM, business: NUM, economy: NUM },
+  usual: { n: NUM, within15: NUM, median: NUM, cancelled: NUM },
+  photo: { src: TEXT, link: TEXT, by: TEXT },
+};
+export function importRecords(from) {
+  if (!from || typeof from !== "object" || Array.isArray(from)) return true;
+  const all = load();
+  let came = false;
+  for (const [k, r] of Object.entries(from).slice(0, MAX)) {
+    if (!/^(flight|train)\|[A-Z0-9]{2,8}\|\d{4}-\d{2}-\d{2}$/.test(k) || !r || typeof r !== "object" || JSON.stringify(r).length > 30000) continue;
+    const good = {};
+    for (const [f, fields] of Object.entries(SHAPE)) {
+      const part = some(Object.fromEntries(Object.entries(fields).map(([n, ok]) => [n, ok(r[f]?.[n]) ? r[f][n] : null])));
+      if (part) good[f] = part;
+    }
+    if (good.usual && Object.keys(good.usual).length < 4) delete good.usual;
+    const path = (Array.isArray(r.track) ? r.track : []).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map((p) => [0, 1, 2, 3, 4].map((i) => (Number.isFinite(p[i]) ? p[i] : null)));
+    if (path.length > 1) good.track = path;
+    const shares = (Array.isArray(r.codeshares) ? r.codeshares : []).filter((c) => TEXT(c)).slice(0, 8);
+    if (shares.length) good.codeshares = shares;
+    if (!Object.keys(good).length) continue;
+    if (Number.isFinite(r.at)) good.at = r.at;
+    if (r.row === 1) good.row = 1;
+    all[k] = { ...good, ...(all[k] || {}) };
+    came = true;
+  }
+  return !came || save();
 }
 
 /** Merge new facts into a run's record. Writes only when something changed; returns whether it did. */

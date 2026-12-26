@@ -8,12 +8,14 @@
 // At the airport the pass opens full screen, with the gate and time from the live flight, the
 // screen kept awake, and with no signal at all.
 
-import { h, svg, clock, dayLabel, longDate, addDays, todayIn, IST, flightNo } from "./util.js";
+import { closeOnBackdrop, h, svg, clock, dayLabel, longDate, addDays, todayIn, IST, flightNo } from "./util.js";
 import { icons } from "./icons.js";
-import { loadJourneys, addJourney, flightJourney, flownOn, passJourney, updateJourney, isFlight } from "./journeys.js";
+import { loadJourneys, addJourney, flightJourney, flownOn, historyRow, departsFrom, passJourney, updateJourney, isFlight } from "./journeys.js";
 import { peopleBook, myName } from "./people.js";
 import { readFile, readText, scanCamera, drawBarcode } from "./pass-scan.js";
-import { savePasses, passesFor, removePass, airlineName } from "./passes.js";
+import { savePasses, passesFor, removePass } from "./passes.js";
+import { runRecord } from "./trip-record.js";
+import { airlineMark, airlineName, loadAirlines } from "./airline.js";
 import { pastDates, dateLegs } from "./bcbp.js";
 import { loadAirports, airportByCode } from "./airports.js";
 import { km as kmBetween } from "./plans.js";
@@ -31,7 +33,7 @@ function sheetShell(id, titleText) {
   const closeBtn = h("button", { type: "button", class: "icon-btn", "aria-label": "Close" }, svg(icons.close));
   const d = h("dialog", { class: "sheet jn-sheet wl-add", id, "aria-labelledby": titleId }, h("div", { class: "sheet-inner" }, h("span", { class: "sheet-grab", "aria-hidden": "true" }), h("div", { class: "sheet-head" }, title, closeBtn), body));
   closeBtn.addEventListener("click", () => d.close());
-  d.addEventListener("click", (e) => e.target === d && d.close());
+  closeOnBackdrop(d);
   document.body.append(d);
   return { d, body, title };
 }
@@ -51,17 +53,18 @@ const airportGeo = () => (geoLoad ||= fetch(new URL("../data/airport-geo.json", 
  */
 async function oldTrip(l, extra) {
   if (l.date >= addDays(todayIn(IST), -14)) {
+    const until = Date.now() + 8000; // a slow source doesn't hold the trip up: its times are filled in later (catch-up.js)
     for (const d of [todayIn(IST), addDays(todayIn(IST), -1)]) {
-      const f = await getLive("flight", l.flight, d, { free: true }).catch(() => null);
-      const rec = (f?.history || []).find((x) => x.date === l.date && !x.cancelled);
+      const f = await Promise.race([getLive("flight", l.flight, d, { free: true }).catch(() => null), new Promise((ok) => setTimeout(ok, until - Date.now(), null))]);
+      const rec = historyRow(f, { startDate: l.date, from: { code: l.from }, to: { code: l.to } });
       if (rec?.out?.sched && rec.in?.sched && f.departure?.code === l.from && f.arrival?.code === l.to) return flownOn({ ...flightJourney(f, extra), startDate: l.date }, rec);
       if (f) break;
     }
   }
-  const [geo] = await Promise.all([airportGeo(), loadAirports().catch(() => null)]);
+  const [geo] = await Promise.all([airportGeo(), loadAirports().catch(() => null), loadAirlines()]);
   const [a, b] = [geo[l.from], geo[l.to]];
   const km = a && b ? Math.round(kmBetween({ lat: a[0], lon: a[1] }, { lat: b[0], lon: b[1] })) : null;
-  return passJourney(l, { name: airlineName(l.carrier), from: airportByCode(l.from)?.name, to: airportByCode(l.to)?.name, km, ...extra });
+  return passJourney(l, { name: airlineName(l.carrier, l.date), from: airportByCode(l.from)?.name, to: airportByCode(l.to)?.name, km, ...extra });
 }
 
 /**
@@ -179,7 +182,9 @@ export function openAddPass({ trip = null, old = false, toast = () => {}, onSave
     drawChips();
     // The year: on the pass, or close enough to today to be sure, else yours to say
     const years = pastDates(leg.day);
-    let asking = !p.year && leg.date && years.length > 0;
+    // An issue date gives only the year's last digit: on an old pass, ten years earlier fits as well
+    const sameDigit = p.year === "pass" && isOld(leg.date) ? years.filter((d) => d <= leg.date && (leg.date.slice(0, 4) - d.slice(0, 4)) % 10 === 0) : [];
+    let asking = leg.date && (p.year ? sameDigit.length > 1 : years.length > 0);
     let all = false;
     let changing = false; // the years again, after one is known
     const legsBox = h("div", { class: "wl-tickets" });
@@ -202,16 +207,16 @@ export function openAddPass({ trip = null, old = false, toast = () => {}, onSave
         const change = h("button", { type: "button", class: "cta small secondary", on: { click: () => ((changing = all = true), drawYear(), yearBox.querySelector('[aria-checked="true"]')?.focus()) } }, svg(icons.edit), "Change year");
         return void yearBox.replaceChildren(h("div", { class: "wl-year-set" }, h("p", { class: "wl-year-why", text: p.year === "pass" ? "Year worked out from the pass" : "Year picked by you" }), change));
       }
-      const shown = all ? years : years.slice(0, 8);
+      const shown = asking && sameDigit.length > 1 ? sameDigit : all ? years : years.slice(0, 8);
       if (!asking && !shown.includes(leg.date) && years.includes(leg.date)) shown.push(leg.date);
       yearBox.replaceChildren(
         h("p", { class: "sheet-label", id: "wl-year-q", text: asking ? `Which year was ${day}?` : "Year" }),
-        ...(asking ? [h("p", { class: "wl-year-why", text: "The code on a pass has the day but not the year." })] : []),
+        ...(asking ? [h("p", { class: "wl-year-why", text: sameDigit.length > 1 ? `The code says the year ends in ${leg.date[3]}.` : "The code on a pass has the day but not the year." })] : []),
         h(
           "div",
           { class: "wl-years", role: "radiogroup", "aria-labelledby": "wl-year-q" },
           shown.map((d) => h("button", { type: "button", role: "radio", class: "wl-year-chip", "aria-label": `${d.slice(0, 4)}, a ${weekday(d)}`, "aria-checked": String(!asking && leg.date === d), on: { click: () => choose(d) } }, h("b", { text: d.slice(0, 4) }), h("small", { text: weekday(d).slice(0, 3) }))),
-          all || years.length <= 8 ? null : h("button", { type: "button", class: "wl-year-chip more", on: { click: () => ((all = true), drawYear(), yearBox.querySelectorAll(".wl-year-chip")[8]?.focus()) } }, "Earlier")
+          all || years.length <= 8 || (asking && sameDigit.length > 1) ? null : h("button", { type: "button", class: "wl-year-chip more", on: { click: () => ((all = true), drawYear(), yearBox.querySelectorAll(".wl-year-chip")[8]?.focus()) } }, "Earlier")
         )
       );
     };
@@ -226,6 +231,7 @@ export function openAddPass({ trip = null, old = false, toast = () => {}, onSave
     drawSave();
     save.addEventListener("click", async () => {
       save.disabled = true;
+      if (p.legs.some((l) => isOld(l.date))) save.replaceChildren(h("span", { class: "spinner", "aria-hidden": "true" }), "Adding…");
       try {
         let unsaved = false; // a trip storage wouldn't take
         const recs = await savePasses(p, { format: pass.format, img, who });
@@ -305,6 +311,13 @@ export function openAddPass({ trip = null, old = false, toast = () => {}, onSave
   d.showModal();
 }
 
+/** Who's flying, top left on every pass: the logo, the airline, the flight number under it. */
+function airline(no, name, day) {
+  const b = h("b", { text: name });
+  if (!name) loadAirlines().then(() => (b.textContent = airlineName(no.slice(0, 2), day)));
+  return h("span", { class: "wl-air" }, airlineMark(no, "l", day), h("span", { class: "wl-air-t" }, b, h("small", { class: "tn", text: fmtFlight(no) })));
+}
+
 /** A pass read back as a ticket: what the code says, set like the card it came from. */
 function ticket(p, l, { img = null, format = "", unsure = false, small = false } = {}) {
   const t = unsure ? null : tripFor(l.flight, l.date);
@@ -318,7 +331,7 @@ function ticket(p, l, { img = null, format = "", unsure = false, small = false }
     h(
       "div",
       { class: "wl-head" },
-      h("div", { class: "wl-head-row" }, h("span", { class: "wl-air" }, svg(icons.plane), [airlineName(l.carrier), fmtFlight(l.flight)].filter(Boolean).join(" ")), h("span", { class: "wl-day", text: day })),
+      h("div", { class: "wl-head-row" }, airline(l.flight, airlineName(l.carrier, l.date), l.date), h("span", { class: "wl-day", text: day })),
       h("div", { class: "wl-route" }, city(l.from), h("span", { class: "wl-mid", "aria-hidden": "true" }, h("i"), svg(icons.plane), h("i")), city(l.to, true))
     ),
     small
@@ -394,13 +407,18 @@ export async function openWallet({ flight, date, startId = null, toast = () => {
       onChange();
       toast("Boarding pass removed", { label: "Undo", run: async () => (await undo(), onChange()) });
     });
+    const old = isOld(p.date);
+    const mine = trip?.from.code === p.from; // live details belong to the saved flight's own departure
+    const flown = mine && old ? runRecord("flight", trip.no, trip.startDate)?.dep : null;
+    const at = mine ? { gate: flown?.gate || departsFrom(trip).gate, terminal: flown?.terminal || departsFrom(trip).terminal } : {};
+    const departs = depIso && !trip.noTimes && mine ? clock(depIso, tz) : null;
     return h(
       "article",
       { class: "wl-pass", "aria-label": `Boarding pass, ${p.name}, ${fmtFlight(p.flight)}, ${p.from} to ${p.to}, seat ${p.seat || "not given"}` },
       h(
         "div",
         { class: "wl-head" },
-        h("div", { class: "wl-head-row" }, h("span", { class: "wl-air" }, svg(icons.plane), trip?.name ? `${trip.name} ${fmtFlight(p.flight)}` : fmtFlight(p.flight)), h("span", { class: "wl-day", text: p.date ? dayLabel(`${p.date}T12:00:00Z`, "UTC") : "" })),
+        h("div", { class: "wl-head-row" }, airline(p.flight, trip?.name || airlineName(p.carrier, p.date), p.date), h("span", { class: "wl-day", text: !p.date ? "" : `${dayLabel(`${p.date}T12:00:00Z`, "UTC")}${old && p.date.slice(0, 4) !== todayIn(IST).slice(0, 4) ? ` ${p.date.slice(0, 4)}` : ""}` })),
         h(
           "div",
           { class: "wl-route" },
@@ -408,13 +426,14 @@ export async function openWallet({ flight, date, startId = null, toast = () => {
           h("span", { class: "wl-mid", "aria-hidden": "true" }, h("i"), svg(icons.plane), h("i")),
           h("span", { class: "wl-end right" }, h("b", { text: p.to }), h("small", { text: trip?.to.code === p.to ? trip.to.name : "" }))
         ),
-        h(
+        // An old pass with nothing kept about the flight has no row of dashes
+        old && !at.gate && !at.terminal && !departs ? null : h(
           "div",
           { class: "wl-fields head" },
           // (live details belong to the saved flight's own departure: only that pass gets them)
-          field("Departs", depIso && !trip.noTimes && trip?.from.code === p.from ? clock(depIso, tz) : null, trip?.from.code === p.from ? "f-dep" : ""),
-          field("Gate", trip?.gate || (trip?.from.code === p.from && !isOld(p.date) ? "Later" : null), trip?.from.code === p.from ? "f-gate" : ""),
-          field("Terminal", trip?.terminal || null, trip?.from.code === p.from ? "f-term" : "")
+          field("Departs", departs, mine ? "f-dep" : ""),
+          field("Gate", at.gate || (mine && !old ? "Later" : null), mine ? "f-gate" : ""),
+          field("Terminal", at.terminal, mine ? "f-term" : "")
         )
       ),
       h(
@@ -423,7 +442,7 @@ export async function openWallet({ flight, date, startId = null, toast = () => {
         h("div", { class: "wl-fields" }, field("Passenger", p.name, "wide"), field("Seat", p.seat, "big")),
         h("div", { class: "wl-fields" }, field("Booking", p.pnr), field("Seq", p.seq), field("Cabin", p.cabin)),
         h("div", { class: `wl-code ${p.format}` }, p.img ? h("img", { src: p.img, alt: `Barcode for ${p.name}` }) : h("p", { text: "This pass's code couldn't be drawn on this phone." })),
-        h("p", { class: "wl-hint", text: "Show this at security and the gate. If it won't scan, turn the brightness up." }),
+        old ? null : h("p", { class: "wl-hint", text: "Show this at security and the gate. If it won't scan, turn the brightness up." }),
         remove
       )
     );

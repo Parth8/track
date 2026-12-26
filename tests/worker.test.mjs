@@ -4,7 +4,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import worker, { findByPosition, shareWords, isPreviewBot, extractPnr, trackOf, airportDelaysOf, faPageData, faPageFlight, faPageInbound, boardRow, icaoFromSearch, cleanReg, regGuesses, tailFlights } from "../worker/worker.js";
+import worker, { visitorAddress, findByPosition, shareWords, isPreviewBot, extractPnr, trackOf, airportDelaysOf, faPageData, faPageFlight, faPageInbound, boardRow, icaoFromSearch, cleanReg, regGuesses, tailFlights } from "../worker/worker.js";
 import { fidsAnswer, flightAnswer, MemoryKV } from "./fids.mjs";
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
@@ -1091,6 +1091,15 @@ test("flightaware page: before departure, the airline's estimates, the plane fly
   assert.equal(f.inboundRef, "IGO724-1794903774-airline-1540p:0");
   assert.equal(f.history.length, 11);
   assert.equal(f.history[0].date, "2026-11-18");
+  // Each past day keeps what a live flight shows: take-off and landing, and the plan filed for it
+  assert.ok(f.history[0].off.actual && f.history[0].on.actual && f.history[0].plan.eteMin > 0);
+  const data = structuredClone(faPageFix("pre"));
+  const main = Object.values(data.flights)[0];
+  const day = main.activityLog.flights.find((r) => r.landingTimes?.actual);
+  Object.assign(day.origin, { gate: "22", terminal: "1" });
+  Object.assign(day.destination, { gate: "7", terminal: null });
+  const row = faPageFlight(data, "6E6254", "2026-11-19").history.find((r) => r.dep);
+  assert.deepEqual([row.dep, row.arr], [{ gate: "22", terminal: "1" }, { gate: "7" }]);
   assert.equal(f.plan.eteMin, 130);
   // Tomorrow's flight is on the same page, from its recent list
   const next = faPageFlight(faPageFix("pre"), "6E6254", "2026-11-20");
@@ -1737,4 +1746,25 @@ test("family following: bad reports are refused, and new ones are limited per vi
   for (let i = 0; i < 6; i++) assert.equal((await from(i)).status, 200);
   assert.equal((await from(7)).status, 429);
   assert.equal((await shortCall("POST", "/api/ride", { body: rideBody({ key: "z".repeat(32) }), origin: "https://evil.example" })).status, 403);
+});
+
+test("limits: every address in one IPv6 network counts as one visitor", () => {
+  const at = (ip) => visitorAddress(new Request("https://x.example", { headers: { "CF-Connecting-IP": ip } }));
+  assert.equal(at("2001:db8:1:2:aaaa::1"), at("2001:0db8:0001:0002:ffff:1:2:3"));
+  assert.notEqual(at("2001:db8:1:2::1"), at("2001:db8:1:3::1"));
+  assert.equal(at("2001:db8::1"), "2001:db8:0:0::/64");
+  assert.equal(at("203.0.113.7"), "203.0.113.7");
+});
+
+test("budget: a flight that doesn't exist is paid for once, then remembered", async () => {
+  serveAll();
+  const e = flightEnv({ FLIGHT_LOOKUP_CAP: "5000" });
+  const d = addDays(istToday(), 5);
+  const before = paid().length;
+  for (let i = 0; i < 4; i++) {
+    const r = await get(`/api/flight?no=ZZ9234&date=${d}`, { with: e });
+    assert.deepEqual([r.status, r.body.error], [404, "not_found"]);
+    ip++;
+  }
+  assert.equal(paid().length - before, 1);
 });

@@ -41,7 +41,15 @@ export const myPhoto = () => read("myPhoto", null);
 export const setMyPhoto = (url) => (url ? write("myPhoto", url) : localStorage.removeItem("myPhoto"));
 
 /** { "mum": { name: "Mum", photo: "data:..." } } */
-export const peopleBook = () => read("people", {});
+const text = (v) => typeof v === "string";
+/** Only real people: a damaged backup's empty or odd entries are left out. */
+export const realPeople = (book) =>
+  Object.fromEntries(
+    Object.entries(book && typeof book === "object" && !Array.isArray(book) ? book : {})
+      .filter(([, p]) => p && text(p.name) && p.name.trim())
+      .map(([k, p]) => [k, p.photo != null && !(text(p.photo) && /^(data:image\/|blob:)/.test(p.photo)) ? { ...p, photo: undefined } : p])
+  );
+export const peopleBook = () => realPeople(read("people", {}));
 export const personPhoto = (name) => peopleBook()[keyOf(name)]?.photo || null;
 export function setPerson(name, patch) {
   const book = peopleBook();

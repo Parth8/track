@@ -1,3 +1,4 @@
+import { airlineMark } from "./airline.js";
 import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, isLateTone, delayTone, fmtMin, LATE_FROM, flightArrival, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
 import { heightChart } from "./charts.js";
 import { icons, weatherLook, bodyType } from "./icons.js";
@@ -95,7 +96,7 @@ export function renderFlight(f, ctx = {}) {
   blocks.head = h(
     "header",
     { class: "flight-head" },
-    h("p", { class: "field-hint tn", text: `${f.airline.name}, ${dayLabel(dep.sched, depTz)}` }),
+    h("p", { class: "field-hint tn al-line" }, airlineMark(f.number, "m"), h("span", { text: `${f.airline.name}, ${dayLabel(dep.sched, depTz)}` })),
     h("h2", { class: "display hero-place", text: `${depCity} to ${arrCity}` })
   );
 

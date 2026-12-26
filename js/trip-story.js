@@ -3,9 +3,9 @@
 // how the day compared with the days before. Every line comes from a saved fact (trip-record.js,
 // the trip's own result); anything not recorded is simply left out, never estimated.
 
-import { h, svg, clock, duration, fmtMin } from "./util.js";
+import { h, svg, clock, duration, fmtMin, tzOffset } from "./util.js";
 import { icons } from "./icons.js";
-import { makerBadge, makerOf, typeLine, planePhoto } from "./aircraft.js";
+import { makerBadge, makerOf, typeLine, typeName, planePhoto } from "./aircraft.js";
 import { planeInfo } from "./api.js";
 import { runRecord, keepRunRecord, stretches } from "./trip-record.js";
 import { heightChart } from "./charts.js";
@@ -57,7 +57,8 @@ export function flightStory(j, { tzFrom, tzTo }) {
   const off = step("off");
   const on = step("on");
   const airMin = off && on ? Math.round((Date.parse(on) - Date.parse(off)) / 60000) : null;
-  const plane = rec.plane || (j.aircraft ? { model: j.aircraft } : null);
+  const model = j.aircraft || j.lastSeen?.plane;
+  const plane = rec.plane || (model ? { model } : null);
   const out = [];
 
   // Where it went
@@ -81,18 +82,33 @@ export function flightStory(j, { tzFrom, tzTo }) {
     })
   );
 
-  // The flight in numbers
-  const gates = rec.dep?.gate || rec.arr?.gate ? `${rec.dep?.gate || "?"} → ${rec.arr?.gate || "?"}` : null;
-  const terms = rec.dep?.terminal || rec.arr?.terminal ? `T${rec.dep?.terminal || "?"} → T${rec.arr?.terminal || "?"}` : null;
+  // The flight in numbers (what the live page last showed fills in for a record that lacks it)
+  const seen = j.lastSeen || {};
+  const [gOut, gIn] = [rec.dep?.gate || seen.gate, rec.arr?.gate];
+  const [tOut, tIn] = [rec.dep?.terminal || seen.terminal, rec.arr?.terminal];
+  const both = (a, b, t = "") => (a && b ? `${t}${a} → ${t}${b}` : `${t}${a || b}`);
+  const where = (a, b, what) => (a && b ? `${what} at each end` : `${what} in ${a ? j.from.name : j.to.name}`);
+  const gates = gOut || gIn ? both(gOut, gIn) : null;
+  const terms = tOut || tIn ? both(tOut, tIn, "T") : null;
+  const belt = rec.arr?.belt || r.belt || seen.belt;
+  const seats = Object.values(rec.seats || {}).reduce((n, x) => n + x, 0);
+  const landed = new Date(r.arrActual || j.arr || j.dep);
+  const shift = j.noTimes ? 0 : tzOffset(tzTo, landed) - tzOffset(tzFrom, landed);
   const nums = tiles([
     airMin > 0 ? tile(duration(airMin * 60000), rec.plan?.eteMin ? `in the air, planned ${duration(rec.plan.eteMin * 60000)}` : "in the air", "plane") : null,
     rec.flown?.peakFt ? tile(`${fmtN(rec.flown.peakFt)} ft`, "highest it flew", "up") : null,
     rec.flown?.topKmh ? tile(`${fmtN(rec.flown.topKmh)} km/h`, "fastest over the ground", "timer") : null,
     r.km || j.km ? tile(`${fmtN(r.km || j.km)} km`, "airport to airport", "route") : null,
-    gates ? tile(gates, "gate at each end", "gate") : null,
-    terms ? tile(terms, "terminal at each end", "terminal") : null,
+    gates ? tile(gates, where(gOut, gIn, "gate"), "gate") : null,
+    terms ? tile(terms, where(tOut, tIn, "terminal"), "terminal") : null,
+    belt ? tile(`Belt ${belt}`, "for your bags", "belt") : null,
+    !(airMin > 0) && rec.plan?.eteMin ? tile(duration(rec.plan.eteMin * 60000), "planned in the air", "plane") : null,
+    seats ? tile(fmtN(seats), ["first", "business", "economy"].filter((k) => rec.seats[k]).map((k) => `${rec.seats[k]} ${k}`).join(", "), "seat") : null,
+    shift ? tile(`${shift > 0 ? "+" : "-"}${duration(Math.abs(shift) * 60000)}`, `time change in ${j.to.name}`, "globe") : null,
+    rec.codeshares?.length ? tile(rec.codeshares.join(", "), "also sold as", "ticket") : null,
   ]);
-  if (nums) out.push(label("The flight in numbers"), nums);
+  // (the distance alone is already above)
+  if (gates || terms || nums?.children.length > 1) out.push(label("The flight in numbers"), nums);
 
   // Height through the flight, from the recorded path
   const pts = (rec.track || []).filter((p) => Number.isFinite(p[2]) && Number.isFinite(p[4]));
@@ -115,9 +131,9 @@ export function flightStory(j, { tzFrom, tzTo }) {
   }
 
   // The plane
-  if (plane?.model || plane?.reg) {
+  if (plane?.model || plane?.code || plane?.reg) {
     const maker = plane.maker || makerOf(plane.code || plane.model);
-    const name = plane.model ? plane.model.replace(new RegExp(`^${maker} `), "") : "Plane";
+    const name = plane.model ? plane.model.replace(new RegExp(`^${maker} `), "") : typeName(plane.code) || "Plane";
     const photoSlot = h("div", { class: "st-photo" }, planePhoto(rec.photo, plane.reg));
     out.push(
       label("Your plane"),
@@ -143,6 +159,10 @@ export function flightStory(j, { tzFrom, tzTo }) {
         })
         .catch(() => {});
   }
+
+  // The same places on every past flight: what nobody reported is said, not silently missing
+  const missing = j.noTimes ? [] : [gates ? null : "gates", terms ? null : "terminals", plane?.model || plane?.code || plane?.reg ? null : "the plane", (rec.track || []).length > 4 ? null : "the path it flew"].filter(Boolean);
+  if (missing.length) out.push(h("p", { class: "jn-fine", text: `Not recorded for this flight: ${missing.join(", ")}.` }));
 
   // How the flight ran in the days before yours (as it was when Track looked)
   const u = rec.usual;

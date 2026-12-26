@@ -357,6 +357,5 @@ export function importPlans(list) {
     added.push({ id: p.id, name: clean.name, createdAt: typeof p.createdAt === "string" ? p.createdAt : new Date().toISOString(), updatedAt: new Date().toISOString(), legs });
     ids.add(p.id);
   }
-  if (added.length) saveAll([...have, ...added]);
-  return added.length;
+  return !added.length ? 0 : saveAll([...have, ...added]) ? added.length : null; // null: no room on this phone
 }
