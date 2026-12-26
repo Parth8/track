@@ -3,11 +3,11 @@
 // Worker caches and shares, so a search costs at most two paid lookups and usually none.
 
 import { airlineMark } from "./airline.js";
-import { h, svg, hm, timeNode, addDays, todayIn, IST, longDate, duration, fmtMin, ago } from "./util.js";
+import { h, svg, hm, timeNode, addDays, todayIn, IST, longDate, duration, ago, LATE_FROM, delayChip } from "./util.js";
 import { icons, art, actionIcon } from "./icons.js";
 import { api, ApiError } from "./api.js";
 import { loadAirports, airportByCode } from "./airports.js";
-import { makerOf, makerBadge } from "./aircraft.js";
+import { makerOf } from "./aircraft.js";
 import { shortDay, weekday, nameSize, errIcon, atText } from "./finder.js";
 
 const today = () => todayIn(IST);
@@ -111,22 +111,28 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
     }
     if (s.raw === "Boarding") return { cls: "accent", text: "Boarding" };
     if (s.raw === "GateClosed") return { cls: "late", text: "Gate closed" };
-    if (s.delayMin != null && s.delayMin >= 10) return { cls: "late", text: `Delayed ${fmtMin(s.delayMin)}` };
+    if (s.delayMin >= LATE_FROM) return delayChip(s.delayMin);
     if (isToday && s.raw === "CheckIn") return { cls: "info", text: "Check-in open" };
     return null;
   }
+
+  /** One end's time: the latest, with the timetable's struck under it when it moved. */
+  const timeEnd = (plan, now, shift = 0) =>
+    h("span", { class: "tc-t" }, now || plan ? timeNode(null, IST, { text: now ? hm(now) : plan, shift }) : null, now && plan ? h("s", { class: "tc-was", text: plan }) : null);
 
   function flightCard(f, r, i, flags, settled = false) {
     const isToday = r.date === today();
     const depDate = f.dep.localDate || r.date;
     const arrShift = Math.max(0, daysApart(depDate, f.arr.localDate));
-    const late = f.status.delayMin != null && f.status.delayMin >= 10 && f.dep.revisedLocal;
+    // New times lead, with the timetable's struck under them; an end with no news keeps its one time
+    const newDep = f.status.delayMin >= LATE_FROM && f.dep.revisedLocal !== f.dep.local ? f.dep.revisedLocal : null;
+    const newArr = newDep && f.arr.revisedLocal !== f.arr.local ? f.arr.revisedLocal : null;
     const chip = statusChip(f, isToday);
     const cancelled = f.status.phase === "cancelled";
     const fromName = placeOf(r.from, current.data, "from");
     const toName = placeOf(r.to, current.data, "to");
     const depText = hm(f.dep.local);
-    const arrText = f.arr.local ? hm(f.arr.local) : "--:--";
+    const arrText = f.arr.local ? hm(f.arr.local) : null;
     // Close to and after take-off, the departure board swaps the timetable time for its latest one
     // (the revised time, then the take-off time), so it isn't the schedule and a length worked out
     // from it against the timetabled landing would be wrong. The flight's own page has both.
@@ -134,8 +140,8 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
     const span = f.durationMin && !moved ? duration(f.durationMin * 60000) : "";
 
     const label =
-      `${f.airline.name} ${f.number}. ${moved ? `Latest departure time from ${fromName}: ${depText}` : `Leaves ${fromName} at ${depText}`}${late ? `, now ${hm(f.dep.revisedLocal)}` : ""}` +
-      `, lands in ${toName} at ${arrText}${arrShift === 1 ? " the next day" : arrShift > 1 ? ` ${arrShift} days later` : ""}.` +
+      `${f.airline.name} ${f.number}. ${moved ? `Latest departure time from ${fromName}: ${depText}` : `Leaves ${fromName} at ${depText}`}${newDep ? `, now ${hm(newDep)}` : ""}` +
+      `${arrText ? `, lands in ${toName} at ${newArr ? hm(newArr) : arrText}` : `, to ${toName}`}${arrShift === 1 ? " the next day" : arrShift > 1 ? ` ${arrShift} days later` : ""}.` +
       `${span ? ` ${span}.` : ""}${chip ? ` ${chip.text}.` : ""}${flags.length ? ` ${flags.map((x) => x.text).join(". ")}.` : ""} Track live.`;
 
     const card = h(
@@ -167,9 +173,9 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
         h(
           "span",
           { class: "tc-times" },
-          h("span", { class: `tc-t${late ? " was" : ""}` }, timeNode(null, IST, { text: depText })),
+          timeEnd(depText, newDep),
           h("span", { class: "tc-line fly" }, h("i")),
-          h("span", { class: "tc-t" }, timeNode(null, IST, { text: arrText, shift: arrShift })),
+          timeEnd(arrText, newArr, arrShift),
           h(
             "span",
             { class: "tc-codes" },
@@ -178,12 +184,8 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
             h("span", { text: r.to })
           )
         ),
-        late
-          ? h("span", { class: "fc-now" }, svg(icons.clock), `Now leaves ${hm(f.dep.revisedLocal)}${f.arr.revisedLocal ? ` · lands ${hm(f.arr.revisedLocal)}` : ""}`)
-          : null,
-        arrShift > 0 ? h("span", { class: "tc-night" }, svg(icons.moon), "Overnight") : null,
         h("span", { class: "tc-name" }, airlineMark(f.number), h("span", { class: "tc-no tn", text: f.number }), h("span", { text: f.airline.name }), h("span", { class: "tc-more", "aria-hidden": "true" }, svg(icons.next))),
-        f.aircraft ? h("span", { class: "fc-meta" }, makerBadge(makerOf(f.aircraft)), " ", f.aircraft.replace(new RegExp(`^${makerOf(f.aircraft)} `), "")) : null
+        f.aircraft ? h("span", { class: "fc-meta", text: f.aircraft }) : null
       ),
     );
     const li = h("li", { "data-no": f.no }, card);
@@ -270,7 +272,7 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
           { class: "rc-count" },
           h("strong", { text: `${flights.length} flight${flights.length > 1 ? "s" : ""}` }),
           later.length && earlier.length ? ` · ${later.length} after ${atText(r.time)}` : "",
-          h("span", { text: isToday && data.asOf ? `Checked ${ago(data.asOf)}` : "Sorted by departure" })
+          isToday && data.asOf ? h("span", { text: `Checked ${ago(data.asOf)}` }) : null
         )
       );
       if (!later.length && earlier.length)

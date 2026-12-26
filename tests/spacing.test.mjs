@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 // docs/DESIGN.md, Layout and spacing: a 4px grid, with 1, 2 and 6 for the inside of small parts.
-const FILES = ["styles.css", "platforms.css", "flavour.css", "theme.css", "plan.css"];
+const FILES = ["styles.css", "platforms.css", "flavour.css", "theme.css", "plan.css", "adaptive.css"];
 
 test("spacing: every padding, gap and margin sits on the grid", () => {
   const off = [];

@@ -30,6 +30,7 @@ import {
   onPlansChange,
 } from "./plans.js";
 import { shortLink, fetchShort, unpackShare } from "./links.js";
+import { isTrackable } from "./journeys.js";
 import { deviceZone, zoneCity, offsetMin } from "./tz.js";
 import { api } from "./api.js";
 import { withExpected, knockOns } from "./knock-on.js";
@@ -64,6 +65,10 @@ const mapsTo = (leg) => {
   const how = leg.mode === "walk" ? "walking" : leg.mode === "car" ? "driving" : "transit";
   return `https://www.google.com/maps/dir/?api=1&origin=${q(leg.from)}&destination=${q(leg.to)}${leg.mode ? `&travelmode=${how}` : ""}`;
 };
+
+/** A place in words: its name, else its code; and a leg's two ends, or the one that's known. */
+const placeName = (x) => x?.name || x?.code || "";
+const ends = (a, b) => [placeName(a), placeName(b)].filter(Boolean).join(" to ");
 
 /** A time inside a sentence: "1:00 AM" never splits over two lines. */
 const timeIn = (iso, tz) => (iso ? clock(iso, tz || IST).replace(" ", "\u00a0") : "");
@@ -118,7 +123,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
         "section",
         { class: "pl-offer", "aria-label": "Trips that connect" },
         h("p", { class: "pl-offer-k", text: "These trips connect" }),
-        h("p", { class: "pl-offer-t" }, chain.map((j) => `${j.kind === "flight" ? "Flight" : "Train"} ${j.no}`).join(", then "), h("small", { text: ` · ${a.from.name} to ${(z.stopOverride || z.to).name}, ${dayShort(a.dep, a.depTz || IST)}` })),
+        h("p", { class: "pl-offer-t" }, chain.map((j) => `${j.kind === "flight" ? "Flight" : "Train"} ${j.no}`).join(", then "), h("small", { text: `${ends(a.from, z.stopOverride || z.to)}, ${dayShort(a.dep, a.depTz || IST)}` })),
         h(
           "div",
           { class: "pl-offer-acts" },
@@ -149,11 +154,12 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const stage = { empty: null, planned: null, on: { cls: "live", text: "On now" }, done: { cls: "info", text: "Done" } }[sum.stage];
     const nextAt = sum.states.findIndex((s) => s === "now" || s === "next");
     const nl = nextAt >= 0 ? legs[nextAt] : null;
-    const route = legs.length ? `${legs[0].from.name} to ${legs.at(-1).to.name}` : "No legs yet";
+    const route = legs.length ? ends(legs[0].from, legs.at(-1).to) : "No legs yet";
+    const name = p.name || "Journey";
     return h(
       "button",
-      { type: "button", class: "pl-card", on: { click: () => navigate({ v: "plans", id: p.id }) }, "aria-label": `${p.name}. ${route}. ${when}. ${legs.length} leg${legs.length === 1 ? "" : "s"}.${stage ? ` ${stage.text}.` : ""}` },
-      h("span", { class: "pl-card-top", "aria-hidden": "true" }, h("b", { text: p.name }), stage ? h("span", { class: `chip small ${stage.cls}`, text: stage.text }) : null),
+      { type: "button", class: "pl-card", on: { click: () => navigate({ v: "plans", id: p.id }) }, "aria-label": `${name}. ${route}. ${when}. ${legs.length} leg${legs.length === 1 ? "" : "s"}.${stage ? ` ${stage.text}.` : ""}` },
+      h("span", { class: "pl-card-top", "aria-hidden": "true" }, h("b", { text: name }), stage ? h("span", { class: `chip small ${stage.cls}`, text: stage.text }) : null),
       h("span", { class: "pl-card-route", "aria-hidden": "true", text: route }),
       h("span", { class: "pl-card-meta", "aria-hidden": "true" }, h("span", { class: "pl-modes" }, legs.slice(0, 8).map((l) => h("i", { class: `pl-mode m-${l.mode}` }, svg(modeIcon(l.mode))))), h("span", { text: when })),
       nl ? h("span", { class: "pl-card-next", "aria-hidden": "true", text: `${sum.states[nextAt] === "now" ? "Now" : "Next"}: ${legTitle(nl)}${nl.dep ? ` · ${dayShort(nl.dep, nl.tz)}, ${timeIn(nl.dep, nl.tz)}` : ""}` }) : null
@@ -234,18 +240,19 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const now = Date.now();
     const states = legStates(legs, now);
     const sum = planSummary({ legs }, now);
-    document.title = `${plan.name} · Journeys · Track`;
+    const name = plan.name || "Journey";
+    document.title = `${name} · Journeys · Track`;
 
     const back = h("button", { type: "button", class: "icon-btn", "aria-label": "Back to Journeys", on: { click: () => navigate({ v: "plans" }) } }, svg(icons.back));
-    const title = h("h1", { class: "display pl-title", id: "plan-title", tabindex: "-1", "data-focus": "", text: plan.name });
+    const title = h("h1", { class: "display pl-title", id: "plan-title", tabindex: "-1", "data-focus": "", text: name });
     const rename = editable
       ? h("button", { type: "button", class: "icon-btn pl-rename", "aria-label": "Rename this journey", on: { click: () => renameInline() } }, svg(icons.edit))
       : null;
     function renameInline() {
-      const input = h("input", { class: "jn-input pl-name-input", value: plan.name, maxlength: "60", "aria-label": "Journey name" });
+      const input = h("input", { class: "jn-input pl-name-input", value: name, maxlength: "60", "aria-label": "Journey name" });
       const done = () => {
         const v = input.value.trim();
-        if (v && v !== plan.name) updatePlan(plan.id, { name: v });
+        if (v && v !== name) updatePlan(plan.id, { name: v });
         else drawPlan(planById(plan.id), { editable: true, keepView: true });
       };
       input.addEventListener("keydown", (e) => e.key === "Enter" && input.blur());
@@ -256,7 +263,10 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
       input.select();
     }
     const tz0 = legs[0]?.tz || IST;
-    const sub = [sum.start ? dayShort(sum.start, tz0) + (sum.end && dayKey(sum.end, tz0) !== dayKey(sum.start, tz0) ? ` to ${dayShort(sum.end, legs.at(-1)?.arrTz || tz0)}` : "") : null, `${legs.length} leg${legs.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+    // Every time in one zone that isn't this phone's: said once here, not on each leg
+    const zones = legs.filter((l) => l.dep).flatMap((l) => [l.tz || IST, l.arrTz || l.tz || IST]);
+    const zoneOnce = zones.length > 0 && !sameZone(tz0, deviceZone()) && zones.every((z) => sameZone(z, tz0));
+    const sub = [sum.start ? dayShort(sum.start, tz0) + (sum.end && dayKey(sum.end, tz0) !== dayKey(sum.start, tz0) ? ` to ${dayShort(sum.end, legs.at(-1)?.arrTz || tz0)}` : "") : null, `${legs.length} leg${legs.length === 1 ? "" : "s"}`, zoneOnce ? `Times in ${zoneWord(tz0)}` : null].filter(Boolean).join(" · ");
     const bar = h("div", { class: "topbar" }, back, h("div", { class: "topbar-title" }, h("strong", { text: sharedId != null ? "Shared journey" : "Journey" })), rename || h("span", { class: "tb-gap" }));
     const head = h("header", { class: "page-head pl-head" }, title, h("p", { class: "greet pl-sub", text: sub }));
 
@@ -287,7 +297,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     // The legs, with what lies between each pair
     const list = h("ol", { class: "pl-legs" });
     legs.forEach((l, i) => {
-      list.append(legRow(l, states[i], plan, editable, sharedId));
+      list.append(legRow(l, states[i], plan, editable, sharedId, zoneOnce));
       if (i < legs.length - 1) {
         const b = between(l, legs[i + 1]);
         const row = b && betweenRow(b, plan, l, legs[i + 1], editable);
@@ -305,7 +315,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     );
     const sharedBanner = sharedId != null ? h("p", { class: "pl-shared", role: "note", text: "Someone shared this journey with you. It's only on your phone if you save it." }) : null;
 
-    root.replaceChildren(...[bar, head, sharedBanner, knock, mapBox, h("div", { class: "pl-map-foot" }, drawn.length ? follow : null), mapNote, nowCard, list, acts].filter(Boolean));
+    root.replaceChildren(...[bar, head, sharedBanner, knock, h("div", { class: "pl-body" }, nowCard, h("div", { class: "col pl-where" }, mapBox, drawn.length ? h("div", { class: "pl-map-foot" }, follow) : null, mapNote), h("div", { class: "col pl-rest" }, list, acts))].filter(Boolean));
 
     if (reuse) map.update({ legs: mapLegs, me });
     else {
@@ -324,22 +334,22 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const tz = l.tz || IST;
     const dep = l.expDep || l.dep;
     const mins = Math.round((Date.parse(dep) - now) / 60000);
-    const when = state === "now" ? (l.arr ? `due at ${l.to.name} ${timeIn(l.expArr || l.arr, l.arrTz || tz)}` : "on now") : mins < 60 * 36 ? `in ${duration(mins * 60000)}` : `on ${dayShort(dep, tz)}`;
+    const when = state === "now" ? (l.arr ? `due at ${placeName(l.to)} ${timeIn(l.expArr || l.arr, l.arrTz || tz)}` : "on now") : mins < 60 * 36 ? `in ${duration(mins * 60000)}` : `on ${dayShort(dep, tz)}`;
     return h(
       "section",
       { class: `pl-now${state === "now" ? " on" : ""}`, "aria-label": state === "now" ? "On now" : "Next" },
       h("i", { class: `pl-mode m-${l.mode}`, "aria-hidden": "true" }, svg(modeIcon(l.mode))),
-      h("div", {}, h("small", { text: state === "now" ? "On now" : "Next" }), h("b", { text: `${legTitle(l)}, ${when}` }), h("span", { text: `${l.from.name} ${timeIn(dep, tz)} to ${l.to.name}` })),
-      l.trip ? h("button", { type: "button", class: "cta small", on: { click: () => openTrip(l.trip) } }, svg(icons.signal), "Live status") : null
+      h("div", {}, h("small", { text: state === "now" ? "On now" : "Next" }), h("b", { text: `${legTitle(l)}, ${when}` }), h("span", { text: [`${placeName(l.from)} ${timeIn(dep, tz)}`.trim(), placeName(l.to)].filter(Boolean).join(" to ") })),
+      l.trip ? h("button", { type: "button", class: "cta small", on: { click: () => openTrip(l.trip) } }, svg(isTrackable(l.trip) ? icons.signal : icons.next), isTrackable(l.trip) ? "Live status" : "Trip details") : null
     );
   }
 
-  function legRow(l, state, plan, editable, sharedId) {
+  function legRow(l, state, plan, editable, sharedId, zoneOnce) {
     const tz = l.tz || IST;
     const atz = l.arrTz || tz;
     const st = l.trip ? tripStage(l.trip) : null;
     const chip = l.cancelled ? { cls: "bad", text: "Cancelled" } : st === "onway" ? { cls: "live", text: "On its way" } : st === "arrived" || st === "past" ? { cls: "ok", text: l.mode === "flight" ? "Landed" : "Arrived" } : st === "unreported" ? { cls: "info", text: "Not reported" } : state === "done" ? { cls: "info", text: "Done" } : null;
-    const zone = !sameZone(tz, deviceZone()) ? ` (${zoneWord(tz)} time)` : "";
+    const zone = !zoneOnce && !sameZone(tz, deviceZone()) ? ` (${zoneWord(tz)} time)` : "";
     const times = l.dep ? `${dayShort(l.dep, tz)} · ${timeIn(l.dep, tz)}${l.arr ? ` to ${dayKey(l.arr, atz) !== dayKey(l.dep, tz) ? `${dayShort(l.arr, atz)}, ` : ""}${timeIn(l.arr, atz)}` : ""}${zone}` : "No time set";
     const slip = l.arr && l.expArr && !l.cancelled ? Math.round((Date.parse(l.expArr) - Date.parse(l.arr)) / 60000) : 0;
     const now = slip >= LATE_FROM ? `${l.arrived ? "Got in" : "Now due"} ${timeIn(l.expArr, atz)}, ${fmtMin(slip)} late` : null;
@@ -350,9 +360,9 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
       h("span", { class: `pl-dot m-${l.mode}`, "aria-hidden": "true" }, svg(modeIcon(l.mode))),
       h(
         "button",
-        { type: "button", class: "pl-leg-main", on: { click: open }, "aria-label": `${legTitle(l)}, ${l.from.name} to ${l.to.name}. ${times}.${now ? ` ${now}.` : ""}${chip ? ` ${chip.text}.` : ""}` },
+        { type: "button", class: "pl-leg-main", on: { click: open }, "aria-label": `${legTitle(l)}, ${ends(l.from, l.to)}. ${times}.${now ? ` ${now}.` : ""}${chip ? ` ${chip.text}.` : ""}` },
         h("span", { class: "pl-leg-top", "aria-hidden": "true" }, h("b", { text: legTitle(l) }), chip ? h("span", { class: `chip small ${chip.cls}`, text: chip.text }) : null),
-        h("span", { class: "pl-leg-route", "aria-hidden": "true", text: `${l.from.name} to ${l.to.name}` }),
+        h("span", { class: "pl-leg-route", "aria-hidden": "true", text: ends(l.from, l.to) }),
         h("span", { class: "pl-leg-time", "aria-hidden": "true", text: times }),
         now ? h("span", { class: "pl-leg-now", "aria-hidden": "true", text: now }) : null
       )
@@ -390,7 +400,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const tz = l.tz || IST;
     const row = (k, v) => (v ? h("div", { class: "jn-row" }, h("span", { text: k }), h("span", { text: v })) : null);
     const acts = [
-      l.trip ? h("button", { type: "button", class: "cta", on: { click: () => (sheet.d.close(), openTrip(l.trip)) } }, svg(icons.signal), "Live status and details") : null,
+      l.trip ? h("button", { type: "button", class: "cta", on: { click: () => (sheet.d.close(), openTrip(l.trip)) } }, svg(isTrackable(l.trip) ? icons.signal : icons.next), isTrackable(l.trip) ? "Live status and details" : "Trip details") : null,
       !l.trip && sharedId != null && (l.mode === "train" || l.mode === "flight") && l.no && l.dep
         ? h("button", { type: "button", class: "cta", on: { click: () => (sheet.d.close(), navigate(l.mode === "train" ? { m: "train", no: l.no, d: dayKey(l.dep, tz), s: l.to.code || null } : { m: "flight", no: l.no, d: dayKey(l.dep, tz) })) } }, svg(icons.signal), "Live status")
         : null,
@@ -419,8 +429,8 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
       h(
         "div",
         { class: "jn-rows" },
-        row("From", l.from.name),
-        row("To", l.to.name),
+        row("From", placeName(l.from)),
+        row("To", placeName(l.to)),
         row("Leaves", l.dep ? `${dayShort(l.dep, tz)}, ${timeIn(l.dep, tz)}` : null),
         row("Arrives", l.arr ? `${dayShort(l.arr, l.arrTz || tz)}, ${timeIn(l.arr, l.arrTz || tz)}` : null),
         row("Times are", sameZone(tz, deviceZone()) ? null : `${zoneWord(tz)} time`)
@@ -453,7 +463,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
         "button",
         { type: "button", class: "pl-pick", on: { click: () => attach(j) } },
         h("i", { class: `pl-mode m-${j.kind === "flight" ? "flight" : "train"}`, "aria-hidden": "true" }, svg(modeIcon(j.kind === "flight" ? "flight" : "train"))),
-        h("span", {}, h("b", { text: `${j.kind === "flight" ? "Flight" : "Train"} ${j.no}${j.for ? ` · ${j.for}'s` : ""}` }), h("small", { text: `${j.from.name} to ${(j.stopOverride || j.to).name} · ${dayShort(j.dep, j.depTz || IST)}` }))
+        h("span", {}, h("b", { text: `${j.kind === "flight" ? "Flight" : "Train"} ${j.no}${j.for ? ` · ${j.for}'s` : ""}` }), h("small", { text: `${ends(j.from, j.stopOverride || j.to)} · ${dayShort(j.dep, j.depTz || IST)}` }))
       );
     const modeBtn = (m) => h("button", { type: "button", class: "pl-modebtn", on: { click: () => (m === "train" || m === "flight" ? newTrip(planId, m) : openLocal(planId, { mode: m })) } }, h("i", { class: `pl-mode m-${m}`, "aria-hidden": "true" }, svg(modeIcon(m))), h("span", { text: m === "train" ? "A new train" : m === "flight" ? "A new flight" : MODE_NAME[m] }));
     sheet.body.replaceChildren(
@@ -749,7 +759,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const { url, short } = await shortLink("journey", data);
     const a = legs[0];
     const z = legs.at(-1);
-    const text = `${plan.name}: ${a.from.name} to ${z.to.name}${a.dep ? `, from ${dayShort(a.dep, a.tz || IST)}` : ""}. ${legs.length} leg${legs.length === 1 ? "" : "s"} on Track.`;
+    const text = `${plan.name || "Journey"}: ${ends(a.from, z.to)}${a.dep ? `, from ${dayShort(a.dep, a.tz || IST)}` : ""}. ${legs.length} leg${legs.length === 1 ? "" : "s"} on Track.`;
     if (navigator.share) {
       try {
         await navigator.share({ title: plan.name, text, url });

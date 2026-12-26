@@ -1,8 +1,8 @@
 import { airlineMark } from "./airline.js";
-import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, isLateTone, delayTone, fmtMin, LATE_FROM, flightArrival, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
+import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, isLateTone, delayTone, fmtMin, LATE_FROM, flightArrival, flightDeparture, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
 import { heightChart } from "./charts.js";
 import { icons, weatherLook } from "./icons.js";
-import { endBadge, tripFacts, signal } from "./marks.js";
+import { endBadge, tripFacts } from "./marks.js";
 import { zoneChip, zoneName, offsetMin, tzHintSeen, deviceZone } from "./tz.js";
 import { conditions, forecastAt, rough, wxWords, skyWords } from "./airwx.js";
 import { TYPES, makerOf, makerBadge, typeLine, usualType, planePhoto } from "./aircraft.js";
@@ -48,7 +48,7 @@ export function renderFlight(f, ctx = {}) {
   const zonesDiffer = offsetMin(dep.sched, depTz) !== offsetMin(dep.sched, arrTz);
   const tz12 = (iso, tz) => (zonesDiffer ? `${clock(iso, tz)} ${zoneName(iso, tz)}` : clock(iso, tz));
 
-  const depTime = dep.revised || dep.sched;
+  const { time: depTime, delay: depDelay } = flightDeparture(f);
   // In the air, the landing time comes from the plane's live speed and distance left (free and fresh).
   const { time: arrTime, delay: arrDelay } = flightArrival(f);
   // When it really took off, if anyone reported it; never the timetable passed off as a take-off
@@ -61,12 +61,6 @@ export function renderFlight(f, ctx = {}) {
   const reported0 = f.status.reported !== false;
   const turn = turnaround(f, now);
   const ib = f.inbound;
-  const tight =
-    turn?.verdict === "after"
-      ? `Your plane is still on its way from ${ib.from.city || ib.from.code} and is due at the gate ${t12(turn.gate.at, depTz)}, after your departure time`
-      : turn?.verdict === "close"
-        ? `Your plane reaches the gate ${t12(turn.gate.at, depTz)}, ${turn.gapMin} min before your departure`
-        : null;
 
   // Distance flown and still to go: from where the plane really is when we know, else the share of time
   const km = (n) => `${Math.round(n).toLocaleString("en-IN")} km`;
@@ -168,20 +162,19 @@ export function renderFlight(f, ctx = {}) {
   /* ---------------- in-air numbers ---------------- */
   if (phase === "air") {
     const stat = (label, value) => h("div", { class: "card stat" }, h("span", { text: label }), h("strong", { class: "tn", text: value }));
-    const left = f.distanceKm ? `${Math.round(kmLeft ?? f.distanceKm * (1 - fraction)).toLocaleString("en-IN")} km` : "--";
     blocks.stats = reported
       ? h(
           "div",
           { class: "stat-grid" },
-          stat("Altitude", f.position.altFt ? `${Math.round(f.position.altFt).toLocaleString("en-IN")} ft` : "Not reported"),
-          stat("Speed", f.position.speedKmh ? `${f.position.speedKmh} km/h` : "--"),
+          f.position.altFt ? stat("Altitude", `${Math.round(f.position.altFt).toLocaleString("en-IN")} ft`) : null,
+          f.position.speedKmh ? stat("Speed", `${f.position.speedKmh} km/h`) : null,
           stat("Signal", f.position.ageSec != null && f.position.ageSec < 60 ? "Live now" : ago(f.position.at))
         )
       : h(
           "div",
           { class: "stat-grid" },
           stat("In the air", tookOff ? duration(now - Date.parse(tookOff)) : "Not reported"),
-          stat("Distance left", left),
+          kmLeft != null ? stat("Distance left", km(kmLeft)) : null,
           stat("Live signal", "None received")
         );
   }
@@ -214,7 +207,7 @@ export function renderFlight(f, ctx = {}) {
     banner.classList.add("warn");
     banner.append(lead("Flight status"), big("Diverted"), sub(`${f.airline.name} will share the new plan. We'll keep checking.`));
   } else if (phase === "pre") {
-    const d = f.status.delayDep;
+    const d = depDelay;
     tone(d);
     if (turn?.verdict === "after") banner.classList.replace("good", "warn") || banner.classList.replace("tone", "warn");
     const until = Date.parse(depTime) - now;
@@ -225,9 +218,11 @@ export function renderFlight(f, ctx = {}) {
       ? `Scheduled ${tz12(depTime, depTz)}. No record is kept for this day`
       : !reported0
       ? `No live update yet. Scheduled ${tz12(depTime, depTz)}`
-      : dc && isLateTone(dc.cls)
+      : !dc
+      ? `Scheduled ${tz12(depTime, depTz)}`
+      : isLateTone(dc.cls)
         ? `Delayed ${fmtMin(d)}, now ${tz12(depTime, depTz)}`
-        : d != null && d <= -5
+        : dc.cls === "early"
           ? `Early, now ${tz12(depTime, depTz)}`
           : `On time at ${tz12(depTime, depTz)}`;
     banner.append(
@@ -257,7 +252,7 @@ export function renderFlight(f, ctx = {}) {
     banner.append(
       lead("Lands in"),
       big(tickText(arrTime, (ms) => (ms < 60000 ? "any minute" : duration(ms)))), // never "0 min"
-      sub(`${tz12(arrTime, arrTz)} in ${arrCity}, ${dc ? dc.text.toLowerCase() : "on schedule"}`),
+      sub(`${tz12(arrTime, arrTz)} in ${arrCity}${dc ? `, ${dc.text.toLowerCase()}` : ""}`),
       h("div", { class: "progress", "aria-hidden": "true" }, h("i")),
       h(
         "div",
@@ -274,7 +269,7 @@ export function renderFlight(f, ctx = {}) {
     tone(d);
     const dc = delayChip(d);
     if (unreported) banner.append(lead(`Due in ${arrCity}`), big(timeNode(arrTime, arrTz, { shift: dayShift(arrTime, baseDate, arrTz) })), sub(`Its landing wasn't reported. It was due ${ago(arrTime)}.`));
-    else banner.append(lead(`Landed in ${arrCity}`), big(timeNode(arrTime, arrTz, { shift: dayShift(arrTime, baseDate, arrTz) })), sub(`${dc ? dc.text : "On time"}, ${ago(arrTime)}.`));
+    else banner.append(lead(`Landed in ${arrCity}`), big(timeNode(arrTime, arrTz, { shift: dayShift(arrTime, baseDate, arrTz) })), sub(`${[dc?.text, ago(arrTime)].filter(Boolean).join(", ")}.`));
   }
   if (target) {
     banner.classList.add("go");
@@ -299,7 +294,7 @@ export function renderFlight(f, ctx = {}) {
       "section",
       { class: "belt-hero" },
       h("span", { class: "belt-num tn", text: arr.belt }),
-      h("div", {}, h("span", {}, "Baggage belt"), h("strong", { text: `Your bags arrive on belt ${arr.belt}` }))
+      h("div", {}, h("span", {}, "Baggage belt"), h("strong", { text: "Your bags arrive here" }))
     );
   }
   // Only a landing someone reported: an unreported one isn't "landed" in a message to family
@@ -317,60 +312,36 @@ export function renderFlight(f, ctx = {}) {
   }
 
   /* ---------------- route card ---------------- */
-  // A detail not announced yet can be tapped: it says when it usually appears.
+  // What isn't announced yet is one line under the times. Tapped, it says when each usually appears.
   const tip = h("p", { class: "leg-tip", hidden: true, role: "status" });
-  const later = (label, explain) =>
-    h(
-      "button",
-      {
-        type: "button",
-        class: "signal dim leg-later",
-        "aria-label": `${label}: not announced yet`,
-        on: {
-          click: () => {
-            const same = !tip.hidden && tip.textContent === explain;
-            tip.hidden = same;
-            tip.textContent = explain;
-          },
-        },
-      },
-      h("strong", { text: "--" }),
-      h("small", { text: label })
-    );
+  const waiting = []; // [what, when it usually appears]
+  const later = (label, explain) => (waiting.push([label, explain]), null);
   const legBlock = (side, m, tz, time, delay, isDep) => {
     const late = delayChip(delay);
     const changed = m.sched && time && Math.abs(Date.parse(time) - Date.parse(m.sched)) >= 60000;
-    const known = reported0 && delay != null;
+    const known = delay != null;
     // How it compares, in words: ", 37m late", ", 5m early", or nothing when on time or unknown
     const vs = known && isLateTone(late?.cls) ? `, ${fmtMin(delay)} late` : known && late?.cls === "early" ? `, ${fmtMin(-delay)} early` : known ? ", on time" : "";
     // Say exactly what the big time is: the gate, the runway, or just the plan
     let note;
     if (isDep) {
-      if (phase === "pre") note = !reported0 ? "Scheduled, no update yet" : `Leaves the gate${vs}`;
+      if (phase === "pre") note = !reported0 ? "Scheduled, no update yet" : known ? `Leaves the gate${vs}` : "Scheduled";
       else if (f.status.inferred) note = "It's flying. The airline hasn't reported when it left";
       else note = `Left the gate${vs}${dep.runway ? ` · took off ${t12(dep.runway, tz)}` : ""}`;
     } else if (phase === "landed") note = unreported ? "Due, landing not reported" : `Landed${vs}`;
     else if (phase === "cancelled" || phase === "diverted") note = "Scheduled";
-    else note = !reported0 ? (m.predicted ? `Scheduled. A model estimates ${t12(m.predicted, tz)}` : "Scheduled") : `At the gate${vs}`;
+    else note = !reported0 ? (m.predicted ? `Scheduled. A model estimates ${t12(m.predicted, tz)}` : "Scheduled") : known ? `At the gate${vs}` : "Scheduled";
     const neutral = !known || late?.cls === "ok";
-    // How long until, ticking
-    const inText =
-      (isDep && phase === "pre") || (!isDep && (phase === "pre" || phase === "air"))
-        ? Date.parse(time) > now
-          ? h("span", { class: "leg-in" }, " · in ", tickText(time, (ms) => duration(Math.max(0, ms))))
-          : null
-        : null;
     // The time itself in colour once someone has reported on it
     const tcls = !known ? "" : isLateTone(late?.cls) ? "t-late" : "t-early";
     const chips = [];
-    // A gate at both ends: the number once it's known, "--" until then (tap to see why)
     if (m.gate) chips.push(h("span", { class: "gate-chip" }, svg(icons.gate), m.gate, h("small", { text: "Gate" })));
     else if (isDep && phase !== "cancelled")
-      chips.push(later("Gate", phase === "pre" ? `The departure gate isn't announced yet. It shows here as soon as ${f.airline.name} or the airport posts it.` : `${f.airline.name} and the airport didn't publish this flight's departure gate.`));
-    else if (!isDep && ["pre", "air", "landed"].includes(phase)) chips.push(later("Gate", "The arrival gate isn't announced yet. Airports usually assign it shortly before landing; it shows here when they do."));
+      later("departure gate", phase === "pre" ? `The departure gate isn't announced yet. It shows here as soon as ${f.airline.name} or the airport posts it.` : `${f.airline.name} and the airport didn't publish this flight's departure gate.`);
+    else if (!isDep && ["pre", "air", "landed"].includes(phase)) later("arrival gate", "Airports usually assign the arrival gate shortly before landing.");
     if (m.terminal) chips.push(h("span", { class: "chip quiet", text: `Terminal ${m.terminal}` }));
     if (!isDep && m.belt && phase !== "landed") chips.push(h("span", { class: "gate-chip" }, svg(icons.belt), m.belt, h("small", { text: "Belt" })));
-    else if (!isDep && !m.belt && phase !== "landed" && phase !== "cancelled") chips.push(later("Belt", "The baggage belt isn't announced yet. Airports post it around landing."));
+    else if (!isDep && !m.belt && phase !== "landed" && phase !== "cancelled") later("belt", "Airports post the baggage belt around landing.");
     // Your own clock, when your phone keeps a different one from this airport
     const mine = deviceZone();
     const yours = time && offsetMin(time, mine) !== offsetMin(time, tz) ? `${clock(time, mine)} your time (${zoneName(time, mine)})${dateKey(time, mine) !== dateKey(time, tz) ? `, ${dayLabel(time, mine)}` : ""}` : null;
@@ -383,14 +354,9 @@ export function renderFlight(f, ctx = {}) {
         h("p", { class: "leg-place" }, endBadge(isDep ? "leave" : "arrive"), `${m.code}, ${m.name}`),
         // The original time first, struck through, when there's a new one; else only the original, big
         changed ? h("p", { class: "leg-was" }, h("s", { "aria-label": `Originally ${t12(m.sched, tz)}`, text: t12(m.sched, tz) })) : null,
-        h(
-          "p",
-          { class: "leg-time" },
-          h("span", { class: tcls, "data-k": `${side}-t` }, time ? timeNode(time, tz, { shift: dayShift(time, baseDate, tz) }) : "--:--"),
-          time ? chip(time, tz) : null
-        ),
+        time ? h("p", { class: "leg-time" }, h("span", { class: tcls, "data-k": `${side}-t` }, timeNode(time, tz, { shift: dayShift(time, baseDate, tz) })), chip(time, tz)) : null,
         yours ? h("p", { class: "leg-yours tn", text: yours }) : null,
-        h("p", { class: `leg-note ${neutral ? "neutral" : late && isLateTone(late.cls) ? "t-late" : "t-early"}` }, note, inText)
+        h("p", { class: `leg-note ${neutral ? "neutral" : late && isLateTone(late.cls) ? "t-late" : "t-early"}` }, note)
       ),
       h("div", { class: "leg-chips" }, chips)
     );
@@ -399,8 +365,8 @@ export function renderFlight(f, ctx = {}) {
   const overnight = arrTime && dateKey(arrTime, arrTz) !== baseDate;
   blocks.route = h(
     "section",
-    { class: "card" },
-    legBlock("dep", dep, depTz, depTime, f.status.delayDep, true),
+    { class: "card route-card" },
+    legBlock("dep", dep, depTz, depTime, depDelay, true),
     h(
       "div",
       { class: "leg-mid" },
@@ -408,7 +374,10 @@ export function renderFlight(f, ctx = {}) {
       h("i")
     ),
     legBlock("arr", arr, arrTz, arrTime, arrDelay, false),
-    tip,
+    waiting.length
+      ? h("button", { type: "button", class: "leg-later", "aria-expanded": "false", on: { click: (e) => ((tip.hidden = !tip.hidden), e.currentTarget.setAttribute("aria-expanded", String(!tip.hidden))) } }, h("span", { text: `Not announced yet: ${waiting.map((x) => x[0]).join(", ")}` }), svg(icons.info))
+      : null,
+    waiting.length ? (tip.append(...waiting.map((x) => `${x[1]} `)), tip) : null,
     tzHintSeen() ? null : h("p", { class: "tz-hint" }, svg(icons.globe), `Tap ${zoneName(depTime, depTz)} beside a time to see it in another city, or share it with family.`)
   );
 
@@ -418,7 +387,7 @@ export function renderFlight(f, ctx = {}) {
 
   /** A section that folds, with what it would say shown on the closed line. */
   const fold = (key, title, preview, body, open = false) => {
-    const d = h("details", { class: "card fsec", open: (openState[key] ?? open) || null, on: { toggle: () => (openState[key] = d.open) } }, h("summary", {}, h("span", { class: "fsec-title", text: title }), preview ? h("span", { class: "fsec-preview", text: preview }) : null, h("i", { class: "fsec-chev", "aria-hidden": "true" })), body);
+    const d = h("details", { class: "card fsec", open: (openState[key] ?? open) || null, on: { toggle: () => (openState[key] = d.open) } }, h("summary", {}, h("span", { class: "fsec-title", text: title }), preview?.nodeType ? preview : preview ? h("span", { class: "fsec-preview", text: preview }) : null, h("i", { class: "fsec-chev", "aria-hidden": "true" })), body);
     return d;
   };
 
@@ -532,14 +501,12 @@ export function renderFlight(f, ctx = {}) {
       h("p", { class: "ib-lead" }, h("strong", { text: ib.number || "The inbound flight" }), ` from ${from} brings the plane for this flight.`),
       bar,
       h("p", { class: "ib-now", text: now1 }),
-      gate && !ib.landed ? h("p", { class: "ib-gate tn", text: `At the gate about ${t12(gate.at, depTz)}${gate.how === "schedule" ? " (schedule)" : ""}` }) : null,
-      verdict ? h("p", { class: `ib-verdict ${cls}`, text: verdict }) : null,
       prevLine ? h("p", { class: "ib-now ib-prev", text: prevLine }) : null,
       h("p", { class: "fsec-sub", text: "The plane's day" }),
       chain,
       /^[A-Z0-9]{2}\d+$/.test(ibNo) ? h("a", { class: "link-quiet ib-open", href: `?m=flight&no=${ibNo}&d=${ibDate}`, text: `Track ${ib.number} →` }) : null,
     ];
-    blocks.inbound = fold("inbound", "Where's your plane", verdict || now1, body, true);
+    blocks.inbound = fold("inbound", "Where's your plane", verdict ? h("span", { class: `fsec-preview ib-verdict ${cls}`, text: verdict }) : now1, body);
     blocks.inbound.classList.add("inbound-card");
   }
 
@@ -565,10 +532,11 @@ export function renderFlight(f, ctx = {}) {
       usual ? h("p", { class: "plane-usual", text: `This flight lately: ${usual.text}.${usual.makers.length > 1 ? " The airline doesn't always use the same maker on it." : ""}` }) : null,
       regSlot,
     ];
+    const planeLink = (r) => h("a", { class: "plane-link", href: `?m=flight&reg=${r}` }, h("span", { text: `See ${r} and its day` }), svg(icons.next));
     regSlot.append(
-      reg
-        ? h("p", { class: "plane-facts" }, "The plane on this flight: ", h("strong", { class: "tn", text: reg }), ". ", h("a", { class: "plane-link", href: `?m=flight&reg=${reg}`, text: `See ${reg} and its day ›` }))
-        : h("p", { class: "plane-facts", text: "The airline picks the exact plane on the day. Its registration, photo and where it's been show here once it's assigned." })
+      ...(reg
+        ? [h("p", { class: "plane-facts" }, "The plane on this flight: ", h("strong", { class: "tn", text: reg })), planeLink(reg)]
+        : [h("p", { class: "plane-facts", text: "The airline picks the exact plane on the day. Its registration, photo and where it's been show here once it's assigned." })])
     );
     blocks.plane = fold("plane", "Your plane", [maker, modelName ? modelName.replace(new RegExp(`^${maker} `), "") : null, reg].filter(Boolean).join(" · "), body, true);
     blocks.plane.classList.add("plane-sec");
@@ -584,8 +552,9 @@ export function renderFlight(f, ctx = {}) {
           const facts = [a.variant ? `exact model ${a.variant}` : null, a.owner ? `owned by ${a.owner}` : null].filter(Boolean).join(", ");
           regSlot.replaceChildren(
             planePhoto(a.photo, a.reg) || "",
-            h("p", { class: "plane-facts" }, "The plane on this flight: ", h("strong", { class: "tn", text: a.reg }), facts ? `, ${facts}.` : ".", " ", h("a", { class: "plane-link", href: `?m=flight&reg=${a.reg}`, text: `See ${a.reg} and its day ›` })),
-            howFound || ""
+            h("p", { class: "plane-facts" }, "The plane on this flight: ", h("strong", { class: "tn", text: a.reg }), facts ? `, ${facts}.` : ""),
+            howFound || "",
+            planeLink(a.reg)
           );
         },
       };
@@ -828,17 +797,20 @@ export function renderFlight(f, ctx = {}) {
   );
 
   /* ---------------- what the recent days say ---------------- */
-  blocks.insight = phase === "pre" || phase === "landed" ? flightInsightCard(f, depTz) : null;
+  blocks.insight = phase === "pre" || phase === "landed" ? flightInsightCard(f, depTz, arrTz) : null;
 
   /* ---------------- order by phase ---------------- */
-  const order =
-    {
-      pre: ["head", "banner", "inbound", "route", "insight", "mine", "plane", "times", "map", "history"],
-      air: ["head", "map", "stats", "profile", "banner", "route", "mine", "plane", "times"],
-      landed: ["head", "banner", "belt", "share", "route", "mine", "plane", "times", "map", "insight", "history"],
-      cancelled: ["head", "banner", "route", "times", "map"],
-      diverted: ["head", "banner", "map", "route", "times"],
-    }[phase] || ["head", "banner", "route", "times", "map"];
+  blocks.insight ||= null;
+  if (blocks.insight) blocks.history = null; // the same days, said once
+  // Each phase's blocks in the order a traveller needs them. On a wide screen "|" starts the second column.
+  const order = {
+    pre: "banner route inbound mine | insight plane times map history",
+    air: "banner map stats profile | route mine plane times",
+    landed: "banner belt share route map | times plane mine insight history",
+    diverted: "banner map | route times",
+  }[phase] || "banner route | times map";
+  const column = (keys) => keys.trim().split(/\s+/).map((k) => blocks[k]).filter(Boolean);
+  const [first, second] = order.split("|").map(column);
 
   // Shown when the budget kept us from a fresh lookup: honest about how old this is.
   if (f.status.servedStale) {
@@ -848,7 +820,7 @@ export function renderFlight(f, ctx = {}) {
       h("div", { class: "banner info", role: "note" }, svg(icons.info), h("span", { text: `Showing the update from ${when}. ${f.status.note || "Live data is catching up."}` })),
     ];
   }
-  const node = h("div", { class: "status-body" }, order.map((k) => blocks[k]).filter(Boolean), gtkTitle, facts, credit);
+  const node = h("div", { class: "status-body" }, blocks.head, h("div", { class: "st-col" }, first), second.length ? h("div", { class: "st-col" }, second) : null, gtkTitle, facts, credit);
 
   const shareTone = ["bad", "warn", "good"].find((c) => banner.classList.contains(c)) || "tone";
   const shareTiles = [];
@@ -898,11 +870,7 @@ export function renderFlight(f, ctx = {}) {
           ? landedChip(arrDelay)
           : phase === "air"
             ? (arrDelay ?? 0) >= LATE_FROM ? delayChip(arrDelay) : { cls: "ok", text: "In the air" }
-            : f.status.delayDep != null && f.status.delayDep >= 5
-              ? { cls: f.status.delayDep >= 30 ? "bad" : "late", text: `${fmtMin(f.status.delayDep)} late` }
-              : reported0
-                ? { cls: "ok", text: "On time" }
-                : { cls: "info", text: "Scheduled" },
+            : delayChip(depDelay) || { cls: "info", text: "Scheduled" },
     fields: [phase === "landed" ? null : { label: "Gate", value: dep.gate || null }, ...shareTiles.filter((x) => x.label !== "Gate")],
     now: banner.querySelector(".sub")?.textContent,
     updated: `Updated ${t12(new Date().toISOString(), depTz)}`,
@@ -915,7 +883,7 @@ export function renderFlight(f, ctx = {}) {
           ? `✈️ ${f.number} is in the air, landing in ${arrCity} around ${t12(arrTime, arrTz)}. Follow it live:`
           : phase === "cancelled"
             ? `✈️ ${f.number} from ${depCity} to ${arrCity} is cancelled. The details:`
-            : `✈️ ${f.number}, ${depCity} to ${arrCity}: leaves at ${t12(depTime, depTz)}${f.status.delayDep >= 5 ? `, ${fmtMin(f.status.delayDep)} late` : ""}. Follow it live:`,
+            : `✈️ ${f.number}, ${depCity} to ${arrCity}: leaves at ${t12(depTime, depTz)}${depDelay >= LATE_FROM ? `, ${fmtMin(depDelay)} late` : ""}. Follow it live:`,
   };
   // The island: what matters for this phase in one or two lines, growing only when there's more to say.
   const now2 = Date.now();
@@ -925,7 +893,7 @@ export function renderFlight(f, ctx = {}) {
   const route = `${ctx.journey?.for ? `${ctx.journey.for} · ` : ""}${f.number} · ${dep.code} → ${arr.code}`;
   if (phase === "pre") {
     const until = Date.parse(depTime) - now2;
-    const d = f.status.delayDep;
+    const d = depDelay;
     const boarding = /Boarding/.test(f.status.raw);
     const chip = boarding ? { cls: "accent", text: "Boarding" } : /GateClosed/.test(f.status.raw) ? { cls: "late", text: "Gate closed" } : delayChip(d); // the same words as the times below it: late, early or on time
     island = {

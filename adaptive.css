@@ -1,0 +1,254 @@
+/* ==========================================================================
+   One app at every size. Layout reads the size of the screen, never the kind of device.
+     phone   under 680 wide     one column
+     medium  680 and wider      two columns: unfolded phones, upright tablets
+     wide    840 and wider      two columns and a rail: tablets on their side
+     short   under 480 high     phones on their side: a slim rail, two columns from 800 wide
+   Loaded last. A .col or .st-col holds one column's blocks. On a phone it isn't there at all, so
+   its blocks follow one another as written.
+   ========================================================================== */
+:root {
+  --nav-w: 0px; /* what the rail takes from the left */
+}
+.col,
+.st-col {
+  display: contents;
+}
+main {
+  padding-left: var(--nav-w);
+}
+:root[data-platform] :is(.island, .toast, .jump, .ask-bar) {
+  left: calc(50% + var(--nav-w) / 2);
+}
+#view-ask {
+  max-width: 640px;
+}
+.ask-bar {
+  max-width: 600px;
+}
+
+/* ---------- The bar: as wide as five tabs need, in the middle ---------- */
+@media (min-width: 480px) {
+  :root[data-platform="ios"] body .tabbar {
+    right: max(16px, calc(50% - 220px));
+    left: max(16px, calc(50% - 220px));
+  }
+}
+
+/* ---------- Two columns ---------- */
+@media (min-width: 680px) and (min-height: 480px), (min-width: 800px) {
+  .col,
+  #status-root .st-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  :is(#view-home, #view-search, #view-profile):not([hidden]),
+  #status-root .status-body,
+  .pl-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: start;
+    gap: 12px 20px;
+  }
+  #view-home:not([hidden]) {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+  }
+  :is(#view-home, #view-search, #view-profile) > :not(.col),
+  #status-root .status-body > :not(.st-col) {
+    grid-column: 1 / -1;
+  }
+  /* What leads a column starts at its top */
+  .col > .home-ask,
+  .view > .col > .section-label:first-child,
+  .col > #profile-people > .section-label,
+  .st-col > .section-title:first-child {
+    margin-top: 0 !important;
+  }
+
+  /* A train: where it is, then its stops beside it, then the rest under where it is */
+  #status-root .status-body:has(> .st-b) {
+    grid-template-rows: auto;
+  }
+  #status-root .st-a {
+    grid-column: 1;
+  }
+  #status-root .st-b {
+    grid-row: span 2;
+    grid-column: 2;
+  }
+  #status-root .st-c {
+    grid-column: 1;
+  }
+
+  /* A journey: its map stays in view while the legs scroll beside it */
+  .pl-body {
+    grid-template-rows: auto 1fr;
+    row-gap: 0;
+  }
+  .pl-body > .pl-where {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+    align-self: start;
+    position: sticky;
+    top: 72px;
+  }
+  .pl-body > .pl-now {
+    grid-row: 1;
+    grid-column: 2;
+    margin: 0 0 12px;
+  }
+  .pl-body > .pl-rest {
+    grid-row: 2;
+    grid-column: 2;
+  }
+  .pl-body .pl-map {
+    height: clamp(320px, calc(100dvh - 200px), 640px);
+    margin-top: 0;
+  }
+  .pl-body .pl-legs {
+    margin-top: 0;
+  }
+
+  /* Lists of cards pair up; what heads or joins them spans both */
+  .jn-list,
+  .pl-cards,
+  .train-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    column-gap: 20px !important;
+  }
+  .jn-list > .jn-connect,
+  .train-list > li:has(> .fold-btn) {
+    grid-column: 1 / -1;
+  }
+  #view-plans > .pl-actions .cta {
+    max-width: 360px;
+  }
+}
+
+/* ---------- Sheets: a card in the middle once there's room round it ---------- */
+@media (min-width: 680px) {
+  :root[data-platform] dialog.sheet {
+    width: 100%;
+    max-width: 560px;
+    max-height: min(85dvh, 800px);
+    margin: auto;
+    border-radius: var(--r-sheet);
+  }
+}
+
+/* ---------- The rail ---------- */
+@media (min-width: 840px), (min-width: 600px) and (max-height: 479.98px) {
+  :root {
+    --nav-w: calc(104px + env(safe-area-inset-left, 0px));
+    --tabbar-h: 0px;
+  }
+  :root[data-platform] body .tabbar {
+    top: 12px;
+    right: auto;
+    bottom: 12px;
+    left: max(12px, env(safe-area-inset-left, 0px));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    width: 80px;
+    padding: 8px;
+    border: 0;
+    border-radius: var(--r-card);
+    transform: none;
+  }
+  :root[data-platform] body .tabbar .tab {
+    width: 64px;
+    min-height: 56px;
+    padding: 0;
+  }
+  :root[data-platform] body .tabbar .tab > span:not(.tab-ic) {
+    opacity: 1;
+  }
+  :root[data-platform] body .tabbar .tab .tab-ic {
+    transform: none;
+  }
+  :root[data-platform] #journeys-add {
+    position: static;
+    width: var(--h-icon);
+    height: var(--h-icon);
+    box-shadow: none;
+  }
+  :root[data-platform] :is(.toast, .jump, .ask-bar) {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  }
+}
+@media (min-width: 840px) and (min-height: 480px) {
+  :root {
+    --gutter: 32px;
+  }
+  .view {
+    max-width: 1040px;
+  }
+  :is(#view-home, #view-search, #view-profile):not([hidden]),
+  #status-root .status-body,
+  .pl-body {
+    column-gap: 24px;
+  }
+}
+
+/* ---------- Short: a phone on its side, or half folded ---------- */
+@media (max-height: 479.98px) {
+  #omni-hint {
+    display: none;
+  }
+  .home-head,
+  .page-head {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+  }
+  .pl-body .pl-map,
+  .pl-map {
+    height: calc(100dvh - 88px);
+  }
+  :root[data-platform] dialog.sheet {
+    max-height: calc(100dvh - 8px);
+  }
+  .sheet .sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--paper);
+  }
+}
+@media (min-width: 600px) and (max-height: 479.98px) {
+  :root {
+    --nav-w: calc(80px + env(safe-area-inset-left, 0px));
+  }
+  :root[data-platform] body .tabbar {
+    top: 8px;
+    bottom: 8px;
+    gap: 4px;
+    width: 64px;
+    padding: 4px;
+  }
+  :root[data-platform] body .tabbar .tab {
+    width: 56px;
+    min-height: 48px;
+  }
+}
+
+/* ---------- Small phones ---------- */
+@media (max-width: 374.98px) {
+  .jc-top {
+    flex-wrap: wrap;
+  }
+  :root[data-platform="ios"] body.bar-min .tabbar {
+    right: 24px;
+    left: 24px;
+  }
+  .hj-field b {
+    font-size: var(--t-lead);
+  }
+  .pm-route i {
+    display: none;
+  }
+}

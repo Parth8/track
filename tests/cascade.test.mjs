@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const FILES = ["styles", "platforms", "flavour", "theme", "plan"];
+const FILES = ["styles", "platforms", "flavour", "theme", "plan", "adaptive"];
 // A newer value after a plain one is a fallback for older browsers, not a mistake
 const NEWER = /dvh|svh|lvh|color-mix|light-dark|-webkit-|env\(|min\(|max\(|clamp\(|linear\(/;
 

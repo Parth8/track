@@ -235,6 +235,30 @@ The page becomes Ink (`#302e2d`) and cards become a raised grey (`#3b3b3b`). Tex
 (`#fbfbf9`). Signals keep their meaning but are lifted with `color-mix()` from the palette, so they
 read on dark. Never pick a new hue for dark.
 
+Dark is reached two ways: chosen in You (`data-theme="dark"`), or the phone's own (`auto` and
+`prefers-color-scheme: dark`). A rule for one is always written for the other too;
+`dark.test.mjs` fails when a twin is missing.
+
+---
+
+### Screen sizes
+
+`adaptive.css` holds all of it, loaded last. Layout reads the size of the screen, never the kind of
+device. Nothing else in the code sets a layout width.
+
+| Size | From | Layout | Tabs |
+|---|---|---|---|
+| Phone | under 680 wide | One column | Bar at the bottom |
+| Medium | 680 | Two columns, 20px apart: unfolded phones, upright tablets | Bar at the bottom |
+| Wide | 840 | Two columns, 24px apart, up to 1040px in all: tablets on their side | Rail, 80px |
+| Short | under 480 high | One column, two from 800 wide: phones on their side | Rail, 64px, from 600 wide |
+
+- A `.col` (or `.st-col` on a live page) holds what goes in one column, in reading order. On a phone it
+  isn't there (`display: contents`), so the order is the same everywhere.
+- A train's stops, and a journey's legs, sit beside where it is now. The journey's map stays in view.
+- A sheet is at the bottom on a phone, and a 560px card in the middle from 680 wide.
+- Folding, unfolding or turning keeps the page where it was: what was at the top of the screen stays there.
+
 ---
 
 ### Surface budget (60–30–10)
@@ -540,6 +564,7 @@ It never changes:
    - a label closer than 12px to its button's edge, or an icon off centre in its end (a grid cell,
      such as a calendar day, is held to centred and at least 4px instead);
    - a label that's cut off;
+   - words under 4.5 to 1 against what's behind them (3 to 1 when large), where that's a plain colour;
    - a control that covers words in its own card, sheet or row, where it's the thing on top (a
      floating bar or toast, an open list over a form, and a layer hidden wholly behind a card by
      design aren't counted);
@@ -547,9 +572,13 @@ It never changes:
 
    The rules don't run on a list of screens. They run in every state any test reaches: each time
    a test settles, waits for something, reads it or taps it, in all five looks, once animations
-   end. They also run at 320px, and at a tablet's and a desktop's width (from 720px the layout
-   widens and the footer's bubbles float). The last test fails on any break, and names the test
+   end. They also run at 320px, and at a tablet's and a desktop's width (the footer's
+   bubbles float only where there's a mouse, from 1200px). The last test fails on any break, and names the test
    and the component; `BREAKS=1` prints each one as it's found.
+
+   `tests/devices.e2e.mjs` opens every screen on 13 sizes, from a 320px iPhone and a folded phone to
+   a tablet on its side, with trips filled in, nearly empty, and with the longest names there are.
+   It also folds, unfolds and turns the phone mid-task, and checks that nothing saved is lost.
 
    Four tests exist only to draw what no other test does:
    - the states nothing else opens: the footer bubbles, a photo, an error with its retry, the

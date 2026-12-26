@@ -257,7 +257,7 @@
 }
 .hj-fields {
   display: grid;
-  grid-auto-columns: 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: 8px;
 }
 .hj-field {
@@ -301,7 +301,6 @@
   font-size: var(--t-foot);
   color: var(--muted);
 }
-
 
 /* ================================================================
    Know before you go (trip sheets)

@@ -41,7 +41,7 @@ test("my next trip, my seat, and a follow-up about it", async () => {
   assert.match(s.text, /^Train 20703 on Friday 11 December: CC, C2, seat 14\.$/);
   // "it" means the trip we were just talking about
   const f = await answer("is it usually late?", deps({ about: a.about }));
-  assert.match(f.text, /^6E 6254: (very reliable|mostly on time)\. Most days it leaves/);
+  assert.match(f.text, /^6E 6254: left within 15 min on 7 of 8 days flown\. Most days it leaves/);
   assert.ok(f.points.length);
   // Talking about the flight, then asking about the train: the train it is
   const seat = await answer("what's my seat on the train?", deps({ about: f.about }));
@@ -83,7 +83,7 @@ test("a train's track record: its last runs at your station, your own trips, and
 
 test("totals, the last trip, and help when it doesn't understand", async () => {
   const s = await answer("how much have I travelled this year?", deps());
-  assert.match(s.text, /In the last 12 months: 3 trips, 610 km by train and 0 km flown\. 0% arrived within 15 min, of 1 Track followed\./);
+  assert.match(s.text, /In the last 12 months: 1 trip, 610 km by train and 0 km flown\. 0 of 1 arrived within 15 min of plan\./);
   const l = await answer("how was my last train journey", deps());
   assert.match(l.text, /Your last train was 12786, KSR Bengaluru to Kacheguda, on Sunday 1 November\. It arrived 32 min late\./);
   const x = await answer("sing me a song", deps());

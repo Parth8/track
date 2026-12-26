@@ -603,6 +603,11 @@
 :root[data-theme="dark"] .pl-offer-k {
   color: #e3bd90;
 }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pl-offer-k {
+    color: #e3bd90;
+  }
+}
 .pl-offer-t {
   margin: 0;
   font-weight: 800;
@@ -864,7 +869,7 @@
   font-weight: 700;
 }
 .pl-between.tight {
-  color: #a57956;
+  color: var(--apricot-ink);
 }
 .pl-between.short,
 .pl-between.overlap {
@@ -882,6 +887,15 @@
 }
 :root[data-theme="dark"] .pl-between.tight {
   color: #e3bd90;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pl-between.short,
+  :root:not([data-theme="light"]) .pl-between.overlap {
+    color: color-mix(in srgb, #743b30 30%, #eee8dc);
+  }
+  :root:not([data-theme="light"]) .pl-between.tight {
+    color: #e3bd90;
+  }
 }
 
 /* The leg sheet: pick a trip, or a way to go */
@@ -1029,6 +1043,11 @@
 :root[data-theme="dark"] .home-plan-ic {
   color: #e3bd90;
 }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .home-plan-ic {
+    color: #e3bd90;
+  }
+}
 .home-plan-ic svg {
   width: 20px;
   height: 20px;
@@ -1153,6 +1172,12 @@
 :root[data-theme="dark"] .pl-knock .missed,
 :root[data-theme="dark"] .pl-leg-now {
   color: color-mix(in srgb, #743b30 30%, #eee8dc);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pl-knock .missed,
+  :root:not([data-theme="light"]) .pl-leg-now {
+    color: color-mix(in srgb, #743b30 30%, #eee8dc);
+  }
 }
 .pl-knock-age {
   display: block;
@@ -1526,26 +1551,14 @@ html:root[data-platform] #omni-hint .hint-pill[hidden] {
 .tc-name:has(.al-mark) {
   align-items: center;
 }
-/* A narrow phone: a time takes its own line under its airport, never over it */
 @media (max-width: 359px) {
-  .jn-legs .jn-leg {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .jn-legs .jn-leg-time {
-    grid-column: 2;
-    justify-items: start;
-  }
   .rc-ends strong {
     font-size: var(--t-lead);
   }
 }
-.jn-legs .jn-leg-time > span:has(.tz-chip) {
-  display: inline-flex;
-  align-items: center;
-}
 /* Four facts on Today's pass: two rows of two, never three and a straggler */
-:root[data-platform] .hj-fields.four {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+.hj-fields.four {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .pl-fail {
   display: grid;
@@ -1576,4 +1589,8 @@ html:root[data-platform] #omni-hint .hint-pill[hidden] {
     background: color-mix(in srgb, #e3bd90 16%, transparent);
     color: #e3bd90;
   }
+}
+
+.pl-offer-t small {
+  display: block;
 }

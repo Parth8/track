@@ -1,4 +1,4 @@
-import { closeOnBackdrop, h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, fmtMin, tzOffset, dayShift, flightNo } from "./util.js";
+import { closeOnBackdrop, h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, dayShift, flightNo } from "./util.js";
 import { icons, art, buddy, actionIcon } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
 import { tripLink, readTripPath, rideIn } from "./links.js";
@@ -41,7 +41,7 @@ import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } 
 import { withExpected, knockOns } from "./knock-on.js";
 import { knockCard } from "./knock-ui.js";
 import { loadPlans, resolveLeg, planSummary, onPlansChange, legTitle } from "./plans.js";
-import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, snapshotJourneys, restoreJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane, boardDay, departsFrom } from "./journeys.js";
+import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, snapshotJourneys, restoreJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane, boardDay, departsFrom, journeysSize } from "./journeys.js";
 
 const today = () => todayIn(IST);
 // Journeys (plan-ui.js), loaded the first time the tab opens; declared here because route() runs early
@@ -72,15 +72,13 @@ const MODES = {
       return null;
     },
     dateQ: "When did it leave its first station?",
-    dateHelp: "Pick the day it started its run, even if you board later. Not sure? Use From and to above, and we'll work it out.",
     cta: "Check live status",
     range: () => pickRange(today()), // any day; dates.js says what each one can show
     // Calm checks, quicker as the train nears your stop (see trainCadence).
     refreshMs: (data, stop) => trainCadence(data, stop).ms,
     // Finding a train by its stations instead of its number
     route: {
-      dateQ: "When do you board?",
-      dateHelp: "The day you get on at your From station.",
+      dateQ: "Day you board",
       cta: "Find trains",
       range: routeRange,
     },
@@ -108,15 +106,13 @@ const MODES = {
       if (!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(x)) return "That doesn't look like a flight number. Try something like 6E 6252 or AI 101.";
       return null;
     },
-    dateQ: "Departure date",
-    dateHelp: "Local date at the airport the flight leaves from. Don't know the number? Use From and to above.",
+    dateQ: "Day it leaves",
     cta: "Track flight",
     range: () => pickRange(today()), // any day; dates.js says what each one can show
     // How often to check: the agreed pattern (README, "Freshness and caching"), see flightCadence.
     refreshMs: (data) => flightCadence(data).ms,
     route: {
-      dateQ: "When do you fly?",
-      dateHelp: "Local date at the airport you leave from.",
+      dateQ: "Day it leaves",
       cta: "Find flights",
       range: flightRouteRange,
     },
@@ -190,7 +186,7 @@ const setSky = () => {
 setSky();
 setInterval(setSky, 10 * 60000);
 const hour = new Date().getHours();
-$("#greet").textContent = hour < 5 ? "Hello, night owl" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+$("#home-title").textContent = hour < 5 ? "Hello, night owl" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
 /* ------------------------------------------------------------------ */
 /* Tabs, the box on Today, Explore and You                             */
@@ -395,6 +391,7 @@ const askView = (() => {
   }
   function paint(list) {
     log.replaceChildren(...list.map(bubble));
+    $("#ask-clear").hidden = !list.length;
     if (!list.length)
       log.append(
         bubble({
@@ -557,7 +554,7 @@ function paintMe() {
     paintMe();
     toast(n ? `Added ${n} ${n === 1 ? "person" : "people"} from your contacts` : "No names in that file. Is it a contact card (.vcf)?");
   });
-  const addByName = h("input", { class: "me-input people-name", maxLength: 24, placeholder: "Or type a name", "aria-label": "Add someone by name", autocapitalize: "words", enterkeyhint: "done" });
+  const addByName = h("input", { class: "me-input people-name", maxLength: 24, placeholder: "Type a name", "aria-label": "Add someone by name", autocapitalize: "words", enterkeyhint: "done" });
   addByName.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || !addByName.value.trim()) return;
     setPerson(addByName.value.trim().replace(/\s+/g, " "), {});
@@ -568,14 +565,16 @@ function paintMe() {
     h("p", { class: "section-label", text: "People" }),
     rows.length ? h("div", { class: "x-list" }, rows) : null,
     h(
-      "div",
-      { class: "people-add" },
+      "details",
+      { class: "people-add", open: !rows.length },
+      h("summary", {}, svg(icons.plus), "Add someone"),
+      h("div", { class: "people-name-row" }, addByName),
       canPickContact()
         ? h(
             "button",
             {
               type: "button",
-              class: "cta people-cta",
+              class: "cta secondary people-cta",
               on: {
                 click: async () => {
                   const list = await pickContacts().catch(() => []);
@@ -589,8 +588,7 @@ function paintMe() {
             "Pick from contacts"
           )
         : null,
-      h("label", { class: `cta people-cta${canPickContact() ? " quiet" : ""}`, for: "people-vcf" }, vcf, svg(icons.plus), "Import from Contacts"),
-      h("div", { class: "people-name-row" }, addByName),
+      h("label", { class: "cta secondary people-cta", for: "people-vcf" }, vcf, svg(icons.plus), "Import from Contacts"),
       h(
         "details",
         { class: "people-how" },
@@ -799,9 +797,8 @@ function paintProfile() {
     year
       ? insightCard({
           kicker: "Your last 12 months",
-          title: `${year} trip${year === 1 ? "" : "s"}${t.onTimePct != null ? `, ${t.onTimePct}% within 15 min` : ""}`,
-          sub: t.recorded ? `On time means within 15 minutes, from ${t.recorded} trip${t.recorded === 1 ? "" : "s"} Track followed` : null,
-          score: t.onTimePct != null ? { value: t.onTimePct, tone: t.onTimePct >= 80 ? "good" : t.onTimePct >= 60 ? "fair" : "late", label: "of your trips on time" } : null,
+          title: `${year} trip${year === 1 ? "" : "s"}`,
+          sub: t.recorded ? `${t.onTime} of ${t.recorded} arrived within 15 min of plan` : null,
           chart: h("div", { class: "p-year" }, monthBars(t.months, { label: `Trips by month: ${t.months.map((m) => `${m.label} ${m.train + m.flight}`).join(", ")}` }), t.kmTrain + t.kmAir ? splitBar([{ label: "by train", value: t.kmTrain, kind: "train" }, { label: "flown", value: t.kmAir, kind: "flight" }], { unit: " km" }) : null),
           points: t.points,
           basis: "From the trips saved on this phone",
@@ -810,6 +807,8 @@ function paintProfile() {
   );
   // Planes, heights, airlines, trains: what your trips add up to, from what Track saved of them
   const facts = travelFacts(sortedJourneys("past").filter(mine));
+  $(".me-year").hidden = !year && !facts.length;
+  $("#p-size").textContent = all.length ? ` (${Math.max(1, Math.round(journeysSize() / 1024))} KB)` : "";
   put($("#profile-facts"), facts.length ? insightCard({ kicker: "Your travel", title: "Planes, trains and records", points: facts, basis: "From your past trips, as Track recorded them" }) : null);
 }
 
@@ -869,10 +868,6 @@ const journeySheets = createJourneySheets({
 });
 const journeysView = createJourneysView({ root: $("#journeys-root"), navigate, toast: (m, a) => toast(m, a), sheets: journeySheets });
 $("#journeys-add").addEventListener("click", () => journeySheets.openAdd(null, { kind: current().mode === "flight" ? "flight" : "train" }));
-$("#journeys-back").addEventListener("click", (e) => {
-  e.preventDefault();
-  navigate({ m: current().mode || "train" });
-});
 // A pass added or removed anywhere: Today's Boarding pass button follows
 onPassesChange(() => !views.home.hidden && paintHomeJourney());
 onJourneysChange(() => {
@@ -882,10 +877,10 @@ onJourneysChange(() => {
   setTimeout(autoPinToday, 0); // a trip saved for today pins itself
 });
 
-/** How to open a saved trip: its live status when it can be tracked, else My trips. */
+/** How to open a saved trip: its live status when it can be tracked, else its own details. */
 function openTrip(j) {
   const fl = isFlight(j);
-  if (!isTrackable(j)) navigate({ m: fl ? "flight" : "train", v: "journeys" });
+  if (!isTrackable(j)) journeySheets.openDetail(j.id);
   else if (fl) navigate({ m: "flight", no: j.no, d: j.startDate });
   else navigate({ m: "train", no: j.no, d: j.startDate, s: stopOf(j).code });
 }
@@ -907,6 +902,8 @@ function untilText(iso, now = Date.now()) {
  * leaves; then the couple after it. One tap opens live status.
  */
 let homeTick = null;
+/** "Yesvantpur Jn (Bengaluru)" fits as "Yesvantpur Jn". */
+const shortName = (name) => String(name || "").replace(/\s*\([^)]*\)\s*$/, "");
 // Today's passes are a deck: swipe the front one sideways and it flips, like a split-flap
 // board, to the next trip. homeFront is which trip is in front.
 let homeFront = null;
@@ -1012,7 +1009,14 @@ function paintHomeJourney(opts = {}) {
         )
       )
     );
-  if (!first) return slot.replaceChildren();
+  // Nothing in the next 30 days: the next one after that, or a way to add one. Never blank
+  if (!first) {
+    const next = sortedJourneys("upcoming").find((x) => !isPast(x));
+    const [name, sub, run] = next
+      ? [`Next: ${[next.from.name, stopOf(next).name].map((n) => shortName(n)).filter(Boolean).join(" to ")}`, `${dayLabel(next.dep, next.depTz || IST)} · ${isFlight(next) ? "Flight" : "Train"} ${fmtFlight(next.no)}`, () => journeySheets.openDetail(next.id)]
+      : ["Add your next trip", "Its times, platform or gate then show here", () => journeySheets.openAdd()];
+    return slot.replaceChildren(h("button", { type: "button", class: "home-plan", on: { click: run } }, h("span", { class: "home-plan-ic", "aria-hidden": "true" }, svg(next ? icons.calendar : icons.plus)), h("span", { class: "home-plan-txt" }, h("b", { text: name }), h("span", { text: sub })), h("span", { class: "x-chev", "aria-hidden": "true" }, svg(icons.next))));
+  }
   const deck = [first, ...sortedJourneys("upcoming").filter((x) => x.id !== first.id && Date.parse(x.dep) - Date.now() < 30 * 86400000)].slice(0, 6);
   const at = Math.max(0, deck.findIndex((x) => x.id === (opts.front ?? homeFront)));
   const j = deck[at];
@@ -1023,7 +1027,7 @@ function paintHomeJourney(opts = {}) {
   const bk = bookingChip(j.booking);
   const seat = fl ? (j.seat ? `Seat ${j.seat}` : null) : [j.cls, j.coach && j.seat ? `${j.coach} ${j.seat}` : j.coach, bk && bk.cls !== "ok" ? bk.text : null].filter(Boolean).join(" · ");
   const to = fl ? j.to : stopOf(j);
-  const mins = j.schedMin ?? (j.arr ? Math.round((Date.parse(j.arr) - Date.parse(j.dep)) / 60000) : null);
+  const mins = j.schedMin ?? (Number.isFinite(Date.parse(j.arr)) ? Math.round((Date.parse(j.arr) - Date.parse(j.dep)) / 60000) : null);
   // Before it leaves: the countdown. Then what's true: on its way, arrived (live data sharpens it below)
   const stageText = () => ({ onway: "On its way", arrived: fl ? "Landed" : "Arrived", unreported: "Not reported" })[tripStage(j)] || untilText(depFor);
   let depFor = j.dep; // the departure the countdown is to: the plan, until live data says otherwise
@@ -1034,11 +1038,11 @@ function paintHomeJourney(opts = {}) {
     e.preventDefault();
     openTrip(x);
   };
-  const place = (name) => String(name || "").replace(/\s*\([^)]*\)\s*$/, ""); // "Yesvantpur Jn (Bengaluru)" fits as "Yesvantpur Jn"
+  const place = shortName;
   // Boarding-pass fields: what you'd look for at the station or the gate
   const pf = j.booking?.platform || j.platform || null;
   const fields = fl
-    ? [["Flight", fmtFlight(j.no)], ["Seat", j.seat], ["Gate", departsFrom(j).gate || "Later"], ["Terminal", departsFrom(j).terminal]]
+    ? [["Flight", fmtFlight(j.no)], ["Seat", j.seat], ["Gate", departsFrom(j).gate], ["Terminal", departsFrom(j).terminal]]
     : [["Coach", j.coach], ["Seat", j.seat], ["Class", j.cls], ["Platform", pf]];
   const shown = fields.filter(([, v]) => v);
   // Something moved in the last 6 hours: say what, on the pass itself
@@ -1096,7 +1100,7 @@ function paintHomeJourney(opts = {}) {
           { class: "hj-foot-row" },
           h("span", { class: "hj-name", text: [fl ? (shown.length > 1 ? j.name : `${fmtFlight(j.no)} ${j.name}`.trim()) || fmtFlight(j.no) : `${j.no} ${j.name}`.trim(), shown.length > 1 ? (bk && bk.cls !== "ok" ? bk.text : null) : seat].filter(Boolean).join(" · ") }),
           liveChip,
-          h("span", { class: "hj-go" }, "Live status", svg(icons.next))
+          h("span", { class: "hj-go" }, isTrackable(j) ? "Live status" : "Trip details", svg(icons.next))
         )
       )
     ),
@@ -1996,7 +2000,6 @@ async function autoPinToday() {
     savePin(fl ? { mode: "flight", no: j.no, date: j.startDate, island: view.island, auto: j.id } : { mode: "train", no: j.no, date: j.startDate, stop: stopOf(j).code, island: view.island, auto: j.id });
     syncIsland();
     refreshPinned();
-    toast(`${j.for ? `${j.for}'s` : "Your"} ${fl ? "flight " : ""}${j.no} is pinned to the top for today's trip`, { label: "Unpin", run: () => togglePin("pinned") }, { later: true });
   } catch {
     /* no live data yet: try again next time the app comes up */
   } finally {
@@ -2173,7 +2176,25 @@ document.body.append(chaiFloat, installFloat);
 document.addEventListener("click", (e) => {
   for (const f of floats) if (f.classList.contains("open") && !f.contains(e.target)) f.set(false);
 });
-if (window.matchMedia("(min-width: 720px)").matches) {
+/* Folding, unfolding or turning the phone moves everything: what was at the top of the screen is
+   put back there. Noted whenever scrolling settles, since by the time the size changes it's gone. */
+{
+  let at = null;
+  let settled = 0;
+  const note = () => {
+    const el = scrollY > 40 ? document.elementFromPoint(innerWidth * 0.3, 120)?.closest("main li, main button, main .card, main section, main p") : null;
+    at = el ? { el, top: el.getBoundingClientRect().top } : null;
+  };
+  addEventListener("scroll", () => (clearTimeout(settled), (settled = setTimeout(note, 150))), { passive: true });
+  for (const q of ["(min-width: 680px)", "(min-width: 840px)", "(max-height: 479.98px)"])
+    matchMedia(q).addEventListener("change", () => {
+      const was = at;
+      clearTimeout(settled);
+      if (was?.el.isConnected && was.el.offsetHeight) requestAnimationFrame(() => scrollBy({ top: was.el.getBoundingClientRect().top - was.top, behavior: "instant" }));
+    });
+}
+
+if (window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 1200px)").matches) {
   // Each one says hello once, chai first, and only if nobody has touched either yet.
   const peek = (f, delay) =>
     setTimeout(() => {
@@ -2480,7 +2501,6 @@ function setupSearch(r) {
   $("#q-label").textContent = cfg.label;
   $("#q-hint").textContent = cfg.hint;
   $("#date-q").textContent = cfg.dateQ;
-  $("#date-help").textContent = cfg.dateHelp;
   $("#cta-text").textContent = cfg.cta;
 
   document.title = `${byRoute ? (r.mode === "flight" ? "Flights between airports" : "Trains between stations") : r.mode === "flight" ? "Find a flight" : "Find a train"} · Track`;

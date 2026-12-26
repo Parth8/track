@@ -35,10 +35,10 @@ globalThis.caches = {
   },
 };
 export const SEAT_FIXTURES = { "2A": "seats-12306-2a.json", "3A": "seats-12306-3a.json", "1A": "seats-12627-3a.json" };
-let seatCalls = 0;
+export const seat = { calls: 0 }; // how many times seats were asked for
 // Seat answers are recorded ones, moved to the asked-for date (then weekly) so they always line up.
 export function seatAnswer(u) {
-  seatCalls++;
+  seat.calls++;
   const [, , , , , date, , , cls] = u.pathname.split("/");
   if (!SEAT_FIXTURES[cls]) return { success: true, error: "Class does not exist in this train for this Train route", seat_availibility: [] };
   const body = fixture(SEAT_FIXTURES[cls]);
@@ -516,6 +516,39 @@ export async function designAudit(p, where) {
           }
         }
       }
+    }
+    // Words can be read: 4.5 to 1 against what's behind them, 3 to 1 when they're large (WCAG 1.4.3).
+    // Only where what's behind is a plain colour: over a photo, a map or a gradient it can't be told.
+    const px = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    const rgba = (c) => (px.clearRect(0, 0, 1, 1), (px.fillStyle = "#000"), (px.fillStyle = c), px.fillRect(0, 0, 1, 1), [...px.getImageData(0, 0, 1, 1).data].map((v, k) => (k === 3 ? v / 255 : v)));
+    const over = (a, b) => [0, 1, 2].map((k) => a[k] * a[3] + b[k] * (1 - a[3]));
+    const lum = (c) => c.slice(0, 3).map((v) => ((v /= 255), v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, k) => s + v * [0.2126, 0.7152, 0.0722][k], 0);
+    const root = document.querySelector("dialog[open]") || document.body;
+    const walkText = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const tried = new Set();
+    for (let n; (n = walkText.nextNode()); ) {
+      const e = n.parentElement;
+      if (!n.data.trim() || tried.has(e) || !shown(e) || e.closest("svg, script, style, :disabled, [aria-disabled='true'], .map, .maplibregl-map, .island")) continue;
+      tried.add(e);
+      const cs = getComputedStyle(e);
+      const layers = [];
+      let faded = 1;
+      let plain = false;
+      for (let x = e; x; x = x.parentElement) {
+        const c = getComputedStyle(x);
+        faded *= +c.opacity;
+        if (c.backgroundImage !== "none") break;
+        const bg = rgba(c.backgroundColor);
+        if (bg[3] > 0) layers.push(bg);
+        if (bg[3] > 0.99) { plain = true; break; }
+        if (c.position === "absolute" || c.position === "fixed") break;
+      }
+      if (!plain || faded < 0.99) continue;
+      const back = layers.reverse().reduce((b, l) => over(l, b), [255, 255, 255]);
+      const [a, b] = [lum(over(rgba(cs.color), back)), lum(back)];
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const size = parseFloat(cs.fontSize);
+      if (ratio < (size >= 24 || (size >= 18.66 && +cs.fontWeight >= 700) ? 3 : 4.5) - 0.05) add("too faint to read", e, `${ratio.toFixed(1)} to 1 in .${String(e.parentElement?.className)} of .${String(e.parentElement?.parentElement?.className)}, ${cs.color}`);
     }
     return out;
   }, where);

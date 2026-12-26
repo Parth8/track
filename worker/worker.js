@@ -3805,7 +3805,8 @@ export { parseErailOrder, parseConfirmTktOrder, parseEtrainOrder, confirmTktData
 const SITE_DEFAULT = "https://trackapp.dev/";
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const shareTime = (iso, tz) => (iso ? new Intl.DateTimeFormat("en-GB", { timeZone: tz || "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso)).replace(/\s?am$/i, " AM").replace(/\s?pm$/i, " PM") : "");
-const lateWords = (m) => (m == null || m <= 5 ? "on time" : `${m} min late`);
+const lateWords = (m) => (m == null ? "" : m < 5 ? "on time" : `${m} min late`); // nothing reported is never "on time"
+const comma = (t) => (t ? `, ${t}` : "");
 
 /** The words a preview shows for a trip, from its live status (never a paid lookup). */
 export function shareWords(kind, data, stop) {
@@ -3820,7 +3821,7 @@ export function shareWords(kind, data, stop) {
     if (ph === "cancelled") line = "Cancelled.";
     else if (ph === "air") line = `In the air, landing in ${to} about ${shareTime(a.revised || a.sched, a.tz)}${data.status?.delayArr > 5 ? `, ${data.status.delayArr} min late` : ""}.`;
     else if (ph === "landed") line = `Landed in ${to} at ${shareTime(a.actual || a.revised || a.sched, a.tz)}${a.belt ? `. Bags on belt ${a.belt}` : ""}.`;
-    else line = `Departs ${from} ${shareTime(d.revised || d.sched, d.tz)}, ${lateWords(data.status?.delayDep)}${d.gate ? `, gate ${d.gate}` : ""}. Lands ${shareTime(a.revised || a.sched, a.tz)}.`;
+    else line = `Departs ${from} ${shareTime(d.revised || d.sched, d.tz)}${comma(lateWords(data.status?.reported === false ? null : data.status?.delayDep))}${d.gate ? `, gate ${d.gate}` : ""}. Lands ${shareTime(a.revised || a.sched, a.tz)}.`;
     return { title, line };
   }
   const halts = (data.stops || []).filter((x) => x.halts);
@@ -3829,11 +3830,11 @@ export function shareWords(kind, data, stop) {
   const ph = data.status?.phase;
   let line;
   if (ph === "not_started") line = `Leaves ${halts[0]?.name} at ${shareTime(halts[0]?.sched?.dep)}${halts[0]?.platform ? `, platform ${halts[0].platform}` : ""}.`;
-  else if (ph === "arrived") line = `Reached ${halts.at(-1)?.name}, ${lateWords(data.status?.delayMin)}.`;
+  else if (ph === "arrived") line = `Reached ${halts.at(-1)?.name}${comma(lateWords(data.status?.delayMin))}.`;
   else {
     const at = data.position?.stationName;
     const eta = mine && !mine.passed ? mine.expected?.arr || mine.sched?.arr : null;
-    line = `Running ${lateWords(data.status?.delayMin)}${at ? `, near ${at}` : ""}.${eta ? ` Reaches ${mine.name} about ${shareTime(eta)}${mine.platform ? `, platform ${mine.platform}` : ""}.` : ""}`;
+    line = `Running${lateWords(data.status?.delayMin) ? ` ${lateWords(data.status?.delayMin)}` : ""}${at ? `, near ${at}` : ""}.${eta ? ` Reaches ${mine.name} about ${shareTime(eta)}${mine.platform ? `, platform ${mine.platform}` : ""}.` : ""}`;
   }
   return { title, line };
 }

@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import worker from "../worker/worker.js";
-import { chromium, SITE, API, istToday, addDays, store, rec, QUOTA, results, test, browser, swipeDown, page, cover, breaks, settle, focusStations, params, pick, designAudit, IPHONE, finish } from "./harness.mjs";
+import { chromium, SITE, API, istToday, addDays, store, rec, QUOTA, results, test, browser, swipeDown, page, cover, breaks, settle, focusStations, params, pick, designAudit, IPHONE, finish, seat } from "./harness.mjs";
 
 /* ------------------------------------------------------------------ */
 
@@ -148,6 +148,7 @@ await test("a search lists trains, notes nearby stations, and folds trains befor
   await focusStations(p);
   await pick(p, "#st-from", "ndls");
   await pick(p, "#st-to", "hwh");
+  await p.locator("#search-form button", { hasText: "Pick a time" }).click();
   await p.locator("#t-after").fill("16:00");
   await p.locator("#search-form .cta").click();
   await settle(p, 900);
@@ -319,7 +320,7 @@ await test("seats: one train open at a time, clear messages, cached repeats, foc
   const p = await page();
   await p.goto(`${SITE}?m=train&from=NDLS&to=HWH&d=${addDays(istToday(), 4)}`);
   await settle(p, 900);
-  const before = seatCalls;
+  const before = seat.calls;
   await p.locator('li[data-no="12314"] .seat-cls[data-cls="2A"]').click();
   await p.locator('li[data-no="12314"] .seat-now').waitFor();
   assert.equal(await p.evaluate(() => document.activeElement?.dataset.cls), "2A", "focus stays on the class button");
@@ -331,7 +332,7 @@ await test("seats: one train open at a time, clear messages, cached repeats, foc
   // Back to the first: answered from memory, no new lookup
   await p.locator('li[data-no="12314"] .seat-cls[data-cls="2A"]').click();
   await p.locator('li[data-no="12314"] .seat-now').waitFor();
-  assert.equal(seatCalls - before, 2);
+  assert.equal(seat.calls - before, 2);
   // Seats sit above the card's link: tapping them never opens live status
   const hit = await p.evaluate(() => {
     const b = document.querySelector('li[data-no="12314"] .seat-cls');
@@ -403,8 +404,10 @@ await test("flights: a search lists direct flights with local times, +1, delays 
   assert.match(await p.locator("#results-title").textContent(), /DEL to BLR/);
   assert.equal(await p.locator(".train-list .fcard").count(), 11);
   const late = p.locator('li[data-no="QP1381"]');
-  assert.match(await late.locator(".chip").first().textContent(), /Delayed 45m/);
-  assert.match(await late.locator(".fc-now").textContent(), /Now leaves 9:05 AM/);
+  assert.match(await late.locator(".chip").first().textContent(), /45m late/);
+  // The time it leaves now, with the planned one struck through
+  assert.match(await late.locator(".tc-t").first().textContent(), /9:05 AM/);
+  assert.match(await late.locator(".tc-was").first().textContent(), /8:20 AM/);
   assert.match(await p.locator('li[data-no="6E6352"] .chip').first().textContent(), /Cancelled/);
   const overnight = p.locator('li[data-no="6E6814"]');
   assert.equal(await overnight.locator(".tc-t .plus").textContent(), "+1");
@@ -674,8 +677,8 @@ await test("journeys: a past trip keeps how it actually ran; the home screen sho
   await card.click();
   const det = p.locator("#journey-detail");
   await det.waitFor();
-  assert.match(await det.locator(".jn-tiles").textContent(), /Arrived42m late/);
-  assert.match(await det.locator(".jn-tiles").textContent(), /36m longer than the timetable/);
+  assert.match(await det.locator(".sheet-head").textContent(), /42m late/);
+  assert.match(await det.textContent(), /36m longer than the .* planned/);
   assert.match(await det.textContent(), /PF 2/);
   assert.deepEqual(p.errors, []);
 });
@@ -724,7 +727,7 @@ await test("journeys: a PNR fills in the whole trip, and every passenger on it",
   await det.waitFor();
   assert.equal(await det.locator(".jn-pax-row").count(), 2);
   assert.match(await det.textContent(), /PF 5 \(tentative\)/);
-  assert.equal(await det.locator(".jn-leg-dur").textContent(), "11h 40m journey");
+  assert.equal(await det.locator(".jn-leg-dur").textContent(), "11h 40m");
   await det.locator(".jn-coach").first().waitFor();
   assert.ok(!/\bnull\b/.test(await det.textContent()), "no empty slot printed as null");
   assert.match(await det.textContent(), /Arrives 5:45 PM, 15 min halt/);
@@ -903,10 +906,10 @@ await test("journeys: a trip is added from a PNR, and Trips counts it", async ()
   assert.deepEqual(p.errors, []);
 });
 
-await test("the tab bar sits whole and centred at every width under the sidebar", async () => {
+await test("the tab bar sits whole and centred at every width below the rail", async () => {
   for (const ios of [true, false]) {
     const p = await page(ios ? { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1" } : {});
-    for (const w of [390, 719, 720, 844, 899]) {
+    for (const w of [390, 679, 680, 744, 839]) {
       await p.setViewportSize({ width: w, height: 700 });
       await p.goto(SITE);
       await settle(p, 500);
@@ -1268,7 +1271,6 @@ await test("journeys: on travel day the trip pins itself, and stays unpinned onc
   assert.deepEqual([pin?.no, pin?.date, pin?.stop, pin?.auto], ["12627", start, "BPL", "jtoday"]);
   const island = p.locator(".island");
   assert.equal(await island.getAttribute("aria-hidden"), "false");
-  assert.match(await p.locator("#toast").textContent(), /pinned to the top for today's trip/);
   // One rule everywhere: the island arrives as a pill; a tap opens it, a second tap unpins
   assert.equal(await island.evaluate((el) => el.classList.contains("mini")), true, "arrives as the pill");
   await island.locator(".isl-open").click();
@@ -1335,14 +1337,16 @@ await test("flights: the airline's estimate, the plane flying in, and how this f
   const rows = await p.locator(".g2g-row .g2g-label").allTextContents();
   assert.deepEqual(rows, ["Leaves the gate", "Takes off", "Lands", "At the gate"]);
   assert.equal(await text(".g2g-row .g2g-time s"), "10:30 PM");
-  assert.match(await text(".hist-lead"), /Usually leaves 11 min early/);
-  assert.equal(await p.locator(".hist-col").count(), 11);
+  // How it usually runs: its last days, once, with a day to tap
+  assert.match(await text(".insight .in-title"), /between 18 min early and on time/);
+  assert.match(await text(".insight .in-sub"), /10 of 11 days/);
+  assert.equal(await p.locator(".hist-col").count(), 0, "the same days aren't drawn twice");
   assert.match(await text(".data-credit"), /FlightAware/);
   // The original time above, struck through; the new one big, saying what it is
   assert.equal(await p.locator(".leg").first().locator(".leg-was s").textContent(), "10:30 PM");
   assert.match(await p.locator(".leg").first().locator(".leg-time").textContent(), /^10:45 PM/);
-  assert.match(await p.locator(".leg").first().locator(".leg-note").textContent(), /^Leaves the gate, 15m late · in \d+ min$/);
-  assert.match(await p.locator(".leg").nth(1).locator(".leg-note").textContent(), /^At the gate, 10m late · in /);
+  assert.match(await p.locator(".leg").first().locator(".leg-note").textContent(), /^Leaves the gate, 15m late$/);
+  assert.match(await p.locator(".leg").nth(1).locator(".leg-note").textContent(), /^At the gate, 10m late$/);
   // This phone keeps a different clock (UTC here) from the airports: its own time is given too
   assert.match(await p.locator(".leg").first().locator(".leg-yours").textContent(), /^5:15 PM your time \((UTC|GMT)\)$/);
   // Every time on the route card says its zone; tapping one shows it around the world
@@ -1372,8 +1376,7 @@ await test("flights: the airline's estimate, the plane flying in, and how this f
   assert.equal(await text(".fm-slot.set .fm-value"), "14C");
   assert.match(await p.evaluate(() => localStorage.getItem("flightMine")), /"seat":"14C"/);
   // The banner opens the section its last line is about
-  await p.locator(".inbound-card summary").dispatchEvent("click");
-  assert.equal(await p.locator(".inbound-card").getAttribute("open"), null);
+  assert.equal(await p.locator(".inbound-card").getAttribute("open"), null, "folded until it's asked for");
   await p.locator(".phase-banner").dispatchEvent("click");
   assert.equal(await p.locator(".inbound-card").getAttribute("open"), "");
   // The board: late in colour, tiles that say what isn't announced yet
@@ -1384,11 +1387,9 @@ await test("flights: the airline's estimate, the plane flying in, and how this f
   // The plane's day, and a way to follow the inbound flight
   assert.deepEqual(await p.locator(".ib-chain b").allTextContents(), ["GOI", "IXC", "HYD"]);
   assert.match(await p.locator(".ib-open").getAttribute("href"), /m=flight&no=6E724/);
-  // Recent days fold; a day tapped says what happened
-  // (dispatched: the floating island may sit over them on a small screen)
-  await p.locator(".hist-card summary").dispatchEvent("click");
-  await p.locator(".hist-col.late").first().dispatchEvent("click");
-  assert.match(await text(".hist-said"), /19m late · left 10:49 PM · in 1:08 AM/);
+  // A day tapped says what happened
+  await p.locator(".insight .ch-hit").first().dispatchEvent("click");
+  assert.match(await text(".insight"), /left 25 min early · left 10:05 PM · in 12:24 AM/);
   assert.deepEqual(p.errors, []);
 });
 
@@ -1399,7 +1400,7 @@ await test("flights: with nothing reported, the schedule is the schedule, not 'o
   await p.goto(`${SITE}?m=flight&no=6E6254&d=${addDays(day, 1)}`);
   await p.locator(".phase-banner .sub").waitFor();
   assert.equal(await p.locator(".phase-banner .sub").textContent(), "No live update yet. Scheduled 10:30 PM");
-  assert.match(await p.locator(".leg-note").first().textContent(), /^Scheduled, no update yet · in \d+h \d+m$/);
+  assert.match(await p.locator(".leg-note").first().textContent(), /^Scheduled, no update yet$/);
   assert.match(await p.locator(".leg-note").nth(1).textContent(), /A model estimates 1:03 AM/);
   assert.equal(await p.locator(".leg-time .t-late, .leg-time .t-early").count(), 0, "no colour: nothing's known either way");
   // Every tile from before is still there
@@ -1426,8 +1427,7 @@ await test("my trips: a flight saved from its status, with its booking code, ope
   await p.goto(`${SITE}?m=flight&v=journeys`);
   await p.locator(".jcard").waitFor();
   assert.match(await p.locator(".jc-train").textContent(), /6E 6254 IndiGo/);
-  assert.match(await p.locator(".jcard .trip-facts").textContent(), /2h 30m.*Overnight/);
-  assert.match(await p.locator(".jcard .jc-meta").textContent(), /Booking X7KQ2P/);
+  assert.match(await p.locator(".jcard").textContent(), /2h 30m/);
   // Its details: the booking, and live status opening inside
   await p.locator(".jcard").click();
   await p.locator("#journey-detail[open]").waitFor();
@@ -1482,12 +1482,12 @@ await test("planes: flight search shows each plane's maker, and can show only Ai
   await p.goto(`${SITE}?m=flight&from=DEL&to=BLR&d=${addDays(istToday(), 2)}`);
   await p.locator(".maker-filter").waitFor();
   const all = await p.locator(".fcard").count();
-  assert.ok((await p.locator(".fcard .maker", { hasText: "Boeing" }).count()) >= 1);
+  assert.ok((await p.locator(".fcard", { hasText: "Boeing" }).count()) >= 1);
   await p.locator('.maker-filter [role="radio"]', { hasText: "Airbus" }).click();
   await settle(p, 300);
   const airbus = await p.locator(".fcard").count();
   assert.ok(airbus < all && airbus > 0);
-  assert.equal(await p.locator(".fcard .maker", { hasText: "Boeing" }).count(), 0);
+  assert.equal(await p.locator(".fcard", { hasText: "Boeing" }).count(), 0);
   assert.match(await p.locator(".maker-note").textContent(), new RegExp(`^${airbus} of ${all} flights use Airbus planes`));
   // Remembered next time
   await p.reload();
@@ -2365,7 +2365,7 @@ for (const [who, opts] of [["", {}], [", iPhone", { userAgent: IPHONE }], [", iP
     await p.goto(SITE);
     await settle(p, 1200);
     const chai = p.locator(".bubble-float.chai .bubble-btn");
-    if (await chai.count()) {
+    if (await chai.isVisible()) {
       await chai.click();
       await settle(p, 800);
       await look(`floating bubble, ${w}`);

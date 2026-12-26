@@ -12,13 +12,12 @@
 //     about    what this answer was about, kept for the next question
 
 import { flightInsights, lateText, travelInsights } from "./insights.js";
-import { LATE_FROM, flightNo } from "./util.js";
+import { flightArrival, flightDeparture, LATE_FROM, flightNo } from "./util.js";
 
 const IST = "Asia/Kolkata";
 const clockIn = (iso, tz = IST) =>
   iso ? new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso)).replace(/\s?am$/i, " AM").replace(/\s?pm$/i, " PM") : "";
 const dayIn = (iso, tz = IST) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "long", day: "numeric", month: "long" }).format(new Date(iso));
-const dateKey = (iso, tz = IST) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(iso));
 function untilWords(iso, now) {
   const m = Math.round((Date.parse(iso) - now) / 60000);
   if (m <= 0) return "now";
@@ -214,7 +213,7 @@ export async function answer(question, deps) {
     const ins = flightInsights(f);
     if (!ins) return { text: `I don't have enough recent days of ${fmtFlight(subject.no)} to say.`, about: subject };
     return {
-      text: `${fmtFlight(subject.no)}: ${ins.words.toLowerCase()}. ${ins.forecast} It left within 15 min ${ins.headline.split("left within 15 min ")[1]}.`,
+      text: `${fmtFlight(subject.no)}: ${ins.headline.charAt(0).toLowerCase()}${ins.headline.slice(1)}. ${ins.forecast}`,
       points: ins.points,
       action: { label: `Open ${fmtFlight(subject.no)}`, params: { m: "flight", no: subject.no, d: f.date } },
       chips: [`Where's ${fmtFlight(subject.no)} now?`, "What's the gate?"],
@@ -247,11 +246,11 @@ export async function answer(question, deps) {
       const d = f.departure;
       const a = f.arrival;
       const ph = f.status.phase;
-      const out = d.actual || d.revised || d.sched;
-      const inn = a.actual || a.revised || a.sched;
+      const { time: out, delay: outLate } = flightDeparture(f);
+      const { time: inn, delay: inLate } = flightArrival(f);
       let text;
-      if (ph === "pre") text = `${fmtFlight(f.number)} ${f.airline?.name || ""} leaves ${d.city || d.code} at ${clockIn(out, d.tz)}${f.status.delayDep >= LATE_FROM ? `, ${f.status.delayDep} min late` : ", on time"}, ${untilWords(out, now)}. It lands in ${a.city || a.code} at ${clockIn(inn, a.tz)}.`;
-      else if (ph === "air") text = `${fmtFlight(f.number)} is in the air to ${a.city || a.code}, landing about ${clockIn(inn, a.tz)}${f.status.delayArr >= LATE_FROM ? `, ${f.status.delayArr} min late` : ""}.`;
+      if (ph === "pre") text = `${fmtFlight(f.number)} ${f.airline?.name || ""} leaves ${d.city || d.code} at ${clockIn(out, d.tz)}${Number.isFinite(outLate) ? `, ${lateText(outLate)}` : " by the timetable"}, ${untilWords(out, now)}. It lands in ${a.city || a.code} at ${clockIn(inn, a.tz)}.`;
+      else if (ph === "air") text = `${fmtFlight(f.number)} is in the air to ${a.city || a.code}, landing about ${clockIn(inn, a.tz)}${inLate >= LATE_FROM ? `, ${lateText(inLate)}` : ""}.`;
       else if (ph === "landed") text = `${fmtFlight(f.number)} landed in ${a.city || a.code} at ${clockIn(inn, a.tz)}${a.belt ? `. Bags on belt ${a.belt}` : ""}.`;
       else if (ph === "cancelled") text = `${fmtFlight(f.number)} is cancelled.`;
       else text = `${fmtFlight(f.number)}: ${f.status.raw || ph}.`;
@@ -383,7 +382,7 @@ export async function answer(question, deps) {
     const year = t.months.reduce((n, m) => n + m.train + m.flight, 0);
     if (!yours.length) return { text: journeys.length ? "The trips saved here are all for other people. Trips of your own count here." : "Nothing saved yet. Trips you add in Trips count here." };
     return {
-      text: `In the last 12 months: ${year} trip${year === 1 ? "" : "s"}, ${t.kmTrain.toLocaleString("en-IN")} km by train and ${t.kmAir.toLocaleString("en-IN")} km flown.${t.onTimePct != null ? ` ${t.onTimePct}% arrived within 15 min, of ${t.recorded} Track followed.` : ""}`,
+      text: `In the last 12 months: ${year} trip${year === 1 ? "" : "s"}, ${t.kmTrain.toLocaleString("en-IN")} km by train and ${t.kmAir.toLocaleString("en-IN")} km flown.${t.recorded ? ` ${t.onTime} of ${t.recorded} arrived within 15 min of plan.` : ""}`,
       points: t.points,
       action: { label: "See it all in You", params: { v: "profile" } },
     };

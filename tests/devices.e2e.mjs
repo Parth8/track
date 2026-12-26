@@ -107,12 +107,12 @@ const layout = (p, where) =>
     const bar = document.querySelector(".tabbar")?.getBoundingClientRect();
     if (view && bar && !document.querySelector("dialog[open]")) {
       const y = scrollY;
-      scrollTo(0, 1e6);
+      scrollTo({ top: 1e6, behavior: "instant" });
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const last = [...view.querySelectorAll("button, a[href], p, input")].filter((e) => e.offsetHeight && !e.closest("[hidden], .sr-only") && getComputedStyle(e).position !== "fixed").pop()?.getBoundingClientRect();
       const b = document.querySelector(".tabbar").getBoundingClientRect();
       if (last && b.width > b.height && last.right > b.left && last.left < b.right && last.bottom > b.top + 1) out.push(`${where}: the last thing is under the tab bar: ${Math.round(last.bottom)} past ${Math.round(b.top)}`);
-      scrollTo(0, y);
+      scrollTo({ top: y, behavior: "instant" });
       // (an unfolded phone and a tablet are for reading across, not a phone's column in the middle)
       const room = innerWidth - (b.width < b.height ? b.right : 0);
       const used = view.getBoundingClientRect().width;
@@ -135,7 +135,12 @@ async function tour(name, w, h, ua, dark, kind) {
     found.push(...(await designAudit(p, where)), ...(await layout(p, where)));
     if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${name.replace(/\W+/g, "-")}-${kind}-${String(++n).padStart(2, "0")}-${where.replace(/\W+/g, "-")}.png`, fullPage: true });
   };
-  const go = async (url, where, ms = 500) => (await p.goto(`${SITE}${url}`), await p.waitForTimeout(ms), await look(where));
+  const go = async (url, where, ms = 500) => {
+    await p.goto(`${SITE}${url}`);
+    if (/ status$/.test(where)) await p.locator("#status-root .status-body").waitFor({ timeout: 20000 });
+    await p.waitForTimeout(ms);
+    await look(where);
+  };
   const shut = async () => (await p.keyboard.press("Escape"), await still(p, 350));
 
   await go("", "today", 900);
@@ -178,7 +183,12 @@ async function tour(name, w, h, ua, dark, kind) {
   for (const j of DATA[kind].journeys) {
     const got = saved[0].find((x) => x.id === j.id);
     assert.ok(got, `trip ${j.id} is still there`);
-    for (const [k, v] of Object.entries(keep([j])[0])) if (v != null && v !== "" && !["result", "dep", "arr"].includes(k)) assert.deepEqual(got[k], v, `${j.id}.${k}`);
+    // (a place or a trip without a name is given its code, or a blank: nothing else changes)
+    for (const e of ["from", "to"]) {
+      assert.equal(got[e].code, j[e].code);
+      assert.equal(got[e].name, j[e].name || j[e].code);
+    }
+    for (const [k, v] of Object.entries(keep([j])[0])) if (v != null && v !== "" && !["result", "dep", "arr", "from", "to"].includes(k)) assert.deepEqual(got[k], v, `${j.id}.${k}`);
   }
   assert.deepEqual(saved[1].map((x) => [x.id, x.legs.length]), DATA[kind].plans.map((x) => [x.id, x.legs.length]));
 }

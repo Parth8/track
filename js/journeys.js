@@ -23,7 +23,7 @@ const MAX = 300; // a few hundred trips is about 150 KB, far under what a browse
 export function loadJourneys() {
   try {
     const list = JSON.parse(localStorage.getItem(KEY) || "[]");
-    return Array.isArray(list) ? list.filter((j) => j && j.id && j.no && j.dep && j.from && j.to).map((j) => onlyReported(arrivesAfter(tidyTrip(j)))) : [];
+    return Array.isArray(list) ? list.filter((j) => j && j.id && j.no && j.dep && j.from && j.to).map((j) => onlyReported(arrivesAfter(named(tidyTrip(j))))) : [];
   } catch {
     return [];
   }
@@ -54,6 +54,11 @@ export function tidyTrip(j) {
   if (out.classes?.some((c) => !isText(c))) own().classes = out.classes.filter(isText);
   return out;
 }
+
+/** Every trip has words to show: a place without a name goes by its code, a missing name is blank. */
+const said = (v) => (isText(v) && v !== "null" && v !== "undefined" ? v : "");
+const place = (p) => (said(p.name) && isText(p.code) ? p : { ...p, name: said(p.name) || said(p.code), code: said(p.code) });
+const named = (j) => ({ ...j, name: said(j.name), from: place(j.from), to: place(j.to) });
 
 /**
  * A delay without the time it happened is a forecast, not a record (older versions kept the

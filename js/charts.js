@@ -4,11 +4,10 @@
 //
 //   delayBars(rows, opts)   a bar per day, up for late and down for early, with the usual line
 //   delayLine(points, opts) how a delay grows or shrinks along a route
-//   ring(pct, opts)         one share, like "on time 9 of 14 days"
 //   monthBars(rows, opts)   a count per month, stacked by kind
 //   splitBar(parts, opts)   parts of a whole in one bar
 
-import { h } from "./util.js";
+import { delayTone, h } from "./util.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const el = (tag, attrs = {}, ...kids) => {
@@ -19,8 +18,8 @@ const el = (tag, attrs = {}, ...kids) => {
 };
 const text = (s, attrs) => el("text", attrs, String(s));
 
-/** The colour for a delay: early and on time, a little late, late, very late. */
-export const delayTone = (min, cancelled = false) => (cancelled ? "bad" : min == null ? "none" : min < 5 ? "good" : min <= 15 ? "fair" : min <= 45 ? "late" : "bad");
+/** The colour for a delay: util.js's one rule, in the charts' own classes. */
+export const barTone = (min, cancelled = false) => (cancelled ? "bad" : { ok: "good", early: "good", late: "late", bad: "bad" }[delayTone(min)] || "none");
 
 /**
  * A bar per day. rows: [{ label, value (minutes, + late), cancelled, key }], oldest first.
@@ -46,7 +45,7 @@ export function delayBars(rows, { usual = null, height = 120, onPick = null, uni
   rows.forEach((r, i) => {
     const x = pad.l + i * bw + bw * 0.16;
     const w = bw * 0.68;
-    const tone = delayTone(r.value, r.cancelled);
+    const tone = barTone(r.value, r.cancelled);
     let bar;
     if (r.cancelled) bar = el("rect", { x, y: pad.t, width: w, height: y(0) - pad.t, rx: Math.min(4, w / 2), class: "ch-bar t-bad hatched" });
     else if (r.value == null) bar = el("rect", { x, y: y(0) - 1, width: w, height: 2, rx: 1, class: "ch-bar t-none" });
@@ -110,31 +109,12 @@ export function delayLine(points, { height = 130, label = "Delay along the route
     svgNode.append(el("path", { d: path(past), class: "ch-line" }));
   }
   if (ahead.length > 1) svgNode.append(el("path", { d: path(ahead), class: "ch-line ahead" }));
-  for (const p of known) svgNode.append(el("circle", { cx: x(p.km), cy: y(p.value), r: p === past.at(-1) ? 4.5 : 2.4, class: `ch-dot t-${delayTone(p.value)}${p === past.at(-1) ? " now" : ""}` }));
+  for (const p of known) svgNode.append(el("circle", { cx: x(p.km), cy: y(p.value), r: p === past.at(-1) ? 4.5 : 2.4, class: `ch-dot t-${barTone(p.value)}${p === past.at(-1) ? " now" : ""}` }));
   svgNode.append(
     text(points[0]?.label || "", { x: pad.l, y: H - 6, class: "ch-tick", "text-anchor": "start" }),
     text(points.at(-1)?.label || "", { x: W - pad.r, y: H - 6, class: "ch-tick", "text-anchor": "end" })
   );
   return svgNode;
-}
-
-/** One share as a ring, with the figure in its middle. */
-export function ring(pct, { size = 84, tone = "good", label = "", sub = "" } = {}) {
-  const r = 34;
-  const c = 2 * Math.PI * r;
-  const p = Math.max(0, Math.min(100, pct));
-  return h(
-    "div",
-    { class: "ring-wrap", role: "img", "aria-label": `${Math.round(p)}%${label ? ` ${label}` : ""}` },
-    el(
-      "svg",
-      { viewBox: "0 0 84 84", width: size, height: size, class: "chart ring" },
-      el("circle", { cx: 42, cy: 42, r, class: "ring-track" }),
-      el("circle", { cx: 42, cy: 42, r, class: `ring-fill t-${tone}`, "stroke-dasharray": `${((p / 100) * c).toFixed(1)} ${c.toFixed(1)}`, transform: "rotate(-90 42 42)" })
-    ),
-    h("span", { class: "ring-val tn", text: `${Math.round(p)}%` }),
-    sub ? h("small", { class: "ring-sub", text: sub }) : null
-  );
 }
 
 /** A column per month, stacked by kind. rows: [{ label, train, flight }], oldest first. */

@@ -10,7 +10,7 @@
 // is enough to work offline afterwards, with no list here to keep up to date.
 
 const CACHE = "track-offline-v2";
-const SHELL = ["./", "./index.html", "./styles.css", "./platforms.css", "./flavour.css", "./theme.css", "./manifest.webmanifest", "./favicon.svg"];
+const SHELL = ["./", "./index.html", "./styles.css", "./platforms.css", "./flavour.css", "./theme.css", "./plan.css", "./adaptive.css", "./manifest.webmanifest", "./favicon.svg"];
 const SLOW_MS = 4000; // the page itself: longer than this, with a kept copy to hand, use the copy
 const fromCopy = new Set(); // pages (clients) that were opened from the kept copies
 const CLIENTS = "track-clients"; // the same list, kept: the browser stops an idle worker and forgets the Set

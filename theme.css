@@ -149,7 +149,7 @@
   --c-good: color-mix(in srgb, #3c4d3a 35%, #eee8dc);
   --c-fair: #d2a581;
   --c-late: color-mix(in srgb, #a57956 60%, #eee8dc);
-  --c-bad: color-mix(in srgb, #743b30 45%, #eee8dc);
+  --c-bad: color-mix(in srgb, #743b30 35%, #eee8dc);
   --c-none: #4f4b45;
   --c-info: #e3bd90;
   --c-train: color-mix(in srgb, #3c4d3a 40%, #eee8dc);
@@ -211,7 +211,7 @@
     --c-good: color-mix(in srgb, #3c4d3a 35%, #eee8dc);
     --c-fair: #d2a581;
     --c-late: color-mix(in srgb, #a57956 60%, #eee8dc);
-    --c-bad: color-mix(in srgb, #743b30 45%, #eee8dc);
+    --c-bad: color-mix(in srgb, #743b30 35%, #eee8dc);
     --c-none: #4f4b45;
     --c-info: #e3bd90;
     --c-train: color-mix(in srgb, #3c4d3a 40%, #eee8dc);
@@ -301,23 +301,6 @@ body {
   font-size: var(--t-display);
   line-height: 1.1;
 }
-:root[data-platform] .home-head h1 em {
-  font-style: normal;
-  color: inherit;
-  background: none;
-  -webkit-text-fill-color: currentColor;
-  box-shadow: inset 0 -0.32em 0 var(--signal);
-}
-:root[data-theme="dark"] .home-head h1 em {
-  box-shadow: none;
-  color: var(--signal);
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="auto"] .home-head h1 em {
-    box-shadow: none;
-    color: var(--signal);
-  }
-}
 /* Board numerals: condensed and heavy, for times, codes and big numbers */
 .hj-code,
 .hj-field b,
@@ -325,7 +308,6 @@ body {
 .tm,
 .p-stat strong,
 .kn-tile b,
-.ring-val,
 .hero-time,
 .leg-time,
 .phase-banner .big {
@@ -368,7 +350,7 @@ body {
   color: var(--muted);
 }
 .sheet-label {
-  margin-top: 8px;
+  margin-top: 12px;
 }
 .in-kicker svg {
   display: none;
@@ -506,7 +488,7 @@ body {
 /* Today's Ask card: Lunar Green, the mark, a question to try */
 :root[data-platform] .ask-entry {
   background: #3c4d3a !important;
-  box-shadow: 0 14px 28px -20px rgba(48, 46, 45, 0.6) !important;
+  box-shadow: none !important;
   border-radius: var(--r-card);
 }
 :root[data-platform] .ask-entry .ask-spark {
@@ -781,7 +763,7 @@ dialog::backdrop {
   margin: 2px 0;
 }
 .jn-connect.tight .jn-cn-line {
-  border-left-color: var(--late);
+  border-left-color: var(--apricot-ink);
 }
 .jn-connect.short .jn-cn-line {
   border-left-color: var(--rose-ink);
@@ -1010,7 +992,7 @@ dialog::backdrop {
   color: #302e2d;
 }
 :root[data-theme="dark"] .df-day.on small {
-  color: rgba(48, 46, 45, 0.7);
+  color: rgba(48, 46, 45, 0.85);
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] .df-cal,
@@ -1019,7 +1001,7 @@ dialog::backdrop {
     color: #302e2d;
   }
   :root[data-theme="auto"] .df-day.on small {
-    color: rgba(48, 46, 45, 0.7);
+    color: rgba(48, 46, 45, 0.85);
   }
 }
 /* the old flip picker's readout line isn't needed: the field says the date */
@@ -1137,7 +1119,7 @@ dialog::backdrop {
 .pm-when > small {
   display: block;
   font-size: var(--t-label);
-  color: rgba(248, 247, 243, 0.8) !important;
+  color: #fbfbf9 !important;
 }
 .pm-when .tm,
 .pm-when .tm .ampm {
@@ -1197,20 +1179,6 @@ label.x-row {
 }
 
 /* ---------- Whose trip ---------- */
-.jc-for,
-.jn-for-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--t-label);
-  font-weight: 800;
-  color: var(--late);
-}
-.jc-for svg,
-.jn-for-line svg {
-  width: 14px;
-  height: 14px;
-}
 .jn-who {
   display: grid;
   gap: 8px;
@@ -1236,6 +1204,8 @@ label.x-row {
   height: 20px;
 }
 .jn-manage span {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: grid;
   gap: 2px;
   flex: 1;
@@ -1347,53 +1317,28 @@ label.x-row {
 /* ==========================================================================
    A trip's two stops in a sheet: the dashed line runs dot to dot, exactly
    ========================================================================== */
-.jn-legs {
-  --legs-bg: color-mix(in srgb, var(--tint) 40%, var(--card));
-  background: var(--legs-bg);
-}
-.jn-legs::before {
-  left: 22px !important;
-  top: 24px !important;
-  bottom: 14px !important;
-}
-.jn-leg {
-  align-items: start !important;
-}
-.jn-leg-dot {
-  position: relative;
-  z-index: 1;
-  margin-top: 4px;
-}
 /* below the last dot, the line is covered: it stops at the dot */
-.jn-legs > .jn-leg:last-child::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  width: 14px;
-  top: 10px;
-  bottom: -15px;
-  background: var(--legs-bg);
-}
-
 /* ==========================================================================
-   Spacing: one rhythm. 8 between related things, 16 inside cards,
-   24 between sections, 32 above a section heading.
+   Spacing: one rhythm. 12 between blocks and under a heading, 16 inside cards,
+   24 above a section heading.
    ========================================================================== */
-.view > .section-label,
 .view .section-label {
-  margin: 32px 0 12px !important;
+  margin: 24px 0 12px !important;
 }
-/* Straight in a screen, the 12px between its parts already counts: still 32 above, 12 below */
-.view > .section-label {
-  margin: 20px 0 0 !important;
-}
+/* Straight in a screen, the 12px between its parts already counts */
+.view > .section-label,
+.view > .col > .section-label,
 #profile-people > .section-label {
-  margin-top: 20px !important;
+  margin: 12px 0 0 !important;
 }
-.view > :is(.x-list, .x-card, .segmented, .ask-entry, #profile-people) {
+#profile-people {
+  display: grid;
+  gap: 12px;
+}
+.view > .col > :is(.x-list, .x-card, .segmented, .ask-entry, #profile-people) {
   margin-bottom: 0;
 }
-.view > .p-note {
+.view > .col > .p-note {
   margin: 12px 4px 0 !important;
 }
 .jn-month,
@@ -1407,7 +1352,6 @@ label.x-row {
   margin-top: 12px;
 }
 /* Trips footer: one quiet block, aligned with the cards, icon beside the first line */
-#journeys-root > .jn-hint,
 #journeys-root > .jn-device {
   text-align: left;
   font-size: var(--t-foot) !important;
@@ -1426,10 +1370,6 @@ label.x-row {
 #journeys-root > .jn-device svg {
   margin-top: 2px;
 }
-#journeys-root > .jn-hint {
-  padding-left: 24px;
-}
-
 /* Sheets on a phone: swipe down to close (sheet-drag.js), so no cross on show.
    It stays for screen readers and keyboards; on a computer it shows. */
 @media (pointer: coarse) and (hover: none) {
@@ -1608,7 +1548,7 @@ label.x-row {
   color: var(--muted);
 }
 .run-late.ok { color: var(--c-good); }
-.run-late.late { color: var(--c-fair); }
+.run-late.late { color: var(--apricot-ink); }
 .run-late.bad { color: var(--c-bad); }
 
 /* ==========================================================================
@@ -1793,8 +1733,8 @@ label.x-row {
   padding-left: 16px;
 }
 .who-chip.on {
-  background: #3c4d3a;
-  color: #fbfbf9;
+  background: var(--fill);
+  color: var(--on-fill);
   box-shadow: none;
 }
 .who-chip.add svg {
@@ -1811,19 +1751,6 @@ label.x-row {
 }
 
 /* A trip someone else is taking */
-.jc-for .face {
-  margin-right: 1px;
-}
-.jn-for-line {
-  display: flex !important;
-  align-items: center;
-  gap: 8px;
-  margin: 4px 0 8px !important;
-  font-size: var(--t-foot) !important;
-}
-.jn-for-line > span:not(.face) {
-  flex: 1;
-}
 .jn-for-photo {
   cursor: pointer;
   min-height: 32px;
@@ -1928,12 +1855,30 @@ label.x-row {
    You > People: import from Contacts, pick on Android, or type a name
    ========================================================================== */
 .people-add {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
+  border-radius: var(--r-card);
+  background: var(--card);
+  box-shadow: var(--card-edge);
 }
-#profile-people .x-list + .people-add {
-  margin-top: 12px;
+.people-add > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.people-add > summary svg {
+  width: 20px;
+  height: 20px;
+}
+.people-add[open] {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px 16px;
+}
+.people-add[open] > summary {
+  padding: 0;
 }
 .people-cta {
   display: inline-flex !important;
@@ -1947,18 +1892,13 @@ label.x-row {
   width: 18px;
   height: 18px;
 }
-.people-cta.quiet {
-  background: var(--card) !important;
-  color: var(--ink) !important;
-  box-shadow: var(--card-edge) !important;
-}
 .people-name-row .people-name {
   width: 100%;
   min-height: 46px;
   padding: 0 16px;
   border-radius: 999px;
   border: 0;
-  background: var(--card);
+  background: var(--paper);
   color: var(--ink);
   box-shadow: var(--card-edge);
   font: inherit;
@@ -1967,14 +1907,8 @@ label.x-row {
 .people-name-row .people-name::placeholder {
   color: var(--muted);
 }
-.people-how {
-  border-radius: var(--r-card);
-  background: var(--card);
-  box-shadow: var(--card-edge);
-  padding: 0 16px;
-}
 .people-how > summary {
-  padding: 16px 0;
+  padding: 12px 0;
   font-weight: 700;
   font-size: var(--t-foot);
   cursor: pointer;
@@ -2010,10 +1944,6 @@ label.x-row {
   width: 16px;
   height: 16px;
 }
-.jn-for-line.mine {
-  color: #3c4d3a !important;
-}
-
 /* ---------- CTAs: the arrow sits on the text's middle, not its baseline ---------- */
 .cta [data-icon],
 .cta > span:has(> svg) {
@@ -2086,7 +2016,7 @@ label.x-row {
 }
 .deck-dots i.on {
   width: 18px;
-  background: #3c4d3a;
+  background: var(--fill);
 }
 /* All my trips: a pill */
 :root[data-platform] .home-jn-all,
@@ -2132,71 +2062,9 @@ label.x-row {
     opacity: 0;
   }
 }
-.jc-for.mine {
-  color: #3c4d3a !important;
-}
 /* Lunar Green is too dark to read on a dark card: its light blend there */
-:root[data-theme="dark"] .jc-for.mine {
-  color: var(--mint) !important;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .jc-for.mine {
-    color: var(--mint) !important;
-  }
-}
-
 /* ---------- You: the faint update button, and the version ---------- */
-#view-profile .page-head {
-  position: relative;
-}
-.app-refresh {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--ink);
-  opacity: 0.32;
-  cursor: pointer;
-  transition: opacity 0.2s, background 0.2s;
-}
-.app-refresh svg {
-  width: 17px;
-  height: 17px;
-}
-.app-refresh:hover,
-.app-refresh:focus-visible {
-  opacity: 0.7;
-}
-.app-refresh:active {
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
-}
-.app-refresh.spinning {
-  opacity: 0.7;
-}
-.app-refresh.spinning svg {
-  animation: spin 0.8s linear infinite;
-}
 /* something newer is on the site: a small sand dot, and the button speaks up a little */
-.app-refresh.has-update {
-  opacity: 0.75;
-}
-.app-refresh.has-update::after {
-  content: "";
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #a57956;
-  box-shadow: 0 0 0 2px var(--paper, #eee8dc);
-}
 .p-version {
   margin: 28px 4px 0 !important;
   font-size: var(--t-label);
@@ -2271,6 +2139,11 @@ label.x-row {
 }
 :root[data-theme="dark"] .shared-kicker {
   color: #e3bd90;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .shared-kicker {
+    color: #e3bd90;
+  }
 }
 
 /* Pinned island: pages start below it, including the gap above it for the status bar
@@ -2387,6 +2260,11 @@ body {
 }
 :root[data-theme="dark"] .tab[aria-current="page"] .tab-photo {
   box-shadow: 0 0 0 2px var(--card), 0 0 0 4px #e3bd90;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tab[aria-current="page"] .tab-photo {
+    box-shadow: 0 0 0 2px var(--card), 0 0 0 4px #e3bd90;
+  }
 }
 .tab-ic.has-photo {
   background: none !important;
@@ -2553,6 +2431,7 @@ body {
   color: rgba(238, 232, 220, 0.6);
 }
 .tell-step small {
+  font-size: var(--t-label);
   text-transform: none;
   letter-spacing: 0;
   font-weight: 400;
@@ -2946,13 +2825,13 @@ body {
 :root[data-theme="dark"] .maker-airbus,
 :root[data-theme="dark"] .maker-boeing {
   background: rgba(227, 189, 144, 0.18);
-  color: #e3bd90;
+  color: #eee8dc;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .maker-airbus,
   :root:not([data-theme="light"]) .maker-boeing {
     background: rgba(227, 189, 144, 0.18);
-    color: #e3bd90;
+    color: #eee8dc;
   }
 }
 
@@ -3019,7 +2898,7 @@ body {
 }
 .wl-way.main .wl-way-ic {
   background: rgba(227, 189, 144, 0.18);
-  color: #e3bd90;
+  color: #eee8dc;
 }
 .wl-way-ic svg {
   width: 22px;
@@ -3100,7 +2979,7 @@ body {
 }
 .wl-leg-trip {
   font-size: var(--t-label);
-  color: #a57956;
+  color: var(--apricot-ink);
 }
 .wl-leg-trip.ok {
   color: #3c4d3a;
@@ -3765,7 +3644,6 @@ button.jn-pass .x-chev {
 :root[data-platform] .jn-list {
   gap: var(--gap-card) !important;
 }
-#omni-error + #home-ended:empty + #home-knock:empty + #home-journey:empty + #home-plan:empty + .ask-entry,
 .home-plan,
 .first-trip {
   margin-top: var(--gap-card) !important;
@@ -3773,7 +3651,6 @@ button.jn-pass .x-chev {
 
 /* Chips: one height, one type */
 :root[data-platform] .chip,
-:root[data-platform] .chip.small,
 :root[data-platform] .isl-chip {
   min-height: var(--h-chip) !important;
   font-size: var(--t-label) !important;
@@ -3781,9 +3658,6 @@ button.jn-pass .x-chev {
   line-height: 1.25 !important;
   display: inline-flex;
   align-items: center;
-}
-:root[data-platform] .chip.small {
-  padding: 0 8px !important;
 }
 :root[data-platform] .isl-chip {
   height: var(--h-chip) !important;
@@ -3821,7 +3695,6 @@ button.jn-pass .x-chev {
   font-weight: 700 !important;
 }
 /* Round icon buttons */
-:root[data-platform] .app-refresh,
 :root[data-platform] .omni-go,
 :root[data-platform] .ask-send,
 :root[data-platform] .x-go {
@@ -3837,11 +3710,6 @@ button.jn-pass .x-chev {
 }
 
 /* Today's pass fields: four don't fit a narrow phone in a row, so they wrap */
-.hj-fields {
-  grid-auto-flow: row !important;
-  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)) !important;
-  row-gap: 8px;
-}
 /* The narrowest phones: the four example chips on one row */
 @media (max-width: 359px) {
   :root[data-platform] #omni-hint {
@@ -3877,15 +3745,6 @@ button.jn-pass .x-chev {
   font-size: max(16px, 1em) !important;
 }
 /* Seat tiles: a class or berth type wraps rather than being cut ("AC 3 Tier", "Middle") */
-.jn-tile span,
-.jn-tile strong,
-.jn-tile small {
-  white-space: normal !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
-  overflow-wrap: anywhere;
-}
-
 /* Date picker: the week arrows and days are narrower than a finger; their tap area isn't */
 .df-wk,
 .df-day {
@@ -3965,7 +3824,7 @@ button.jn-pass .x-chev {
    plane, on the same cards and tiles as the live screens
    ========================================================================== */
 .st-map-card {
-  margin: var(--gap-card) 0 0;
+  margin: 0;
 }
 .st-map.pl-map {
   height: 220px;
@@ -4022,15 +3881,6 @@ button.jn-pass .x-chev {
 
 /* Late as small text reads in the chip's ink (Coffee as text is 3.7:1 on the card colour; this is
    7.5:1). Coffee itself stays for fills, dots and lines. Dark mode keeps its lifted Coffee. */
-:root:not([data-theme="dark"]) .run-late.late {
-  color: var(--apricot-ink);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .run-late.late {
-    color: var(--late);
-  }
-}
-
 /* ==========================================================================
    Pills (docs/DESIGN.md, "Pill"): one capsule for every tappable pill, its
    geometry worked out from its height rather than typed in per pill.
@@ -4045,7 +3895,7 @@ button.jn-pass .x-chev {
    Sizes: 24 (a tiny pill beside a time, hit area grown to 44), 36 (filters,
    small actions), 44 (the pass's actions, the floating Jump).
    ========================================================================== */
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill, .day-step, .oc-next, .ended-go, .ask-act, .tell-quick, .wl-who-chip, .fm-trip, .tell-back) {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .pm-pill, .day-step, .oc-next, .ended-go, .ask-act, .tell-quick, .wl-who-chip, .fm-trip, .tell-back) {
   --pill-h: var(--h-pill);
   --pill-ic: 18px;
   box-sizing: border-box;
@@ -4087,7 +3937,7 @@ button.jn-pass .x-chev {
   --pill-ic: 16px;
 }
 /* Leading icon or face: concentric with the start cap */
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill, .day-step, .oc-next, .ended-go, .ask-act, .tell-quick, .wl-who-chip, .fm-trip, .tell-back):has(> :is(svg, .face, i):first-child) {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .pm-pill, .day-step, .oc-next, .ended-go, .ask-act, .tell-quick, .wl-who-chip, .fm-trip, .tell-back):has(> :is(svg, .face, i):first-child) {
   padding-inline-start: calc((var(--pill-h) - var(--pill-ic)) / 2) !important;
 }
 /* Trailing icon: concentric with the end cap (the copy icon, the zone chip's ›, the → after All my trips) */
@@ -4095,7 +3945,7 @@ button.jn-pass .x-chev {
 :root[data-platform] .home-jn-all {
   padding-inline-end: calc((var(--pill-h) - var(--pill-ic)) / 2) !important;
 }
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill, .day-step, .oc-next, .ended-go, .ask-act, .tell-quick, .wl-who-chip, .fm-trip, .tell-back) > svg {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .pm-pill, .day-step, .oc-next, .ended-go, .ask-act, .tell-quick, .wl-who-chip, .fm-trip, .tell-back) > svg {
   flex: none;
   width: var(--pill-ic);
   height: var(--pill-ic);
@@ -4110,7 +3960,7 @@ button.jn-pass .x-chev {
 
 /* States: a press always answers; hover only where there's a mouse; the focus ring follows the capsule */
 @media (hover: hover) {
-  :root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill, .day-step, .oc-next, .ended-go, .ask-act, .tell-quick, .wl-who-chip, .fm-trip, .tell-back):hover {
+  :root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .pm-pill, .day-step, .oc-next, .ended-go, .ask-act, .tell-quick, .wl-who-chip, .fm-trip, .tell-back):hover {
     background-image: linear-gradient(color-mix(in srgb, currentColor 7%, transparent) 0 0);
   }
 }
@@ -4122,7 +3972,7 @@ button.jn-pass .x-chev {
 :root[data-platform] .jump:active {
   background-image: linear-gradient(color-mix(in srgb, currentColor 14%, transparent) 0 0);
 }
-:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .leg-later, .pm-pill, .day-step, .oc-next, .ended-go, .ask-act, .tell-quick, .wl-who-chip, .fm-trip, .tell-back):focus-visible {
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn, .home-jn-all, .jump, .tz-chip, .jn-live-refresh, .toast-act, .pill-btn, .fresh-why, .tc-save, .hint-pill, .pm-btn, .fm-paste, .pm-pill, .day-step, .oc-next, .ended-go, .ask-act, .tell-quick, .wl-who-chip, .fm-trip, .tell-back):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 999px !important;
@@ -4220,12 +4070,12 @@ button.jn-pass .x-chev {
    The design sweep (tests: "design rules hold on every screen and sheet")
    ========================================================================== */
 /* Pills that are a different size by role: the map's Fit, the zone-style small actions */
-:root[data-platform] :is(.fm-paste, .leg-later) {
+:root[data-platform] :is(.fm-paste) {
   --pill-h: var(--h-chip);
   border-radius: 999px !important; /* tappable: a capsule, not a status tag */
   position: relative;
 }
-:root[data-platform] :is(.fm-paste, .leg-later)::before {
+:root[data-platform] :is(.fm-paste)::before {
   content: "";
   position: absolute;
   inset: -10px -4px;
@@ -4288,9 +4138,6 @@ button.jn-pass .x-chev {
 :root[data-platform] .pm-pill {
   --pill-h: var(--h-chip);
   --pill-ic: 12px;
-}
-:root[data-platform] :is(.tc-days b, .jn-coach small, .hj-field small, .gate-chip small, .df-day small, .jn-pass-tile > span, [data-clock] small) {
-  font-size: var(--t-label) !important;
 }
 /* The add-pass sheet: its ways are rows (the nested token), and the paste fold is a 44px target */
 :root[data-platform] .wl-way {
@@ -4413,10 +4260,6 @@ button.jn-pass .x-chev {
     margin-inline-start: auto;
   }
 }
-:root[data-platform] .hj-fields {
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)) !important;
-}
-
 /* The week strip on the narrowest phones: seven days and two arrows left the chosen day's marker
    under 4px from "16" on each side. The strip takes 4px more of the card's padding each side and
    drops the gaps between days (only one day is ever marked), giving each day about 3px more. */
@@ -4426,6 +4269,9 @@ button.jn-pass .x-chev {
   }
   .df-days {
     gap: 0;
+  }
+  .df-day b {
+    font-size: var(--t-foot);
   }
 }
 .hj-label .nobr {
@@ -4662,13 +4508,6 @@ button.jn-pass .x-chev {
 :root[data-platform] .belt-hero {
   padding: max(24px, var(--radius-xl));
 }
-/* "See VT-IUA and its day ›": a link on its own line, with a 44px row to tap */
-:root[data-platform] .plane-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--h-icon);
-  margin-top: 4px;
-}
 /* List rows (You, Search's More): the card's 16px on every side. With 12px above, a row whose text
    fits one line (a wide screen) set its icon 12px down and 16px in, off its corner's curve */
 :root[data-platform] .x-row {
@@ -4764,12 +4603,6 @@ button.jn-pass .x-chev {
 }
 /* A trip card's tag and whose trip it is */
 /* A flight's ends in the trip sheet: the rail marks them; the place gets the width */
-.jn-legs .jn-leg-place .end-badge {
-  display: none;
-}
-.jn-leg-sub {
-  white-space: nowrap;
-}
 /* Time and zone on one line; when they can't be, both start at the left edge */
 :root[data-platform] .leg-time {
   display: flex;
@@ -4782,9 +4615,6 @@ button.jn-pass .x-chev {
   margin-left: 0;
 }
 /* Tiles read from the top */
-.jn-tile {
-  align-content: start;
-}
 /* "Why?" sits in a sentence: a small pill, so the line keeps its height */
 :root[data-platform] .fresh-why {
   --pill-h: var(--h-chip);
@@ -4811,7 +4641,6 @@ button.jn-pass .x-chev {
 p,
 small,
 li,
-.jn-hint,
 .tc-later,
 .pl-between {
   text-wrap: pretty;
@@ -4821,39 +4650,21 @@ li,
   background: #4a4540;
   color: #ded3b5;
 }
-:root[data-theme="dark"] .jn-for-line.mine {
-  color: #ded3b5 !important;
-}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .signal.dim {
     background: #4a4540;
     color: #ded3b5;
   }
-  :root:not([data-theme="light"]) .jn-for-line.mine {
-    color: #ded3b5 !important;
   }
-}
 :root[data-platform="ios"] .tabbar .tab {
   min-height: 44px;
 }
 /* A flight's end in the sheet: city, code, time and zone on one line at 390 */
-.jn-legs .jn-leg {
-  gap: 8px;
-}
-.jn-legs .jn-leg-time:has(.tz-chip) {
-  font-size: var(--t-body);
-}
-.jn-legs .jn-leg-time .tz-chip {
-  margin-left: 4px;
-}
 :root[data-platform] .maker-filter {
   margin: 12px 0 0;
 }
-.fc-meta .maker {
-  margin-right: 4px;
-}
 /* Pages that already space their sections with a gap */
-:root[data-platform] .status-body > .section-title {
+:root[data-platform] .st-col > .section-title {
   margin: 8px 0 -4px;
 }
 .other-list + .fold-btn {
@@ -4894,10 +4705,6 @@ li,
 }
 
 /* Cards: one edge, one inset. A card that isn't here isn't a card. */
-:root[data-platform] :is(.card, .x-card, .x-list, .p-stat, .insight, .kn-tile, .kn-card, .df, .run-detail, .tcard, .ocard, .jcard, .jn-tile, .jn-card, .jn-bk, .jn-rows, .jn-old-pass, .pl-card, .pl-now, .pl-leg-main, .home-plan, .journey, .ask-body, .st-card, .pl-empty) {
-  border: 0;
-  box-shadow: var(--card-edge) !important;
-}
 :root[data-platform] .card:not(.fact, .fsec, .map-card, .loader) {
   padding: 16px;
 }
@@ -4964,6 +4771,48 @@ li,
   height: 16px;
 }
 /* An odd tile out stretches across instead of leaving a hole */
-.jn-tile:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
+
+/* ---------- Titles, and the parts the screens share ---------- */
+.trips-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.trips-head .icon-btn {
+  flex: none;
+  width: var(--h-icon);
+  height: var(--h-icon);
+}
+.home-ask {
+  margin: 12px 0 0;
+  font-size: var(--t-title);
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--ink);
+}
+/* The year and the records: one card, a line between them */
+.card.me-year {
+  padding: 0 !important;
+}
+.me-year > * > .insight {
+  background: none !important;
+  box-shadow: none !important;
+}
+.me-year > :not(:empty) + :not(:empty) {
+  border-top: 1px solid var(--hair);
+}
+button.home-plan {
+  width: 100%;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#app-refresh.spinning .x-icon svg {
+  animation: spin 0.8s linear infinite;
+}
+#app-refresh.has-update small {
+  color: var(--apricot-ink);
+  font-weight: 700;
 }

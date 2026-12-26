@@ -20,7 +20,7 @@ export function statsCard(st, { upcoming = null, brief = false } = {}) {
     trains && !brief ? tile(`${fmt(st.km)} km`, `by train · ${trains} trip${trains === 1 ? "" : "s"}`, "train") : null,
     st.flights && !brief ? tile(`${fmt(st.kmAir)} km`, `flown · ${st.flights} flight${st.flights === 1 ? "" : "s"}`, "flight") : null,
     st.minutes > 0 ? tile(duration(st.minutes * 60000), "on board") : null,
-    st.recorded && !brief ? tile(`${Math.round((st.onTime / st.recorded) * 100)}%`, `arrived within 15 min, of ${st.recorded} followed`) : null,
+    st.recorded && !brief ? tile(`${st.onTime} of ${st.recorded}`, "arrived within 15 min of plan") : null,
     st.places > 1 ? tile(fmt(st.places), "stations and airports") : null,
   ].filter(Boolean);
   // The middle arrival, from 3 or more followed trips: said as what it is, the typical arrival

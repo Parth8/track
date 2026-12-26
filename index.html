@@ -47,6 +47,7 @@
   <link rel="stylesheet" href="flavour.css">
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="plan.css">
+  <link rel="stylesheet" href="adaptive.css">
   <link rel="modulepreload" href="js/util.js">
   <link rel="modulepreload" href="js/icons.js">
   <link rel="modulepreload" href="js/api.js">
@@ -112,12 +113,16 @@
   <main id="app">
     <!-- ============ Today (home) ============ -->
     <section id="view-home" class="view" aria-labelledby="home-title">
-      <div class="home-top">
-        <header class="home-head">
-          <p class="greet" id="greet">Hello</p>
-          <h1 class="display" id="home-title" tabindex="-1" data-focus>What are we <em>tracking</em>?</h1>
-        </header>
+      <header class="home-head"><h1 class="display" id="home-title" tabindex="-1" data-focus>Hello</h1></header>
+
+      <div class="col">
+        <div id="home-knock"></div>
+        <div id="home-journey"></div>
+        <div id="home-ended"></div>
       </div>
+      <div class="col">
+      <div id="home-plan"></div>
+      <h2 class="home-ask" id="omni-title">What are we tracking?</h2>
 
       <!-- One box for anything: a train, a flight, a PNR or a plane -->
       <form class="omni" id="omni" role="search" novalidate>
@@ -130,12 +135,8 @@
       <p class="omni-hint" id="omni-hint"><span class="hint-pill" data-rail>12786</span><span class="hint-pill">6E 6254</span><span class="hint-pill" data-rail>PNR</span><span class="hint-pill">VT-IIK</span></p>
       <p class="omni-error" id="omni-error" role="alert" hidden></p>
 
-      <div id="home-ended"></div>
-      <div id="home-knock"></div>
-      <div id="home-journey"></div>
-      <div id="home-plan"></div>
-
       <a class="ask-entry" href="?v=ask" id="ask-entry"><span class="ask-spark buddy"></span><span><strong>Ask Track</strong><small>"When's my next trip?" "Is 6E 6254 usually late?"</small></span><span class="x-chev" data-icon="next"></span></a>
+      </div>
 
       <footer class="home-foot">
         <button type="button" class="link-quiet" data-open="sources">Sources and credits</button>
@@ -147,8 +148,8 @@
     <section id="view-ask" class="view" hidden aria-labelledby="ask-title">
       <div class="topbar">
         <a class="icon-btn" id="ask-back" href="./" aria-label="Back" data-icon="back"></a>
-        <div class="topbar-title"><strong id="ask-title" role="heading" aria-level="1" tabindex="-1" data-focus>Ask Track</strong><span>Your trips and live data, answered on this phone</span></div>
-        <button type="button" class="icon-btn" id="ask-clear" aria-label="Clear this conversation" data-icon="trash"></button>
+        <div class="topbar-title"><strong id="ask-title" role="heading" aria-level="1" tabindex="-1" data-focus>Ask Track</strong><span>Answered on this phone</span></div>
+        <button type="button" class="icon-btn" id="ask-clear" aria-label="Clear this conversation" data-icon="trash" hidden></button>
       </div>
       <ol class="ask-log" id="ask-log" aria-live="polite" aria-label="Conversation"></ol>
       <form class="ask-bar" id="ask-form" novalidate>
@@ -161,16 +162,20 @@
     <!-- ============ Profile ============ -->
     <section id="view-profile" class="view" hidden aria-labelledby="profile-title">
       <header class="page-head">
-        <button type="button" class="app-refresh" id="app-refresh" aria-label="Update Track to the newest version" title="Update Track" data-icon="refresh"></button>
-        <p class="greet">Saved on this device only</p>
         <h1 class="display" id="profile-title" tabindex="-1" data-focus>You</h1>
       </header>
 
-      <div class="me-card" id="me-card"></div>
+      <div class="col">
+        <div class="me-card" id="me-card"></div>
+        <div id="profile-stats"></div>
+        <div class="card me-year">
+          <div id="profile-year"></div>
+          <div id="profile-facts"></div>
+        </div>
+      </div>
 
-      <div id="profile-stats"></div>
-      <div id="profile-year"></div>
-      <div id="profile-facts"></div>
+      <div class="col">
+      <div id="profile-people"></div>
 
       <p class="section-label" id="p-appearance-label">Appearance</p>
       <div class="segmented theme-seg" role="radiogroup" aria-labelledby="p-appearance-label">
@@ -178,7 +183,6 @@
         <button type="button" role="radio" data-theme="dark">Dark</button>
         <button type="button" role="radio" data-theme="auto">Device</button>
       </div>
-      <div id="profile-people"></div>
 
       <p class="section-label" id="p-clock-label">Clock</p>
       <div class="segmented two clock-seg" role="radiogroup" aria-labelledby="p-clock-label">
@@ -200,9 +204,10 @@
         <a class="x-row" href="https://github.com/Parth8/track/issues/new" rel="noopener noreferrer" target="_blank"><span class="x-icon" data-icon="message"></span><span class="x-text"><strong>Report a problem</strong><small>Opens GitHub, where anyone can read it: leave out PNRs</small></span><span class="x-chev" data-icon="next"></span></a>
         <button type="button" class="x-row" data-open="sources"><span class="x-icon" data-icon="info"></span><span class="x-text"><strong>Sources and credits</strong><small>Where every number comes from, and how fresh it is</small></span><span class="x-chev" data-icon="next"></span></button>
         <a class="x-row" href="https://buymeacoffee.com/parth8" rel="noopener noreferrer" target="_blank"><span class="x-icon" data-icon="cup"></span><span class="x-text"><strong>Chip in for a chai</strong><small>Track is free, with no ads</small></span><span class="x-chev" data-icon="next"></span></a>
+        <button type="button" class="x-row" id="app-refresh"><span class="x-icon" data-icon="refresh"></span><span class="x-text"><strong>Update Track</strong><small id="p-version"></small></span><span class="x-chev" data-icon="next"></span></button>
       </div>
-      <p class="p-version" id="p-version"></p>
-      <p class="p-note">No accounts, no cookies, no history. Your trips, PNRs and settings stay on this phone. A PNR leaves it only when you ask for its booking status, and isn't logged or stored.</p>
+      <p class="p-note">No accounts, no cookies, no history. Your trips<span id="p-size"></span>, PNRs and settings stay on this phone. A PNR leaves it only when you ask for its booking status, and isn't logged or stored.</p>
+      </div>
     </section>
 
     <!-- ============ Search ============ -->
@@ -210,6 +215,7 @@
       <div class="topbar">
         <a class="icon-btn" id="search-back" href="./" aria-label="Back" data-icon="back"></a>
       </div>
+      <div class="col">
       <form id="search-form" class="search-form" novalidate>
         <h1 class="display" id="search-title" tabindex="-1" data-focus>Which train?</h1>
 
@@ -262,7 +268,6 @@
 
         <fieldset class="date-set">
           <legend class="fieldset-legend" id="date-q">When did it leave its first station?</legend>
-          <p class="field-hint" id="date-help"></p>
           <div class="flips" id="flip"></div>
           <p class="date-readout" aria-live="polite">
             <span id="date-long"></span>
@@ -272,16 +277,18 @@
 
         <div class="time-set" id="time-set" hidden>
           <div class="time-head">
-            <label class="field-label" for="t-after">Leaving after</label>
-            <input class="time-input" id="t-after" type="time" step="300">
+            <span class="field-label" id="t-label">Leaving after</span>
+            <input class="time-input" id="t-after" type="time" step="300" aria-labelledby="t-label" hidden>
           </div>
-          <div class="time-chips" id="time-chips" role="group" aria-label="Quick times"></div>
+          <div class="time-chips" id="time-chips" role="group" aria-labelledby="t-label"></div>
         </div>
 
         <button class="cta trail" type="submit"><span id="cta-text">Check live status</span><span data-icon="next"></span></button>
       </form>
 
+      </div>
       <!-- More than live status: what Explore used to hold -->
+      <div class="col">
       <p class="section-label" id="more-label">More</p>
       <form class="x-card x-plane" id="x-plane" novalidate>
         <span class="x-icon flight" data-icon="plane"></span>
@@ -296,8 +303,8 @@
         </div>
       </form>
       <div class="x-list x-more">
-        <a class="x-row" href="?v=ask"><span class="x-icon ask buddy"></span><span class="x-text"><strong>Ask Track</strong><small>Questions about your trips, any train, flight, PNR or plane</small></span><span class="x-chev" data-icon="next"></span></a>
         <button type="button" class="x-row" id="x-tz"><span class="x-icon" data-icon="globe"></span><span class="x-text"><strong>Time zone converter</strong><small>Any time, in your zone and the cities you add. Daylight saving included.</small></span><span class="x-chev" data-icon="next"></span></button>
+      </div>
       </div>
     </section>
 
@@ -318,11 +325,10 @@
     <section id="view-plans" class="view" hidden aria-labelledby="plans-title"></section>
 
     <section id="view-journeys" class="view" hidden aria-labelledby="journeys-title">
-      <div class="topbar">
-        <a class="icon-btn" id="journeys-back" href="?m=train" aria-label="Back" data-icon="back"></a>
-        <div class="topbar-title"><strong id="journeys-title" role="heading" aria-level="1" tabindex="-1" data-focus>My trips</strong><span>Trains and flights</span></div>
+      <header class="page-head trips-head">
+        <h1 class="display" id="journeys-title" tabindex="-1" data-focus>My trips</h1>
         <button type="button" class="icon-btn" id="journeys-add" aria-label="Add a trip" data-icon="plus"></button>
-      </div>
+      </header>
       <div id="journeys-root"></div>
     </section>
 

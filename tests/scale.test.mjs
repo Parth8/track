@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 // docs/DESIGN.md, Type and Shape: one short list of sizes, weights and corners, shared by every stylesheet.
 // A screen that needs a size that isn't here is using the wrong part, not missing a size.
-const FILES = ["styles.css", "platforms.css", "flavour.css", "theme.css", "plan.css"];
+const FILES = ["styles.css", "platforms.css", "flavour.css", "theme.css", "plan.css", "adaptive.css"];
 const RULES = {
   "font-size": /^(var\(--t-(label|foot|body|lead|title|sheet|num|head|display|hero)\)|inherit|revert|0|\d+(\.\d+)?r?em|(max|clamp)\(.*\))$/,
   "font-weight": /^(400|600|700|800|inherit|bolder|200 800)$/,

@@ -131,16 +131,6 @@
   background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 /* An iPad, or an iPhone on its side: the bar keeps its own width, in the middle */
-@media (min-width: 720px) and (max-width: 899.98px) {
-  :root[data-platform="ios"] .tabbar,
-  :root[data-platform="ios"] body.bar-min .tabbar {
-    left: 50%;
-    right: auto;
-  }
-  :root[data-platform="ios"] body.bar-min .tabbar {
-    transform: translateX(-50%) translateY(6px) scale(0.94);
-  }
-}
 /* Scrolling down tucks the bar in, like iOS; scrolling up or tapping brings it back */
 [data-platform="ios"] body.bar-min .tabbar {
   left: 64px;
@@ -321,12 +311,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-@media (min-width: 720px) {
-  [data-platform="ios"] dialog.sheet {
-    margin: auto;
-    max-width: 460px;
-  }
-}
 [data-platform="ios"] .sheet-head .icon-btn,
 [data-platform="macos"] .sheet-head .icon-btn {
   border-radius: 50%;
@@ -387,103 +371,6 @@
    (macOS: a glass sidebar floating inside the window; Windows: a
    navigation pane; elsewhere the floating pill stays)
    ================================================================ */
-@media (min-width: 900px) {
-  [data-platform="macos"] .tabbar,
-  [data-platform="windows"] .tabbar,
-  [data-platform="ios"] .tabbar {
-    top: 12px;
-    bottom: 12px;
-    left: 12px;
-    right: auto;
-    width: 220px;
-    transform: none;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    gap: 2px;
-    padding: 56px 12px 12px;
-    border-radius: var(--r-card);
-  }
-  [data-platform="macos"] .tabbar::before,
-  [data-platform="windows"] .tabbar::before,
-  [data-platform="ios"] .tabbar::before {
-    content: "Track";
-    position: absolute;
-    top: 18px;
-    left: 22px;
-    font-family: var(--font-display);
-    font-size: var(--t-title);
-    font-weight: 400;
-    letter-spacing: -0.02em;
-    color: var(--ink);
-  }
-  [data-platform="macos"] .tab,
-  [data-platform="windows"] .tab,
-  [data-platform="ios"] .tab {
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 8px;
-    min-height: 38px;
-    padding: 0 12px;
-    font-size: var(--t-foot);
-    font-weight: 600;
-    border-radius: 8px;
-  }
-  [data-platform="macos"] .tab-ic,
-  [data-platform="windows"] .tab-ic,
-  [data-platform="ios"] .tab-ic {
-    width: 22px;
-    height: 22px;
-  }
-  [data-platform="macos"] .tab-ic svg,
-  [data-platform="windows"] .tab-ic svg,
-  [data-platform="ios"] .tab-ic svg {
-    width: 19px;
-    height: 19px;
-  }
-  [data-platform="macos"] .tab-badge,
-  [data-platform="windows"] .tab-badge,
-  [data-platform="ios"] .tab-badge {
-    position: static;
-    margin-left: auto;
-    box-shadow: none;
-  }
-  [data-platform="macos"] main,
-  [data-platform="windows"] main,
-  [data-platform="ios"] main {
-    padding-left: 244px;
-  }
-  [data-platform="macos"] .view,
-  [data-platform="windows"] .view,
-  [data-platform="ios"] .view {
-    padding-bottom: 48px;
-  }
-  [data-platform="macos"] .jump,
-  [data-platform="windows"] .jump,
-  [data-platform="ios"] .jump,
-  [data-platform="macos"] .toast,
-  [data-platform="windows"] .toast,
-  [data-platform="ios"] .toast {
-    bottom: 24px;
-    margin-left: 124px;
-  }
-  [data-platform="macos"] body:has(dialog[open]) .tabbar,
-  [data-platform="windows"] body:has(dialog[open]) .tabbar,
-  [data-platform="ios"] body:has(dialog[open]) .tabbar {
-    transform: none;
-  }
-  [data-platform="macos"] .tab[aria-current="page"],
-  [data-platform="ios"] .tab[aria-current="page"] {
-    background: color-mix(in srgb, var(--tint-apple) 16%, transparent);
-    color: var(--tint-apple);
-  }
-  [data-platform="macos"] .bubble-float.install,
-  [data-platform="windows"] .bubble-float.install,
-  [data-platform="ios"] .bubble-float.install {
-    left: 254px;
-  }
-}
-
 /* ================================================================
    Android: Material 3 Expressive
    ================================================================ */
@@ -756,14 +643,8 @@
 
 /* Bottom sheets: 28 dp corners and a drag handle */
 [data-platform="android"] dialog.sheet {
-  border-radius: var(--r-card) var(--r-card) 0 0;
-  background: var(--m-container-high);
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   overscroll-behavior: contain;
-}
-@media (min-width: 720px) {
-  [data-platform="android"] dialog.sheet {
-    border-radius: var(--r-card);
-  }
 }
 [data-platform="android"] .sheet-grab {
   width: 32px;
@@ -914,24 +795,6 @@
     background: color-mix(in srgb, var(--ink) 4%, transparent);
   }
 }
-@media (min-width: 900px) {
-  [data-platform="windows"] .tabbar {
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    box-shadow: none;
-  }
-  [data-platform="windows"] .tab[aria-current="page"]::after {
-    bottom: auto;
-    top: 50%;
-    left: 0;
-    width: 3px;
-    height: 16px;
-    margin: -8px 0 0;
-  }
-}
 /* Command bar */
 [data-platform="windows"] .topbar {
   background: color-mix(in srgb, var(--paper) 90%, transparent);
@@ -1033,17 +896,6 @@
   border-radius: 4px;
 }
 /* Dialogs: centred on a wide screen, as Windows does */
-@media (min-width: 720px) {
-  [data-platform="windows"] dialog.sheet {
-    margin: auto;
-    border-radius: 8px;
-    max-width: 520px;
-  }
-
-  [data-platform="windows"] .sheet-grab {
-    display: none;
-  }
-}
 [data-platform="windows"] .toast {
   border-radius: 8px;
   background: var(--card);

@@ -134,6 +134,7 @@ data/airports.json    Airports with scheduled flights: [code, city, name, countr
 data/airport-geo.json Where airports are: { code: [lat, lon] } (built by tools/build-airport-geo.mjs)
 data/world.json       Land and country borders for the journey map, delta-encoded (built by tools/build-world.mjs)
 plan.css              Journeys and the journey map (linked after theme.css)
+adaptive.css          Every screen size: one or two columns, the rail, sheets (linked last)
 tools/                build-stations.mjs, build-airports.mjs (data lists), build-icons.mjs (app icons)
 worker/worker.js      The Cloudflare Worker (data service)
 tests/                Worker and station tests (node --test), browser tests for the route finder

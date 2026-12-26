@@ -283,9 +283,23 @@ export function bearing(a, b) {
 export function flightArrival(f) {
   const ph = f?.status?.phase;
   const a = f?.arrival || {};
-  const time = (ph === "landed" && (a.actual || a.revised)) || (ph === "air" && a.liveEta) || a.revised || a.sched || null;
-  const delay = time && a.sched ? Math.round((Date.parse(time) - Date.parse(a.sched)) / 60000) : (f?.status?.delayArr ?? null);
-  return { time, delay, soft: ph !== "landed" && !!(a.liveEta || a.revised) };
+  const live = ph === "air" ? a.liveEta : null;
+  const moved = (ph === "landed" && (a.actual || a.revised)) || live || a.revised || null;
+  return { ...reportedTime(f, a.sched, moved, f?.status?.delayArr), soft: ph !== "landed" && !!(a.liveEta || a.revised) };
+}
+
+/** The same for the departure: its time, how late that is, and whether anyone has said so. */
+export function flightDeparture(f) {
+  const d = f?.departure || {};
+  return reportedTime(f, d.sched, d.revised || (f?.status?.phase !== "pre" && d.actual) || null, f?.status?.delayDep);
+}
+
+/** known: someone has reported on this time. Without that it's the timetable, and never "on time". */
+function reportedTime(f, sched, moved, said) {
+  const time = moved || sched || null;
+  const known = f?.status?.reported !== false && !!time && (!!moved || Number.isFinite(said));
+  const delay = !known ? null : moved && sched ? Math.round((Date.parse(moved) - Date.parse(sched)) / 60000) : Number.isFinite(said) ? said : null;
+  return { time, delay, known };
 }
 
 /** A flight number as people write it: "6E 6254", "AI 2621". One format everywhere. */

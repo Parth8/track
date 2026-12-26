@@ -2,8 +2,7 @@
 // each model (when it first flew, its engines, how many seats airlines usually fit); the plane
 // itself (registration, owner, photo, its day) comes from /api/aircraft.
 
-import { h, svg, clock, dayLabel } from "./util.js";
-import { icons } from "./icons.js";
+import { h, clock, dayLabel } from "./util.js";
 import { zoneName } from "./tz.js";
 
 // ICAO type → maker, name, body, engines, typical seats, year the type first flew
@@ -106,8 +105,6 @@ export function planePhoto(photo, reg) {
 
 /** A plane's own page: what it is, a photo, where it is, and what it flies around today. */
 export function renderPlanePage(a, { onOpenFlight } = {}) {
-  const t = TYPES[String(a.icaoType || "").toUpperCase()];
-  const now = Date.now();
   const node = h(
     "div",
     { class: "status-body plane-page" },

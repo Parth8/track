@@ -11,10 +11,9 @@
 // Flights more than two days off are read from today's run of the same number: that comes
 // from the free FlightAware page and never spends the paid flight-data quota.
 
-import { h, svg, todayIn, addDays, IST, duration, LATE_FROM, fmtMin, flightArrival, delayChip } from "./util.js";
+import { h, svg, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip } from "./util.js";
 import { icons, weatherLook } from "./icons.js";
 import { weatherAt } from "./api.js";
-import { loadAirports, airportByCode } from "./airports.js";
 import { stopOf, isFlight, recordFlight, recordRun, isPast } from "./journeys.js";
 import { runEnd } from "./run-end.js";
 import { flightInsights, lateText } from "./insights.js";
@@ -375,8 +374,7 @@ export async function liveStatus(j, now = Date.now()) {
         // The airline's own word at the gate, as the island shows it
         : /Boarding/.test(raw) ? { cls: "accent", text: "Boarding" }
         : /GateClosed/.test(raw) ? { cls: "late", text: "Gate closed" }
-        : f.status?.reported === false ? null
-        : step(f.status?.delayDep);
+        : step(flightDeparture(f).delay);
       value = {
         chip,
         stage: ph === "landed" ? "Landed" : quiet ? "Not reported" : ph === "air" ? "On its way" : ph === "cancelled" ? "Cancelled" : ph === "diverted" ? "Diverted" : null,

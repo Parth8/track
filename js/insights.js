@@ -1,4 +1,4 @@
-import { isOnTime, ON_TIME_STAT } from "./util.js";
+import { delayTone, isOnTime, ON_TIME_STAT } from "./util.js";
 // What the numbers say, in plain words. Rules stated here, no model, nothing leaves the phone.
 // Every insight names the data it rests on ("the last 12 days"), so it can be checked.
 //
@@ -33,17 +33,6 @@ export function lateText(min) {
 const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const weekday = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay();
 
-/** A score out of 100 and the words for it, from the share of days on time and cancelled. */
-function reliability(flown, cancelled, days) {
-  if (!days) return null;
-  const onTime = flown.filter((d) => d <= ON_TIME).length;
-  const fair = flown.filter((d) => d > ON_TIME && d <= 30).length;
-  const score = Math.max(0, Math.round((100 * (onTime + 0.4 * fair)) / Math.max(1, flown.length) - (100 * cancelled) / days));
-  const words = score >= 80 ? "Very reliable" : score >= 60 ? "Mostly on time" : score >= 40 ? "Often late" : "Usually late";
-  const tone = score >= 80 ? "good" : score >= 60 ? "fair" : score >= 40 ? "late" : "bad";
-  return { score, words, tone, onTime };
-}
-
 /**
  * The flight's recent days, read. f.history is newest first: [{ date, depDelay, arrDelay,
  * cancelled, type }]. Returns null when there are fewer than 4 days to go on.
@@ -54,7 +43,7 @@ export function flightInsights(f) {
   const flown = rows.filter((r) => !r.cancelled && Number.isFinite(r.depDelay));
   const dep = flown.map((r) => r.depDelay);
   const cancelled = rows.length - flown.length;
-  const rel = reliability(dep, cancelled, rows.length);
+  const within = dep.filter((d) => d <= ON_TIME).length;
   const lo = quantile(dep, 0.25);
   const hi = quantile(dep, 0.75);
   const typical = median(dep);
@@ -93,37 +82,24 @@ export function flightInsights(f) {
     else if (g <= -5) points.push({ tone: "late", icon: "plane", text: `Usually loses about ${-g} more min by landing: busy skies or a long taxi in.` });
     const landed = flown.filter((r) => Number.isFinite(r.arrDelay));
     const onArr = landed.filter((r) => r.arrDelay <= ON_TIME).length;
-    points.push({ tone: onArr / landed.length >= 0.7 ? "good" : "fair", icon: "check", text: `Landed within 15 min of schedule ${onArr} of ${landed.length} days.` });
-  }
-
-  // The plane: the same type most days?
-  const types = flown.map((r) => r.type).filter(Boolean);
-  if (types.length >= 4) {
-    const count = {};
-    for (const t of types) count[t] = (count[t] || 0) + 1;
-    const [top, n] = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
-    if (n === types.length) points.push({ tone: "info", icon: "plane", text: `The same type of plane (${top}) every day we have.` });
-    else points.push({ tone: "info", icon: "plane", text: `Usually ${/^[AEIOU]|^[FHLMNRSX]\d/.test(top) ? "an" : "a"} ${top}: ${n} of ${types.length} days.` });
+    points.push({ tone: onArr / landed.length >= 0.7 ? "good" : "fair", icon: "check", text: `Landed within 15 min on ${onArr} of ${landed.length} days.` });
   }
 
   if (cancelled) points.push({ tone: "bad", icon: "close", text: `Cancelled ${cancelled} of the last ${rows.length} days.` });
 
   return {
     days: rows.length,
-    score: rel.score,
-    words: rel.words,
-    tone: rel.tone,
     typical,
     low: lo,
     high: hi,
     forecast: range,
-    headline: `${rel.words}: left within 15 min ${rel.onTime} of ${flown.length} days`,
+    headline: `Left within 15 min on ${within} of ${flown.length} days flown`,
     points,
     basis: `From the last ${rows.length} days of this flight`,
   };
 }
 
-const delayToneOf = (min) => (min == null ? "none" : min < 5 ? "good" : min <= 15 ? "fair" : min <= 45 ? "late" : "bad");
+const delayToneOf = (min) => ({ ok: "good", early: "good", late: "late", bad: "bad" })[delayTone(min)] || "none";
 
 /** Least squares slope of y on x. */
 function slope(pts) {
@@ -169,7 +145,7 @@ export function trainInsights(stops, stopCode = null, live = null) {
     trend = "steady";
     points.push({ tone: "info", icon: "check", text: `The delay is holding steady over the last ${span}.` });
   }
-  if (peak.value >= 10 && peak !== now) points.push({ tone: peak.value > now.value ? "good" : "late", icon: "clock", text: `Worst so far: ${lateText(peak.value)} at ${peak.s.name}. Now ${lateText(now.value)}.` });
+  if (peak.value >= 10 && peak !== now) points.push({ tone: peak.value > now.value ? "good" : "late", icon: "clock", text: `Worst so far: ${lateText(peak.value)} at ${peak.s.name}.` });
   // No "if it keeps this pace" guess at your stop: the page's expected time is the one estimate
   return {
     trend,
@@ -195,7 +171,7 @@ export function travelInsights(trips, now = new Date()) {
   // "Your last 12 months" means exactly that: every total below counts trips in those months only
   const from = `${months[0].key}-01`;
   const past = trips.filter((j) => Date.parse(j.arr || j.dep) < now.getTime() && String(j.startDate || j.dep).slice(0, 10) >= from);
-  for (const j of trips) {
+  for (const j of past) {
     const m = months.find((x) => x.key === String(j.startDate || j.dep).slice(0, 7));
     if (m) m[j.kind === "flight" ? "flight" : "train"]++;
   }

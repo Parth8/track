@@ -296,6 +296,7 @@ const QUICK_TIMES = [
   { key: "12:00", label: "Afternoon" },
   { key: "17:00", label: "Evening" },
   { key: "21:00", label: "Night" },
+  { key: "custom", label: "Pick a time" },
 ];
 
 export function createRoutePanel() {
@@ -373,15 +374,16 @@ export function createRoutePanel() {
         }, h("span", { class: "pill-label", text: c.label }))
       )
     );
+    timeInput.hidden = chipKey !== "custom";
   }
   function setTime(key) {
     chipKey = key;
-    timeInput.value = key === "now" ? nowHHMM() : key;
+    if (key !== "custom") timeInput.value = key === "now" ? nowHHMM() : key;
     paintChips();
+    if (key === "custom") timeInput.focus();
   }
   timeInput.addEventListener("input", () => {
-    const match = QUICK_TIMES.find((c) => c.key && c.key !== "now" && c.key === timeInput.value);
-    chipKey = !timeInput.value ? "" : match ? match.key : "custom";
+    chipKey = "custom";
     paintChips();
   });
 
@@ -513,14 +515,11 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
     );
   }
 
-  function dayDots(runDays) {
-    if (runDays.length === 7) return h("span", { class: "chip ok", text: "Daily" });
+  /** "Runs daily", "Runs daily except Fri", "Runs Mon, Wed, Sat". */
+  function runsText(runDays) {
+    const off = DAYS.filter((d) => !runDays.includes(d));
     if (!runDays.length) return null;
-    return h(
-      "span",
-      { class: "tc-days", role: "img", "aria-label": `Runs ${runDays.join(", ")}` },
-      DAYS.map((d) => h("b", { class: runDays.includes(d) ? "on" : "", text: d[0] }))
-    );
+    return !off.length ? "Runs daily" : off.length <= 2 ? `Runs daily except ${off.join(", ")}` : `Runs ${DAYS.filter((d) => runDays.includes(d)).join(", ")}`;
   }
 
   function trainCard(t, r, i, flags, settled = false) {
@@ -532,12 +531,7 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
     const toName = stationName(t.to.code, t.to.name);
     const premium = (t.name.match(PREMIUM) || [])[1];
 
-    const tags = [];
-    if (premium) tags.push(h("span", { class: "chip accent", text: premium }));
-    if (t.special) tags.push(h("span", { class: "chip info", text: "Special" }));
-    tags.push(dayDots(t.runDays));
-    if (t.onTimeRating != null && t.onTimeRating >= 8) tags.push(h("span", { class: "chip ok", text: "Usually on time" }));
-    else if (t.onTimeRating != null && t.onTimeRating <= 3) tags.push(h("span", { class: "chip late", text: "Often late" }));
+    const about = [premium, t.special ? "Special" : null, runsText(t.runDays), t.onTimeRating != null ? `RailYatri rates it ${t.onTimeRating} out of 10 for punctuality` : null].filter(Boolean);
     // A train using a station near the one asked for says so plainly, with how far it is.
     const near = [];
     const away = (end, asked) => (end.nearKm ? `, ${end.nearKm} km from ${stationName(asked)}` : `, not ${stationName(asked)}`);
@@ -557,7 +551,7 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
       );
     } else if (t.startDate > today()) {
       spoken = `Live tracking opens ${longDate(t.startDate)}, the day its run starts.`;
-      foot = h("span", { class: "tc-later" }, svg(icons.clock), `Live from ${shortDay(t.startDate)}, when its run starts`);
+      foot = h("span", { class: "tc-later" }, svg(icons.clock), `Live from ${shortDay(t.startDate)}`);
     } else {
       spoken = "Too long ago to track live.";
       foot = h("span", { class: "tc-later" }, svg(icons.clock), "Too long ago to track live");
@@ -613,10 +607,9 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
             h("span", { class: t.to.code !== r.to ? "near" : null, text: t.to.code })
           )
         ),
-        nextDay > 0 ? h("span", { class: "tc-night" }, svg(icons.moon), nextDay > 1 ? `Arrives ${nextDay} days later` : "Overnight") : null,
         near.length ? h("span", { class: "tc-near" }, near.map((n) => h("span", {}, svg(icons.pin), n))) : null,
         h("span", { class: "tc-name" }, h("span", { class: "tc-no tn", text: t.number }), h("span", { text: t.name })),
-        h("span", { class: "tc-tags" }, tags)
+        about.length ? h("span", { class: "tc-about", text: about.join(" · ") }) : null
       ),
       seatsOk ? seatSection(t, r) : null,
       h("span", { class: "tc-foot" }, !past && onSave ? saveButton(t) : null, h("span", { "aria-hidden": canTrack ? "true" : null }, foot))
@@ -840,7 +833,7 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
           "span",
           { class: "oc-meta" },
           o.depTime && o.arrTime ? h("span", { class: "tn" }, `${hm(o.depTime)} → ${hm(o.arrTime)}`, o.arrDay > 0 ? h("sup", { class: "plus", text: `+${o.arrDay}` }) : null) : null,
-          dayDots(o.runDays)
+          runsText(o.runDays) ? h("span", { text: runsText(o.runDays) }) : null
         )
       ),
       go
@@ -914,7 +907,6 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
           { class: "rc-count" },
           h("strong", { text: `${main.length} train${main.length > 1 ? "s" : ""}` }),
           later.length && earlier.length ? ` · ${later.length} after ${atText(r.time)}` : "",
-          h("span", { text: "Sorted by departure" })
         )
       );
       if (!exact.length)

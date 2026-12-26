@@ -30,7 +30,10 @@ export function renderTrain(run, ctx) {
   const atStop = phase === "running" ? halts.find((s) => s.code === pos.stationCode && pos.state === "at") : null;
   const nextStop = halts.find((s) => !s.passed && s.km > pos.kmDone - 0.5);
 
-  const node = h("div", { class: "status-body" });
+  // Three groups: your stop and now, the stops, and everything about the run. A wide screen puts the
+  // stops beside the other two.
+  const [top, stops, about] = ["a", "b", "c"].map((k) => h("div", { class: `st-col st-${k}` }));
+  const node = h("div", { class: "status-body st-train" }, top, stops, about);
 
   /* ---------------- hero: your stop ---------------- */
   const mineIsOrigin = mine === origin;
@@ -120,7 +123,7 @@ export function renderTrain(run, ctx) {
       "div",
       { class: "hero-time-row" },
       // Not reported: the expected time is history, not the news, so it steps back
-      h("p", { class: `hero-time${unreported ? " is-stale" : ""}`, "data-k": "hero-time" }, unreported ? h("small", { class: "hero-time-k", text: "Expected " }) : null, mineTime && (mineEst?.hi >= 3 || unreported) ? h("span", { class: "t-approx", "aria-label": "around", text: "~" }) : null, mineTime ? timeNode(mineTime) : "--:--"),
+      h("p", { class: `hero-time${unreported ? " is-stale" : ""}`, "data-k": "hero-time" }, unreported ? h("small", { class: "hero-time-k", text: "Expected " }) : null, mineTime && (mineEst?.hi >= 3 || unreported) ? h("span", { class: "t-approx", "aria-label": "around", text: "~" }) : null, mineTime ? timeNode(mineTime) : null),
       h(
         "div",
         { class: "hero-when" },
@@ -143,12 +146,6 @@ export function renderTrain(run, ctx) {
           });
         })()
       : null,
-    h(
-      "p",
-      { class: "stop-hint" },
-      svg(icons.tap),
-      mine === dest ? "Getting off earlier? Tap your station in the list below." : "Not your stop? Tap any station in the list below."
-    ),
     h(
       "div",
       { class: "ribbon", role: "img", "aria-label": `${kmDone} of ${kmTotal} km covered` },
@@ -180,8 +177,8 @@ export function renderTrain(run, ctx) {
   );
   hero.querySelector(".ribbon-fill").style.width = `${(kmDone / kmTotal) * 100}%`;
   // Not reported at your stop: ask the traveller how it ended, first thing (a saved trip only: it's theirs)
-  if (unreported && ctx.journey && ctx.onTold) node.append(tellCard({ run, stop: run.stops.find((x) => x.code === mine.code) || mine, journey: ctx.journey, end, onSaved: ctx.onTold }));
-  node.append(hero);
+  if (unreported && ctx.journey && ctx.onTold) top.append(tellCard({ run, stop: run.stops.find((x) => x.code === mine.code) || mine, journey: ctx.journey, end, onSaved: ctx.onTold }));
+  top.append(hero);
 
   /* ---------------- now ---------------- */
   const now = h("section", { class: "now-card", "aria-live": "polite" });
@@ -232,19 +229,18 @@ export function renderTrain(run, ctx) {
   if (byYou && ctx.onUntell) now.append(h("button", { type: "button", class: "now-undo", on: { click: ctx.onUntell } }, svg(icons.edit), "Change what you told Track"));
   const followed = phase !== "arrived" && !past ? followedFor(run.number, run.date) : null;
   if (followed && !followed.seen?.length && !followed.arr) now.append(h("p", { class: "now-fresh" }, h("i"), "Someone on board is sharing with you. Their times show here once their phone sends one"));
-  node.append(now);
+  top.append(now);
   // Your own trip, from half an hour before it leaves until you get in: follow it from this phone
   const leaves = Date.parse(ctx.journey?.dep || "");
   if (ctx.onboard && ctx.journey && !ctx.journey.for && !past && !end.over && !mine.passed && !mine.actual?.arr && phase !== "arrived" && phase !== "cancelled" && Date.now() > leaves - 30 * 60000) {
     const card = onboardCard(ctx.journey);
-    if (card) node.append(card);
+    if (card) top.append(card);
   }
   if (stale || j.status.servedStale) {
-    node.append(
+    now.append(
       h(
-        "div",
-        { class: `banner ${staleMin > 20 || j.status.servedStale ? "warn" : "info"}`, role: "note" },
-        svg(icons.info),
+        "p",
+        { class: "now-stale", role: "note" },
         h(
           "span",
           {},
@@ -262,9 +258,9 @@ export function renderTrain(run, ctx) {
     // The newest report is the live position's, when it's further along than the last halt
     const live = phase === "running" ? { km: pos.kmDone, delay: j.status.delayMin, place: pos.stationName || null } : null;
     const card = trainInsightCard(j.stops, mine.code, live);
-    if (card) node.append(card);
+    if (card) about.append(card);
   }
-  if (run.number && run.date) node.append(recentRunsCard({ no: run.number, date: run.date, stopCode: mine.code, stopName: mine.name }));
+  if (run.number && run.date) about.append(recentRunsCard({ no: run.number, date: run.date, stopCode: mine.code, stopName: mine.name }));
 
   /* ---------------- map ---------------- */
   let map = null;
@@ -275,7 +271,7 @@ export function renderTrain(run, ctx) {
     const done = [...geo.filter((s) => s.km <= kmDone).map((s) => [s.lon, s.lat]), point];
     const ahead = [point, ...geo.filter((s) => s.km > kmDone).map((s) => [s.lon, s.lat])];
     const el = h("div", { class: "map-box", role: "img", "aria-label": `Map of the route with the train near ${pos.stationName || origin.name}` });
-    node.append(
+    about.prepend(
       h(
         "section",
         { class: "card map-card" },
@@ -288,7 +284,7 @@ export function renderTrain(run, ctx) {
   }
 
   /* ---------------- timeline ---------------- */
-  node.append(h("h2", { class: "section-title display", id: "timeline", text: "Stops" }));
+  stops.append(h("h2", { class: "section-title display", id: "timeline", text: "Stops" }));
   const tl = h("section", { class: "card timeline", id: "timeline-card", "aria-label": "Stops on this journey" });
   tl.append(
     h("p", { class: "tl-hint" }, svg(icons.tap), "Tap a station to make it your stop"),
@@ -412,7 +408,7 @@ export function renderTrain(run, ctx) {
     }
     if (later > 0 && !laterFolded && i === halts.length - 1) tl.append(laterFold(true));
   });
-  node.append(tl);
+  stops.append(tl);
 
   /* ---------------- good to know ---------------- */
   const gtk = h("section", { class: "gtk", "aria-labelledby": "gtk-title" });
@@ -430,8 +426,7 @@ export function renderTrain(run, ctx) {
     items.push(gtkItem(icons.moonTrain, "", "Overnight journey", `${mine.name} is on ${dayLabel(mineArr)}.`));
   }
   // RailYatri's rating, from its own record of many runs: said as theirs, not as Track's recent runs
-  if (mine.onTimeRating != null && mine.onTimeRating >= 8) items.push(gtkItem(icons.clock, "cool", `Rated punctual at ${mine.name}`, `RailYatri rates its arrival here ${mine.onTimeRating} out of 10 for being on time.`));
-  if (mine.onTimeRating != null && mine.onTimeRating <= 3) items.push(gtkItem(icons.clock, "warm", `Rated often late at ${mine.name}`, `RailYatri rates its arrival here ${mine.onTimeRating} out of 10 for being on time.`));
+  if (mine.onTimeRating != null && (mine.onTimeRating >= 8 || mine.onTimeRating <= 3)) items.push(gtkItem(icons.clock, mine.onTimeRating >= 8 ? "cool" : "warm", `RailYatri rating: ${mine.onTimeRating} out of 10`, `For reaching ${mine.name} on time.`));
   if ((j.extras?.fogRisk || 0) > 0.3) items.push(gtkItem(icons.fog, "", "Fog season on this route", "This route is marked as fog-prone in winter."));
   if (j.coaches?.length) {
     const entry = j.coaches.find((c) => c.code === mine.code) || j.coaches[0];
@@ -448,7 +443,7 @@ export function renderTrain(run, ctx) {
     gtkTitle.hidden = all.length === 0;
   }
   paintGtk();
-  node.append(gtkTitle, gtk);
+  about.append(gtkTitle, gtk);
 
   function addWeather(w) {
     if (!w || !w.hourly) return;
@@ -479,7 +474,7 @@ export function renderTrain(run, ctx) {
           const rise = atLocal(w.daily.sunrise[d]);
           const set = atLocal(w.daily.sunset[d]);
           isDay = t > rise && t < set;
-          if (t < rise) extra.push(gtkItem(icons.sunset, "warm", "Reaching before sunrise", `Sunrise in ${mine.name} is at ${clock(new Date(rise).toISOString())}. Plan your pickup.`));
+          if (t < rise) extra.push(gtkItem(icons.sunset, "warm", "Reaching before sunrise", `Sunrise in ${mine.name} is at ${clock(new Date(rise).toISOString())}.`));
           else if (t > set) extra.push(gtkItem(icons.sunset, "warm", "Reaching after dark", `Sunset in ${mine.name} is at ${clock(new Date(set).toISOString())}.`));
         }
       }
