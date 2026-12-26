@@ -633,9 +633,6 @@
 .pl-sheet-acts > * {
   flex: 1 1 100%;
 }
-:root[data-platform] .cta.secondary.danger-soft {
-  color: var(--rose-ink);
-}
 
 .pl-empty {
   display: grid;
@@ -765,14 +762,14 @@
   overflow: hidden;
   color: var(--muted);
   font-size: var(--t-foot);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  text-wrap: pretty;
 }
 
 /* Legs, on a line, with what lies between them */
 .pl-legs {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   margin: 12px 0 0;
   padding: 0;
@@ -842,10 +839,18 @@
 }
 .pl-leg-top b {
   min-width: 0;
-  overflow: hidden;
   font-size: var(--t-body);
+  overflow-wrap: anywhere;
+}
+.pl-leg-top .chip {
+  flex: none;
+}
+.pl-leg-time .nb {
   white-space: nowrap;
-  text-overflow: ellipsis;
+}
+.pl-leg-time sup {
+  margin-left: 1px;
+  font-size: 0.75em;
 }
 .pl-leg-route {
   font-size: var(--t-foot);
@@ -874,6 +879,16 @@
 .pl-between.short,
 .pl-between.overlap {
   color: #743b30;
+}
+.pl-between.gap > span,
+.pl-between.stay > span {
+  flex: 1 1 100%;
+}
+:root[data-platform] .pl-between .cta {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px !important; /* two side by side on a phone */
+  font-size: var(--t-foot);
 }
 .pl-between.gap {
   padding: 8px 12px;
@@ -936,6 +951,9 @@
 .pl-modebtn {
   font-weight: 700;
 }
+.pl-modebtn.wide {
+  grid-column: 1 / -1;
+}
 .pl-seg {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -985,9 +1003,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 8px;
-}
-.pl-when > .pl-field:first-child {
-  grid-column: 1 / -1;
 }
 .pl-field-foot .cta {
   flex: none;

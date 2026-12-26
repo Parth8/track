@@ -7,7 +7,7 @@ let libPromise = null;
 function loadLibrary() {
   if (!libPromise) {
     document.head.append(h("link", { rel: "stylesheet", href: "vendor/maplibre/maplibre-gl.css" }));
-    libPromise = import("../vendor/maplibre/maplibre-gl.mjs");
+    libPromise = import("../vendor/maplibre/maplibre-gl.mjs").catch((e) => ((libPromise = null), Promise.reject(e))); // asked again next time
   }
   return libPromise;
 }
@@ -82,8 +82,10 @@ export async function mountMap(container, opts) {
   let ready = false;
   let pending = opts;
   let fitted = false;
+  let gone = false;
 
   function apply(o) {
+    if (gone) return; // news for a map that's been taken away
     if (!ready) {
       pending = o;
       return;
@@ -118,6 +120,16 @@ export async function mountMap(container, opts) {
     }
   }
 
+  // No tiles, no style (offline, or the map service is down): say so where the map would be, never a blank box
+  map.on("error", (e) => {
+    if (ready || gone || map.isStyleLoaded()) return;
+    console.warn("map", e?.error);
+    gone = true;
+    clearTimeout(slow);
+    map.remove();
+    container.replaceChildren(h("p", { class: "map-note", text: "The map could not load. Everything else is up to date." }));
+  });
+
   const slow = setTimeout(() => {
     if (ready) return;
     const note = container.parentElement?.querySelector(".map-note");
@@ -125,6 +137,7 @@ export async function mountMap(container, opts) {
   }, 10000);
 
   map.on("load", () => {
+    if (gone) return;
     clearTimeout(slow);
     try {
       restyle(map, c);
@@ -171,7 +184,8 @@ export async function mountMap(container, opts) {
     update: apply,
     destroy: () => {
       clearTimeout(slow);
-      map.remove();
+      if (!gone) map.remove();
+      gone = true;
     },
   };
 }

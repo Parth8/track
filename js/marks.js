@@ -22,7 +22,7 @@ export function tripFacts({ ms = null, km = null, overnight = false, lead = null
   if (km) parts.push(h("span", { text: `${Math.round(km).toLocaleString("en-IN")} km` }));
   if (overnight) parts.push(h("span", { class: "tf-night" }, svg(icons.moon), "Overnight"));
   if (!parts.length) return null;
-  return h("span", { class: "trip-facts tn" }, parts.flatMap((p, i) => (i ? [h("i", { "aria-hidden": "true", text: "·" }), p] : [p])));
+  return h("span", { class: "trip-facts tn" }, parts.map((p, i) => h("span", { class: "tf-part" }, i ? h("i", { "aria-hidden": "true", text: "·" }) : null, p)));
 }
 
 /** The yellow tile: "Gate 42B", "Belt 6", "PF 3", "Coach B1". Value "--" until it's known. */

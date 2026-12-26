@@ -1182,7 +1182,17 @@ label.x-row {
 .jn-who {
   display: grid;
   gap: 8px;
-  margin: 6px 0 4px;
+}
+/* Every form: a label is 8px from its own box and 16px from the field before it (the rows are 12px apart) */
+.jn-sheet .field-label {
+  margin: 4px 0 -4px;
+}
+.jn-sheet .jn-two .field-label {
+  display: block;
+  margin: 4px 0 8px;
+}
+.jn-sheet .jn-who .field-label {
+  margin: 4px 0 0;
 }
 .jn-who .segmented {
   margin: 0;
@@ -1886,7 +1896,7 @@ label.x-row {
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  margin: 0 !important;
+  margin: 12px 0 0 !important;
 }
 .people-cta svg {
   width: 18px;
@@ -2149,7 +2159,18 @@ label.x-row {
 /* Pinned island: pages start below it, including the gap above it for the status bar
    (in a home-screen app that gap is the phone's safe area, about 47px on an iPhone) */
 body.island-pinned .view {
+  --bar-top: var(--island-space, 0px);
   padding-top: var(--island-space, 0px) !important;
+}
+/* What scrolls behind the island stays hidden above the bar */
+body.island-pinned .topbar::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: var(--island-space, 0px);
+  background: var(--world);
 }
 
 /* ---------- An app, not a page: it never zooms or grows sideways ---------- */
@@ -4515,11 +4536,10 @@ button.jn-pass .x-chev {
 }
 
 /* Placed absolutely where they live, so they hold their own enlarged targets: the map's route pills
-   (placed by the map), the flight page's Paste and the booking summary's pill (top right). A
+   (placed by the map), and the flight page's Paste. A
    "position: relative" given for those targets moved them into the flow and onto each other. */
 :root[data-platform] .pmap .pm-pill,
-:root[data-platform] .fm-paste,
-:root[data-platform] .jn-summary .pill-btn {
+:root[data-platform] .fm-paste {
   position: absolute;
 }
 /* A route pill fits its mode and time ("Cab or car · 10:26 AM" was cut to "10:26 A…"); where pills
@@ -4815,4 +4835,66 @@ button.home-plan {
 #app-refresh.has-update small {
   color: var(--apricot-ink);
   font-weight: 700;
+}
+
+/* The narrowest phones, and a folded one's cover (280): the pass's codes take the room they need and
+   the line between gives way, so "NZM" never prints over the journey time; tabs, names and tags fit. */
+.hj-route {
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
+}
+.hj-city {
+  width: 0;
+  min-width: 100%;
+}
+.hj-end .hj-time {
+  white-space: nowrap !important;
+}
+@media (max-width: 359px) {
+  .hj-label > span:first-child {
+    white-space: normal !important;
+  }
+  :root[data-platform] .home-jn.hero .hj-code {
+    font-size: var(--t-sheet) !important;
+  }
+  .hj-route {
+    gap: 4px;
+  }
+  .hj-mid {
+    min-width: 24px;
+    padding-top: 12px;
+  }
+  :root[data-platform] .segmented.three {
+    grid-template-columns: auto auto auto;
+  }
+  :root[data-platform] .segmented.three button {
+    padding: 0 4px;
+  }
+  .segmented.three .jn-count {
+    margin-left: 4px;
+    padding: 1px 4px;
+  }
+  .rc-ends {
+    grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr);
+  }
+  .rc-ends strong {
+    font-size: var(--t-body) !important;
+  }
+}
+@media (max-width: 299px) {
+  .home-jn.hero .hj-top {
+    flex-wrap: wrap;
+  }
+  .home-jn.hero .hj-label {
+    flex-basis: calc(100% - 60px);
+  }
+  .home-jn.hero .hj-time {
+    font-size: var(--t-body);
+  }
+  .pass-mini .face {
+    display: none;
+  }
+  .rc-ends strong,
+  .rc-when strong {
+    font-size: var(--t-foot) !important;
+  }
 }

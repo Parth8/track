@@ -63,7 +63,6 @@ export function renderTrain(run, ctx) {
 
   const chips = [];
   if (past) chips.push({ cls: "info", text: "No record for this day" });
-  else if (unreported) chips.push({ cls: "info", text: "Arrival not reported" });
   else if (phase === "not_started" && !mine.passed) chips.push({ cls: "info", text: "Not started yet" });
   // While it runs, the delay shown everywhere is the one in the latest report, not a forecast.
   const runDelay = !mine.passed && !unreported ? nowDelay(j) : null;

@@ -1,7 +1,7 @@
-import { closeOnBackdrop, h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, dayShift, flightNo } from "./util.js";
+import { dtf, closeOnBackdrop, h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, dayShift, flightNo } from "./util.js";
 import { icons, art, buddy, actionIcon } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
-import { tripLink, readTripPath, rideIn } from "./links.js";
+import { tripLink, readTripPath, rideIn, linksMade, deleteLinks } from "./links.js";
 import { installSheetDrag } from "./sheet-drag.js";
 import { VERSION } from "./version.js";
 import { HOME, movedAway, packAll, unpack, applyParcel, parcelTrips, isParcel } from "./move.js";
@@ -13,7 +13,7 @@ import { renderShareImage } from "./share-card.js";
 import { renderTrain, trainCadence } from "./train.js";
 import { renderFlight } from "./flight.js";
 import { renderPlanePage } from "./aircraft.js";
-import { openConverter, deviceZone, zoneCity } from "./tz.js";
+import { openConverter, deviceZone, zoneCity, allZones } from "./tz.js";
 import "./platform.js";
 import { insightCard } from "./insight-ui.js";
 import { travelInsights } from "./insights.js";
@@ -40,7 +40,8 @@ import { passesFor, onPassesChange, passesForBackup, clearPasses, restorePasses,
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
 import { withExpected, knockOns } from "./knock-on.js";
 import { knockCard } from "./knock-ui.js";
-import { loadPlans, resolveLeg, planSummary, onPlansChange, legTitle } from "./plans.js";
+import { loadPlans, resolveLeg, planSummary, onPlansChange, legTitle, legNow, isStay } from "./plans.js";
+import { allRuns, importRuns } from "./run-log.js";
 import { addJourney, flightJourney, flightTrips, sortedJourneys, nextJourney, isTrackable, isLiveNow, isTravelDay, bookingChip, recordRun, recordFlight, needsRecord, onJourneysChange, pastStats, exportJourneys, importJourneys, clearJourneys, snapshotJourneys, restoreJourneys, journeysForRun, isPast, stopOf, updateJourney, journeyById, isFlight, tripStage, samePlane, boardDay, departsFrom, journeysSize } from "./journeys.js";
 
 const today = () => todayIn(IST);
@@ -49,7 +50,7 @@ let plansView = null;
 let plansLoading = null;
 // A flight's date is the local date where it leaves. Before we know the airport, the phone's own
 // date is the best guess (the same as India's for anyone there; London's for someone in London).
-const phoneToday = () => new Intl.DateTimeFormat("en-CA").format(new Date());
+const phoneToday = () => dtf("en-CA").format(new Date());
 let badDateSaid = ""; // the link whose bad date route() has already explained
 const THEME_ICON = { light: "themeLight", dark: "themeDark", auto: "themeAuto" };
 const CHAI_URL = "https://buymeacoffee.com/parth8"; // swap for your UPI link later
@@ -157,11 +158,20 @@ const island = createIsland({
 /* Boot                                                                */
 /* ------------------------------------------------------------------ */
 
+// Countries' aircraft registration prefixes (ICAO nationality marks), longest first so "A6"
+// wins. Typed without a hyphen, a registration has to start with a two- or three-character one, so
+// an ordinary word ("hello", "delhi") isn't taken for a plane; one-letter marks need the hyphen (G-EUUA).
+const REG_PREFIXES = "A9C A4O 4X 4R 5Y 5H 5N 6Y 7T 9A 9H 9K 9M 9N 9V A2 A6 A7 AP CC CN CS CX D2 EC EI EK EP ER ES ET EW EX EY EZ HA HB HC HK HL HP HR HS HZ JA JY LN LV LX LY LZ OB OD OE OH OK OM OO OY P4 PH PK PP PR PS PT PZ RA RP S2 S5 S7 SE SP SU SX TC TF TG TS TU UK UN UR V5 V8 VH VN VP VQ VT XA XU YA YI YK YL YR YU YV ZK ZS".split(" ");
 installSheetDrag();
 // An app, not a page: no pinch or double-tap zoom (Safari's own gesture events)
 for (const t of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
-if (isParcel(decodeURIComponent(location.hash.slice(1)))) {
-  const parcel = decodeURIComponent(location.hash.slice(1));
+let parcel = "";
+try {
+  parcel = decodeURIComponent(location.hash.slice(1));
+} catch {
+  /* a "%" on its own, in a link that isn't ours */
+}
+if (isParcel(parcel)) {
   history.replaceState(history.state, "", location.pathname + location.search);
   queueMicrotask(() => takeParcel(parcel, { ask: true }));
 }
@@ -332,13 +342,14 @@ const askView = (() => {
   const zones = (name) => {
     const want = name.trim().toLowerCase().replace(/\s+/g, "_");
     try {
-      return Intl.supportedValuesOf("timeZone").find((z) => z.toLowerCase().split("/").pop() === want) || null;
+      return allZones().find((z) => z.toLowerCase().split("/").pop() === want) || null;
     } catch {
       return null;
     }
   };
   const deps = () => ({
     journeys: sortedJourneys("all"),
+    isPast,
     now: Date.now(),
     today: today(),
     memory,
@@ -349,7 +360,7 @@ const askView = (() => {
     plane: (reg) => planeInfo(reg),
     weather: async (j) => {
       const at = await arrivalPlace(j);
-      return at ? arrivalWeather(at.lat, at.lon, j.arr || j.dep) : null;
+      return at ? arrivalWeather(at.lat, at.lon, j.arr || j.dep).catch(() => null) : null;
     },
   });
   const saved = () => {
@@ -403,6 +414,7 @@ const askView = (() => {
   }
   const toEnd = () => requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" }));
   let lastAsk = 0;
+  let askNo = 0; // goes up when the conversation is cleared, so a late answer isn't added back
   async function ask(text) {
     // Guardrails: one question at a time, short ones, and not faster than one every 1.5 s, so
     // nobody can turn the chat into a way to hammer the live sources.
@@ -425,15 +437,18 @@ const askView = (() => {
     log.append(typing);
     toEnd();
     const started = Date.now();
+    const asked = askNo;
     let a;
     try {
       a = await answer(q, deps());
     } catch (e) {
       a = { text: e instanceof ApiError ? `${e.message}` : "Something went wrong looking that up. Try again in a minute." };
     }
+    if (asked !== askNo) return void (busy = false); // cleared while it was working
     if (a.about) memory = { about: a.about };
     // A short pause so the reply reads as a reply, not a flash
     await new Promise((r) => setTimeout(r, Math.max(0, 450 - (Date.now() - started))));
+    if (asked !== askNo) return void (busy = false);
     list.push({ who: "bot", text: a.text, points: a.points, action: a.action, chips: a.chips });
     save(list);
     paint(list);
@@ -445,6 +460,7 @@ const askView = (() => {
     ask(input.value);
   });
   $("#ask-clear").addEventListener("click", () => {
+    askNo++;
     save([]);
     memory = {};
     paint([]);
@@ -507,7 +523,7 @@ function paintMe() {
       h("label", { class: "me-avatar-btn", "aria-label": has ? "Change your photo" : "Add your photo" }, pick, avatar(null, { size: "l", label: false }), h("span", { class: "me-cam", "aria-hidden": "true" }, svg(icons.plus))),
       has ? h("button", { type: "button", class: "me-photo-x", text: "Remove", on: { click: () => (setMyPhoto(null), paintMe(), paintHomeJourney(), syncYouTab()) } }) : null
     ),
-    h("span", { class: "me-text" }, field, h("small", { text: since ? `Tracking since ${new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(new Date(since))} · ${countMine} trip${countMine === 1 ? "" : "s"} of yours${countTheirs ? `, ${countTheirs} you follow` : ""}` : "Add a trip and it'll count here" }))
+    h("span", { class: "me-text" }, field, h("small", { text: since ? `Tracking since ${dtf("en-GB", { month: "long", year: "numeric" }).format(new Date(since))} · ${countMine} trip${countMine === 1 ? "" : "s"} of yours${countTheirs ? `, ${countTheirs} you follow` : ""}` : "Add a trip and it'll count here" }))
   );
   // People: everyone you track trips for, with their face and next trip. Add them from your
   // phone's contacts (a contact card on iPhone, the contact picker on Android) or just by name.
@@ -521,7 +537,7 @@ function paintMe() {
       const fl = next && isFlight(next);
       const pickTheirs = photoInput((url) => (setPerson(who, { photo: url }), paintMe(), paintHomeJourney()), () => toast("That file isn't a photo we can read."));
       const sub = next
-        ? `Next: ${fl ? "flight" : "train"} ${next.no}, ${next.from.code} to ${next.to.code}, ${new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: next.depTz || IST }).format(new Date(next.dep))}`
+        ? `Next: ${fl ? "flight" : "train"} ${next.no}, ${next.from.code} to ${next.to.code}, ${dtf("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: next.depTz || IST }).format(new Date(next.dep))}`
         : trips.length
           ? `${trips.length} past trip${trips.length === 1 ? "" : "s"}`
           : "No trips yet. Pick them when you add one.";
@@ -620,12 +636,13 @@ $("#data-export").addEventListener("click", async () => {
       /* skip what can't be read */
     }
   }
-  const text = exportJourneys({ passes: await passesForBackup().catch(() => []), plans: loadPlans(), records: allRecords(), settings: keep });
+  const text = exportJourneys({ passes: await passesForBackup().catch(() => []), plans: loadPlans(), records: allRecords(), runs: allRuns(), settings: keep });
   const name = `track-trips-${today()}.json`;
   const file = new File([text], name, { type: "application/json" });
   try {
     if (navigator.canShare?.({ files: [file] })) return void (await navigator.share({ files: [file], title: "Track trips" }));
-  } catch {
+  } catch (e) {
+    if (e?.name === "AbortError") return; // you closed the share sheet
     /* fall back to a download */
   }
   const url = URL.createObjectURL(file);
@@ -658,7 +675,8 @@ $("#data-import-file").addEventListener("change", async (e) => {
       }
     };
     if (!importRecords(data?.records)) r.full = true;
-    plans = (await import("./plans.js")).importPlans(data?.plans);
+    if (!importRuns(data?.runs)) r.full = true;
+    plans = (await import("./plans.js")).importPlans(data?.plans, r.ids);
     if (plans === null) r.full = true;
     // People merged by name (the ones on this phone win); name, photo and looks only if unset here
     const st = data?.settings && typeof data.settings === "object" ? data.settings : {};
@@ -709,8 +727,25 @@ $("#data-clear").addEventListener("click", () => {
 
 // Everything Track keeps here, gone: the stores, the boarding passes, the offline copies. Nothing
 // is kept anywhere else (privacy.html), so this is the whole of "delete my data".
+/** Journeys you shared by a short link: how many are still up, and a way to take them back. */
+function paintLinks() {
+  const n = linksMade().length;
+  $("#data-links").hidden = !n;
+  $("#data-links-n").textContent = `${n} journey link${n === 1 ? "" : "s"} made on this phone. ${n === 1 ? "It stops" : "They stop"} opening for everyone.`;
+}
+$("#data-links").addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  if (btn.disabled || !confirm("Delete the journey links you've shared from this phone? They stop opening for anyone who has them.")) return;
+  btn.disabled = true;
+  const left = await deleteLinks();
+  btn.disabled = false;
+  paintLinks();
+  toast(left ? `${left} link${left === 1 ? "" : "s"} couldn't be deleted. Check your connection and try again.` : "Shared links deleted");
+});
 $("#data-wipe").addEventListener("click", async () => {
   if (!confirm("Delete everything Track keeps on this phone: trips, journeys, boarding passes, people, photos and settings? This can't be undone.")) return;
+  // The key to take a shared link back is on this phone too, so the links go first
+  if (linksMade().length && (await deleteLinks()) && !confirm("Some journey links you shared couldn't be deleted: Track's server didn't answer. If you go on, they stay up until they expire, 400 days after you made them. Delete everything anyway?")) return;
   await clearPasses().catch(() => {});
   try {
     localStorage.clear();
@@ -778,7 +813,11 @@ async function importPasses(text) {
 }
 
 /** You: what your saved trips add up to. */
+/** Is someone typing in there? A redraw would take the words with it. */
+const typingIn = (el) => el.contains(document.activeElement) && document.activeElement.matches("input, textarea, select");
+
 function paintProfile() {
+  paintLinks();
   paintMe();
   // Your travel only: trips you follow for someone else don't count as yours
   const mine = (j) => !j.for;
@@ -873,7 +912,7 @@ onPassesChange(() => !views.home.hidden && paintHomeJourney());
 onJourneysChange(() => {
   paintHomeJourney();
   syncTripsBadge();
-  if (!views.profile.hidden) paintProfile();
+  if (!views.profile.hidden && !typingIn(views.profile)) paintProfile(); // never under a form you're filling in
   setTimeout(autoPinToday, 0); // a trip saved for today pins itself
 });
 
@@ -966,17 +1005,18 @@ function paintHomePlan() {
   const open = live && { href: `?v=plans&id=${live.p.id}`, go: () => navigate({ v: "plans", id: live.p.id }) };
   put($("#home-knock"), live && knockCard(knockOns(live.legs, now), open));
   if (!live || live.legs.length < 2) return put(box, null);
-  const at = live.sum.states.findIndex((s) => s === "now" || s === "next");
+  const at = legNow(live.legs, live.sum.states);
   const l = at >= 0 ? live.legs[at] : null;
+  const legs = live.legs.filter((x) => !isStay(x)); // "leg 2 of 3" counts the ways there, not the nights
   const tz = l?.tz || IST;
-  const what = l ? `${live.sum.states[at] === "now" ? "Now" : "Next"}: ${legTitle(l)} to ${l.to.name}${l.dep ? `, ${clock(l.expDep || l.dep, tz)}` : ""}` : "";
+  const what = l ? `${live.sum.states[at] === "now" ? "Now" : "Next"}: ${legTitle(l)}${isStay(l) ? "" : ` to ${l.to.name}`}${l.dep && !l.depDay && !(isStay(l) && live.sum.states[at] === "now") ? `, ${clock(l.expDep || l.dep, tz)}` : ""}` : "";
   put(
     box,
     h(
       "a",
       { class: "home-plan", href: open.href, on: { click: (e) => (e.preventDefault(), open.go()) } },
       h("span", { class: "home-plan-ic", "aria-hidden": "true" }, svg(icons.route)),
-      h("span", { class: "home-plan-txt" }, h("small", { text: `Journey · leg ${at + 1} of ${live.legs.length}` }), h("b", { text: live.p.name }), what ? h("span", { text: what }) : null),
+      h("span", { class: "home-plan-txt" }, h("small", { text: l && !isStay(l) ? `Journey · leg ${legs.indexOf(l) + 1} of ${legs.length}` : "Journey" }), h("b", { text: live.p.name }), what ? h("span", { text: what }) : null),
       h("span", { class: "x-chev", "aria-hidden": "true" }, svg(icons.next))
     )
   );
@@ -1023,7 +1063,7 @@ function paintHomeJourney(opts = {}) {
   const live = isLiveNow(j);
   const fl = isFlight(j);
   // The countdown pill says how long; the label says which day, so they don't repeat each other
-  const when = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: j.depTz || IST }).format(new Date(j.dep));
+  const when = dtf("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: j.depTz || IST }).format(new Date(j.dep));
   const bk = bookingChip(j.booking);
   const seat = fl ? (j.seat ? `Seat ${j.seat}` : null) : [j.cls, j.coach && j.seat ? `${j.coach} ${j.seat}` : j.coach, bk && bk.cls !== "ok" ? bk.text : null].filter(Boolean).join(" · ");
   const to = fl ? j.to : stopOf(j);
@@ -1063,7 +1103,7 @@ function paintHomeJourney(opts = {}) {
   const dayText = (x) => {
     const d = new Date(x.dep);
     const tz = x.depTz || IST;
-    return `${new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: tz }).format(d)} ${new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: tz }).format(d)}`;
+    return `${dtf("en-GB", { weekday: "short", timeZone: tz }).format(d)} ${dtf("en-GB", { day: "numeric", timeZone: tz }).format(d)}`;
   };
   put(
     slot,
@@ -1228,7 +1268,10 @@ async function fillUpcoming() {
       .slice(0, 3);
     for (const j of due) {
       const f = await sharedRun("flight", j.no, j.startDate);
-      if (f?.departure?.sched) {
+      if (!f) continue; // no answer (no signal, or not listed yet): asked again next time
+      // The same number can fly two legs a day: only your airports' times are yours
+      const yours = (a, b) => !a?.code || !b?.code || a.code === b.code;
+      if (f.departure?.sched && yours(f.departure, j.from) && yours(f.arrival, j.to)) {
         recordFlight(f);
         updateJourney(j.id, {
           dep: f.departure.sched,
@@ -1552,7 +1595,12 @@ async function takeParcel(text, { ask = false } = {}) {
   // Anyone can make a link, so one that carries trips is opened only if you say so
   const bring = parcelTrips(parcel);
   if (ask && !confirm(`This link adds ${bring ? `${bring} trip${bring === 1 ? "" : "s"}, ` : ""}people and settings to Track on this phone. Add them only if you're moving from your old Track.`)) return;
-  const n = applyParcel(parcel);
+  let n;
+  try {
+    n = applyParcel(parcel);
+  } catch {
+    return toast("This phone has no room for them, so nothing was added.");
+  }
   paintHomeJourney();
   syncYouTab();
   if (!views.journeys.hidden) journeysView.paint?.();
@@ -1596,7 +1644,7 @@ function showMoveCard(parcel) {
       onIPhone() ? h("li", {}, "Open ", h("b", { text: host }), " in Safari, then Share, Add to Home Screen.") : h("li", {}, "Open ", h("b", { text: host }), " in this browser."),
       h("li", { text: parcel ? "Open the new Track, tap the search box on Today and paste." : "In the new Track, open You and tap Import from a file." })
     ),
-    h("p", { class: "shared-small", text: parcel ? "Then you can delete this old icon. Trips, people, photos and settings all come along." : "Then you can delete this old icon. The file brings your trips, boarding passes and journeys." })
+    h("p", { class: "shared-small", text: parcel ? "Then you can delete this old icon. Trips, journeys, people, photos and settings come along. Boarding passes don't: bring those with You, Export your data." : "Then you can delete this old icon. The file brings your trips, boarding passes and journeys." })
   );
   $("#view-home").prepend(card);
 }
@@ -2292,10 +2340,6 @@ function syncThemeUI() {
 /* ------------------------------------------------------------------ */
 
 /** A plane's registration (VT-IIK, A6-EUA, N784AV, or VTIIK typed without its dash), never a flight number. */
-// Countries' aircraft registration prefixes (ICAO nationality marks), longest first so "A6"
-// wins. Typed without a hyphen, a registration has to start with a two- or three-character one, so
-// an ordinary word ("hello", "delhi") isn't taken for a plane; one-letter marks need the hyphen (G-EUUA).
-const REG_PREFIXES = "A9C A4O 4X 4R 5Y 5H 5N 6Y 7T 9A 9H 9K 9M 9N 9V A2 A6 A7 AP CC CN CS CX D2 EC EI EK EP ER ES ET EW EX EY EZ HA HB HC HK HL HP HR HS HZ JA JY LN LV LX LY LZ OB OD OE OH OK OM OO OY P4 PH PK PP PR PS PT PZ RA RP S2 S5 S7 SE SP SU SX TC TF TG TS TU UK UN UR V5 V8 VH VN VP VQ VT XA XU YA YI YK YL YR YU YV ZK ZS".split(" ");
 function isReg(v) {
   const r = String(v || "").toUpperCase();
   if (r.length < 4 || r.length > 8 || /^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(r)) return false;
@@ -2462,7 +2506,7 @@ async function openPlans(r) {
       const again = () => (window.removeEventListener("online", again), activeTab === "plans" && openPlans(r));
       window.addEventListener("online", again, { once: true });
       views.plans.replaceChildren(
-        h("div", { class: "pl-fail" }, h("p", { class: "pl-note", text: "Journeys couldn't load. Check your connection and try again." }), h("button", { type: "button", class: "cta secondary", on: { click: again } }, svg(icons.refresh), "Try again"))
+        h("div", { class: "pl-fail" }, h("p", { class: "pl-note", text: navigator.onLine === false ? "Journeys couldn't load: you're offline." : "Journeys couldn't load. Reload Track to try again." }), h("button", { type: "button", class: "cta secondary", on: { click: () => location.reload() } }, svg(icons.refresh), "Reload"))
       );
       return;
     }
@@ -2591,9 +2635,10 @@ async function openPlane(r) {
     $("#status-sub").textContent = [a.maker, a.model?.replace(new RegExp(`^${a.maker} `), "")].filter(Boolean).join(" ") || "Aircraft";
     statusRoot.replaceChildren(renderPlanePage(a, { onOpenFlight: (no, d) => navigate({ m: "flight", no, d }) }), h("footer", { class: "status-foot" }, h("button", { type: "button", class: "link-quiet", "data-open": "sources", text: "Sources and credits" })));
   } catch (e) {
+    if (current().reg !== r.reg) return; // you've moved on: leave the page you're on alone
     statusRoot.replaceChildren(h("div", { class: "empty compact" }, h("h2", { class: "display", text: e instanceof ApiError && e.code === "not_found" ? `No plane found as ${r.reg}` : "Couldn't look this plane up" }), h("p", { text: e instanceof ApiError && e.code === "not_found" ? "Check the registration: it's painted near the tail, like VT-IIK or N784AV." : "Check your connection and try again." }), e instanceof ApiError && e.code === "not_found" ? null : h("button", { type: "button", class: "cta", on: { click: () => openPlane(r) } }, svg(icons.refresh), "Try again")));
   } finally {
-    statusRoot.setAttribute("aria-busy", "false");
+    if (current().reg === r.reg) statusRoot.setAttribute("aria-busy", "false");
   }
 }
 
@@ -3114,6 +3159,7 @@ function mountLive(el, j) {
     stop() {
       s.stopped = true;
       clearTimeout(s.timer);
+      s.mapCtl?.destroy?.();
       unwatch();
     },
     refresh: () => load(true),
@@ -3122,7 +3168,7 @@ function mountLive(el, j) {
 
 /** A saved flight's live status inside its trip: the same screen as the full one, checked as it goes. */
 function mountFlightLive(el, j) {
-  const s = { stopped: false, timer: null, data: null, mapEl: null, mapCtl: null, loadedAt: 0, nextAt: 0, busy: false };
+  const s = { inSheet: true, stopped: false, timer: null, data: null, mapEl: null, mapCtl: null, loadedAt: 0, nextAt: 0, busy: false };
   const draw = () => {
     if (!s.data) return;
     if (s.drew) el.classList.add("settled"); // only the first draw plays the entrance
@@ -3452,6 +3498,7 @@ function showRefreshProblem(err, loud) {
       : `Couldn't refresh just now. Showing the update from ${when}. Trying again shortly.`;
   statusRoot.prepend(h("div", { class: "banner refresh-banner", role: "status" }, svg(icons.info), h("span", { text })));
   if (loud) toast("Couldn't refresh. Showing the last update.");
+  clearTimeout(session.timer);
   session.timer = setTimeout(() => load({ silent: true }), err.code === "rate_limited" ? 60000 : 30000);
 }
 
@@ -3674,7 +3721,19 @@ function withTrip(sh, s) {
   return { ...sh, ...extra, fields };
 }
 
+let sharing = false;
+/** One share at a time: a second tap while the picture is being made does nothing. */
 async function share() {
+  if (sharing) return;
+  sharing = true;
+  try {
+    await shareNow();
+  } finally {
+    sharing = false;
+  }
+}
+
+async function shareNow() {
   const s = session;
   const r = current();
   const urlP = Promise.resolve(r.no && !r.reg ? tripLink({ mode: r.mode, no: r.no, date: r.date || today(), stop: r.mode === "train" ? r.stop || null : null, board: r.mode === "train" ? r.board || sharedSaved(r)?.from?.code || null : null }) : location.href);

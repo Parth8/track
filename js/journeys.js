@@ -4,11 +4,13 @@
 // tracker while it can still see that run (the tracker covers the last 4 days).
 
 import { rememberStations } from "./plans.js";
-import { addDays, todayIn, IST, flightNo } from "./util.js";
+import { dtf, addDays, todayIn, IST, flightNo, isZone } from "./util.js";
+import { calendar } from "./ics.js";
+import { logRun } from "./run-log.js";
 import { keepRunRecord, distilFlight } from "./trip-record.js";
 
 const KEY = "journeys";
-const MAX = 300; // a few hundred trips is about 150 KB, far under what a browser allows a site
+const MAX = 3000; // about 1.5 MB, inside the 5 MB a browser allows a site
 
 /**
  * A journey:
@@ -20,7 +22,9 @@ const MAX = 300; // a few hundred trips is about 150 KB, far under what a browse
  *   result?: { depSched, depActual, arrSched, arrActual, depDelay, arrDelay, travelMin, km,
  *              fromPf, toPf, complete, recordedAt } }
  */
+let batch = null; // the list while a backup is being read in: kept in memory, saved once at the end
 export function loadJourneys() {
+  if (batch) return [...batch];
   try {
     const list = JSON.parse(localStorage.getItem(KEY) || "[]");
     return Array.isArray(list) ? list.filter((j) => j && j.id && j.no && j.dep && j.from && j.to).map((j) => onlyReported(arrivesAfter(named(tidyTrip(j))))) : [];
@@ -41,10 +45,13 @@ const TYPES = [
   [Array.isArray, "changes classes"],
 ].flatMap(([ok, names]) => names.split(" ").map((k) => [k, ok]));
 const LISTS = [["changes"], ["result", "stations"], ["result", "steps"], ["booking", "passengers"], ["coachOrder", "coaches"], ["coachOrder", "stops"]];
+const zones = new Map(); // checked once each: every trip is read on every redraw
+const zoneOk = (z) => (zones.has(z) || zones.set(z, isZone(z)), zones.get(z));
 export function tidyTrip(j) {
   let out = j;
   const own = () => (out === j ? (out = { ...j }) : out);
   for (const [k, ok] of TYPES) if (j[k] != null && !ok(j[k])) delete own()[k];
+  for (const k of ["depTz", "arrTz"]) if (out[k] && !zoneOk(out[k])) delete own()[k];
   for (const [a, b] of LISTS) {
     const v = b ? out[a]?.[b] : out[a];
     if (v == null || (Array.isArray(v) && !v.some((x) => x == null || (a !== "coachOrder" && !isObj(x))))) continue;
@@ -83,30 +90,23 @@ export function arrivesAfter(j) {
   return { ...j, arr: new Date(arr).toISOString() };
 }
 
+/** False when nothing was saved: storage is full or blocked, or it holds all the trips it can. Never drops one to fit another. */
 function saveAll(list) {
+  if (list.length > MAX && list.length > loadJourneys().length) return false;
+  if (batch) return (batch = list), true;
   try {
-    localStorage.setItem(KEY, JSON.stringify(trimmed(list)));
+    localStorage.setItem(KEY, JSON.stringify(list));
     return true;
   } catch {
-    return false; // storage full or blocked (private mode)
+    return false;
   }
-}
-
-/**
- * Over the cap, the oldest past trips go first: never an upcoming trip, never by when it was
- * added (re-saving an old trip used to push a newer one out).
- */
-function trimmed(list) {
-  if (list.length <= MAX) return list;
-  const now = Date.now();
-  const old = list.filter((j) => isPast(j, now)).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep));
-  const drop = new Set(old.slice(0, list.length - MAX).map((j) => j.id));
-  return list.filter((j) => !drop.has(j.id));
 }
 
 const listeners = new Set();
 export const onJourneysChange = (fn) => listeners.add(fn);
-const changed = () => listeners.forEach((fn) => fn());
+const changed = () => batch || listeners.forEach((fn) => fn());
+// Another tab saved something: show it here too, so this one never works from an old copy
+globalThis.window?.addEventListener?.("storage", (e) => e.key === KEY && changed());
 
 export function addJourney(j, { keepMine = false } = {}) {
   const list = loadJourneys();
@@ -137,6 +137,7 @@ export function addJourney(j, { keepMine = false } = {}) {
 
 export function updateJourney(id, patch) {
   const list = loadJourneys();
+  if (!list.some((x) => x.id === id)) return false; // deleted meanwhile
   const next = list.map((x) => (x.id === id ? { ...x, ...patch } : x));
   const ok = saveAll(next);
   if (ok) changed();
@@ -242,7 +243,7 @@ export function sortedJourneys(filter = "upcoming") {
 export const stopOf = (j) => (j.stopOverride?.code && j.stopOverride.code !== j.to.code ? j.stopOverride : j.to);
 
 /** The day you board, in India. */
-export const boardDay = (j) => new Intl.DateTimeFormat("en-CA", { timeZone: (j.kind === "flight" && j.depTz) || IST }).format(new Date(j.dep));
+export const boardDay = (j) => dtf("en-CA", { timeZone: (j.kind === "flight" && j.depTz) || IST }).format(new Date(j.dep));
 
 /** Travel day: you board today, or within 6 hours (a trip just after midnight), or it's on its way. */
 export const isTravelDay = (j, now = Date.now()) => isTrackable(j) && !isPast(j, now) && (boardDay(j) === todayIn((j.kind === "flight" && j.depTz) || IST) || Date.parse(j.dep) - now < 6 * 3600000);
@@ -330,6 +331,7 @@ export const journeysForRun = (no, startDate) => loadJourneys().filter((j) => j.
 const liveData = (d) => !!d && !d.status?.planned && !d.status?.past;
 
 export function recordRun(no, startDate, data) {
+  logRun(no, startDate, data); // how it ran, for next time
   rememberStations(data?.stops); // the journey map places stations from runs Track has read
   if (liveData(data)) for (const j of journeysForRun(no, startDate)) noteChanges(j, runSnapshot(j, data));
   for (const j of journeysForRun(no, startDate)) {
@@ -645,9 +647,6 @@ export function coachWalk(order, fromIndex, coachId) {
 
 /* ---------------- calendar ---------------- */
 
-const icsTime = (iso) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-const icsText = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
-
 /** A calendar event for the trip, with a reminder 3 hours before, to open in any calendar app. */
 export function journeyIcs(j, link) {
   const fl = isFlight(j);
@@ -665,46 +664,17 @@ export function journeyIcs(j, link) {
     j.notes ? `Notes: ${j.notes}` : null,
     link ? `Live status: ${link}` : null,
   ].filter(Boolean);
-  return [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Track//My journeys//EN",
-    "BEGIN:VEVENT",
-    `UID:${j.id}@track`,
-    `DTSTAMP:${icsTime(new Date().toISOString())}`,
-    `DTSTART:${icsTime(j.dep)}`,
-    endAt ? `DTEND:${icsTime(endAt)}` : null,
-    `SUMMARY:${icsText(`${theirs}${fl ? "✈️" : "🚆"} ${j.no} ${j.from.code} → ${end.code}`)}`,
-    `LOCATION:${icsText(fl ? `${j.from.name} airport (${j.from.code})` : `${j.from.name} railway station`)}`,
-    `DESCRIPTION:${icsText(lines.join("\n"))}`,
-    "BEGIN:VALARM",
-    "TRIGGER:-PT3H",
-    "ACTION:DISPLAY",
-    `DESCRIPTION:${icsText(`${fl ? "Flight" : "Train"} ${j.no} leaves ${j.from.name} in 3 hours`)}`,
-    "END:VALARM",
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ]
-    .filter(Boolean)
-    .map(foldIcs)
-    .join("\r\n");
-}
-
-/** Calendar lines longer than 75 bytes go on as continuation lines (a space first), as the format asks. */
-function foldIcs(line) {
-  const enc = new TextEncoder();
-  if (enc.encode(line).length <= 75) return line;
-  const out = [];
-  let cur = "";
-  for (const ch of line) {
-    if (enc.encode(cur + ch).length > (out.length ? 74 : 75)) {
-      out.push(cur);
-      cur = "";
-    }
-    cur += ch;
-  }
-  out.push(cur);
-  return out.join("\r\n ");
+  return calendar([
+    {
+      id: j.id,
+      start: j.dep,
+      end: endAt,
+      title: `${theirs}${fl ? "✈️" : "🚆"} ${j.no} ${j.from.code} → ${end.code}`,
+      place: fl ? `${j.from.name} airport (${j.from.code})` : `${j.from.name} railway station`,
+      lines,
+      remind: { hours: 3, text: `${fl ? "Flight" : "Train"} ${j.no} leaves ${j.from.name} in 3 hours` },
+    },
+  ]);
 }
 
 /* ---------------- what changed ---------------- */
@@ -829,9 +799,26 @@ export function exportJourneys(extra = {}) {
 /**
  * Trips from an exported file, merged: a trip you already have (same train or flight, day and
  * stations) only has its gaps filled, not doubled. Anything that isn't a trip is skipped.
- * → { added, skipped, full }
+ * → { added, skipped, full, ids }   ids: a trip's id in the file → its id here, where they differ
  */
 export function importJourneys(text) {
+  // Saved once at the end: a write for every trip froze the phone. If they don't all fit, one at a
+  // time instead, so what does fit is kept.
+  batch = loadJourneys();
+  let r;
+  let list;
+  try {
+    r = readTrips(text);
+  } finally {
+    list = batch;
+    batch = null;
+  }
+  if (r.added && !saveAll(list)) return readTrips(text);
+  if (r.added) changed();
+  return r;
+}
+
+function readTrips(text) {
   let data;
   try {
     data = JSON.parse(text);
@@ -841,12 +828,13 @@ export function importJourneys(text) {
   const list = Array.isArray(data) ? data : data?.journeys;
   if (!Array.isArray(list)) throw new Error("That file isn't a Track export.");
   const code = (x) => x && typeof x.code === "string" && typeof x.name === "string";
-  const iso = (x) => typeof x === "string" && !Number.isNaN(Date.parse(x));
+  const iso = (x) => typeof x === "string" && Date.parse(x) > Date.parse("1950-01-01") && Date.parse(x) < Date.parse("2200-01-01");
+  const ids = new Map();
   let added = 0;
   let skipped = 0;
   let full = false; // good trips this phone had no room for
-  for (const j of list.slice(0, 500)) {
-    const ok = j && typeof j.no === "string" && /^[A-Z0-9]{2,8}$/.test(j.no) && code(j.from) && code(j.to) && iso(j.dep) && /^\d{4}-\d{2}-\d{2}$/.test(j.startDate || "");
+  for (const j of list.slice(0, MAX)) {
+    const ok = j && typeof j.no === "string" && /^[A-Z0-9]{2,8}$/.test(j.no) && code(j.from) && code(j.to) && iso(j.dep) && (j.arr == null || iso(j.arr)) && /^\d{4}-\d{2}-\d{2}$/.test(j.startDate || "");
     if (!ok) {
       skipped++;
       continue;
@@ -857,10 +845,14 @@ export function importJourneys(text) {
     const clean = Object.fromEntries(keep.filter((k) => j[k] !== undefined).map((k) => [k, j[k]]));
     clean.from = { code: j.from.code, name: j.from.name };
     clean.to = { code: j.to.code, name: j.to.name };
-    if (addJourney(tidyTrip(clean), { keepMine: true })) added++;
-    else (skipped++, (full = true));
+    const saved = addJourney(tidyTrip(clean), { keepMine: true });
+    if (!saved) (skipped++, (full = true));
+    else {
+      added++;
+      if (typeof j.id === "string" && saved.id !== j.id) ids.set(j.id, saved.id);
+    }
   }
-  return { added, skipped, full };
+  return { added, skipped, full, ids };
 }
 
 /** The saved trips exactly as stored, and putting them back as they were (Undo after Delete all). */

@@ -6,7 +6,7 @@ import { airlineMark } from "./airline.js";
 import { catchUpFlight, pastFlight, pastRow } from "./catch-up.js";
 import { keepRunRecord, distilFlight } from "./trip-record.js";
 import { passesFor } from "./passes.js";
-import { closeOnBackdrop, h, put, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion, LATE_FROM, delayTone, delayChip, dateKey, tzOffset, flightNo } from "./util.js";
+import { dtf, closeOnBackdrop, h, put, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion, LATE_FROM, delayTone, delayChip, dateKey, tzOffset, flightNo } from "./util.js";
 import { icons } from "./icons.js";
 import { api, ApiError } from "./api.js";
 import { get as getLive } from "./live.js";
@@ -537,7 +537,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
     const arr = (past && r?.arrActual) || j.arr;
     const bd = boardDate(j);
     // The day you board, at the station or airport you board at (a 1 AM London flight is that day in London)
-    const [wd, dd, mm] = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: tzFrom(j) })
+    const [wd, dd, mm] = dtf("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: tzFrom(j) })
       .formatToParts(new Date(j.dep))
       .filter((p) => p.type !== "literal")
       .map((p) => p.value);
@@ -585,10 +585,6 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
       sheets.openDetail(j.id); // live status opens inside, so the booking stays one place
     });
     swipeToDelete(li, face, () => remove(j, li));
-    // The keyboard's way to the same thing: Delete (or Backspace) on a card, with Undo
-    face.addEventListener("keydown", (e) => {
-      if (e.key === "Delete" || e.key === "Backspace") (e.preventDefault(), remove(j, li));
-    });
     return li;
   }
 
@@ -600,6 +596,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
 
   /** Delete, folding the row away, with Undo in the toast. */
   function remove(j, li) {
+    if (li?.classList.contains("going")) return; // a second tap while it folds away
     const undo = removeJourney(j.id);
     if (!undo) return toast("Couldn't delete it: this phone's storage refused the change.");
     const done = () => paint();
@@ -664,7 +661,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
       // Grouped by month, the way a diary reads.
       const groups = new Map();
       for (const j of list) {
-        const k = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: tzFrom(j) }).format(new Date(j.dep));
+        const k = dtf("en-GB", { month: "long", year: "numeric", timeZone: tzFrom(j) }).format(new Date(j.dep));
         if (!groups.has(k)) groups.set(k, []);
         groups.get(k).push(j);
       }
@@ -769,7 +766,7 @@ function swipeToDelete(li, face, onDelete) {
   };
   face.addEventListener("pointerup", end);
   face.addEventListener("pointercancel", end);
-  // Keyboard: Delete or Backspace on a focused journey.
+  // The keyboard's way to the same thing: Delete (or Backspace) on a card, with Undo
   face.addEventListener("keydown", (e) => {
     if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
@@ -897,12 +894,15 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       h("div", { class: "sheet-inner" }, h("span", { class: "sheet-grab", "aria-hidden": "true" }), h("div", { class: "sheet-head" }, title, closeBtn), body)
     );
     closeBtn.addEventListener("click", () => d.close());
-    closeOnBackdrop(d);
+    closeOnBackdrop(d, { ask: true });
     document.body.append(d);
     return { d, title, body };
   }
 
   /* ---------------- details ---------------- */
+
+  // News that arrives while you're filling in a passenger waits: a redraw would take the words with it
+  const typing = () => detail.body.contains(document.activeElement) && document.activeElement.matches("input, textarea, select");
 
   function openDetail(jid, { focus = null } = {}) {
     const j = journeyById(jid);
@@ -912,7 +912,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     // Not open when it landed? How it went is fetched now, and the page fills in
     if (fl && past)
       catchUpFlight(j).then((got) => {
-        if (got && detail.d.open && detail.d.dataset.id === j.id) openDetail(j.id);
+        if (got && detail.d.open && detail.d.dataset.id === j.id && !typing()) openDetail(j.id);
       });
     const r = past ? j.result : null;
     const ran = !!(r && (r.depActual || r.arrActual));
@@ -948,7 +948,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       checkBooking(j)
         .then((news) => {
           if (news) toast(news);
-          if (detail.d.open && detail.d.dataset.id === j.id) openDetail(j.id);
+          if (detail.d.open && detail.d.dataset.id === j.id && !typing()) openDetail(j.id);
           onSaved?.();
         })
         .catch(() => {})
@@ -1179,11 +1179,14 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     add.title.textContent = editingJ ? "Edit flight" : "Add a trip";
     const noIn = h("input", { class: "jn-input", id: "jn-fno", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", maxLength: 8, placeholder: "e.g. 6E 6254", value: pre.no ? flightNo(pre.no) : "" });
     const dateBox = h("div", { class: "jn-datefield" });
-    const date = createDateField(dateBox, { value: pre.date || today(), min: pickRange(today())[0], max: pickRange(today())[1], id: "jn-fdate", label: "Day you fly", hint: (v) => dayHint("flight", v, today(), { adding: true }) });
+    const date = createDateField(dateBox, { value: pre.date || today(), min: pickRange(today())[0], max: pickRange(today())[1], id: "jn-fdate", label: "Day you fly", hint: (v) => dayHint("flight", v, today(), { adding: true }), onChange: () => clearFound() });
     const err = h("p", { class: "field-error", role: "alert", hidden: true });
     const out = h("div", { class: "jn-flight-found", "aria-live": "polite" });
     const find = h("button", { type: "button", class: "cta trail", on: { click: () => look() } }, "Find my flight", svg(icons.next));
     noIn.addEventListener("keydown", (e) => e.key === "Enter" && look());
+    // Another number: the flight found for the last one goes, so it can't be saved by mistake
+    const clearFound = () => find?.disabled || !out.firstChild || out.replaceChildren(h("p", { class: "jn-fine", text: "You changed the search. Tap Find my flight again." }));
+    noIn.addEventListener("input", clearFound);
 
     const details = (base) => {
       const code = h("input", { class: "jn-input", id: "jn-fcode", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", maxLength: 8, placeholder: "e.g. X7KQ2P", value: base.bookingCode || "" });
@@ -1205,8 +1208,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
               if (code.value && !/^[A-Z0-9]{5,8}$/.test(code.value)) return void ((ferr.textContent = "Booking codes have 5 to 8 letters and numbers."), (ferr.hidden = false));
               if (seat.value && !/^\d{1,2}[A-K]$/.test(seat.value)) return void ((ferr.textContent = "Seats look like 14C."), (ferr.hidden = false));
               const fields = { bookingCode: code.value || null, seat: seat.value || null, notes: notes.value.trim() || null, for: who.value() };
-              const saved = editingJ ? (updateJourney(editingJ.id, fields) ? journeyById(editingJ.id) : null) : addJourney({ ...base, ...fields });
-              if (!saved) return void ((ferr.textContent = "Couldn't save on this device. Storage may be full or blocked."), (ferr.hidden = false));
+              const saved = editingJ ? (updateJourney(editingJ.id, onlyNew(editingJ, fields)) ? journeyById(editingJ.id) : null) : addJourney({ ...base, ...fields });
+              if (!saved) return void ((ferr.textContent = editingJ && !journeyById(editingJ.id) ? "This trip was deleted on this phone." : "Couldn't save on this device. Storage may be full or blocked."), (ferr.hidden = false));
               add.d.close();
               toast(editingJ ? "Trip updated" : "Saved to My trips");
               onSaved?.(editingJ ? null : saved);
@@ -1243,6 +1246,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     };
 
     async function look() {
+      if (find.disabled) return; // already looking
+      const day = date.value; // the day asked for, even if the field changes meanwhile
       const raw = noIn.value.toUpperCase().replace(/\s+/g, "");
       err.hidden = true;
       if (!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(raw)) return void ((err.textContent = "Flight numbers look like 6E 6254 or AI 101."), (err.hidden = false), noIn.focus());
@@ -1253,12 +1258,12 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         // page around today and move its times to your day (never the paid source for far dates).
         // Further back than two days: the same, and the flight's record (about two weeks of
         // real times) fills in how that day actually went.
-        const far = date.value > addDays(today(), 2) || date.value < addDays(today(), -2);
-        const back = date.value < addDays(today(), -2);
+        const far = day > addDays(today(), 2) || day < addDays(today(), -2);
+        const back = day < addDays(today(), -2);
         let f = null;
         let own = null; // that day's own record, looked up once
         // Through the shared copy (live.js): the same answer every screen shows, asked once
-        if (!far) f = await getLive("flight", raw, date.value);
+        if (!far) f = await getLive("flight", raw, day);
         else
           for (const d of [today(), addDays(today(), 1), addDays(today(), -1), addDays(today(), 2)]) {
             f = await getLive("flight", raw, d, { free: true }).catch((e) => (e instanceof ApiError && e.code === "not_found" ? null : Promise.reject(e)));
@@ -1266,21 +1271,21 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           }
         let base = f && flightJourney(f);
         if (base && far) {
-          let shift = Date.parse(`${date.value}T00:00:00Z`) - Date.parse(`${f.date}T00:00:00Z`);
+          let shift = Date.parse(`${day}T00:00:00Z`) - Date.parse(`${f.date}T00:00:00Z`);
           // Same local clock time across a clock change (whole UTC days would be an hour out)
           const ref = Date.parse(base.dep || "");
           if (base.depTz && Number.isFinite(ref)) shift += (tzOffset(base.depTz, new Date(ref)) - tzOffset(base.depTz, new Date(ref + shift))) * 60000;
           const move = (iso) => (iso ? new Date(Date.parse(iso) + shift).toISOString() : iso);
-          base = { ...base, startDate: date.value, dep: move(base.dep), arr: move(base.arr), ...(back ? {} : { planned: true }) };
+          base = { ...base, startDate: day, dep: move(base.dep), arr: move(base.arr), ...(back ? {} : { planned: true }) };
         }
-        const rec = back && f ? historyRow(f, base) || (f.history || []).find((r) => r.date === date.value && r.cancelled) : null;
+        const rec = back && f ? historyRow(f, base) || (f.history || []).find((r) => r.date === day && r.cancelled) : null;
         if (rec && !rec.cancelled) {
           base = flownOn(base, rec);
-        } else if (back && !rec && dayKind("flight", date.value, today()) !== "old") {
-          own = await pastFlight(raw, date.value);
+        } else if (back && !rec && dayKind("flight", day, today()) !== "old") {
+          own = await pastFlight(raw, day);
           if (own?.status?.phase === "landed") {
-            base = flownOn({ ...flightJourney(own), startDate: date.value }, pastRow(own));
-            keepRunRecord("flight", raw, date.value, distilFlight(own));
+            base = flownOn({ ...flightJourney(own), startDate: day }, pastRow(own));
+            keepRunRecord("flight", raw, day, distilFlight(own));
           } else own = null;
         }
         if (!base) throw new ApiError("not_found", "not found", 404);
@@ -1293,7 +1298,10 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
               : rec || own
                 ? `From ${flightNo(raw)}'s record for that day: when it really left and arrived.`
                 : `No record of how it went, so the times are from ${flightNo(raw)}'s current schedule. Check they match your ticket.`;
+        // Changed while it was looked up: this isn't the flight in the box any more
+        if (noIn.value.toUpperCase().replace(/\s+/g, "") !== raw || date.value !== day) return void out.replaceChildren(h("p", { class: "jn-fine", text: "You changed the search. Tap Find my flight again." }));
         out.replaceChildren(...(note ? [h("p", { class: "jn-fine", text: note })] : []), ...details(base));
+        showFound(find);
       } catch (e) {
         out.replaceChildren();
         err.textContent = e instanceof ApiError && e.code === "not_found" ? `No flight ${flightNo(raw)} on that day. Check the number and the date.` : e instanceof ApiError && e.message ? e.message : "Couldn't look the flight up just now. Try again in a moment.";
@@ -1744,6 +1752,11 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
 
   /* ---------------- add and edit ---------------- */
 
+  /** What was found is below the button, often off the screen: bring it up. */
+  const showFound = (btn) => requestAnimationFrame(() => btn.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+  // Only what you changed is saved, so an edit made elsewhere meanwhile (another tab) isn't undone
+  const onlyNew = (was, now) => Object.fromEntries(Object.entries(now).filter(([k, v]) => (was[k] ?? "") !== (v ?? "")));
+
   let fieldsMade = null;
   let onceSaved = null;
   const saidSaved = (j) => {
@@ -1777,25 +1790,30 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     const find = h("button", { type: "button", class: "cta trail", on: { click: () => search() } }, "Find my train", svg(icons.next));
 
     async function search() {
+      if (find.disabled) return;
       const a = fromF.resolve();
       const b = toF.resolve();
       err.hidden = true;
       if (!a || !b) return void ((err.textContent = !a ? "Choose the station you board at." : "Choose where you get off."), (err.hidden = false));
       if (a.code === b.code) return void ((err.textContent = "Pick two different stations."), (err.hidden = false));
       if (!date.value) return void ((err.textContent = "Pick the day you board."), (err.hidden = false));
+      const day = date.value;
+      find.disabled = true;
       results.replaceChildren(h("div", { class: "seat-loading" }, h("span", { class: "skel", vars: { width: "80%", height: "18px" } }), h("span", { class: "skel", vars: { width: "60%", height: "18px" } })));
       try {
         // Older than 3 days: the timetable service only looks ahead, so ask for the same weekday
         // this coming week (the same trains run) and move the times back to your day.
         // The same goes for more than 4 months ahead, the other way: weeks moves your day into
         // the window the timetable service answers for (3 days back to 120 ahead), weekday kept.
-        const ago = Math.round((Date.parse(today()) - Date.parse(date.value)) / 864e5);
+        const ago = Math.round((Date.parse(today()) - Date.parse(day)) / 864e5);
         const weeks = ago > 3 ? Math.ceil(ago / 7) : ago < -120 ? -Math.ceil((-ago - 120) / 7) : 0;
-        const ask = weeks ? addDays(date.value, weeks * 7) : date.value;
+        const ask = weeks ? addDays(day, weeks * 7) : day;
         const data = await api("/api/between", { from: a.code, to: b.code, date: ask }, { timeout: 15000, retries: 1 });
+        if (fromF.resolve()?.code !== a.code || toF.resolve()?.code !== b.code || date.value !== day) return void results.replaceChildren(h("p", { class: "jn-fine", text: "You changed the search. Tap Find my train again." }));
         const back = (iso) => (iso && weeks ? new Date(Date.parse(iso) - weeks * 7 * 864e5).toISOString() : iso);
         const trains = (data.trains || []).map((tr) => (weeks ? { ...tr, dep: back(tr.dep), arr: back(tr.arr), startDate: tr.startDate ? addDays(tr.startDate, -weeks * 7) : tr.startDate } : tr));
         if (!trains.length) return void results.replaceChildren(h("p", { class: "jn-fine", text: "No direct train between these stations that day. Check the date, or try a nearby station." }));
+        showFound(find);
         put(
           results,
           weeks > 0 ? h("p", { class: "jn-fine", text: "Too old for us to fetch how it ran, so the times are from the current timetable. Check they match your ticket." }) : weeks < 0 ? h("p", { class: "jn-fine", text: "Times are from the current timetable. Track fills in the live details as the day comes closer." }) : null,
@@ -1804,7 +1822,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
             "ol",
             { class: "jn-pick" },
             trains.map((tr) => {
-              const shift = Math.max(0, dayShift(tr.arr, date.value));
+              const shift = Math.max(0, dayShift(tr.arr, day));
               const near = tr.from.code !== a.code || tr.to.code !== b.code;
               return h(
                 "li",
@@ -1830,6 +1848,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         );
       } catch (e) {
         results.replaceChildren(h("p", { class: "jn-fine", text: e instanceof ApiError && e.code === "offline" ? "You're offline. Try again when you're connected." : "Couldn't load trains just now. Try again in a moment." }));
+      } finally {
+        find.disabled = false;
       }
     }
 
@@ -2004,8 +2024,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
             const details = { cls, coach: coach.value.trim().toUpperCase(), seat: seat.value.trim().toUpperCase(), pnr: p, notes: notes.value.trim(), for: who.value() };
             // A different PNR is a different booking: the old status no longer applies.
             if (p !== (j.pnr || "")) Object.assign(details, { booking: null, pnrLinked: false });
-            const ok = editing ? updateJourney(editing, details) : addJourney({ ...chosen, ...details });
-            if (!ok) return void ((err.textContent = "Couldn't save on this device. Its storage may be full or switched off."), (err.hidden = false));
+            const ok = editing ? updateJourney(editing, onlyNew(j, details)) : addJourney({ ...chosen, ...details });
+            if (!ok) return void ((err.textContent = editing && !journeyById(editing) ? "This trip was deleted on this phone." : "Couldn't save on this device. Its storage may be full or switched off."), (err.hidden = false));
             add.d.close();
             toast(editing ? "Trip updated" : "Saved to My trips");
             onSaved?.(editing ? null : ok);
@@ -2053,7 +2073,9 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           : "Kept only on this device. Your PNR stays here unless you ask for its booking status."
       )
     );
-    (editing ? coach : coach).focus({ preventScroll: true });
+    coach.focus({ preventScroll: true });
+    // A new step starts at its top, wherever the last one was scrolled to
+    for (const el of [add.d, add.d.firstElementChild, add.body]) el.scrollTop = 0;
   }
 
   /** Add: from scratch, or from a train picked in route search. */

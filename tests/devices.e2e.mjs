@@ -51,6 +51,7 @@ const DATA = {
       { id: "l1", mode: "car", from: { name: "Home", lat: 12.97, lon: 77.59 }, to: { name: "Bengaluru airport", lat: 13.2, lon: 77.7 }, dep: at(100), arr: at(160), tz: "Asia/Kolkata" },
       { id: "l2", mode: "flight", tripId: "f1", no: "6E6254", from: { ...BLR, lat: 13.2, lon: 77.7 }, to: { ...DEL, lat: 28.56, lon: 77.1 }, dep: at(300), arr: at(465) },
       { id: "l3", mode: "metro", line: "Airport Express", from: { name: "Delhi airport", lat: 28.56, lon: 77.1 }, to: { name: "New Delhi", lat: 28.64, lon: 77.22 }, dep: at(520), arr: at(545), tz: "Asia/Kolkata" },
+      { id: "l4", mode: "stay", line: "Room 12", from: { name: "Hotel Sunrise", lat: 28.65, lon: 77.19 }, to: { name: "Hotel Sunrise", lat: 28.65, lon: 77.19 }, dep: at(600), arr: at(600 + 2 * D), tz: "Asia/Kolkata", arrDay: true },
     ] }],
   },
   // What an old version, a scanned pass or a half-filled form leaves: only what a trip can't do without
@@ -75,6 +76,7 @@ const DATA = {
     ],
     plans: [{ id: "plan0001", name: "Grandmother's ninetieth birthday in Thiruvananthapuram", createdAt: at(-D), updatedAt: at(-D), legs: [
       { id: "l1", mode: "bus", line: "Karnataka State Road Transport Corporation Airavat Club Class", from: { name: "Kempegowda Bus Station, Platform 23, Majestic", lat: 12.97, lon: 77.59 }, to: { name: "Thiruvananthapuram Central Bus Station", lat: 8.48, lon: 76.95 }, dep: at(100), arr: at(1000), tz: "Asia/Kolkata" },
+      { id: "l2", mode: "stay", line: "Second floor, behind the temple", from: { name: "Sree Padmanabhaswamy Heritage Residency and Conference Centre, East Fort" }, to: { name: "Sree Padmanabhaswamy Heritage Residency and Conference Centre, East Fort" }, dep: at(1100), arr: at(1100 + 5 * D), tz: "Asia/Kolkata", depDay: true },
     ] }],
   },
 };

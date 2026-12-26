@@ -56,7 +56,7 @@ export async function catchUpFlight(j, now = Date.now()) {
   if (now - askedAt(j) < EVERY) return false;
   asked.set(j.id, now);
   const key = ["flight", j.no, j.startDate];
-  const before = JSON.stringify([j.result?.arrActual, j.result?.depActual, runRecord(...key), j.result?.steps]);
+  const before = JSON.stringify([j.result?.arrActual, j.result?.depActual, runRecord(...key), j.result?.steps, !!j.pastAt]);
   let answered = false;
   // "No record" is an answer too; only no signal, or a source that is down, is asked again sooner
   const ask = (d) => getLive("flight", j.no, d, { free: true }).catch((err) => ((answered ||= err?.status === 404), null));
@@ -92,7 +92,7 @@ export async function catchUpFlight(j, now = Date.now()) {
   }
   const after = journeyById(j.id);
   if (!after) return false;
-  const learned = before !== JSON.stringify([after.result?.arrActual, after.result?.depActual, runRecord(...key), after.result?.steps]);
+  const learned = before !== JSON.stringify([after.result?.arrActual, after.result?.depActual, runRecord(...key), after.result?.steps, !!after.pastAt]);
   if (answered) updateJourney(j.id, { caughtAt: new Date(now).toISOString() });
   else asked.delete(j.id); // no signal, or the source is down: next time
   return learned;

@@ -1346,7 +1346,7 @@ await test("flights: the airline's estimate, the plane flying in, and how this f
   assert.equal(await p.locator(".leg").first().locator(".leg-was s").textContent(), "10:30 PM");
   assert.match(await p.locator(".leg").first().locator(".leg-time").textContent(), /^10:45 PM/);
   assert.match(await p.locator(".leg").first().locator(".leg-note").textContent(), /^Leaves the gate, 15m late$/);
-  assert.match(await p.locator(".leg").nth(1).locator(".leg-note").textContent(), /^At the gate, 10m late$/);
+  assert.match(await p.locator(".leg").nth(1).locator(".leg-note").textContent(), /^Due at the gate, 10m late$/);
   // This phone keeps a different clock (UTC here) from the airports: its own time is given too
   assert.match(await p.locator(".leg").first().locator(".leg-yours").textContent(), /^5:15 PM your time \((UTC|GMT)\)$/);
   // Every time on the route card says its zone; tapping one shows it around the world
@@ -2230,7 +2230,7 @@ await test("journeys: trips that connect become one journey, a missing link is a
   assert.match(await p.locator(".pl-between.gap").innerText(), /From Yesvantpur Jn to Bengaluru.*how will you get there\?/);
   await p.locator(".pl-between.gap").getByRole("button", { name: "Add it" }).click();
   await settle(p, 500);
-  const [dep, arr] = await p.evaluate(({ a, b }) => [a, b].map((iso) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso))), { a: `${day}T08:45:00Z`, b: `${day}T09:45:00Z` });
+  const [dep, arr] = await p.evaluate(({ a, b }) => [a, b].map((iso) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(new Date(iso))), { a: `${day}T08:45:00Z`, b: `${day}T09:45:00Z` });
   await p.locator("dialog[open] input[type=time]").first().fill(dep);
   await p.locator("dialog[open] input[type=time]").nth(1).fill(arr);
   await p.getByRole("button", { name: "Add to journey" }).dblclick(); // twice is still one leg
@@ -2886,6 +2886,89 @@ await test("every component: loading, the camera, other browsers and the move to
   await settle(p, 2500);
   await p.close();
   assert.ok(true);
+});
+
+await test("journeys: a hotel between two flights, by day alone or with its times, on the map, in the calendar and in a backup", async () => {
+  const p = await page({ width: 393, height: 852, timezone: "Asia/Kolkata" });
+  const d = (n) => addDays(istToday(), n);
+  const BLR = { name: "Bengaluru", code: "BLR", lat: 13.2, lon: 77.7 };
+  const DEL = { name: "Delhi", code: "DEL", lat: 28.55, lon: 77.1 };
+  const plan = { id: "pst1", name: "Delhi for a wedding", createdAt: `${d(0)}T00:00:00Z`, updatedAt: `${d(0)}T00:00:00Z`, legs: [
+    { id: "a", mode: "flight", no: "6E2131", from: BLR, to: DEL, dep: `${d(5)}T12:30:00Z`, arr: `${d(5)}T15:20:00Z`, tz: "Asia/Kolkata", arrTz: "Asia/Kolkata" },
+    { id: "b", mode: "flight", no: "6E2132", from: DEL, to: BLR, dep: `${d(7)}T10:30:00Z`, arr: `${d(7)}T13:20:00Z`, tz: "Asia/Kolkata", arrTz: "Asia/Kolkata" },
+  ] };
+  await p.addInitScript((x) => localStorage.getItem("plans") || localStorage.setItem("plans", JSON.stringify([x])), plan);
+  await p.goto(`${SITE}?v=plans&id=pst1`);
+  await settle(p, 1000);
+  await p.getByRole("button", { name: "Add where you're staying" }).click();
+  await settle(p, 500);
+  const box = p.locator("dialog[open]");
+  assert.match(await box.locator("h2").innerText(), /Where you're staying/);
+  assert.deepEqual(await box.locator(".df-native").evaluateAll((els) => els.map((e) => e.value)), [d(5), d(7)], "from the day you land to the day you fly");
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/stay-form.png`, fullPage: false });
+  await p.getByRole("button", { name: "Add to journey" }).click();
+  assert.match(await box.locator(".field-error:visible").innerText(), /Where are you staying\?/);
+  await box.locator("input[type=text]").first().fill("Hotel Sunrise");
+  await settle(p, 900);
+  await box.locator("input[type=time]").first().fill("14:00");
+  await p.getByRole("button", { name: "Add to journey" }).click();
+  await settle(p, 900);
+  const row = p.locator(".pl-leg").nth(1);
+  const text = await row.innerText();
+  assert.match(text, /Hotel Sunrise\s+2 nights\s+Check-in .*2:00\sPM\s+Check-out [A-Z][a-z]{2},? \d+ [A-Z][a-z]+$/i, text);
+  assert.match(await p.locator(".pl-sub").innerText(), /2 legs · 1 stay/);
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/stay-plan.png`, fullPage: true });
+  // Its own sheet, and an edit that keeps the day-only check-out
+  await row.locator("button").click();
+  await settle(p, 500);
+  assert.match(await box.innerText(), /Where\s+Hotel Sunrise\s+Check-in/);
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/stay-sheet.png` });
+  await box.getByRole("button", { name: "Edit" }).click();
+  await settle(p, 500);
+  assert.equal(await box.locator("input[type=time]").nth(1).inputValue(), "");
+  await box.getByRole("button", { name: "Save changes" }).click();
+  await settle(p, 700);
+  assert.equal(await p.locator(".pl-leg").count(), 3);
+  // Calendar: one event each
+  const [file] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "Add to calendar" }).click()]);
+  const ics = await (await import("node:fs/promises")).readFile(await file.path(), "utf8");
+  assert.equal(ics.match(/BEGIN:VEVENT/g).length, 3);
+  assert.match(ics, new RegExp(`DTSTART;VALUE=DATE:${d(5).replace(/-/g, "")}\\r\\nDTEND;VALUE=DATE:${d(8).replace(/-/g, "")}`));
+  // The list, and Add a leg's own tile
+  await p.getByRole("button", { name: "Add a leg" }).click();
+  await settle(p, 500);
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/stay-add.png` });
+  assert.equal(await box.locator(".pl-modebtn", { hasText: "A place to stay" }).count(), 1);
+  await p.keyboard.press("Escape");
+  await settle(p, 400); // closing a sheet goes back in history: let it finish before leaving
+  await p.goto(`${SITE}?v=plans`);
+  await settle(p, 800);
+  assert.match(await p.locator(".pl-card").innerText(), /Bengaluru to Bengaluru|Bengaluru/);
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/stay-list.png` });
+  await p.close();
+});
+
+await test("a broken link, a damaged time zone and a registration without its dash still open the app", async () => {
+  for (const [q, look] of [["#50%", "#view-home"], ["?m=flight&reg=VTIIK", "#view-status"]]) {
+    const p = await page();
+    const errs = [];
+    p.on("pageerror", (e) => errs.push(e.message));
+    await p.goto(`${SITE}${q}`);
+    await settle(p, 900);
+    assert.ok(await p.locator(look).isVisible(), q);
+    assert.deepEqual(errs, []);
+    await p.close();
+  }
+  const p = await page();
+  const errs = [];
+  p.on("pageerror", (e) => errs.push(e.message));
+  const day = addDays(istToday(), 3);
+  await p.addInitScript((x) => localStorage.setItem("journeys", JSON.stringify([x])), { id: "tz1", kind: "flight", no: "AI306", name: "Air India", startDate: day, from: { code: "DEL", name: "Delhi" }, to: { code: "NRT", name: "Tokyo" }, dep: `${day}T10:00:00Z`, arr: `${day}T18:00:00Z`, depTz: "Mars/Base", arrTz: "Asia/Tokyo" });
+  await p.goto(SITE);
+  await settle(p, 900);
+  assert.match(await p.locator("#view-home").innerText(), /AI ?306/);
+  assert.deepEqual(errs, []);
+  await p.close();
 });
 
 await test("design rules hold in every state any test reaches", async () => {

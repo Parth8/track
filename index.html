@@ -7,7 +7,7 @@
   <!-- 1. Your Worker address. Edit here AND in connect-src below if it changes. -->
   <meta name="api-base" content="https://journey-api.8parthaggarwal1999.workers.dev">
   <!-- Must match js/version.js: a page and code from two releases notice it and reload once -->
-  <meta name="app-version" content="2026.12.26.3">
+  <meta name="app-version" content="2026.12.26.4">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://t.plnspttrs.net; font-src 'self'; connect-src 'self' https://journey-api.8parthaggarwal1999.workers.dev https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="no-referrer">
 
@@ -103,6 +103,8 @@
   <link rel="modulepreload" href="js/trip-record.js">
   <link rel="modulepreload" href="js/stations.js">
   <link rel="modulepreload" href="js/pass-scan.js">
+  <link rel="modulepreload" href="js/ics.js">
+  <link rel="modulepreload" href="js/run-log.js">
   <link rel="modulepreload" href="js/trip-story.js">
   <link rel="modulepreload" href="js/bcbp.js">
   <script type="module" src="js/main.js"></script>
@@ -194,6 +196,7 @@
       <div class="x-list">
         <button type="button" class="x-row" id="data-export"><span class="x-icon" data-icon="share"></span><span class="x-text"><strong>Export your data</strong><small>Trips, boarding passes, journeys, people and settings, in one file to keep or move to another phone</small></span><span class="x-chev" data-icon="next"></span></button>
         <label class="x-row" for="data-import-file"><span class="x-icon" data-icon="plus"></span><span class="x-text"><strong>Import from a file</strong><small>From a file you exported. What's already on this phone is kept.</small></span><span class="x-chev" data-icon="next"></span><input type="file" id="data-import-file" accept="application/json,.json" class="sr-only"></label>
+        <button type="button" class="x-row danger" id="data-links" hidden><span class="x-icon" data-icon="trash"></span><span class="x-text"><strong>Delete shared links</strong><small id="data-links-n"></small></span></button>
         <button type="button" class="x-row danger" id="data-clear"><span class="x-icon" data-icon="trash"></span><span class="x-text"><strong>Delete all trips</strong><small>From this phone. There's no copy anywhere else.</small></span></button>
         <button type="button" class="x-row danger" id="data-wipe"><span class="x-icon" data-icon="trash"></span><span class="x-text"><strong>Delete everything on this phone</strong><small>Trips, journeys, boarding passes, people, photos and settings. Track starts fresh.</small></span></button>
       </div>
@@ -206,7 +209,7 @@
         <a class="x-row" href="https://buymeacoffee.com/parth8" rel="noopener noreferrer" target="_blank"><span class="x-icon" data-icon="cup"></span><span class="x-text"><strong>Chip in for a chai</strong><small>Track is free, with no ads</small></span><span class="x-chev" data-icon="next"></span></a>
         <button type="button" class="x-row" id="app-refresh"><span class="x-icon" data-icon="refresh"></span><span class="x-text"><strong>Update Track</strong><small id="p-version"></small></span><span class="x-chev" data-icon="next"></span></button>
       </div>
-      <p class="p-note">No accounts, no cookies, no history. Your trips<span id="p-size"></span>, PNRs and settings stay on this phone. A PNR leaves it only when you ask for its booking status, and isn't logged or stored.</p>
+      <p class="p-note">No accounts, no cookies, no analytics. Your trips<span id="p-size"></span>, PNRs, settings and your conversation with Ask Track stay on this phone. A PNR leaves it only when you ask for its booking status, and isn't logged or stored.</p>
       </div>
     </section>
 
@@ -411,7 +414,7 @@
       <p class="sheet-label">How fresh is it?</p>
       <p>Live data costs us a little every time we check, so Track checks at a calm pace and speeds up when it matters: as a train nears your stop, and in the hours before a flight leaves. A plane in the air is followed live for free. Keeping it gentle is how Track stays free, with no ads, for everyone.</p>
       <p>Not affiliated with Indian Railways, any airline, or the providers above. Times can be wrong, so confirm at the station or with your airline.</p>
-      <p>The only things this site keeps on your device are your appearance and clock choices, a trip you pin, trips you save in Trips, and journeys you plan in Journeys. A PNR leaves your device only when you ask for its booking status: it goes through Track's server to look the booking up, and isn't logged or stored there. Public PNR status shows seats, not names. No accounts, no cookies, no history.</p>
+      <p>What Track saves stays on your device: your trips, journeys, boarding passes, people, photo and settings, how runs you looked at went, and your last 40 messages in Ask Track (with any PNR you typed there) until you clear them. A PNR leaves your device only when you ask for its booking status: it goes through Track's server to look the booking up, and isn't logged or stored there. Public PNR status shows seats, not names. No accounts, no cookies, no analytics.</p>
       <p>Track is free and has no ads. If you'd like to help with running costs, you can <a href="https://buymeacoffee.com/parth8" rel="noopener noreferrer" target="_blank">chip in for a chai</a>.</p>
     </div>
   </dialog>

@@ -157,16 +157,18 @@ test("travel facts come only from saved records: planes, heights, airlines, long
   assert.equal(travelFacts([]).length, 0, "nothing saved, nothing said");
 });
 
-test("over the 300-trip cap, the oldest past trips go, never an upcoming one", () => {
+test("a phone keeps thousands of trips, and never drops one to fit another", () => {
   reset();
-  const list = [];
-  for (let i = 0; i < 300; i++) list.push({ ...trip, id: `jp${i}`, no: `AI${1000 + i}`, startDate: "2025-01-01", dep: new Date(Date.parse("2025-01-01T08:00:00Z") + i * 86400000).toISOString(), arr: new Date(Date.parse("2025-01-01T10:00:00Z") + i * 86400000).toISOString() });
-  store.set("journeys", JSON.stringify(list));
-  const soon = J.addJourney({ ...trip, no: "AI9999", startDate: "2099-01-01", dep: "2099-01-01T08:00:00Z", arr: "2099-01-01T10:00:00Z" });
-  const kept = J.loadJourneys();
-  assert.equal(kept.length, 300);
-  assert.ok(kept.some((j) => j.id === soon.id), "the upcoming trip is kept");
-  assert.ok(!kept.some((j) => j.id === "jp0"), "the oldest past trip made room");
+  const at = (i, h) => new Date(Date.parse(`2015-01-01T${h}:00:00Z`) + i * 86400000).toISOString();
+  const many = (n) => Array.from({ length: n }, (_, i) => ({ ...trip, id: `jp${i}`, no: `AI${1000 + i}`, startDate: at(i, "08").slice(0, 10), dep: at(i, "08"), arr: at(i, "10") }));
+  const next = { ...trip, no: "AI9999", startDate: "2099-01-01", dep: "2099-01-01T08:00:00Z", arr: "2099-01-01T10:00:00Z" };
+  store.set("journeys", JSON.stringify(many(300)));
+  assert.ok(J.addJourney(next));
+  assert.equal(J.loadJourneys().length, 301);
+  store.set("journeys", JSON.stringify(many(3000)));
+  assert.equal(J.addJourney(next), null, "full: it says so");
+  assert.equal(J.loadJourneys().length, 3000);
+  assert.ok(J.updateJourney("jp5", { notes: "x" }), "what's there can still be changed");
 });
 
 test("a delete the phone's storage refuses changes nothing and says so", () => {

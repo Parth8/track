@@ -7,17 +7,39 @@
 //   { id, name, createdAt, updatedAt, from?: shortId, legs: [leg] }
 //   leg: { id, mode, tripId?, no?, line?, from: place, to: place, dep?, arr?, tz }
 //   place: { name, code?, lat?, lon?, approx? }
-//   mode: train | flight | bus | car | metro | ferry | walk | other
+//   mode: train | flight | bus | car | metro | ferry | walk | other | stay
+//   A stay (a hotel, or someone's home) is one place: from and to are the same, dep is check-in and
+//   arr check-out. depDay / arrDay: only the day was given, so the time in dep / arr (the day's
+//   first or last minute) is never shown.
 // Times are ISO strings; tz is the zone they were typed in (a train is India's; a flight's are
 // its airports', from Trips; anything else, the phone's when you added it).
 
+import { dtf, isZone } from "./util.js";
+
 const KEY = "plans";
 const MAX = 60;
-export const MODES = ["train", "flight", "bus", "car", "metro", "ferry", "walk", "other"];
-export const MODE_NAME = { train: "Train", flight: "Flight", bus: "Bus", car: "Cab or car", metro: "Metro", ferry: "Ferry", walk: "Walk", other: "Other" };
+export const MODES = ["train", "flight", "bus", "car", "metro", "ferry", "walk", "other", "stay"];
+export const MODE_NAME = { train: "Train", flight: "Flight", bus: "Bus", car: "Cab or car", metro: "Metro", ferry: "Ferry", walk: "Walk", other: "Other", stay: "Stay" };
+export const isStay = (l) => l?.mode === "stay";
+const placeOnly = (p) => String(p?.name || "").replace(/\s*\(.*\)$/, "");
+
+/** "3 legs · 1 stay": how many ways of getting somewhere, and places you sleep. */
+export function countLegs(legs) {
+  const s = legs.filter(isStay).length;
+  const n = legs.length - s;
+  return [n || !s ? `${n} leg${n === 1 ? "" : "s"}` : null, s ? `${s} stay${s === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ");
+}
+
+/** Where a journey starts and ends: by its legs, or its stays when it has nothing else yet. */
+export function endsOf(legs) {
+  const way = legs.filter((l) => !isStay(l));
+  const of = way.length ? way : legs;
+  return of.length ? { from: of[0].from, to: of.at(-1).to } : null;
+}
 
 /** "Train 20703", "Flight 6E 2131", "Metro · Purple line", "Cab or car": one name for a leg everywhere. */
 export function legTitle(l) {
+  if (isStay(l)) return placeOnly(l.from) || "Stay";
   if (l.mode === "flight" && l.no) return `Flight ${String(l.no).replace(/^([A-Z0-9]{2})(\d)/, "$1 $2")}`;
   if (l.mode === "train" && l.no) return `Train ${l.no}`;
   return l.line ? `${MODE_NAME[l.mode] || "Leg"} · ${l.line}` : MODE_NAME[l.mode] || "Leg";
@@ -26,21 +48,33 @@ export function legTitle(l) {
 const listeners = new Set();
 export const onPlansChange = (fn) => (listeners.add(fn), () => listeners.delete(fn));
 const changed = () => listeners.forEach((fn) => fn());
+globalThis.window?.addEventListener?.("storage", (e) => e.key === KEY && changed()); // another tab saved one
 
 const newId = (p) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 export function loadPlans() {
   try {
     const list = JSON.parse(localStorage.getItem(KEY) || "[]");
-    return Array.isArray(list) ? list.filter((p) => p && p.id && Array.isArray(p.legs)) : [];
+    return Array.isArray(list) ? list.filter((p) => p && p.id && Array.isArray(p.legs)).map(tidyPlan) : [];
   } catch {
     return [];
   }
 }
 
+// A leg that can't be drawn (a damaged backup) is left out, and a time zone nobody knows is dropped,
+// so one bad leg can't stop the journey, or the whole tab, from opening
+const knownZone = new Map(); // checked once each: journeys are read on every redraw
+const zoneOk = (z) => (knownZone.has(z) || knownZone.set(z, isZone(z)), knownZone.get(z));
+function tidyPlan(p) {
+  const fine = p.legs.every((l) => l?.from && l.to && (!l.tz || zoneOk(l.tz)) && (!l.arrTz || zoneOk(l.arrTz)));
+  if (fine) return p;
+  return { ...p, legs: p.legs.filter((l) => l?.from && l.to).map((l) => ({ ...l, tz: zoneOk(l.tz) ? l.tz : null, arrTz: zoneOk(l.arrTz) ? l.arrTz : null })) };
+}
+
+/** False when nothing was saved: storage is full or blocked. Never drops a journey to fit another. */
 function saveAll(list) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(list.slice(-MAX)));
+    localStorage.setItem(KEY, JSON.stringify(list));
     changed();
     return true;
   } catch {
@@ -68,13 +102,13 @@ export function updatePlan(id, patch) {
   return saveAll(list) ? list[at] : null;
 }
 
-/** Remove a journey; returns a function that puts it back (Undo). Its trips stay in Trips. */
+/** Remove a journey; returns a function that puts it back (Undo), or null if it couldn't be removed. Its trips stay in Trips. */
 export function removePlan(id) {
   const list = loadPlans();
   const at = list.findIndex((p) => p.id === id);
   if (at < 0) return () => {};
   const [gone] = list.splice(at, 1);
-  saveAll(list);
+  if (!saveAll(list)) return null;
   return () => {
     const now = loadPlans();
     if (!now.some((p) => p.id === gone.id)) saveAll([...now.slice(0, at), gone, ...now.slice(at)]);
@@ -94,12 +128,12 @@ export function updateLeg(planId, legId, patch) {
   return updatePlan(planId, { legs: sortLegs(p.legs.map((l) => (l.id === legId ? { ...l, ...patch } : l))) });
 }
 
-/** Remove a leg; returns Undo. */
+/** Remove a leg; returns Undo, or null if it couldn't be removed. */
 export function removeLeg(planId, legId) {
   const p = planById(planId);
   const gone = p?.legs.find((l) => l.id === legId);
   if (!gone) return () => {};
-  updatePlan(planId, { legs: p.legs.filter((l) => l.id !== legId) });
+  if (!updatePlan(planId, { legs: p.legs.filter((l) => l.id !== legId) })) return null;
   return () => {
     const now = planById(planId);
     if (now && !now.legs.some((l) => l.id === gone.id)) updatePlan(planId, { legs: sortLegs([...now.legs, gone]) });
@@ -108,11 +142,30 @@ export function removeLeg(planId, legId) {
 
 const cleanName = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 60);
 
-/** In the order you travel them: by departure; legs without a time keep their place at the end. */
+/**
+ * In the order you travel them: by departure; legs without a time keep their place at the end.
+ * A hotel's check-in opens at 2 PM whether you're there or not, so a stay comes after whatever
+ * brings you there that day: the ride that first ends at its door, else the train, flight, bus or
+ * ferry in (the last of a connection). What you do from there later in the day stays after it.
+ */
 export function sortLegs(legs) {
+  const dayIn = (iso, tz) => dtf("en-CA", { timeZone: tz || "Asia/Kolkata" }).format(new Date(iso));
+  const key = (l) => {
+    const dep = Date.parse(l.dep || "");
+    if (!isStay(l) || !Number.isFinite(dep)) return dep;
+    const day = dayIn(l.dep, l.tz);
+    const inThatDay = legs.filter((x) => !isStay(x) && Number.isFinite(Date.parse(x.arr || "")) && dayIn(x.arr, l.tz) === day).sort((a, b) => Date.parse(a.arr) - Date.parse(b.arr));
+    const door = inThatDay.find((x) => samePlace(x.to, l.from));
+    if (door) return Math.max(dep, Date.parse(door.arr));
+    const rides = inThatDay.filter((x) => ["train", "flight", "bus", "ferry"].includes(x.mode));
+    let at = 0;
+    // On to the next one: it leaves from where the last got in, or within four hours of it
+    while (rides[at + 1] && (samePlace(rides[at].to, rides[at + 1].from) || Date.parse(rides[at + 1].dep) - Date.parse(rides[at].arr) < 4 * 3600000)) at++;
+    return Math.max(dep, rides[at] ? Date.parse(rides[at].arr) : dep);
+  };
   return legs
-    .map((l, i) => ({ l, i, t: Date.parse(l.dep || "") }))
-    .sort((a, b) => (Number.isFinite(a.t) && Number.isFinite(b.t) ? a.t - b.t : Number.isFinite(a.t) ? -1 : Number.isFinite(b.t) ? 1 : a.i - b.i))
+    .map((l, i) => ({ l, i, t: key(l) }))
+    .sort((a, b) => (Number.isFinite(a.t) && Number.isFinite(b.t) ? a.t - b.t || isStay(a.l) - isStay(b.l) || a.i - b.i : Number.isFinite(a.t) ? -1 : Number.isFinite(b.t) ? 1 : a.i - b.i))
     .map((x) => x.l);
 }
 
@@ -173,6 +226,17 @@ export function legStates(legs, now = Date.now()) {
   });
 }
 
+/**
+ * The leg to say first: the one you're on; else the next; else where you're staying. (A stay goes
+ * on around the legs you take from it, so it's never said over the train you have to catch.)
+ */
+export function legNow(legs, states) {
+  const on = legs.findIndex((l, i) => states[i] === "now" && !isStay(l));
+  if (on >= 0) return on;
+  const next = states.indexOf("next");
+  return next >= 0 ? next : states.indexOf("now");
+}
+
 /** Where the whole journey stands: "planned" | "on" | "done", and its first and last day. */
 export function planSummary(plan, now = Date.now()) {
   const legs = plan.legs;
@@ -221,6 +285,8 @@ export function samePlace(a, b) {
  *  null                              nothing to say (times missing)
  */
 export function between(a, b) {
+  // To and from where you're staying: only how to get there is worth saying
+  if (isStay(a) || isStay(b)) return samePlace(a.to, b.from) ? null : { kind: "gap", from: a.to, to: b.from, km: km(a.to, b.from), minutes: null, planned: null };
   const mins = (end, start) => (Number.isFinite(tOf(end)) && Number.isFinite(tOf(start)) ? Math.round((tOf(start) - tOf(end)) / 60000) : null);
   const planned = mins(a.arr, b.dep);
   const minutes = mins(a.expArr || a.arr, b.expDep || b.dep);
@@ -269,36 +335,43 @@ function samePlaceLoose(a, b) {
 
 /**
  * The journey as it travels in a link: places, times, train and flight numbers. Never a PNR,
- * booking code, seat, passengers, notes or whose trip it is.
+ * booking code, seat, passengers, notes or whose trip it is. A stay's details stay behind too:
+ * that's where a booking name or a room number is typed. LINK_LEGS is how many legs a link holds.
  */
+export const LINK_LEGS = 20;
 export function shareable(plan, resolved = plan.legs) {
   const place = (p) => ({ name: String(p?.name || "").slice(0, 80), ...(p?.code ? { code: p.code } : {}), ...(Number.isFinite(p?.lat) ? { lat: +p.lat.toFixed(4), lon: +p.lon.toFixed(4) } : {}) });
   return {
     name: plan.name,
-    legs: resolved.slice(0, 20).map((l) => ({
+    legs: resolved.slice(0, LINK_LEGS).map((l) => ({
       mode: MODES.includes(l.mode) ? l.mode : "other",
       ...(l.no ? { no: String(l.no).slice(0, 12) } : {}),
-      ...(l.line ? { line: String(l.line).slice(0, 60) } : {}),
+      ...(l.line && !isStay(l) ? { line: String(l.line).slice(0, 60) } : {}),
+      // The day the train's run began: boarding after midnight is often the day after
+      ...(l.mode === "train" && (l.trip?.startDate || l.run) ? { run: l.trip?.startDate || l.run } : {}),
       from: place(l.from),
       to: place(l.to),
       ...(l.dep ? { dep: l.dep } : {}),
       ...(l.arr ? { arr: l.arr } : {}),
       ...(l.tz ? { tz: l.tz } : {}),
       ...(l.arrTz ? { arrTz: l.arrTz } : {}),
+      ...(isStay(l) && l.depDay ? { depDay: true } : {}),
+      ...(isStay(l) && l.arrDay ? { arrDay: true } : {}),
     })),
   };
 }
 
 /** A journey from a link, checked: only the fields shareable() writes, sane lengths. */
-export function fromShared(data) {
+export function fromShared(data, maxLegs = LINK_LEGS) {
   if (!data || typeof data !== "object" || !Array.isArray(data.legs)) return null;
   const str = (s, n) => (typeof s === "string" ? s.slice(0, n) : null);
   const iso = (s) => (typeof s === "string" && Number.isFinite(Date.parse(s)) ? s : null);
   const place = (p) => (p && typeof p === "object" && str(p.name, 80) ? { name: str(p.name, 80), ...(str(p.code, 8) ? { code: str(p.code, 8) } : {}), ...(Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180 ? { lat: p.lat, lon: p.lon } : {}) } : null);
   const legs = data.legs
-    .slice(0, 20)
-    .map((l) => ({ mode: MODES.includes(l?.mode) ? l.mode : "other", no: str(l?.no, 12), line: str(l?.line, 60), from: place(l?.from), to: place(l?.to), dep: iso(l?.dep), arr: iso(l?.arr), tz: str(l?.tz, 40), arrTz: str(l?.arrTz, 40) }))
+    .slice(0, maxLegs)
+    .map((l) => ({ mode: MODES.includes(l?.mode) ? l.mode : "other", no: str(l?.no, 12), run: /^\d{4}-\d{2}-\d{2}$/.test(l?.run) ? l.run : null, line: str(l?.line, 60), from: place(l?.from), to: place(l?.to), dep: iso(l?.dep), arr: iso(l?.arr), tz: str(l?.tz, 40), arrTz: str(l?.arrTz, 40), depDay: l?.mode === "stay" && l.depDay === true ? true : null, arrDay: l?.mode === "stay" && l.arrDay === true ? true : null }))
     .filter((l) => l.from && l.to)
+    .map((l) => ({ ...l, tz: isZone(l.tz) ? l.tz : null, arrTz: isZone(l.arrTz) ? l.arrTz : null, ...(isStay(l) ? { to: l.from } : {}) }))
     .map((l) => Object.fromEntries(Object.entries(l).filter(([, v]) => v != null)));
   return legs.length ? { name: str(data.name, 60) || "A journey", legs } : null;
 }
@@ -339,23 +412,32 @@ export function stationGeo() {
 
 /* ---------------- backups ---------------- */
 
-/** Journeys from a backup file: checked like a shared one, links to trips kept, ones you have skipped. */
-export function importPlans(list) {
+/**
+ * Journeys from a backup file: checked like a shared one, links to trips kept, ones you have skipped.
+ * tripIds: where a trip in the file is saved here under another id. → how many came in; null when
+ * this phone had no room for all of them (those that fit are in).
+ */
+export function importPlans(list, tripIds = new Map()) {
   if (!Array.isArray(list)) return 0;
+  let full = false;
   const have = loadPlans();
   const ids = new Set(have.map((p) => p.id));
   const added = [];
-  for (const p of list.slice(0, MAX)) {
+  for (const p of list.slice(0, 500)) {
     if (!p || typeof p.id !== "string" || !/^[a-z0-9]{4,24}$/i.test(p.id) || ids.has(p.id)) continue;
-    const clean = fromShared({ name: p.name, legs: p.legs });
+    const clean = fromShared({ name: p.name, legs: p.legs }, 200);
     if (!clean) continue;
+    if (have.length + added.length >= MAX) {
+      full = true;
+      break;
+    }
     // Each leg keeps its own trip link: legs that didn't pass the checks are gone from clean.legs,
     // so pair the survivors with the legs that pass on their own, in order, never by position alone
     const src = (Array.isArray(p.legs) ? p.legs : []).filter((l) => fromShared({ name: p.name, legs: [l] })?.legs?.length);
     const paired = src.length === clean.legs.length;
-    const legs = clean.legs.map((l, i) => ({ ...l, id: `l${i}${p.id}`.slice(0, 24), ...(paired && typeof src[i]?.tripId === "string" ? { tripId: src[i].tripId } : {}) }));
+    const legs = clean.legs.map((l, i) => ({ ...l, id: `l${i}${p.id}`.slice(0, 24), ...(paired && typeof src[i]?.tripId === "string" ? { tripId: tripIds.get(src[i].tripId) || src[i].tripId } : {}) }));
     added.push({ id: p.id, name: clean.name, createdAt: typeof p.createdAt === "string" ? p.createdAt : new Date().toISOString(), updatedAt: new Date().toISOString(), legs });
     ids.add(p.id);
   }
-  return !added.length ? 0 : saveAll([...have, ...added]) ? added.length : null; // null: no room on this phone
+  return (added.length && !saveAll([...have, ...added])) || full ? null : added.length;
 }

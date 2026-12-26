@@ -330,7 +330,7 @@ export function renderFlight(f, ctx = {}) {
       else note = `Left the gate${vs}${dep.runway ? ` · took off ${t12(dep.runway, tz)}` : ""}`;
     } else if (phase === "landed") note = unreported ? "Due, landing not reported" : `Landed${vs}`;
     else if (phase === "cancelled" || phase === "diverted") note = "Scheduled";
-    else note = !reported0 ? (m.predicted ? `Scheduled. A model estimates ${t12(m.predicted, tz)}` : "Scheduled") : known ? `At the gate${vs}` : "Scheduled";
+    else note = !reported0 ? (m.predicted ? `Scheduled. A model estimates ${t12(m.predicted, tz)}` : "Scheduled") : known ? `Due at the gate${vs}` : "Scheduled";
     const neutral = !known || late?.cls === "ok";
     // The time itself in colour once someone has reported on it
     const tcls = !known ? "" : isLateTone(late?.cls) ? "t-late" : "t-early";

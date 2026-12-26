@@ -5,7 +5,7 @@
 //   zoneChip(iso, tz, opts)   a small tappable label beside a time that opens the converter
 //   openConverter({ iso, places })   the time in each place, your own, and any cities you add
 
-import { closeOnBackdrop, h, svg, clock } from "./util.js";
+import { closeOnBackdrop, h, svg, clock, isZone } from "./util.js";
 import { icons } from "./icons.js";
 
 /** The short name people use for a zone at that moment ("BST" in summer, "GMT" in winter). */
@@ -54,7 +54,20 @@ export function zoneLong(iso, tz) {
 /** A city for a zone id: "Asia/Kolkata" → "Kolkata", "America/New_York" → "New York". */
 export const zoneCity = (tz) => String(tz || "").split("/").pop().replace(/_/g, " ");
 
-export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+// Some browsers still go by a city's old name: one name for each, the one people search by
+const RENAMED = { "Asia/Calcutta": "Asia/Kolkata", "Asia/Katmandu": "Asia/Kathmandu", "Asia/Saigon": "Asia/Ho_Chi_Minh", "Asia/Rangoon": "Asia/Yangon", "Europe/Kiev": "Europe/Kyiv" };
+const nowNamed = (tz) => (RENAMED[tz] && isZone(RENAMED[tz]) ? RENAMED[tz] : tz);
+
+export const deviceZone = () => nowNamed(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+
+/** Every time zone this browser knows, each once. */
+export function allZones() {
+  try {
+    return [...new Set(Intl.supportedValuesOf("timeZone").map(nowNamed))];
+  } catch {
+    return ["Asia/Kolkata", "Asia/Dubai", "Europe/London", "America/New_York", "Asia/Singapore", "Australia/Sydney"];
+  }
+}
 
 /** The small label beside a time. Tapping it shows that moment around the world. */
 export function zoneChip(iso, tz, { places = [], label = null } = {}) {
@@ -107,7 +120,7 @@ const save = (list) => {
 let zoneIndex = null;
 function zones() {
   if (zoneIndex) return zoneIndex;
-  const ids = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : ["Asia/Kolkata", "Asia/Dubai", "Europe/London", "America/New_York", "Asia/Singapore", "Australia/Sydney"];
+  const ids = allZones();
   // A few names people search by that aren't in the zone ids
   const extra = { "Asia/Kolkata": "India Delhi Mumbai Bengaluru Bangalore Hyderabad Chennai", "Asia/Dubai": "UAE Abu Dhabi", "Europe/London": "UK England", "America/New_York": "USA East", "America/Los_Angeles": "USA West California San Francisco", "Asia/Riyadh": "Saudi Jeddah", "Asia/Qatar": "Doha", "Australia/Sydney": "Australia", "Asia/Tokyo": "Japan", "Europe/Berlin": "Germany Frankfurt", "Europe/Paris": "France", "America/Toronto": "Canada", "Asia/Singapore": "Singapore" };
   zoneIndex = ids.map((tz) => ({ tz, city: zoneCity(tz), words: `${zoneCity(tz)} ${tz} ${zoneLong(null, tz)} ${extra[tz] || ""}`.toLowerCase() }));

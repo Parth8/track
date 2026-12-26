@@ -70,7 +70,7 @@ test("your data: export, import (merged, validated), and delete", async () => {
   clearJourneys();
   assert.equal(loadJourneys().length, 0);
   const r = importJourneys(file);
-  assert.deepEqual(r, { added: 1, skipped: 0, full: false });
+  assert.deepEqual(r, { added: 1, skipped: 0, full: false, ids: r.ids });
   // Importing the same file again doesn't double, and never undoes a newer edit on this phone
   updateJourney(loadJourneys()[0].id, { notes: "newer", seat: null });
   importJourneys(JSON.stringify({ journeys: JSON.parse(file).journeys.map((j) => ({ ...j, notes: "older", seat: "14C" })) }));
@@ -78,7 +78,8 @@ test("your data: export, import (merged, validated), and delete", async () => {
   assert.equal(loadJourneys().length, 1);
   // Junk is skipped; a non-export is refused
   const junk = JSON.stringify({ journeys: [{ no: "<img onerror=x>", from: {}, to: {} }, { ...base, no: "AI101", evil: "<script>" }] });
-  assert.deepEqual(importJourneys(junk), { added: 1, skipped: 1, full: false });
+  const again = importJourneys(junk);
+  assert.deepEqual([again.added, again.skipped, again.full], [1, 1, false]);
   assert.equal(loadJourneys().find((j) => j.no === "AI101").evil, undefined, "unknown fields are dropped");
   assert.throws(() => importJourneys("not json"), /isn't a Track export/);
 });

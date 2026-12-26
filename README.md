@@ -46,7 +46,10 @@ Track is built on one idea: **show what matters to the traveller right now, and 
 ### Journeys (plans with many legs)
 - A Journeys tab for trips with more than one leg: the cab to the station, the train, the flight after it, the metro at the other end. Trains and flights come from Trips and stay linked (live status, platform, how it went); a bus, cab, metro, ferry, walk or anything else is what you type
 - Saved trips that join up (the next leaves where, and soon after, the last got in) are offered as one journey
-- Between legs it says the time to change against the least it takes (Trips' rules for trains and flights; an hour before any flight; half an hour after one, for bags), a missing link with the distance ("From Yesvantpur Jn to Bengaluru, 26 km: how will you get there?", with Add it), or a night there
+- Between legs it says the time you have, by the latest times known, a missing link with the distance ("From Yesvantpur Jn to Bengaluru, 26 km: how will you get there?", with Add it), or a night there
+- A stay is a leg too: a hotel or a home, with check-in and check-out days (times optional). It sits after whatever brings you there, and its details never go into a shared link or a calendar file
+- Every leg's times are in its own place's zone, and say which when the journey crosses zones
+- Add to calendar makes one event for each leg and stay
 - A hand-drawn paper map in the app's palette that works offline: land and borders are bundled (`data/world.json`, 38 KB, Natural Earth via world-atlas), airports come from `data/airport-geo.json`, and stations are placed from train runs Track has read. Pills mark each leg; pan and pinch work inside the map only
 - Show me on the map follows you while the screen is open, after saying that your location stays on the phone
 - Share a whole journey as a `trackapp.dev/j/…` short link (or, when short links are off, a link that carries the journey itself). It holds places, times, and train and flight numbers only: never a PNR, booking code, seat, notes or whose trip it is. Whoever opens it sees it and can save it
@@ -300,11 +303,16 @@ Success is `201`:
 ```json
 { "id": "Ab3xY9Z", "url": "https://trackapp.dev/j/Ab3xY9Z", "expires": "ISO, 400 days out" }
 ```
+The answer also carries a `key`, kept only on the phone that made the link (the Worker keeps its hash). `POST { "id", "key", "end": true }` deletes the link: You, **Delete shared links** does it for every link this phone made.
+
 `id` is 7 base62 characters from crypto random (retried on a clash). It is stored as `short/<id>` with a 400 day `expirationTtl`; `url` uses `SITE_URL`.
 
 `GET /api/short?id=Ab3xY9Z` answers `200 { "kind": "journey", "data": { ... }, "created": "ISO" }` with `Cache-Control: public, max-age=300`. A malformed, unknown or expired id is `404 { "error": "not_found", "message": "This link has expired or never existed." }`. Without `QUOTA` it is `503 short_links_off`.
 
 The site's 404 page turns `/j/<id>` into `./?v=journey&s=<id>` and `/j#<fragment>` into `./?v=journey#<fragment>`.
+
+### `GET /api/health`
+For an uptime monitor (also `HEAD`, no `Origin` needed): `200` when all is well, `503` when the `QUOTA` store isn't answering. Says whether flight keys are set and how the last flight page read went.
 
 ### Error codes
 | Code | Status | Meaning |
@@ -358,6 +366,7 @@ The site's 404 page turns `/j/<id>` into `./?v=journey&s=<id>` and `/j#<fragment
 | `REQUIRE_ORIGIN` | Text | `false` only while testing in a browser tab. Remove afterwards. |
 | `FLIGHT_LOOKUP_CAP` | Text | Optional. Paid AeroDataBox calls a month for tracking and search together (default `180`, which is 360 of the free plan's 400 units). Released day by day; unused days roll over. |
 | `FLIGHT_VISITOR_DAILY` | Text | Optional. New flights or searches one visitor can bring in a day (default `3`). Refreshing ones they follow, or ones anyone already looked up, doesn't count. |
+| `FLIGHT_VISITOR_CALLS` | Text | Optional. Every paid call one visitor can set off in a day, refreshes included (default `30`; following one flight to landing takes about 13). |
 | `FLIGHT_PAST_CAP` | Text | Optional. How many of the month's lookups may fill in past flights (default `60`). Each past flight is looked up once and kept. |
 | `FLIGHT_PER_FLIGHT_DAILY` | Text | Optional. Paid refreshes one flight can use a day (default `8`). |
 

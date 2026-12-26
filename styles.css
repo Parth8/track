@@ -903,6 +903,11 @@ sup.plus {
   .tl-time small {
     font-size: var(--t-label);
   }
+  .tl-time .t-est-range {
+    width: min-content;
+    margin-left: auto;
+    white-space: normal;
+  }
   .tl-name {
     font-size: var(--t-foot);
   }
@@ -1314,6 +1319,7 @@ sup.plus {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-bottom: 8px;
 }
 .sheet-head h2 {
   font-size: var(--t-sheet);
@@ -1800,7 +1806,7 @@ sup.plus {
   color: var(--deep);
 }
 .empty .err-icon svg {
-  width: 44px;
+  width: 44px !important;
   height: 44px;
 }
 .retry-note {
@@ -2734,7 +2740,11 @@ sup.plus {
   gap: 8px;
   color: var(--deep);
 }
+.tc-go .live-dot {
+  flex: none;
+}
 .tc-go svg {
+  flex: none;
   width: 17px;
   height: 17px;
   transition: transform 0.35s var(--spring);
@@ -4123,7 +4133,8 @@ p,
 }
 
 /* sheets */
-.jn-sheet-body {
+.jn-sheet-body,
+.jn-flight-found:not(:empty) {
   display: grid;
   grid-template-columns: minmax(0, 1fr); /* a wide field can't stretch the sheet past the screen */
   gap: 12px;
@@ -4345,9 +4356,8 @@ textarea.jn-input {
   background: color-mix(in srgb, var(--tint) 45%, var(--card));
 }
 .jn-summary .pill-btn {
-  position: absolute;
-  top: 12px;
-  right: 12px;
+  justify-self: start;
+  margin-top: 8px;
 }
 .jn-summary-t {
   display: flex;
@@ -4387,9 +4397,6 @@ textarea.jn-input {
   color: var(--ink-soft);
   font-size: var(--t-label);
   font-weight: 800;
-}
-.jn-summary:has(.pill-btn) .jn-dur {
-  margin-left: 0;
 }
 .jn-summary-n {
   font-size: var(--t-foot);
@@ -5198,7 +5205,7 @@ textarea.jn-input {
   border-radius: var(--r-nest);
   background: var(--fill);
   color: var(--on-fill);
-  overflow: hidden;
+  /* (no overflow: hidden: a rounded clip in here made Chromium draw the whole sheet with square corners) */
   box-shadow: var(--shadow);
 }
 .jn-pass-tile {
@@ -5316,6 +5323,10 @@ textarea.jn-input {
   height: 18px;
   vertical-align: -3px;
   color: var(--accent);
+}
+/* the drawing of the bay stands clear of the words above and below it */
+.jn-berthbox .jn-bay {
+  margin: 12px 0;
 }
 .jn-berth-is {
   margin: 0;
@@ -6148,11 +6159,19 @@ textarea.jn-input {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 6px;
+  gap: 2px 0;
   font-size: var(--t-label);
   color: var(--muted);
+  /* Each part carries the dot before it in its own 12px; one that starts a line is cut away */
+  margin-left: -12px;
+  clip-path: inset(0 0 0 12px);
 }
-.trip-facts > span {
+.trip-facts > .tf-part {
+  position: relative;
+  padding-left: 12px;
+  white-space: nowrap;
+}
+.trip-facts .tf-part > span {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -6161,7 +6180,9 @@ textarea.jn-input {
   width: 14px;
   height: 14px;
 }
-.trip-facts > i {
+.trip-facts .tf-part > i {
+  position: absolute;
+  left: 4px;
   font-style: normal;
   opacity: 0.6;
 }
@@ -6666,7 +6687,7 @@ time,
 /* ---------- Navigation bar: one translucent strip, not four floating circles ---------- */
 .topbar {
   position: sticky;
-  top: 0;
+  top: var(--bar-top, 0px); /* below the pinned island, when there is one (theme.css) */
   z-index: 15;
   margin: -12px calc(var(--gutter) * -1) 0;
   padding: calc(env(safe-area-inset-top, 0px) + 6px) 10px 6px;

@@ -1238,7 +1238,7 @@ test("any airline: an airline not in our table is found once, remembered, and us
     return new Response(null, { status: 204 });
   };
   const a = await get(`/api/flight?no=ZZ6254&date=${day}`, { with: e }); // inside the page's ±2 days, whatever today is
-  assert.equal(await e.QUOTA.get("airline-icao/ZZ"), "ZZZ");
+  assert.equal(await e.QUOTA.get("airline-code/ZZ"), "ZZZ");
   if (a.status === 200) assert.equal(a.body.status.source, "flightaware-page");
   caches.default.expire("fapage/ZZZ6254");
   calls.length = 0;
@@ -1819,4 +1819,90 @@ test("flightaware page: told too many, it's left alone for a while", async () =>
   await get(`/api/flight?no=6E7778&date=${istToday()}&free=1`, { with: flightEnv() });
   assert.equal(asks(), n);
   caches.default.expire("fapage-rest");
+});
+
+/* ---------- the December review ---------- */
+
+test("everyone asking for one flight at once pays for one lookup", async () => {
+  const d = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+  const t0 = Date.parse(`${d}T05:00:00Z`);
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    await new Promise((r) => setTimeout(r, 20));
+    return new Response(JSON.stringify(flightBody("6E 902", t0, t0 + 3 * 3600e3, "Expected")));
+  };
+  const e = flightEnv();
+  const all = await Promise.all(Array.from({ length: 8 }, () => get(`/api/flight?no=6E902&date=${d}`, { with: e })));
+  assert.ok(all.every((r) => r.status === 200));
+  assert.equal(paid().length, 1);
+});
+
+test("a day that isn't on the calendar is refused before anything is looked up", async () => {
+  const e = flightEnv();
+  for (const p of ["/api/flight?no=6E903&date=2026-02-31", "/api/flight/past?no=6E903&date=2026-06-31"]) assert.equal((await get(p, { with: e })).status, 400);
+  assert.equal(paid().length, 0);
+});
+
+test("a short link can be deleted by the phone that made it, and nobody else", async () => {
+  const made = await shortCall("POST", "/api/short", { body: { kind: "trip", data: { no: "12723" } } });
+  assert.match(made.body.key, /^[A-Za-z0-9_-]{32}$/);
+  const { id, key } = made.body;
+  const open = await shortCall("GET", `/api/short?id=${id}`);
+  assert.ok(!JSON.stringify(open.body).includes(key) && !("key" in open.body), "the key isn't given to who opens it");
+  assert.equal((await shortCall("POST", "/api/short", { body: { id, key: "x".repeat(32), end: true } })).status, 403);
+  assert.equal((await shortCall("POST", "/api/short", { body: { id, end: true } })).status, 400);
+  assert.equal((await shortCall("GET", `/api/short?id=${id}`)).status, 200);
+  assert.equal((await shortCall("POST", "/api/short", { body: { id, key, end: true } })).status, 200);
+  assert.equal((await shortCall("GET", `/api/short?id=${id}`)).status, 404);
+});
+
+/* ---------- the outside review of December 2026 ---------- */
+
+test("a paid source that's down is asked once, not by every retry; 6E0777 and 6E777 are one flight", async () => {
+  serveAll();
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url) => (String(url).includes("/flights/number/") ? (calls.push(String(url)), new Response("oops", { status: 500 })) : real(url));
+  const e = flightEnv();
+  const d = addDays(istToday(), 3);
+  for (const no of ["6E777", "6E777", "6E0777", "6E0777"]) assert.equal((await get(`/api/flight?no=${no}&date=${d}`, { with: e })).status, 502);
+  assert.equal(calls.filter((u) => u.includes("/flights/number/")).length, 1);
+});
+
+test("budget: refreshing the same flight counts too, so one visitor can't use the month up", async () => {
+  serveAll();
+  const e = flightEnv({ FLIGHT_LOOKUP_CAP: "5000", FLIGHT_VISITOR_CALLS: "3" });
+  const d = addDays(istToday(), 3);
+  let status;
+  for (let i = 0; i < 6; i++) {
+    caches.default.expire(`flight/6E2131/${d}`);
+    ({ status } = await get(`/api/flight?no=6E2131&date=${d}`, { with: e }));
+  }
+  assert.equal(status, 200, "the last known copy still answers");
+  assert.ok(calls.filter((u) => u.includes("/flights/number/")).length <= 3);
+});
+
+test("a plane still flying the leg before doesn't put this flight in the air", async () => {
+  const now = Date.now();
+  const at = (ms) => ({ utc: new Date(ms).toISOString().slice(0, 16).replace("T", " ") + "Z", local: new Date(ms + 330 * 60000).toISOString().slice(0, 16).replace("T", " ") + "+05:30" });
+  const d = new Date(now - 10 * 60000 + 330 * 60000).toISOString().slice(0, 10);
+  const body = [{ number: "6E 777", status: "Expected", callSign: "IGO777", airline: { name: "IndiGo", iata: "6E" }, aircraft: { reg: "VT-IIK", modeS: "801408" },
+    departure: { airport: DEL_AIRPORT, scheduledTime: at(now - 10 * 60000), revisedTime: at(now - 5 * 60000) },
+    arrival: { airport: { ...DEL_AIRPORT, iata: "BLR", icao: "VOBL", shortName: "Bengaluru", location: { lat: 13.2, lon: 77.7 } }, scheduledTime: at(now + 150 * 60000) } }];
+  const ask = async (flying) => {
+    caches.default.store.clear();
+    serveAll({ live: { lat: 20, lon: 77, alt_baro: 36000, gs: 450, track: 180, seen_pos: 2, flight: flying } });
+    const real = globalThis.fetch;
+    globalThis.fetch = async (url) => (String(url).includes("/flights/number/") ? new Response(JSON.stringify(body)) : real(url));
+    return (await get(`/api/flight?no=6E777&date=${d}`, { with: flightEnv() })).body;
+  };
+  const before = await ask("IGO412 ");
+  assert.equal(before.status.phase, "pre");
+  assert.equal(before.position, null);
+  assert.equal((await ask("IGO777 ")).status.phase, "air", "its own callsign: it's flying");
+});
+
+test("a booking's cached copy doesn't name the PNR, and the answer still does", async () => {
+  const src = readFileSync(new URL("../worker/worker.js", import.meta.url), "utf8");
+  assert.match(src, /pnr: undefined \}\)/);
+  assert.match(src, /return \{ \.\.\.got, pnr \}/);
 });

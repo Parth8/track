@@ -11,13 +11,14 @@
 // Flights more than two days off are read from today's run of the same number: that comes
 // from the free FlightAware page and never spends the paid flight-data quota.
 
-import { h, svg, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip } from "./util.js";
+import { dtf, h, svg, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip } from "./util.js";
 import { icons, weatherLook } from "./icons.js";
 import { weatherAt } from "./api.js";
 import { stopOf, isFlight, recordFlight, recordRun, isPast } from "./journeys.js";
 import { runEnd } from "./run-end.js";
 import { flightInsights, lateText } from "./insights.js";
 import { delayBars } from "./charts.js";
+import { logRun, runsAt } from "./run-log.js";
 import { nowDelay, projectRun } from "./projection.js";
 import { get as getLive } from "./live.js";
 
@@ -53,7 +54,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 /* ---------------- what the trip itself says ---------------- */
 
 function partOfDay(iso, tz) {
-  const hr = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: tz }).format(new Date(iso)));
+  const hr = Number(dtf("en-GB", { hour: "numeric", hour12: false, timeZone: tz }).format(new Date(iso)));
   return hr < 5 ? "Night" : hr < 8 ? "Early morning" : hr < 12 ? "Morning" : hr < 17 ? "Afternoon" : hr < 20 ? "Evening" : "Night";
 }
 function offsetMin(iso, tz) {
@@ -78,8 +79,8 @@ export function tripNuggets(j) {
     const diff = offsetMin(j.arr, tzB) - offsetMin(j.dep, tzA);
     if (diff) out.push({ icon: "globe", value: `${diff > 0 ? "+" : "−"}${Math.floor(Math.abs(diff) / 60)}h${Math.abs(diff) % 60 ? ` ${Math.abs(diff) % 60}m` : ""}`, label: "clock change on landing" });
   }
-  const dayA = new Intl.DateTimeFormat("en-CA", { timeZone: tzA }).format(new Date(j.dep));
-  const dayB = j.arr ? new Intl.DateTimeFormat("en-CA", { timeZone: tzB }).format(new Date(j.arr)) : dayA;
+  const dayA = dtf("en-CA", { timeZone: tzA }).format(new Date(j.dep));
+  const dayB = j.arr ? dtf("en-CA", { timeZone: tzB }).format(new Date(j.arr)) : dayA;
   if (dayB > dayA) out.push({ icon: "moon", value: "Overnight", label: "you arrive the next day" });
   return out;
 }
@@ -144,7 +145,7 @@ export async function arrivalWeather(lat, lon, arrIso) {
   if (lat == null || lon == null || !arrIso) return null;
   const w = await weatherAt(lat, lon);
   const tz = w.tz || IST;
-  const local = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false }).format(new Date(arrIso)).replace(", ", "T").replace(/T(\d{2}).*$/, "T$1:00");
+  const local = dtf("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false }).format(new Date(arrIso)).replace(", ", "T").replace(/T(\d{2}).*$/, "T$1:00");
   const i = w.hourly?.time?.indexOf(local);
   if (i == null || i < 0) return null;
   const di = w.daily?.date?.indexOf(local.slice(0, 10)) ?? -1;
@@ -212,7 +213,7 @@ async function trainPart(j, add, say) {
     .filter((x) => x.d && x.r.run.status?.phase !== "not_started")
     .reverse();
   if (rows.length) {
-    const wd = (iso) => new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+    const wd = (iso) => dtf("en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
     const vals = rows.map((x) => x.d.delay).sort((a, b) => a - b);
     const usual = vals[Math.floor(vals.length / 2)];
     const readout = h("p", { class: "in-readout", text: "Tap a day to see it." });
@@ -262,7 +263,7 @@ async function flightPart(j, add, say) {
       .slice()
       .reverse()
       .map((x) => {
-        const label = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${x.date}T12:00:00Z`));
+        const label = dtf("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${x.date}T12:00:00Z`));
         return { label, value: x.cancelled ? null : x.depDelay, cancelled: x.cancelled, spoken: x.cancelled ? `${label}: cancelled` : `${label}: left ${lateText(x.depDelay)}` };
       });
     const readout = h("p", { class: "in-readout", text: "Tap a day to see it." });
@@ -289,32 +290,48 @@ async function flightPart(j, add, say) {
  * Read once per session (the page redraws on every refresh; this doesn't refetch).
  */
 export function recentRunsCard({ no, date, stopCode, stopName }) {
-  const body = h("div", { class: "kn-more" }, h("p", { class: "kn-status" }, h("span", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")), h("span", { text: "Reading the last three runs…" })));
-  const node = h("section", { class: "insight kn-runs", "aria-label": "Recent runs" }, h("p", { class: "in-kicker", text: "The last few days" }), body);
+  const body = h("div", { class: "kn-more" }, h("p", { class: "kn-status" }, h("span", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")), h("span", { text: "Reading the last few runs" })));
+  const kicker = h("p", { class: "in-kicker", text: "Recent runs" });
+  const node = h("section", { class: "insight kn-runs", "aria-label": "Recent runs" }, kicker, body);
   const key = `runs|${no}|${date}|${stopCode}`;
   (async () => {
-    const rows = await cached(key, async () => {
+    const live = await cached(key, async () => {
       const out = [];
       for (const n of [1, 2, 3]) {
         const d = addDays(date, -n);
         // The live source keeps 3 days: an older day can only fail, so it isn't asked for
         if (d < addDays(todayIn(IST), -3)) continue;
         const run = await sharedRun("train", no, d);
+        logRun(no, d, run);
         const x = run && run.status?.phase !== "not_started" ? delayOnRun(run, stopCode) : null;
         if (x) out.push({ date: d, ...x });
         if (n < 3) await pause(GAP_MS);
       }
       return out.reverse();
     });
+    // Older runs Track has read on this phone, where they reported your station
+    const at = String(stopName).replace(/\s*\(.*\)$/, "");
+    const kept = runsAt(no, stopCode, date).map((x) => ({ ...x, where: stopName, mine: true }));
+    const days = new Set(kept.map((x) => x.date));
+    // With enough of them, only real reports from your station count; else the last few days as they are
+    const own = kept.length > 3;
+    const rows = own ? kept : [...kept, ...live.filter((x) => !days.has(x.date))].sort((a, b) => a.date.localeCompare(b.date));
     if (!rows.length) return node.remove();
-    const wd = (iso) => new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+    const wd = (iso) => dtf("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+    const long = (iso) => dtf("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
     const vals = rows.map((x) => x.delay).sort((a, b) => a - b);
     const usual = vals[Math.floor(vals.length / 2)];
+    const shown = rows.slice(-7); // a bar each, wide enough to tap
     const readout = h("p", { class: "in-readout", text: "Tap a day to see it." });
+    const sub = own
+      ? `${rows.length} runs Track has read on this phone since ${long(rows[0].date)}`
+      : rows.every((x) => x.mine)
+        ? `${rows.length === 1 ? "The last run" : `The last ${rows.length} runs`}, read from the live source`
+        : "Where a day's run didn't report your station, its last reported stop is used";
     body.replaceChildren(
-      h("h3", { class: "in-title", text: `Usually ${lateText(usual)} at ${String(stopName).replace(/\s*\(.*\)$/, "")}` }),
-      h("p", { class: "in-sub", text: rows.every((x) => x.mine) ? `The last ${rows.length} runs, read from the live source` : "Where a day's run didn't report your station, its last reported station counts" }),
-      h("div", { class: "in-chart" }, delayBars(rows.map((x) => ({ label: wd(x.date), value: x.delay, spoken: `${wd(x.date)}: ${lateText(x.delay)} at ${x.where}` })), { usual, height: 96, label: "The last three runs", onPick: (row) => (readout.textContent = row.spoken) })),
+      h("h3", { class: "in-title", text: `Usually ${lateText(usual)} at ${at}` }),
+      h("p", { class: "in-sub", text: sub }),
+      h("div", { class: "in-chart" }, delayBars(shown.map((x) => ({ label: wd(x.date), value: x.delay, spoken: `${wd(x.date)}: ${lateText(x.delay)} at ${x.where}` })), { usual, height: 96, label: `Recent runs at ${stopName}`, onPick: (row) => (readout.textContent = row.spoken) })),
       readout
     );
   })().catch(() => node.remove());
@@ -440,7 +457,7 @@ export async function liveStatus(j, now = Date.now()) {
 export function describeChange(c, j) {
   const tzA = j.depTz || IST;
   const tzB = j.arrTz || tzA;
-  const t = (iso, tz) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso)).replace(/\s?am$/i, " AM").replace(/\s?pm$/i, " PM");
+  const t = (iso, tz) => dtf("en-GB", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso)).replace(/\s?am$/i, " AM").replace(/\s?pm$/i, " PM");
   switch (c.key) {
     case "dep":
       return `Leaves ${t(c.from, tzA)} → ${t(c.to, tzA)}`;

@@ -1,7 +1,7 @@
 // Route finder: pick From and To stations, a day and a time, and see every train between them.
 // Tapping a train opens its live status for the right run, with your stop already set.
 
-import { h, svg, clock, hm, timeNode, dayLabel, duration, addDays, todayIn, IST, longDate, ago } from "./util.js";
+import { dtf, h, svg, clock, hm, timeNode, dayLabel, duration, addDays, todayIn, IST, longDate, ago } from "./util.js";
 import { icons, art, actionIcon } from "./icons.js";
 import { api, ApiError } from "./api.js";
 import { loadStations, stationName, stationSource } from "./stations.js";
@@ -11,7 +11,7 @@ import { journeysForRun } from "./journeys.js";
 const today = () => todayIn(IST);
 const noonOf = (d) => `${d}T12:00:00+05:30`;
 export const shortDay = (d) => dayLabel(noonOf(d)); // "Fri 2 Oct"
-export const weekday = (d) => new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
+export const weekday = (d) => dtf("en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
 const minutesOf = (hhmm) => (/^\d{2}:\d{2}$/.test(hhmm || "") ? +hhmm.slice(0, 2) * 60 + +hhmm.slice(3) : null);
 // Internal comparisons always use 24-hour "HH:MM"; only what's shown follows the clock choice.
 const hhmm24 = (iso) => clock(iso, IST, false);
@@ -546,7 +546,7 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
         "span",
         { class: "tc-go" },
         left ? h("i", { class: "live-dot", "aria-hidden": "true" }) : null,
-        left ? ["Left at ", timeNode(t.dep), " · Track live"] : "Track live",
+        h("span", {}, left ? ["Left at ", timeNode(t.dep), ". Track live"] : "Track live"),
         svg(icons.next)
       );
     } else if (t.startDate > today()) {
@@ -1022,6 +1022,7 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
     const edit = { label: "Change search", secondary: true, run: editSearch };
     const map = {
       offline: ["You're offline", "Check your connection. This page tries again by itself the moment you're back.", [tryAgain]],
+      network: ["Couldn't reach live data", "Check this phone's connection, then try again.", [tryAgain, edit]],
       invalid_station: ["We couldn't use those stations", err.message, [edit]],
       same_station: ["From and To are the same", "Pick two different stations.", [edit]],
       invalid_date: ["That date doesn't look right", err.message, [edit]],

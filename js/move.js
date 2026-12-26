@@ -61,7 +61,7 @@ export async function unpack(text) {
 }
 
 // What Track itself saves. Anything else in a parcel is ignored, whoever made it.
-const OURS = new Set("journeys people plans passes rides-followed run-records live-copies myName myPhoto theme look clock tzHintSeen tzCities onboard pinned autopin-off flightMine planeMaker station-geo ask-log plans-offers-off plans-location-ok".split(" "));
+const OURS = new Set("journeys people plans passes rides-followed run-records train-runs live-copies myName myPhoto theme look clock tzHintSeen tzCities onboard pinned links-made autopin-off flightMine planeMaker station-geo ask-log plans-offers-off plans-location-ok".split(" "));
 const place = (x) => !!x && typeof x.code === "string" && typeof x.name === "string";
 const aTrip = (j) => !!j && typeof j.id === "string" && typeof j.no === "string" && place(j.from) && place(j.to) && !Number.isNaN(Date.parse(j.dep)) && /^\d{4}-\d{2}-\d{2}$/.test(j.startDate || "");
 const read = (v, fallback) => {
@@ -76,13 +76,24 @@ const listOf = (v) => (Array.isArray(v) ? v : []);
 export const parcelTrips = (parcel) => listOf(read(parcel?.data?.journeys, [])).filter(aTrip).length;
 
 /**
- * Put a parcel's contents into this site's storage. Nothing here is lost: trips are merged by
- * id, people by name; any other setting this site already has stays as it is.
+ * Put a parcel's contents into this site's storage. Nothing here is lost: trips and
+ * journeys are merged by id, people by name; any other setting this site already has stays as it is.
  * Returns how many trips came across.
  */
 export function applyParcel(parcel, store = globalThis.localStorage) {
   const data = parcel?.data || {};
   let trips = 0;
+  // All of it or none: if the phone runs out of room halfway, what was here is put back
+  const before = new Map();
+  const put = (k, v) => {
+    if (!before.has(k)) before.set(k, store.getItem(k));
+    try {
+      store.setItem(k, v);
+    } catch (e) {
+      for (const [key, old] of before) old == null ? store.removeItem(key) : store.setItem(key, old);
+      throw e;
+    }
+  };
   for (const [k, v] of Object.entries(data)) {
     if (typeof v !== "string" || !OURS.has(k)) continue;
     if (k === "journeys") {
@@ -91,10 +102,14 @@ export function applyParcel(parcel, store = globalThis.localStorage) {
       const ids = new Set(here.map((j) => j.id));
       const add = came.filter((j) => aTrip(j) && !ids.has(j.id));
       trips = add.length;
-      store.setItem(k, JSON.stringify([...here, ...add]));
+      put(k, JSON.stringify([...here, ...add]));
+    } else if (k === "plans" || k === "links-made") {
+      const here = listOf(read(store.getItem(k), []));
+      const ids = new Set(here.map((x) => x?.id));
+      put(k, JSON.stringify([...here, ...listOf(read(v, [])).filter((x) => typeof x?.id === "string" && !ids.has(x.id))]));
     } else if (k === "people") {
-      store.setItem(k, JSON.stringify({ ...read(v, {}), ...read(store.getItem(k), {}) }));
-    } else if (store.getItem(k) == null) store.setItem(k, v);
+      put(k, JSON.stringify({ ...read(v, {}), ...read(store.getItem(k), {}) }));
+    } else if (store.getItem(k) == null) put(k, v);
   }
   return trips;
 }

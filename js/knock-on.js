@@ -5,7 +5,7 @@
 import { peek, stampOf } from "./live.js";
 import { flightSnapshot, runSnapshot } from "./journeys.js";
 import { flightArrival, LATE_FROM } from "./util.js";
-import { legStates } from "./plans.js";
+import { legStates, isStay } from "./plans.js";
 import { projectRun } from "./projection.js";
 import { withTravellerReports } from "./run-end.js";
 
@@ -44,7 +44,8 @@ export function withExpected(leg) {
  * → [{ leg, late, at, arrived, cancelled, heard, hits: [{ leg, minutes, planned }] }]
  *   minutes: from getting in to the next leaving, by the latest times (negative: it leaves first)
  */
-export function knockOns(legs, now = Date.now()) {
+export function knockOns(all, now = Date.now()) {
+  const legs = all.filter((l) => !isStay(l)); // a hotel's check-in doesn't leave without you
   const states = legStates(legs, now);
   const out = [];
   legs.forEach((a, i) => {

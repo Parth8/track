@@ -157,7 +157,7 @@
 /* Navigation bar: no bar at all, just glass buttons over a soft scroll-edge fade */
 [data-platform="ios"] .topbar,
 [data-platform="macos"] .topbar {
-  background: linear-gradient(var(--world) 25%, color-mix(in srgb, var(--world) 70%, transparent) 70%, transparent);
+  background: linear-gradient(var(--world) 85%, transparent);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   border-bottom: 0;

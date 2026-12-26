@@ -41,8 +41,17 @@ export const put = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).fi
 
 export const IST = "Asia/Kolkata";
 
+// Making a date formatter is slow (a list of 200 trips made over a thousand): one of each kind, kept
+const formatters = new Map();
+export function dtf(locale, opts) {
+  if (!opts?.timeZone) return new Intl.DateTimeFormat(locale, opts); // the phone's own zone changes as you travel
+  const key = `${locale}|${JSON.stringify(opts)}`;
+  if (!formatters.has(key)) formatters.set(key, new Intl.DateTimeFormat(locale, opts));
+  return formatters.get(key);
+}
+
 export function todayIn(tz = IST) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return dtf("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 
 export function addDays(iso, n) {
@@ -56,7 +65,7 @@ export const twelveHour = () => typeof document === "undefined" || document.docu
 
 export function clock(iso, tz = IST, twelve = twelveHour()) {
   if (!iso) return "";
-  return new Intl.DateTimeFormat("en-GB", {
+  return dtf("en-GB", {
     timeZone: tz,
     hour: twelve ? "numeric" : "2-digit",
     minute: "2-digit",
@@ -99,11 +108,11 @@ export function timeNode(iso, tz = IST, { shift = 0, cls = "", text = null } = {
 
 export function dayLabel(iso, tz = IST) {
   if (!iso) return "";
-  return new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
+  return dtf("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
 }
 
 export function longDate(isoDate) {
-  return new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(
+  return dtf("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(
     new Date(`${isoDate}T00:00:00Z`)
   );
 }
@@ -120,7 +129,7 @@ export function clockDay(iso, tz = IST, now = Date.now()) {
 }
 
 export function dateKey(iso, tz = IST) {
-  return iso ? new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(iso)) : "";
+  return iso ? dtf("en-CA", { timeZone: tz }).format(new Date(iso)) : "";
 }
 
 export function duration(ms) {
@@ -183,7 +192,7 @@ export function fmtMin(m) {
 
 /** Offset in minutes of a time zone at a given instant. */
 export function tzOffset(tz, at = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = dtf("en-US", {
     timeZone: tz,
     hourCycle: "h23",
     year: "numeric",
@@ -306,8 +315,22 @@ function reportedTime(f, sched, moved, said) {
 export const flightNo = (no) => String(no || "").replace(/^([A-Z0-9]{2})(\d)/, "$1 $2");
 
 /** A tap outside a sheet closes it, except the second tap of a double tap on the button that opened it. */
-export function closeOnBackdrop(d) {
+export function closeOnBackdrop(d, { ask = false } = {}) {
   let openedAt = 0;
-  new MutationObserver(() => d.open && (openedAt = performance.now())).observe(d, { attributes: true, attributeFilter: ["open"] });
-  d.addEventListener("click", (e) => e.target === d && performance.now() - openedAt > 400 && d.close());
+  // ask: a form you've typed in isn't thrown away by a stray tap beside it
+  let typed = false;
+  if (ask) d.addEventListener("input", () => (typed = true));
+  const sure = () => !typed || confirm("Close without saving what you typed?");
+  new MutationObserver(() => ((typed = false), d.open && (openedAt = performance.now()))).observe(d, { attributes: true, attributeFilter: ["open"] });
+  d.addEventListener("click", (e) => e.target === d && performance.now() - openedAt > 400 && sure() && d.close());
+}
+
+/** A time zone this phone knows: one it doesn't stops a clock from being drawn at all. */
+export function isZone(z) {
+  if (typeof z !== "string" || !z) return false;
+  try {
+    return !!new Intl.DateTimeFormat("en", { timeZone: z });
+  } catch {
+    return false;
+  }
 }

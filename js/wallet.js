@@ -24,7 +24,8 @@ import { liveStatus } from "./know.js";
 import { get as getLive } from "./live.js";
 
 const fmtFlight = flightNo;
-const tripFor = (flight, date) => loadJourneys().find((j) => isFlight(j) && j.no === flight && j.startDate === date) || null;
+// The trip a pass belongs to. who (null: you): their trip on that flight, never someone else's
+const tripFor = (flight, date, who) => loadJourneys().find((j) => isFlight(j) && j.no === flight && j.startDate === date && (who === undefined || (j.for || null) === (who || null))) || null;
 
 function sheetShell(id, titleText) {
   document.getElementById(id)?.remove();
@@ -239,7 +240,7 @@ export function openAddPass({ trip = null, old = false, toast = () => {}, onSave
         // The flights, in My trips: found, or added from the live flight data (one lookup each)
         const past = [];
         for (const l of p.legs) {
-          const t = tripFor(l.flight, l.date);
+          const t = tripFor(l.flight, l.date, who);
           if (!t && isOld(l.date)) {
             const j = addJourney(await oldTrip(l, { seat: l.seat || null, bookingCode: l.pnr || null, for: who }));
             if (j) catchUpFlight(j).catch(() => {}); // its times, gates and plane, looked up once

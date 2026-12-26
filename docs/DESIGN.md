@@ -482,6 +482,11 @@ Rules:
   in the chat app shows the live line.
 - **Boarding pass:** camera, a photo, the airline's PDF, or a pasted code. It's read on the phone,
   kept on the phone, and opens with no signal, full screen, with the live gate.
+- **Change of mind:** a result belongs to the search that found it. Change the number, day or place
+  and it goes, so it can't be saved by mistake. What's found below a button is scrolled into view.
+  A tap beside a form you've typed in asks before closing it.
+- **Forms:** a label sits 8px above its own box and 16px below the field before it, in every sheet.
+- **Couldn't save:** never say a thing was added, changed or removed unless storage took it.
 - **Delete:** Undo in the toast, always. "Delete everything on this phone" is the only step that
   can't be undone, and it says so first.
 

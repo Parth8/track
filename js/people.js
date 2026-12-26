@@ -69,9 +69,10 @@ export const initials = (name) =>
   String(name || "")
     .trim()
     .split(/\s+/)
-    .map((w) => w[0])
-    .join("")
+    .map((w) => (w.match(/[\p{L}\p{N}]\p{M}*/u) || [""])[0]) // (its first letter: an emoji in a name isn't one, and half of one isn't anything)
+    .filter(Boolean)
     .slice(0, 2)
+    .join("")
     .toUpperCase();
 
 /**

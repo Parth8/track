@@ -129,7 +129,10 @@ export async function shortLink(kind, data) {
       });
       if (res.ok) {
         const j = await res.json();
-        if (j && typeof j.id === "string" && /^[0-9A-Za-z]{7}$/.test(j.id)) return { url: `${shareBase()}j/${j.id}`, short: true };
+        if (j && typeof j.id === "string" && /^[0-9A-Za-z]{7}$/.test(j.id)) {
+          keepLink({ id: j.id, key: j.key, kind, name: String(data?.name || data?.no || "").slice(0, 60), at: Date.now() });
+          return { url: `${shareBase()}j/${j.id}`, short: true };
+        }
       }
     }
   } catch {
@@ -142,12 +145,46 @@ export async function shortLink(kind, data) {
   }
 }
 
+/* ---------------- links you've made, so you can take them back ---------------- */
+
+const MADE = "links-made";
+const YEARISH = 400 * 86400000; // the service forgets a link by itself after this
+
+/** The short links this phone made and can still delete: [{ id, key, kind, name, at }], newest first. */
+export function linksMade() {
+  try {
+    const v = JSON.parse(localStorage.getItem(MADE) || "[]");
+    return (Array.isArray(v) ? v : []).filter((x) => x && /^[0-9A-Za-z]{7}$/.test(x.id) && typeof x.key === "string" && Date.now() - x.at < YEARISH);
+  } catch {
+    return [];
+  }
+}
+function saveLinks(list) {
+  try {
+    localStorage.setItem(MADE, JSON.stringify(list.slice(0, 300)));
+  } catch {
+    /* the link still works; it just can't be deleted from here */
+  }
+}
+const keepLink = (x) => x.key && saveLinks([x, ...linksMade()]);
+
+/** Delete every short link this phone made. → how many couldn't be reached and are still up. */
+export async function deleteLinks() {
+  const left = [];
+  for (const x of linksMade()) {
+    const res = await fetch(`${API_BASE()}/api/short`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: x.id, key: x.key, end: true }), signal: globalThis.AbortSignal?.timeout?.(8000) }).catch(() => null);
+    if (!res?.ok) left.push(x);
+  }
+  saveLinks(left);
+  return left.length;
+}
+
 /** The journey or trip behind a short id, or null (expired, unknown, offline). */
 export async function fetchShort(id) {
   try {
     const base = API_BASE();
     if (!base || !/^[0-9A-Za-z]{7}$/.test(String(id))) return null;
-    const res = await fetch(`${base}/api/short?id=${encodeURIComponent(id)}`);
+    const res = await fetch(`${base}/api/short?id=${encodeURIComponent(id)}`, { signal: globalThis.AbortSignal?.timeout?.(15000) });
     if (!res.ok) return null;
     const j = await res.json();
     return j && j.kind && j.data ? { kind: j.kind, data: j.data } : null;

@@ -104,10 +104,16 @@ export default {
     }
 
     try {
-      if (request.method !== "GET" && !(request.method === "POST" && (url.pathname === "/api/short" || url.pathname === "/api/ride"))) throw new ApiError(405, "method_not_allowed", "Only GET is supported.");
-      if (url.pathname === "/api/health") {
+      const health = url.pathname === "/api/health";
+      if (request.method !== "GET" && !(health && request.method === "HEAD") && !(request.method === "POST" && (url.pathname === "/api/short" || url.pathname === "/api/ride"))) throw new ApiError(405, "method_not_allowed", "Only GET is supported.");
+      if (health) {
         const last = env.FA_PAGE === "off" ? { how: "switched off" } : (await cacheGet("fapage-last").catch(() => null))?.data;
-        return reply({ ok: true, time: new Date().toISOString(), share: true, flightPage: last || { how: "not read yet" } }, 200, cors, 0, env);
+        // For an uptime monitor: 503 when the store that share links and budgets live in doesn't answer
+        // (looked at once a minute at most, so asking over and over can't use up the store's reads)
+        if (Date.now() - storeSeen.at > 60000) storeSeen = { at: Date.now(), how: env.QUOTA?.get ? await env.QUOTA.get("health").then(() => "ok", () => "not answering") : "not set up" };
+        const store = storeSeen.how;
+        const ok = store !== "not answering";
+        return reply({ ok, time: new Date().toISOString(), store, flights: !!(env.ADB_KEY || env.FA_KEY), share: true, flightPage: last || { how: "not read yet" } }, ok ? 200 : 503, cors, 0, env);
       }
 
       // Share links: a page link previews read (WhatsApp, iMessage, Slack), with the trip's live
@@ -231,9 +237,18 @@ export function visitorAddress(request) {
   const full = ip.includes("::") ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a;
   return `${full.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":")}::/64`;
 }
+let storeSeen = { at: 0, how: "" };
+
+/** The one address Cloudflare gives every Worker's request to another site: trackapp.dev's link previews. */
+const WORKERS_ADDRESS = "2a06:98c0:3600::103";
+const PREVIEWS_A_MINUTE = 240;
+
 async function rateLimit(request, env) {
   const ip = visitorAddress(request) || "unknown";
-  if (env.LIMITER && typeof env.LIMITER.limit === "function") {
+  // (only for what those previews read: any other Worker on Cloudflare has this address too)
+  const path = new URL(request.url).pathname;
+  const previews = request.headers.get("CF-Connecting-IP") === WORKERS_ADDRESS && request.method === "GET" && (path.startsWith("/s/") || path === "/api/short");
+  if (!previews && env.LIMITER && typeof env.LIMITER.limit === "function") {
     const { success } = await env.LIMITER.limit({ key: ip });
     if (!success) throw new ApiError(429, "rate_limited", "Too many requests. Try again in a minute.");
     return;
@@ -247,12 +262,27 @@ async function rateLimit(request, env) {
   b.count += 1;
   buckets.set(ip, b);
   if (buckets.size > 5000) buckets.clear();
-  if (b.count > RATE.max) throw new ApiError(429, "rate_limited", "Too many requests. Try again in a minute.");
+  if (b.count > (previews ? PREVIEWS_A_MINUTE : RATE.max)) throw new ApiError(429, "rate_limited", "Too many requests. Try again in a minute.");
 }
 
 /* ------------------------------------------------------------------ */
 /* Cache helpers: fresh copy + longer-lived stale copy                 */
 /* ------------------------------------------------------------------ */
+
+/**
+ * Jobs one after another within this Worker, so two counting the same thing can't both read the
+ * old number. A job that hangs holds the rest up for four seconds, not for ever.
+ */
+function inLine() {
+  let tail = Promise.resolve();
+  return (job, waitMs = 4000) => {
+    let timer;
+    const before = tail;
+    const turn = Promise.race([before, new Promise((ok) => (timer = setTimeout(ok, waitMs)))]).then(() => (clearTimeout(timer), job()));
+    tail = turn.catch(() => {});
+    return turn;
+  };
+}
 
 const cacheKey = (name) => new Request(`https://journey-cache.internal/${name}`);
 
@@ -319,7 +349,9 @@ function daysBetween(a, b) {
   return Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000);
 }
 function validDate(value, min, max) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) throw new ApiError(400, "invalid_date", "Date must look like 2026-09-29.");
+  // (a day that isn't on the calendar, like 31 February, is refused too)
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(value || "") ? new Date(`${value}T00:00:00Z`) : null;
+  if (!at || Number.isNaN(+at) || at.toISOString().slice(0, 10) !== value) throw new ApiError(400, "invalid_date", "Date must look like 2026-09-29.");
   if (value < min || value > max) throw new ApiError(400, "date_out_of_range", `Pick a date between ${min} and ${max}.`);
   return value;
 }
@@ -410,6 +442,7 @@ async function fromRailYatri(no, date, offset) {
   const tt = data?.pageProps?.timeTableData?.[0];
   if (!tt?.route?.length) throw new ApiError(404, "unknown_train", "Unknown train.");
   if (lts?.train_start_date && lts.train_start_date !== date) return null; // asked for another run
+  if (!lts?.train_start_date && date < istToday()) return null; // a past day it says nothing about: not "not started"
   return normaliseRailYatri(no, date, lts || {}, tt);
 }
 
@@ -713,15 +746,61 @@ const AIRLINE_ICAO = {
 const PAST_DAYS = 360; // AeroDataBox's free plan keeps 365
 const PAST_CAP_DEFAULT = 60; // of the month's lookups, so filling in old trips can't stop live tracking
 
+/** A paid source that just failed for this isn't asked (and counted) again for five minutes. */
+async function unlessDown(ctx, name, ask) {
+  const key = `down/${name}`;
+  if (await cacheGet(key).catch(() => null)) throw new ApiError(502, "upstream_unavailable", "Flight data isn't answering right now. Try again in a few minutes.");
+  try {
+    return await ask();
+  } catch (err) {
+    if (err instanceof ApiError && err.code === "upstream_unavailable")
+      ctx.waitUntil(caches.default.put(cacheKey(key), new Response("{}", { headers: { "Cache-Control": "max-age=300" } })).catch(() => {}));
+    throw err;
+  }
+}
+
+/**
+ * One paid lookup at a time for the same flight: whoever asks while it's under way waits for its
+ * answer instead of paying for another. The answer is passed on as plain text for a few seconds:
+ * a Worker can't hand one visitor's open connection to another.
+ */
+const asking = new Map(); // key → { at, text } (text once it's answered)
+async function askOnce(key, ask) {
+  for (let i = 0; i < 30; i++) {
+    const on = asking.get(key);
+    if (!on || Date.now() - on.at > 12000) break;
+    // (only for those who waited: a later visit looks at the kept copy first, and may ask again)
+    if (on.text && i) return JSON.parse(on.text);
+    if (on.text) break;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  const mine = { at: Date.now(), text: null };
+  asking.set(key, mine);
+  try {
+    const got = await ask();
+    mine.text = JSON.stringify(got);
+    if (asking.size > 200) asking.clear();
+    return got;
+  } catch (err) {
+    if (asking.get(key) === mine) asking.delete(key);
+    throw err;
+  }
+}
+
 /**
  * How a past flight went: gates, terminals, belt, plane, and the gate and runway times. FlightAware's
  * page covers two weeks when it answers; AeroDataBox's free plan covers a year. A day that's over
  * doesn't change, so one lookup is made and its answer kept for over a year, for everyone.
  */
+/** "AI 0306" and "AI306" are one flight: one lookup, one copy. The answer says it as it was asked. */
+const plainNo = (no) => no.replace(/^([A-Z0-9]{2})0+(?=\d)/, "$1");
+const asAsked = (flight, asked) => (plainNo(asked) === asked ? flight : { ...flight, number: `${asked.slice(0, 2)} ${asked.slice(2)}` });
+
 async function pastFlightRoute(url, env, ctx, request) {
   if (!env.ADB_KEY || !env.QUOTA?.get) throw new ApiError(503, "flights_not_configured", "Past flights are not switched on yet.");
-  const raw = (url.searchParams.get("no") || "").toUpperCase().replace(/\s+/g, "");
-  if (!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(raw)) throw new ApiError(400, "invalid_flight", "Flight numbers look like 6E 6252 or AI 101.");
+  const asked = (url.searchParams.get("no") || "").toUpperCase().replace(/\s+/g, "");
+  if (!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(asked)) throw new ApiError(400, "invalid_flight", "Flight numbers look like 6E 6252 or AI 101.");
+  const raw = plainNo(asked);
   const [from, to] = ["from", "to"].map((k) => (url.searchParams.get(k) || "").toUpperCase());
   // Which leg, when it's known: a trip knows, a search by number doesn't
   if (![from, to].every((c) => /^([A-Z]{3})?$/.test(c)) || !from !== !to) throw new ApiError(400, "invalid_airport", "Airports are three letters, like BLR.");
@@ -733,8 +812,12 @@ async function pastFlightRoute(url, env, ctx, request) {
   const kept = JSON.parse((await env.QUOTA.get(key).catch(() => null)) || "null");
   if (kept) {
     if (kept.none) throw none();
-    return kept;
+    return asAsked(kept, asked);
   }
+  return asAsked(await askOnce(key, () => unlessDown(ctx, key, () => askPast(env, ctx, request, { raw, date, from, to, key, none }))), asked);
+}
+
+async function askPast(env, ctx, request, { raw, date, from, to, key, none }) {
   await spend(env, request, "past", key);
   let flight;
   try {
@@ -775,8 +858,9 @@ async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
   if (!env.ADB_KEY && !env.FA_KEY) throw new ApiError(503, "flights_not_configured", "Flight tracking is not switched on yet.");
   // Link previews (a chat app fetching a shared link) never spend: free sources and kept copies only
   if (freeOnly) env = { ...env, FA_KEY: "", ADB_KEY: "" };
-  const raw = (url.searchParams.get("no") || "").toUpperCase().replace(/\s+/g, "");
-  if (!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(raw)) throw new ApiError(400, "invalid_flight", "Flight numbers look like 6E 6252 or AI 101.");
+  const asked = (url.searchParams.get("no") || "").toUpperCase().replace(/\s+/g, "");
+  if (!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(asked)) throw new ApiError(400, "invalid_flight", "Flight numbers look like 6E 6252 or AI 101.");
+  const raw = plainNo(asked);
   const today = istToday();
   const date = validDate(url.searchParams.get("date") || today, addDays(today, -2), addDays(today, 7));
   const key = `flight/${raw}/${date}`;
@@ -826,7 +910,7 @@ async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
       const live = await livePosition(ctx, old).catch(() => null);
       const airborne = live && ((live.altFt ?? 0) > 1500 || (live.speedKmh ?? 0) > 220);
       const arrRef = Date.parse(old.arrival.revised || old.arrival.sched || 0);
-      if (airborne) {
+      if (airborne && (old.status.phase === "air" || flyingThis(live, old))) {
         flight = old;
         flight.position = live;
         if (flight.status.phase === "pre") flight.status.inferred = true;
@@ -871,12 +955,18 @@ async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
     if (!flight && freeOnly) {
       if (!old) throw new ApiError(404, "not_cached", "No free copy of this flight right now.");
       flight = old;
+      if (Date.now() - Date.parse(old.status.checkedAt || 0) > flightTtl(old) * 1000) flight.status.servedStale = true;
     }
     if (!flight) {
       try {
-        await spend(env, request, "track", item, { noCopy: !old });
-        flight = await fetchFlight(env, ctx, raw, date);
-        putFlight(ctx, key, flight);
+        flight = await askOnce(key, () =>
+          unlessDown(ctx, key, async () => {
+            await spend(env, request, "track", item, { noCopy: !old });
+            const got = await fetchFlight(env, ctx, raw, date);
+            putFlight(ctx, key, got);
+            return got;
+          })
+        );
       } catch (err) {
         if (err instanceof ApiError && err.code === "not_found")
           ctx.waitUntil(caches.default.put(cacheKey(none), new Response("{}", { headers: { "Cache-Control": `max-age=${NONE_S}` } })).catch(() => {}));
@@ -903,12 +993,14 @@ async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
         if (live.reg && !flight.aircraft?.reg) flight.aircraft = { ...(flight.aircraft || {}), reg: live.reg, regFrom: "position" };
       }
     }
+    const up = live && ((live.altFt ?? 0) > 1500 || (live.speedKmh ?? 0) > 220);
+    if (live && flight.status.phase === "pre" && up && !flyingThis(live, flight)) live = null; // its plane, on another flight
     if (live) {
       flight.position = live;
       // The transponder knows the actual plane: its registration, and its exact type
       if (live.reg && !flight.aircraft?.reg) flight.aircraft = { ...(flight.aircraft || {}), reg: live.reg };
       if (live.typeCode) flight.aircraft = { ...(flight.aircraft || {}), code: live.typeCode, model: aircraftName(live.typeCode) };
-      if (flight.status.phase === "pre" && ((live.altFt ?? 0) > 1500 || (live.speedKmh ?? 0) > 220)) {
+      if (flight.status.phase === "pre" && up) {
         flight.status.phase = "air";
         flight.status.inferred = true;
       }
@@ -950,7 +1042,7 @@ async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
   flight.arrival.liveEta = flight.status.phase === "air" ? liveEta(flight) : null;
   // How often the details are checked at this stage, so the page can say so kindly.
   flight.status.windowMin = flight.status.phase === "air" ? null : Math.round(flightTtl(flight) / 60);
-  return flight;
+  return asAsked(flight, asked);
 }
 
 function restingCopy(old, err) {
@@ -984,7 +1076,22 @@ async function refreshFromBoard(env, ctx, request, no, date, old) {
   // The board doesn't carry the aircraft's transponder code; keep the one we already know for live positions.
   if (old.aircraft?.hex && !flight.aircraft?.hex) flight.aircraft = { ...(flight.aircraft || {}), ...old.aircraft, model: flight.aircraft?.model || old.aircraft.model };
   flight.status.via = "board";
+  // As old as the board it was read from, and said so when that's the last one we could get
+  if (board.status?.checkedAt) flight.status.checkedAt = board.status.checkedAt;
+  if (board.status?.servedStale) flight.status.servedStale = true;
   return flight;
+}
+
+/**
+ * Is the plane found in the air really flying this flight? Before departure its plane is often
+ * still on the one before. The callsign says: this flight's own, or its airline and number. A coded
+ * one (IGO56VH) proves nothing, so the airline's own word is waited for.
+ */
+function flyingThis(live, f) {
+  const cs = live?.callsign;
+  if (!cs || f.inbound?.phase === "air") return false;
+  const num = String(f.number || "").replace(/\s+/g, "").slice(2);
+  return cs === f.callsign || (cs.slice(0, 3) === String(f.callsign || "").slice(0, 3) && cs.slice(3).replace(/^0+/, "") === num.replace(/^0+/, ""));
 }
 
 /** Could this flight be in the air right now, going by what we last knew? */
@@ -1051,12 +1158,10 @@ export function faWindow(old, date, now = Date.now()) {
 }
 
 /** FlightAware's own budget, separate from AeroDataBox's: a month cap, a per-flight cap, a per-visitor cap. */
-let faQueue = Promise.resolve();
+const faLine = inLine();
 /** One at a time within this Worker, so two calls made together both get counted. */
 function spendFa(env, request, item) {
-  const turn = faQueue.then(() => spendFaOne(env, request, item));
-  faQueue = turn.catch(() => {});
-  return turn;
+  return faLine(() => spendFaOne(env, request, item));
 }
 
 async function spendFaOne(env, request, item) {
@@ -1068,7 +1173,7 @@ async function spendFaOne(env, request, item) {
   const fk = `fa-calls/${istToday()}/${item}`;
   const n = Number(await kv.get(fk)) || 0;
   if (n >= intEnv(env.FA_PER_FLIGHT_DAILY, FA_PER_FLIGHT_DEFAULT)) throw new ApiError(503, "fa_flight_rest", "This flight has had its FlightAware checks for today.");
-  const vk = await visitorKey(request);
+  const vk = await visitorKey(request, env);
   if (vk && !/^(inbound|airport|track)\//.test(item)) {
     const key = `fa-${vk}`;
     let seen = [];
@@ -1405,16 +1510,19 @@ async function paidGateBelt(env, ctx, request, f, raw, date, item) {
   const key = `paidx/${raw}/${date}/${kind}`;
   const hit = await cacheGet(key);
   let got = hit?.data || null;
-  if (!got) {
+  if (!got) got = await askOnce(key, () => unlessDown(ctx, key, async () => {
     const tries = Number(kv?.get ? await kv.get(key) : 0) || 0;
-    if (tries >= 2) return;
+    if (tries >= 2) return {};
     await spend(env, request, "track", item);
     if (kv?.put) await kv.put(key, String(tries + 1), { expirationTtl: 2 * 86400 });
-    const a = await fetchFlight(env, ctx, raw, date);
-    got = { gate: a.departure.gate || null, depTerminal: a.departure.terminal || null, belt: a.arrival.belt || null, arrTerminal: a.arrival.terminal || null };
+    // This leg's gate, not another's: one number can fly Delhi to Mumbai to Bengaluru
+    const at = (x) => String(x?.airport?.iata || "").toUpperCase();
+    const a = await fetchFlight(env, ctx, raw, date, (x) => (!at(x.departure) || at(x.departure) === dep.code) && (!at(x.arrival) || at(x.arrival) === arr.code));
+    const found = { gate: a.departure.gate || null, depTerminal: a.departure.terminal || null, belt: a.arrival.belt || null, arrTerminal: a.arrival.terminal || null };
     // Wait before a second try: 30 minutes for a gate, 15 for a belt
-    ctx.waitUntil(caches.default.put(cacheKey(key), new Response(JSON.stringify(got), { headers: { "Cache-Control": `max-age=${kind === "gate" ? 1800 : 900}`, "X-Fetched-At": String(now) } })).catch(() => {}));
-  }
+    ctx.waitUntil(caches.default.put(cacheKey(key), new Response(JSON.stringify(found), { headers: { "Cache-Control": `max-age=${kind === "gate" ? 1800 : 900}`, "X-Fetched-At": String(now) } })).catch(() => {}));
+    return found;
+  }));
   if (got.gate && !dep.gate) ((dep.gate = got.gate), (dep.gateFrom = "AeroDataBox"));
   if (got.depTerminal && !dep.terminal) dep.terminal = got.depTerminal;
   if (got.belt && !arr.belt) ((arr.belt = got.belt), (arr.beltFrom = "AeroDataBox"));
@@ -1666,19 +1774,19 @@ export function faPageInbound(data, ref, into, beforeIso) {
 
 /**
  * FlightAware names flights by the airline's ICAO code (UAE500 for EK 500). Any airline works:
- * our own table first, then FlightAware's own search box, remembered for good per airline.
+ * our own table first, then FlightAware's own search box. A code found there (learned) is kept for
+ * the airline only once the page it leads to says it is that airline's (see fromFaPage).
  */
 async function faIdent(env, raw) {
   const iata = raw.slice(0, 2);
   const num = raw.slice(2);
   const kv = env.QUOTA;
-  const known = (kv?.get ? await kv.get(`airline-icao/${iata}`).catch(() => null) : null) || AIRLINE_ICAO[iata];
-  if (known) return known + num;
+  const known = AIRLINE_ICAO[iata] || (kv?.get ? await kv.get(`airline-code/${iata}`).catch(() => null) : null);
+  if (known) return { ident: known + num };
   const res = await getWithRetry(`https://www.flightaware.com/ajax/ignoreall/omnisearch/flight.rvt?v=50&locale=en_US&searchterm=${encodeURIComponent(raw)}`, { headers: { "User-Agent": UA, Accept: "application/json" } }, { timeout: 5000, retries: 0 }).catch(() => null);
   const list = res?.ok ? (await res.json().catch(() => null))?.data || [] : [];
   const hit = icaoFromSearch(list, raw);
-  if (hit && kv?.put) await kv.put(`airline-icao/${iata}`, hit).catch(() => {});
-  return hit ? hit + num : null;
+  return hit ? { ident: hit + num, learned: hit } : null;
 }
 
 /** From FlightAware's search answers, the airline's ICAO code for this flight number, if one fits. */
@@ -1693,13 +1801,17 @@ export function icaoFromSearch(list, raw) {
 
 /** A flight from FlightAware's public pages: its own, and its inbound plane's before it leaves. */
 async function fromFaPage(ctx, raw, date, fresh, env = {}) {
-  const ident = await faIdent(env, raw);
-  if (!ident) return null;
+  const found = await faIdent(env, raw);
+  if (!found) return null;
+  const { ident, learned } = found;
   const data = await faPage(ctx, ident, fresh);
+  // Its last copy stands in for half an hour, no longer: by then a cancellation could be missed
+  if (data?.status?.servedStale && Date.now() - Date.parse(data.status.checkedAt || 0) > 30 * 60000) throw new ApiError(502, "upstream_unavailable", "The page's last copy is too old.");
   // The page must be this airline's flight, not another one using the same number
   const main = Object.values(data?.flights || {})[0];
   const pageIata = main?.codeShare?.airline?.iata || main?.airline?.iata;
   if (pageIata && pageIata.toUpperCase() !== raw.slice(0, 2)) return null;
+  if (learned && pageIata && env.QUOTA?.put) ctx.waitUntil(env.QUOTA.put(`airline-code/${raw.slice(0, 2)}`, learned, { expirationTtl: 180 * 86400 }).catch(() => {}));
   const flight = faPageFlight(data, raw, date);
   if (!flight) {
     // The page lists this flight's days from about ten back to a day or two ahead. A date inside
@@ -1743,12 +1855,10 @@ async function cacheGet(name) {
 
 const boardNumber = (f) => String(f.number || "").replace(/\s+/g, "").toUpperCase();
 
-let indexQueue = Promise.resolve();
+const indexLine = inLine();
 /** Note which board holds each flight, so tracking any of them can use it. One update at a time. */
 function indexBoard(from, date, slot, departures) {
-  const turn = indexQueue.then(() => indexOne(from, date, slot, departures));
-  indexQueue = turn.catch(() => {});
-  return turn;
+  return indexLine(() => indexOne(from, date, slot, departures));
 }
 
 async function indexOne(from, date, slot, departures) {
@@ -1799,7 +1909,7 @@ async function airportInfo(env, code) {
   await spend(env, null, "airport");
   const res = await getWithRetry(`https://${host}/airports/iata/${code}`, {
     headers: { "X-RapidAPI-Key": env.ADB_KEY, "X-RapidAPI-Host": host, Accept: "application/json" },
-  }).catch(() => null);
+  }, { retries: 0 }).catch(() => null); // (counted once, so sent once)
   if (!res || !res.ok) return null;
   const a = await res.json().catch(() => null);
   if (!a?.timeZone) return null;
@@ -1813,11 +1923,13 @@ async function airportInfo(env, code) {
 async function rememberAirports(env, list) {
   const kv = env.QUOTA;
   if (!kv?.get) return;
+  let fresh = 0;
   for (const a of list) {
+    if (fresh >= 10) break; // a hub's board names 180: a few at a time, a day's writes are few
     if (!a?.iata || !a.timeZone || airportMemo.has(a.iata)) continue;
     const info = { iata: a.iata, icao: a.icao, name: a.name, shortName: a.shortName, municipalityName: a.municipalityName, timeZone: a.timeZone, location: a.location };
     airportMemo.set(a.iata, info);
-    if (!(await kv.get(`airport/${a.iata}`))) await kv.put(`airport/${a.iata}`, JSON.stringify(info));
+    if (!(await kv.get(`airport/${a.iata}`))) fresh++, await kv.put(`airport/${a.iata}`, JSON.stringify(info));
   }
 }
 
@@ -1996,7 +2108,7 @@ function departureSlot(env, ctx, request, from, date, slot, { kind = "search", i
   const today = istToday();
   const ttl = date === today ? 900 : date < today ? 3600 : 21600;
   const name = `fids/${from}/${date}/${slot}`;
-  const load = (cacheCtx) => cached(cacheCtx, name, ttl, async () => {
+  const load = (cacheCtx) => cached(cacheCtx, name, ttl, () => unlessDown(ctx, name, async () => {
     const host = env.ADB_HOST || "aerodatabox.p.rapidapi.com";
     if (!ADB_HOSTS.has(host)) throw new ApiError(503, "flights_not_configured", "Flight tracking is not switched on yet.");
     await spend(env, request, kind, item);
@@ -2022,7 +2134,7 @@ function departureSlot(env, ctx, request, from, date, slot, { kind = "search", i
     ctx.waitUntil(indexBoard(from, date, slot, departures).catch(() => {}));
     ctx.waitUntil(rememberAirports(env, departures.map((f) => f.arrival?.airport)).catch(() => {}));
     return { departures, status: {} };
-  }, maxAgeMs != null ? { fresh: true, floorMs: maxAgeMs } : {});
+  }), maxAgeMs != null ? { fresh: true, floorMs: maxAgeMs } : {});
   return cacheGet(name).then((held) => {
     if (held && (maxAgeMs == null || held.age < maxAgeMs)) return held.data;
     // One lookup per board at a time: whoever waited finds the copy the first one paid for.
@@ -2044,6 +2156,7 @@ function departureSlot(env, ctx, request, from, date, slot, { kind = "search", i
 const LOOKUP_CAP_DEFAULT = 180; // paid calls a month: 360 of the free plan's 400 units, 40 kept spare
 const VISITOR_DAILY_DEFAULT = 3;
 const PER_FLIGHT_DAILY_DEFAULT = 8;
+const VISITOR_CALLS_DAILY = 30; // every paid call one visitor sets off in a day (one flight followed to landing takes about 13)
 const PAST_VISITOR_DAILY = 10; // old trips one visitor can fill in a day
 const SEARCH_KEEP = 2; // the last calls of each day's share are kept for tracking
 
@@ -2059,23 +2172,22 @@ function allowanceToday(cap) {
   return Math.min(cap, Math.ceil((cap * d) / days));
 }
 
-async function visitorKey(request) {
+async function visitorKey(request, env) {
   const ip = visitorAddress(request);
   if (!ip) return null;
-  // A one-way hash of the address and day: enough to count, useless for anything else.
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${ip}|${istToday()}|journey`));
+  // A one-way hash of the address and day, mixed with a secret only the server has: without that,
+  // someone holding the list could try every address there is until one fits.
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${ip}|${istToday()}|${env.ADB_KEY || env.FA_KEY || "journey"}`));
   return `visitor/${istToday()}/${[...new Uint8Array(bytes)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
-let spendQueue = Promise.resolve();
+const spendLine = inLine();
 /**
  * Count one paid call, or refuse with a clear reason. kind: "track", "search" or "airport".
  * One at a time within this Worker, so two calls made together both get counted.
  */
 function spend(env, request, kind, item = null, opts = {}) {
-  const turn = spendQueue.then(() => spendOne(env, request, kind, item, opts));
-  spendQueue = turn.catch(() => {});
-  return turn;
+  return spendLine(() => spendOne(env, request, kind, item, opts));
 }
 
 async function spendOne(env, request, kind, item, { noCopy = false } = {}) {
@@ -2110,7 +2222,7 @@ async function spendOne(env, request, kind, item, { noCopy = false } = {}) {
   }
   // Each visitor can bring in a few *new* flights or searches a day; refreshing ones they follow is free of that.
   if (kind !== "airport") {
-    const who = await visitorKey(request);
+    const who = await visitorKey(request, env);
     const vk = who && pk ? `${who}/past` : who;
     if (vk) {
       let seen = [];
@@ -2120,11 +2232,10 @@ async function spendOne(env, request, kind, item, { noCopy = false } = {}) {
         seen = [];
       }
       const id = item || `${kind}/${Date.now()}`;
-      if (!seen.includes(id)) {
-        if (seen.length >= (pk ? PAST_VISITOR_DAILY : intEnv(env.FLIGHT_VISITOR_DAILY, VISITOR_DAILY_DEFAULT)))
-          throw new ApiError(429, "visitor_limit", "You've looked up a few new flights today. Flights others have checked still work, and you can look up more tomorrow.");
-        await kv.put(vk, JSON.stringify([...seen, id]), { expirationTtl: 2 * 86400 });
-      }
+      const tooMany = new ApiError(429, "visitor_limit", "You've looked up a few new flights today. Flights others have checked still work, and you can look up more tomorrow.");
+      if (!pk && seen.length >= intEnv(env.FLIGHT_VISITOR_CALLS, VISITOR_CALLS_DAILY)) throw tooMany;
+      if (!seen.includes(id) && new Set(seen).size >= (pk ? PAST_VISITOR_DAILY : intEnv(env.FLIGHT_VISITOR_DAILY, VISITOR_DAILY_DEFAULT))) throw tooMany;
+      await kv.put(vk, JSON.stringify([...seen, id]), { expirationTtl: 2 * 86400 }); // (a flight asked for twice is there twice)
     }
   }
   // Counted only now: a refused visitor mustn't use up the flight's refreshes.
@@ -2305,6 +2416,7 @@ export async function findByPosition(ctx, flight) {
     via: "adsb.lol",
     hex: typeof ac.hex === "string" && /^[0-9a-f]{6}$/i.test(ac.hex) ? ac.hex.toLowerCase() : null, // "~" ids are not a plane's own address
     reg: typeof ac.r === "string" && ac.r.trim() ? ac.r.trim().toUpperCase() : null,
+    callsign: typeof ac.flight === "string" && ac.flight.trim() ? ac.flight.trim().toUpperCase() : null,
     typeCode: typeof ac.t === "string" && ac.t.trim() ? ac.t.trim().toUpperCase() : null,
   };
 }
@@ -2334,6 +2446,7 @@ async function lookup(provider, path, value) {
     via: provider.name,
     // The plane itself, as its transponder says: registration and type
     reg: typeof ac.r === "string" && ac.r.trim() ? ac.r.trim().toUpperCase() : null,
+    callsign: typeof ac.flight === "string" && ac.flight.trim() ? ac.flight.trim().toUpperCase() : null,
     typeCode: typeof ac.t === "string" && ac.t.trim() ? ac.t.trim().toUpperCase() : null,
   };
 }
@@ -2653,7 +2766,7 @@ async function orUnavailable(message, ask) {
 }
 
 async function placeRoute(url, ctx) {
-  const q = String(url.searchParams.get("q") || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  const q = [...String(url.searchParams.get("q") || "").replace(/\s+/g, " ").trim()].slice(0, 80).join(""); // (never half an emoji)
   if (q.length < 3) throw new ApiError(400, "invalid_place", "Type at least 3 letters of the place.");
   const near = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(url.searchParams.get("near") || "");
   const bias = near ? `&lat=${Number(near[1]).toFixed(1)}&lon=${Number(near[2]).toFixed(1)}` : "";
@@ -2939,7 +3052,7 @@ const hm = (t) => (/^\d{1,2}:\d{2}$/.test(String(t || "").trim()) ? String(t).tr
 async function coachesRoute(url, ctx) {
   const no = (url.searchParams.get("no") || "").trim();
   if (!/^\d{5}$/.test(no)) throw new ApiError(400, "invalid_train", "Train numbers have 5 digits.");
-  return cached(ctx, `coaches/${no}`, TTL.coaches, async () => {
+  return cached(ctx, `coaches/${no}`, (d) => (d.incomplete ? 300 : TTL.coaches), async () => {
     let failed = false; // "no coach order" only when every source actually answered
     const get = async (name, u, headers = {}) => {
       try {
@@ -2978,7 +3091,7 @@ async function coachesRoute(url, ctx) {
     const stops = mergeStops(ry ? railYatriStops(ry) : null, ct ? confirmTktStops(ct) : null);
     if (!order && !stops && failed) throw new ApiError(502, "upstream_unavailable", "Coach order sources aren't answering right now. Try again shortly.");
     if (!order && !stops) throw new ApiError(404, "no_coach_order", "There's no published coach order for this train.");
-    return { kind: "coaches", no, ...(order || { coaches: null, engineFirst: null, agreement: null, sources: [] }), stops, status: {} };
+    return { kind: "coaches", no, ...(order || { coaches: null, engineFirst: null, agreement: null, sources: [] }), stops, ...(failed && !order ? { incomplete: true } : {}), status: {} };
   });
 }
 
@@ -3322,7 +3435,9 @@ async function pnrRoute(url, ctx, env = {}) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`pnr|${pnr}`));
   const key = [...new Uint8Array(bytes)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
   const fresh = url.searchParams.get("fresh") === "1";
-  return cached(ctx, `pnr/${key}`, TTL.pnr, () => fetchPnr(pnr, Number(env.PNR_WAIT_MS) || PNR_WAIT_MS), { fresh, floorMs: 60000, keepStale: false });
+  const ask = async () => ({ ...(await fetchPnr(pnr, Number(env.PNR_WAIT_MS) || PNR_WAIT_MS)), pnr: undefined }); // the copy doesn't name it
+  const got = await cached(ctx, `pnr/${key}`, TTL.pnr, ask, { fresh, floorMs: 60000, keepStale: false });
+  return { ...got, pnr };
 }
 
 async function fetchPnr(pnr, waitMs = PNR_WAIT_MS) {
@@ -3819,6 +3934,7 @@ export function shareWords(kind, data, stop) {
     const ph = data.status?.phase;
     let line;
     if (ph === "cancelled") line = "Cancelled.";
+    else if (ph === "diverted") line = `Diverted: not landing in ${to} as planned.`;
     else if (ph === "air") line = `In the air, landing in ${to} about ${shareTime(a.revised || a.sched, a.tz)}${data.status?.delayArr > 5 ? `, ${data.status.delayArr} min late` : ""}.`;
     else if (ph === "landed") line = `Landed in ${to} at ${shareTime(a.actual || a.revised || a.sched, a.tz)}${a.belt ? `. Bags on belt ${a.belt}` : ""}.`;
     else line = `Departs ${from} ${shareTime(d.revised || d.sched, d.tz)}${comma(lateWords(data.status?.reported === false ? null : data.status?.delayDep))}${d.gate ? `, gate ${d.gate}` : ""}. Lands ${shareTime(a.revised || a.sched, a.tz)}.`;
@@ -3868,7 +3984,7 @@ async function sharePage(url, env, ctx, request) {
     try {
       const q = new URL(`https://share.local/api/${kind === "t" ? "train" : "flight"}?no=${no}&date=${date}`);
       const data = kind === "t" ? await trainRoute(q, ctx) : await flightRoute(q, env, ctx, request, { freeOnly: true });
-      words = shareWords(kind, data, stop);
+      if (!data.status?.servedStale) words = shareWords(kind, data, stop); // an old copy says nothing about now
     } catch {
       /* the plain words stand */
     }
@@ -3940,6 +4056,53 @@ export function checkShortData(value, depth = 0) {
   throw bad("The shared data must be plain JSON.");
 }
 
+/** A body up to `max` bytes, read no further than that: the length a sender declares can be a lie. */
+async function bodyText(request, max, tooBig) {
+  if (Number(request.headers.get("Content-Length")) > max) throw tooBig;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const parts = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      reader.cancel().catch(() => {});
+      throw tooBig;
+    }
+    parts.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) (all.set(p, at), (at += p.byteLength));
+  return new TextDecoder().decode(all);
+}
+
+/** A record from the store: null when there's none, a clear "try again" when the store can't be read. */
+async function stored(kv, key) {
+  let text;
+  try {
+    text = await kv.get(key);
+  } catch {
+    throw new ApiError(503, "store_unavailable", "Shared links can't be read right now. Try again shortly.");
+  }
+  try {
+    return JSON.parse(text || "null");
+  } catch {
+    return null;
+  }
+}
+
+const sha = async (text) => {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return btoa(String.fromCharCode(...hash)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+const secretKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, "-").replace(/\//g, "_");
+
+// Links a visitor makes are counted one after another here, so a burst can't all read the same count
+const shortLine = inLine();
+
 async function shortRoute(request, url, env, cors) {
   const kv = env.QUOTA;
   if (!kv || typeof kv.get !== "function" || typeof kv.put !== "function")
@@ -3950,12 +4113,7 @@ async function shortRoute(request, url, env, cors) {
     const id = url.searchParams.get("id") || "";
     const notFound = new ApiError(404, "not_found", "This link has expired or never existed.");
     if (!/^[0-9A-Za-z]{7}$/.test(id)) throw notFound;
-    let rec = null;
-    try {
-      rec = JSON.parse((await kv.get(`short/${id}`)) || "null");
-    } catch {
-      rec = null;
-    }
+    const rec = await stored(kv, `short/${id}`);
     if (!rec || !SHORT_KINDS.includes(rec.kind)) throw notFound;
     const res = reply({ kind: rec.kind, data: rec.data, created: rec.created }, 200, cors, 0, env);
     if (res.status === 200) res.headers.set("Cache-Control", "public, max-age=300");
@@ -3963,13 +4121,7 @@ async function shortRoute(request, url, env, cors) {
   }
 
   // POST: at most 8 KB
-  const declared = Number(request.headers.get("Content-Length"));
-  const tooBig = new ApiError(413, "too_large", "That's too big to share as a short link (8 KB at most).");
-  if (declared > SHORT.maxBytes) throw tooBig;
-  // Refused before reading when the sender says it's too big; checked again after, as senders can lie
-  if (Number(request.headers.get("Content-Length")) > SHORT.maxBytes) throw tooBig;
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > SHORT.maxBytes) throw tooBig;
+  const text = await bodyText(request, SHORT.maxBytes, new ApiError(413, "too_large", "That's too big to share as a short link (8 KB at most)."));
   let body;
   try {
     body = JSON.parse(text);
@@ -3977,18 +4129,28 @@ async function shortRoute(request, url, env, cors) {
     throw new ApiError(400, "bad_request", "The body must be JSON.");
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new ApiError(400, "bad_request", "The body must be an object.");
+  // Taking a link back: only the phone that made it holds its key
+  if (body.end === true) {
+    if (!/^[0-9A-Za-z]{7}$/.test(body.id || "") || !/^[A-Za-z0-9_-]{32}$/.test(body.key || "")) throw new ApiError(400, "bad_request", "id and key are needed.");
+    const rec = await stored(kv, `short/${body.id}`);
+    if (!rec) return reply({ ok: true }, 200, cors, 0, env); // already gone
+    if (!rec.key || rec.key !== (await sha(body.key))) throw new ApiError(403, "not_yours", "This link was made on another phone.");
+    await kv.delete(`short/${body.id}`);
+    return reply({ ok: true }, 200, cors, 0, env);
+  }
   if (!SHORT_KINDS.includes(body.kind)) throw new ApiError(400, "bad_request", 'kind must be "journey" or "trip".');
   if (!body.data || typeof body.data !== "object" || Array.isArray(body.data)) throw new ApiError(400, "bad_request", "data must be an object.");
   checkShortData(body.data);
 
   // At most 30 new links a day per visitor
-  const vk = await visitorKey(request);
+  const vk = await visitorKey(request, env);
   const rateKey = vk ? vk.replace(/^visitor\//, "shortrate/") : null;
-  let made = 0;
-  if (rateKey) {
-    made = Number(await kv.get(rateKey)) || 0;
+  const count = async () => {
+    const made = Number(await kv.get(rateKey)) || 0;
     if (made >= SHORT.perDay) throw new ApiError(429, "short_limit", `You've made ${SHORT.perDay} short links today, which is the daily limit. Try again tomorrow, or share the long link.`);
-  }
+    await kv.put(rateKey, String(made + 1), { expirationTtl: 2 * 86400 });
+  };
+  if (rateKey) await shortLine(count);
 
   let id = null;
   for (let i = 0; i < 6 && !id; i++) {
@@ -3997,9 +4159,9 @@ async function shortRoute(request, url, env, cors) {
   }
   if (!id) throw new ApiError(503, "try_again", "Couldn't make a link just now. Try again.");
   const now = Date.now();
-  await kv.put(`short/${id}`, JSON.stringify({ kind: body.kind, data: body.data, created: new Date(now).toISOString() }), { expirationTtl: SHORT.ttlDays * 86400 });
-  if (rateKey) await kv.put(rateKey, String(made + 1), { expirationTtl: 2 * 86400 });
-  return reply({ id, url: `${site}j/${id}`, expires: new Date(now + SHORT.ttlDays * 86400e3).toISOString() }, 201, cors, 0, env);
+  const key = secretKey();
+  await kv.put(`short/${id}`, JSON.stringify({ kind: body.kind, data: body.data, created: new Date(now).toISOString(), key: await sha(key) }), { expirationTtl: SHORT.ttlDays * 86400 });
+  return reply({ id, key, url: `${site}j/${id}`, expires: new Date(now + SHORT.ttlDays * 86400e3).toISOString() }, 201, cors, 0, env);
 }
 
 /* ------------------------------------------------------------------ */
@@ -4007,7 +4169,9 @@ async function shortRoute(request, url, env, cors) {
 /* ------------------------------------------------------------------ */
 
 // Free KV allows about 1,000 writes a day, so a phone's updates are spaced out here as well
-const RIDE = { maxBytes: 12 * 1024, maxSeen: 130, gapMs: 4 * 60000, ttlSec: 3 * 86400, newPerDay: 6 };
+const RIDE = { maxBytes: 12 * 1024, maxSeen: 130, gapMs: 4 * 60000, ttlSec: 3 * 86400, newPerDay: 6, writesPerDay: 400 };
+const rideLine = inLine();
+const rideWrites = new Map(); // visitor and day → updates sent, in this Worker's memory: counting them in the store would double them
 
 /** Only what's asked for is kept: a train, a day, station codes and times. Never a position. */
 function cleanRide(b, now) {
@@ -4036,11 +4200,8 @@ async function rideRoute(request, url, env, cors) {
   const kv = env.QUOTA;
   if (!kv?.get || !kv?.put) throw new ApiError(503, "ride_off", "Family following isn't switched on here.");
   const read = async (id) => {
-    try {
-      return JSON.parse((await kv.get(`ride/${id}`)) || "null");
-    } catch {
-      return null;
-    }
+    const rec = await stored(kv, `ride/${id}`);
+    return rec?.ended ? null : rec;
   };
   if (request.method === "GET") {
     const id = url.searchParams.get("id") || "";
@@ -4048,10 +4209,7 @@ async function rideRoute(request, url, env, cors) {
     if (!rec) throw new ApiError(404, "not_found", "Nothing has been shared here yet, or it was turned off.");
     return reply(rec, 200, cors, 0, env);
   }
-  const tooBig = new ApiError(413, "too_large", "That's too big.");
-  if (Number(request.headers.get("Content-Length")) > RIDE.maxBytes) throw tooBig;
-  const text = await request.text();
-  if (text.length > RIDE.maxBytes) throw tooBig;
+  const text = await bodyText(request, RIDE.maxBytes, new ApiError(413, "too_large", "That's too big."));
   let b = null;
   try {
     b = JSON.parse(text);
@@ -4060,22 +4218,30 @@ async function rideRoute(request, url, env, cors) {
   }
   if (!b || typeof b !== "object" || !/^[A-Za-z0-9_-]{32}$/.test(b.key || "")) throw new ApiError(400, "bad_request", "The body must be JSON with a key.");
   // The link's code is worked out from the key, so having the link doesn't let anyone write
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(b.key)));
-  const id = btoa(String.fromCharCode(...hash)).replace(/\+/g, "-").replace(/\//g, "_").slice(0, 22);
+  const id = (await sha(b.key)).slice(0, 22);
   if (b.end === true) {
-    await kv.delete(`ride/${id}`);
+    // Only a ride that's there uses up a delete (a day has only so many). If deleting fails, its
+    // times are written over instead: stopping always stops.
+    if (await read(id)) await kv.delete(`ride/${id}`).catch(() => kv.put(`ride/${id}`, JSON.stringify({ ended: true }), { expirationTtl: RIDE.ttlSec }));
     return reply({ ok: true }, 200, cors, 0, env);
   }
   const now = Date.now();
   const ride = cleanRide(b, now);
   const was = await read(id);
   if (was && now - Date.parse(was.updated) < RIDE.gapMs && !(ride.arr && !was.arr)) throw new ApiError(429, "too_soon", "Updated a moment ago. Try again in a few minutes.");
-  if (!was) {
-    const rk = (await visitorKey(request))?.replace(/^visitor\//, "riderate/");
-    const made = rk ? Number(await kv.get(rk)) || 0 : 0;
-    if (made >= RIDE.newPerDay) throw new ApiError(429, "ride_limit", `You can share ${RIDE.newPerDay} trips a day. Try again tomorrow.`);
-    if (rk) await kv.put(rk, String(made + 1), { expirationTtl: 2 * 86400 });
+  const rk = (await visitorKey(request, env))?.replace(/^visitor\//, "riderate/");
+  if (rk) {
+    if (rideWrites.size > 2000) rideWrites.clear();
+    const sent = (rideWrites.get(rk) || 0) + 1;
+    if (sent > RIDE.writesPerDay) throw new ApiError(429, "ride_limit", "That's a lot of updates for one day. Try again tomorrow.");
+    rideWrites.set(rk, sent);
   }
+  if (!was && rk)
+    await rideLine(async () => {
+      const made = Number(await kv.get(rk)) || 0;
+      if (made >= RIDE.newPerDay) throw new ApiError(429, "ride_limit", `You can share ${RIDE.newPerDay} trips a day. Try again tomorrow.`);
+      await kv.put(rk, String(made + 1), { expirationTtl: 2 * 86400 });
+    });
   await kv.put(`ride/${id}`, JSON.stringify({ ...ride, updated: new Date(now).toISOString() }), { expirationTtl: RIDE.ttlSec });
   return reply({ ok: true }, 200, cors, 0, env);
 }

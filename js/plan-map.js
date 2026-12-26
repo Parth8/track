@@ -19,7 +19,7 @@ const MIN_SPAN = 2000; // metres across at the closest zoom
 const FIT_SPAN = 4000; // a fit never frames less than this (one place, or two very close)
 const LAND_KM = [140, 420]; // land fades out between these widths: 1:110m coasts are only a sketch close up
 const GRID_STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30]; // degrees
-const MODES = { train: "Train", flight: "Flight", bus: "Bus", car: "Car", metro: "Metro", ferry: "Ferry", walk: "Walk", other: "Leg" };
+const MODES = { train: "Train", flight: "Flight", bus: "Bus", car: "Car", metro: "Metro", ferry: "Ferry", walk: "Walk", other: "Leg", stay: "Stay" };
 const GROUND_INK = { amp: 1.7, tremor: 0.6 }; // a hand-drawn line: a gentle sweep and a little tremor
 const FLIGHT_INK = { amp: 0, tremor: 0.4 }; // flights are already curves: only the tremor
 
@@ -311,6 +311,7 @@ const MODE_ICONS = {
   ferry: ico('<path d="M3 14.5h18l-2.6 5H5.6z"/><path d="M6.5 14.5V10h11v4.5M9.5 10V6.5h5V10"/>'),
   walk: ico('<circle cx="13" cy="4.6" r="1.7"/><path d="M12.6 8.2l-1.1 6.1-2.6 6.7M11.5 14.3l2.8 2.6.6 4.1M12.4 9.6 8.8 12.4M12.4 9.6l3.4 2.7"/>'),
   other: icons.route,
+  stay: ico('<path d="M3.5 5v14.5M3.5 16.5h17v3M20.5 16.5v-3a3 3 0 0 0-3-3H11v6"/><circle cx="7.2" cy="12" r="1.9"/>'),
 };
 /** The small mode icons the map's pills use, for anything else that wants to match them. */
 export const modeIcon = (mode) => MODE_ICONS[mode] || MODE_ICONS.other;

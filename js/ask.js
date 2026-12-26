@@ -37,7 +37,7 @@ const NOT_AIRLINES = new Set(["IS", "IT", "AT", "TO", "ON", "IN", "OF", "MY", "M
 
 // The words questions turn on. A word one letter off (two for long words) is read as the word:
 // "nxt trian", "histroy", "platfrom" still work.
-const VOCAB = ["next", "trip", "trips", "train", "trains", "flight", "flights", "seat", "coach", "berth", "booking", "ticket", "late", "delay", "delays", "usually", "history", "historical", "platform", "gate", "weather", "temperature", "where", "running", "upcoming", "journey", "travelled", "kilometres", "reliable", "average", "typical", "status", "landed", "arrive", "reach", "leaving", "previous", "recent", "punctual", "forecast", "raining", "distance", "duration"];
+const VOCAB = ["next", "trip", "trips", "train", "trains", "flight", "flights", "seat", "coach", "berth", "booking", "ticket", "late", "delay", "delays", "usually", "history", "historical", "platform", "gate", "weather", "temperature", "where", "running", "upcoming", "journey", "travelled", "kilometres", "reliable", "average", "typical", "status", "landed", "arrive", "reach", "leaving", "previous", "recent", "punctual", "forecast", "rain", "raining", "distance", "duration"];
 function lev(a, b) {
   if (Math.abs(a.length - b.length) > 2) return 9;
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
@@ -49,9 +49,12 @@ function lev(a, b) {
     }
   return d[a.length][b.length];
 }
-export function fixTypos(text) {
+// Words that are already right, though one letter from a word above ("there" isn't "where")
+const REAL = new Set("there here were what then than they them their when whom whose who why how that this these those the date dates data gave game came cave wait fate hate rate plate plan plane planes slate lane last least lost list best rest test text trap trim trail trains tree tea team seats sent set sea heat meat beat feat get got let lets leave left like live love have had has has not now new need near year ear early hour hours our out one once only two ten tell time times take taken talk brain gain main pain again grain strain drain bus cab car day days days ride road rail read real really weather whether tracked track station stations status arrival arrives long far fast show home work good great thanks thank please".split(" "));
+export function fixTypos(text, names = []) {
+  const right = new Set(names.flatMap((n) => String(n || "").toLowerCase().split(/[^a-z]+/)));
   return text.replace(/[a-z]{3,}/g, (w) => {
-    if (VOCAB.includes(w)) return w;
+    if (VOCAB.includes(w) || REAL.has(w) || right.has(w)) return w;
     const limit = w.length >= 7 ? 2 : 1;
     let best = null;
     for (const v of VOCAB) {
@@ -63,10 +66,10 @@ export function fixTypos(text) {
 }
 
 /** The things a question names: a train or flight number, a PNR, a plane, a kind of trip. */
-export function read(q) {
+export function read(q, names = []) {
   const raw = String(q || "");
   const up = raw.toUpperCase();
-  const words = fixTypos(raw.toLowerCase().replace(/[’']/g, "'"));
+  const words = fixTypos(raw.toLowerCase().replace(/[’']/g, "'"), names);
   const pnr = (up.match(/\b(\d{3})[\s-]?(\d{3})[\s-]?(\d{4})\b/) || []).slice(1).join("") || null;
   const train = pnr ? null : (up.match(/\b(\d{5})\b/) || [])[1] || null;
   // A flight number: an airline code ("6E", "AI", "UA") and 1 to 4 digits, with or without a space.
@@ -94,12 +97,14 @@ const SUGGEST = {
 
 export async function answer(question, deps) {
   const now = deps.now ?? Date.now();
-  const r = read(question);
-  const w = r.words;
   const mem = deps.memory || {};
   const journeys = deps.journeys || [];
-  const upcoming = journeys.filter((j) => Date.parse(j.arr || j.dep) > now).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep));
-  const past = journeys.filter((j) => Date.parse(j.arr || j.dep) <= now).sort((a, b) => Date.parse(b.dep) - Date.parse(a.dep));
+  const r = read(question, journeys.flatMap((j) => [j.for, j.from?.name, j.to?.name]));
+  const w = r.words;
+  // Over when it's over, not when the timetable says: a late train is still the one you're on
+  const over = (j) => (deps.isPast ? deps.isPast(j, now) : Date.parse(j.arr || j.dep) <= now);
+  const upcoming = journeys.filter((j) => !over(j)).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep));
+  const past = journeys.filter(over).sort((a, b) => Date.parse(b.dep) - Date.parse(a.dep));
   // Whose trips: a name you follow ("Mum's flight") picks theirs; "my" picks yours; else any
   const people = [...new Set(journeys.map((j) => j.for).filter(Boolean))];
   const who = people.find((n) => new RegExp(`\\b${n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:'s)?\\b`).test(w)) || null;
@@ -119,9 +124,12 @@ export async function answer(question, deps) {
     if (!deps.pnr) return { text: "I can't read bookings from here." };
     try {
       const b = await deps.pnr(r.pnr);
-      const seats = (b.passengers || []).map((p) => (p.coach ? `${p.coach}/${p.berth}` : p.current)).join(", ");
+      const people = b.passengers || [];
+      const seats = people.map((p) => (p.coach ? `${p.coach}/${p.berth}` : p.current)).join(", ");
+      const sure = people.filter((p) => p.kind === "confirmed").length;
+      const part = sure > 0 && sure < people.length ? `${sure} of ${people.length} confirmed` : null; // never "Waitlisted" over someone's seat
       return {
-        text: `PNR ${r.pnr}: train ${b.no} ${b.name}, ${b.from.name} to ${b.to.name} on ${dayIn(`${b.boardDate}T12:00:00+05:30`)}. ${b.overall === "confirmed" ? "Confirmed" : b.overall === "waitlist" ? "Waitlisted" : b.overall === "rac" ? "RAC" : "Status"}: ${seats}. Chart ${b.chart === "prepared" ? "prepared" : "not prepared yet"}.`,
+        text: `PNR ${r.pnr}: train ${b.no} ${b.name}, ${b.from.name} to ${b.to.name} on ${dayIn(`${b.boardDate}T12:00:00+05:30`)}. ${part ? part : b.overall === "confirmed" ? "Confirmed" : b.overall === "waitlist" ? "Waitlisted" : b.overall === "rac" ? "RAC" : "Status"}: ${seats}. Chart ${b.chart === "prepared" ? "prepared" : "not prepared yet"}.`,
         action: { label: "Save to My trips", pnr: r.pnr },
         chips: [`Where's train ${b.no}?`, "When's my next trip?"],
         about: { kind: "train", no: b.no, date: b.boardDate },
@@ -147,7 +155,10 @@ export async function answer(question, deps) {
 
   // Which train or flight the question is about: named in it, else the one we were just discussing,
   // else your next trip when the question is about "my" train or flight.
-  const named = r.flight ? { kind: "flight", no: r.flight } : r.train ? { kind: "train", no: r.train } : null;
+  const theOne = r.flight ? { kind: "flight", no: r.flight } : r.train ? { kind: "train", no: r.train } : null;
+  // One you've saved means the day you're on it, not today's (unless you say today)
+  const savedOne = theOne && !has(w, /\b(today|now|right now|currently)\b/) ? upcoming.find((j) => j.no === theOne.no && (j.kind === "flight") === (theOne.kind === "flight")) : null;
+  const named = savedOne ? { ...theOne, date: savedOne.startDate, journey: savedOne } : theOne;
   const mine = ofKind(upcoming)[0] || null;
   // "it", "that one": what we were just talking about. "the train" only means it if it was a train.
   const kindNamed = r.kind && mem.about?.kind && r.kind !== mem.about.kind;
@@ -157,7 +168,7 @@ export async function answer(question, deps) {
   const aboutTheirs = theirs && (has(w, LIVE_WORDS) || (has(w, ARRIVING) && !has(w, WEATHER))) ? { kind: theirs.kind === "flight" ? "flight" : "train", no: theirs.no, date: theirs.startDate, journey: theirs } : null;
   const subject = seatQuestion ? null : named || aboutTheirs || (refersBack && (mem.about?.kind === "flight" || mem.about?.kind === "train") ? mem.about : null) || (has(w, /\bmy\b/) && mine && (has(w, LIVE_WORDS) || has(w, /\brecord\b/) || (has(w, ARRIVING) && !has(w, WEATHER))) ? { kind: mine.kind === "flight" ? "flight" : "train", no: mine.no, date: mine.startDate, journey: mine } : null);
 
-  const aboutHistory = has(w, /\b(usual|usually|normally|often|reliable|history|historical|historic|track record|past|average|typical|typically|on time|punctual|always|record|trend)\b/) && !has(w, /\b(now|today|right now|currently)\b/);
+  const aboutHistory = has(w, /\b(usual|usually|normally|often|reliable|history|historical|historic|track record|past|average|typical|typically|punctual|always|record|trend)\b/) && !has(w, /\b(now|today|right now|currently)\b/);
 
   // A train's track record: its last few runs, read at your station, and your own trips on it
   if (subject?.kind === "train" && aboutHistory) {
@@ -208,7 +219,7 @@ export async function answer(question, deps) {
   }
 
   // Is it usually late? (a flight's recent days)
-  if (subject?.kind === "flight" && has(w, /\b(usual|usually|normally|often|reliable|history|track record|on time|punctual|always)\b/) && !has(w, /\b(now|today|right now|currently)\b/)) {
+  if (subject?.kind === "flight" && has(w, /\b(usual|usually|normally|often|reliable|history|track record|punctual|always)\b/) && !has(w, /\b(now|today|right now|currently)\b/)) {
     const f = await deps.flight(subject.no, subject.date || deps.today);
     const ins = flightInsights(f);
     if (!ins) return { text: `I don't have enough recent days of ${fmtFlight(subject.no)} to say.`, about: subject };
@@ -298,7 +309,12 @@ export async function answer(question, deps) {
 
   // The weather where you arrive
   if (!named && has(w, /\b(weather|temperature|rain|raining|forecast|hot|cold|umbrella)\b/)) {
-    const j = ofKind(upcoming)[0];
+    // A place named: the trip that goes there, never the weather somewhere else
+    const place = (r.raw.toLowerCase().match(/\b(?:in|at)\s+([a-z][a-z .'-]*?)(?:\s+(?:today|tomorrow|tonight|now|when|on|this|next|right)\b.*)?[?.! ]*$/) || [])[1]?.trim();
+    const there = place && !/^(the |my |celsius|fahrenheit|general)/.test(place) ? place : null;
+    const goes = (x) => [x.to?.name, x.stopOverride?.name, x.to?.code].some((n) => n && (n.toLowerCase().includes(there) || there.includes(n.toLowerCase())));
+    const j = there ? upcoming.find(goes) : ofKind(upcoming)[0];
+    if (!j && there) return { text: `I read the weather where your saved trips arrive, and none coming up goes to ${there.replace(/(^|\s)[a-z]/g, (c) => c.toUpperCase())}.` };
     if (!j) return { text: "Save a trip and I'll tell you the weather where you arrive." };
     if (!deps.weather) return { text: "I can't read the weather from here." };
     const ahead = Date.parse(j.arr || j.dep) - now;
