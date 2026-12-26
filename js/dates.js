@@ -8,13 +8,15 @@
  *
  *   Flights  more than 2 days ahead  the schedule now; gates and delays from 2 days before
  *            2 days either side      live: gates, delays and the plane
- *            3 to 14 days back       its record: when it really left and landed
+ *            3 to 360 days back      its record: when it really left and landed
  *            older                   too old to fetch how it went
  */
 import { addDays } from "./util.js";
 
 export const EARLIEST = "1990-01-01";
 export const LATEST_DAYS = 365;
+/** How far back a flight's record can be looked up. */
+export const FLIGHT_DAYS = 360;
 export const pickRange = (today) => [EARLIEST, addDays(today, LATEST_DAYS)];
 
 const days = (a, b) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 864e5);
@@ -25,7 +27,7 @@ export function dayKind(mode, date, today) {
   if (mode === "flight") {
     if (n > 2) return "ahead";
     if (n >= -2) return "live";
-    if (n >= -14) return "record";
+    if (n >= -FLIGHT_DAYS) return "record";
     return "old";
   }
   if (n > 0) return "ahead";
@@ -44,7 +46,7 @@ export function dayHint(mode, date, today, { adding = false } = {}) {
       : `Coming up. The schedule now; gates and delays from two days before${n > 2 ? `, ${shortDay(addDays(date, -2))}` : ""}.`,
     live: n > 0 || (n === 0 && !adding) ? (train ? "Live: where it is and how it's running." : "Live: gate, delays and the plane.") : train ? "Live records: how it ran, stop by stop." : "Live: gate, delays and how it went.",
     record: "From its record: when it really left and landed.",
-    old: train ? "Too old for us to fetch how it ran. Trains are kept for 3 days." : "Too old for us to fetch how it went. Flights are kept for about two weeks.",
+    old: train ? "Too old for us to fetch how it ran. Trains are kept for 3 days." : "Too old for us to fetch how it went. Flights are kept for about a year.",
   }[kind];
   return { kind, text, tone: kind === "old" ? "old" : kind === "ahead" ? "ahead" : "live" };
 }

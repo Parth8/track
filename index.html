@@ -7,7 +7,7 @@
   <!-- 1. Your Worker address. Edit here AND in connect-src below if it changes. -->
   <meta name="api-base" content="https://journey-api.8parthaggarwal1999.workers.dev">
   <!-- Must match js/version.js: a page and code from two releases notice it and reload once -->
-  <meta name="app-version" content="2026.12.26.2">
+  <meta name="app-version" content="2026.12.26.3">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://t.plnspttrs.net; font-src 'self'; connect-src 'self' https://journey-api.8parthaggarwal1999.workers.dev https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="no-referrer">
 
@@ -216,18 +216,6 @@
         <div class="mode-switch" id="mode-switch" role="tablist" aria-label="Train or flight">
           <a class="ms-tab" role="tab" href="?m=train" data-mode="train"><span data-icon="trainFront"></span>Train</a>
           <a class="ms-tab" role="tab" href="?m=flight" data-mode="flight"><span data-icon="plane"></span>Flight</a>
-        </div>
-
-        <div class="jn-entry-wrap" id="jn-entry-wrap" hidden>
-          <a class="jn-entry" id="jn-entry" href="?m=train&v=journeys">
-            <span class="jn-entry-icon" data-icon="ticket"></span>
-            <span class="jn-entry-text">
-              <strong>My trips <span class="jn-entry-count" id="jn-entry-count" hidden></span></strong>
-              <small id="jn-entry-sub">Your trains and flights, seats and bookings</small>
-            </span>
-            <span class="jn-entry-go" data-icon="next"></span>
-          </a>
-          <button type="button" class="jn-entry-add" id="jn-entry-add"><span data-icon="plus"></span>Add a trip: PNR, train or flight</button>
         </div>
 
         <div class="by-toggle" id="by-toggle" role="radiogroup" aria-label="Find your train by" data-by="number" hidden>

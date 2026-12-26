@@ -247,6 +247,13 @@ Each train also lists `classes`, the travel classes it carries on this route (`[
 ```
 `kind` is `available`, `rac`, `waitlist`, `regret`, `closed` or `unknown`. `days` holds the asked-for day and the next few runs. `chance` is a confirmation estimate, for waitlist and RAC only.
 
+### `GET /api/flight/past?no=6E6252&date=2026-09-29&from=BLR&to=DEL`
+
+How a flight went on a day up to 360 days back: gates, terminals, belt, plane, and the gate and
+runway times. `from` and `to` (optional, together) pick the leg. One AeroDataBox lookup, kept for 400
+days for everyone who asks; "no record" is kept for 30. It has its own share of the month
+(`FLIGHT_PAST_CAP`), so filling in old trips can't stop live tracking.
+
 ### `GET /api/flights?from=DEL&to=BLR&date=2026-10-02&after=17:00`
 | Param | Rule |
 |---|---|
@@ -350,6 +357,7 @@ The site's 404 page turns `/j/<id>` into `./?v=journey&s=<id>` and `/j#<fragment
 | `REQUIRE_ORIGIN` | Text | `false` only while testing in a browser tab. Remove afterwards. |
 | `FLIGHT_LOOKUP_CAP` | Text | Optional. Paid AeroDataBox calls a month for tracking and search together (default `180`, which is 360 of the free plan's 400 units). Released day by day; unused days roll over. |
 | `FLIGHT_VISITOR_DAILY` | Text | Optional. New flights or searches one visitor can bring in a day (default `3`). Refreshing ones they follow, or ones anyone already looked up, doesn't count. |
+| `FLIGHT_PAST_CAP` | Text | Optional. How many of the month's lookups may fill in past flights (default `60`). Each past flight is looked up once and kept. |
 | `FLIGHT_PER_FLIGHT_DAILY` | Text | Optional. Paid refreshes one flight can use a day (default `8`). |
 
 4. **The flight-data budget** (needed for flight search, strongly recommended for tracking) lives in a KV store:

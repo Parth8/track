@@ -221,6 +221,7 @@ export function travelInsights(trips, now = new Date()) {
   }
   return {
     months,
+    past: past.length,
     recorded: delays.length,
     onTime,
     onTimePct: delays.length ? Math.round((100 * onTime) / delays.length) : null,

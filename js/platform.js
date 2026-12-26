@@ -5,7 +5,7 @@ import { prefersReducedMotion } from "./util.js";
 
 const platform = document.documentElement.dataset.platform;
 
-const RIPPLED = ".cta, .tab-ic, .x-row, .hu-row, .ms-tab, .omni-go, .x-go, .mode-card, .icon-btn, .jn-entry, .jn-entry-add, .home-jn, .look-pick button, .segmented button";
+const RIPPLED = ".cta, .tab-ic, .x-row, .hu-row, .ms-tab, .omni-go, .x-go, .mode-card, .icon-btn, .home-jn, .look-pick button, .segmented button";
 
 if (platform === "android") {
   document.addEventListener(

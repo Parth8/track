@@ -182,10 +182,9 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
           ? h("span", { class: "fc-now" }, svg(icons.clock), `Now leaves ${hm(f.dep.revisedLocal)}${f.arr.revisedLocal ? ` · lands ${hm(f.arr.revisedLocal)}` : ""}`)
           : null,
         arrShift > 0 ? h("span", { class: "tc-night" }, svg(icons.moon), "Overnight") : null,
-        h("span", { class: "tc-name" }, airlineMark(f.number), h("span", { class: "tc-no tn", text: f.number }), h("span", { text: f.airline.name })),
-        f.aircraft ? h("span", { class: "fc-meta" }, makerBadge(makerOf(f.aircraft)), " ", f.aircraft) : null
+        h("span", { class: "tc-name" }, airlineMark(f.number), h("span", { class: "tc-no tn", text: f.number }), h("span", { text: f.airline.name }), h("span", { class: "tc-more", "aria-hidden": "true" }, svg(icons.next))),
+        f.aircraft ? h("span", { class: "fc-meta" }, makerBadge(makerOf(f.aircraft)), " ", f.aircraft.replace(new RegExp(`^${makerOf(f.aircraft)} `), "")) : null
       ),
-      h("span", { class: "tc-foot", "aria-hidden": "true" }, h("span", { class: "tc-go" }, "Track live", svg(icons.next)))
     );
     const li = h("li", { "data-no": f.no }, card);
     cards.set(f.no, () => flightCard(f, r, i, flags, true));

@@ -79,17 +79,8 @@
   font-family: var(--font-ui-title);
   font-weight: 700;
   font-variation-settings: normal;
-  letter-spacing: -0.025em;
-  font-size: 34px;
-}
-[data-platform="ios"] .section-label,
-[data-platform="macos"] .section-label {
-  text-transform: none;
-  letter-spacing: -0.01em;
-  font-size: 15.5px;
-  font-weight: 600;
-  color: var(--ink);
-  margin-bottom: -6px;
+  letter-spacing: -0.03em;
+  font-size: var(--t-head);
 }
 
 /* The glass material, for navigation and floating controls only */
@@ -124,7 +115,7 @@
 [data-platform="ios"] .tab {
   min-height: 54px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: var(--t-label);
   font-weight: 600;
   letter-spacing: 0;
   color: var(--ink);
@@ -138,6 +129,17 @@
   color: var(--tint-apple);
   /* the lens over the selected tab */
   background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+/* An iPad, or an iPhone on its side: the bar keeps its own width, in the middle */
+@media (min-width: 720px) and (max-width: 899.98px) {
+  :root[data-platform="ios"] .tabbar,
+  :root[data-platform="ios"] body.bar-min .tabbar {
+    left: 50%;
+    right: auto;
+  }
+  :root[data-platform="ios"] body.bar-min .tabbar {
+    transform: translateX(-50%) translateY(6px) scale(0.94);
+  }
 }
 /* Scrolling down tucks the bar in, like iOS; scrolling up or tapping brings it back */
 [data-platform="ios"] body.bar-min .tabbar {
@@ -224,7 +226,7 @@
 [data-platform="macos"] .home-up,
 [data-platform="macos"] .p-stat,
 [data-platform="macos"] .x-card {
-  border-radius: 26px;
+  border-radius: var(--r-card);
   box-shadow: none;
 }
 [data-platform="ios"] .x-row + .x-row::before,
@@ -253,8 +255,8 @@
 }
 [data-platform="ios"] .omni-input,
 [data-platform="macos"] .omni-input {
-  font-size: 17px;
-  font-weight: 500;
+  font-size: var(--t-lead);
+  font-weight: 400;
 }
 [data-platform="ios"] .omni-go {
   border-radius: 50%;
@@ -315,7 +317,7 @@
   width: calc(100% - 16px);
   max-width: calc(100% - 16px);
   max-height: calc(100dvh - max(8px, env(safe-area-inset-bottom, 0px)) - 56px);
-  border-radius: 34px;
+  border-radius: var(--r-sheet);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -344,7 +346,7 @@
 /* Today's trip card: concentric with the screen */
 [data-platform="ios"] .home-jn.hero,
 [data-platform="macos"] .home-jn.hero {
-  border-radius: 30px !important;
+  border-radius: var(--r-card) !important;
 }
 [data-platform="ios"] .hj-count,
 [data-platform="macos"] .hj-count {
@@ -400,7 +402,7 @@
     justify-content: flex-start;
     gap: 2px;
     padding: 56px 12px 12px;
-    border-radius: 22px;
+    border-radius: var(--r-card);
   }
   [data-platform="macos"] .tabbar::before,
   [data-platform="windows"] .tabbar::before,
@@ -410,8 +412,8 @@
     top: 18px;
     left: 22px;
     font-family: var(--font-display);
-    font-size: 22px;
-    font-weight: 500;
+    font-size: var(--t-title);
+    font-weight: 400;
     letter-spacing: -0.02em;
     color: var(--ink);
   }
@@ -423,9 +425,9 @@
     gap: 8px;
     min-height: 38px;
     padding: 0 12px;
-    font-size: 13.5px;
+    font-size: var(--t-foot);
     font-weight: 600;
-    border-radius: 10px;
+    border-radius: 8px;
   }
   [data-platform="macos"] .tab-ic,
   [data-platform="windows"] .tab-ic,
@@ -547,16 +549,9 @@
 [data-platform="android"] .search-form h1 {
   font-family: var(--font-ui-title);
   font-variation-settings: "wdth" 110, "GRAD" 0;
-  font-weight: 500;
-  font-size: 36px;
+  font-weight: 400;
+  font-size: var(--t-head);
   letter-spacing: -0.01em;
-}
-[data-platform="android"] .section-label {
-  text-transform: none;
-  letter-spacing: 0.01em;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--m-primary);
 }
 
 /* Navigation bar: tonal surface, the pill indicator behind the selected icon */
@@ -571,15 +566,15 @@
 [data-platform="android"] .tab {
   gap: 4px;
   min-height: 56px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.03em;
+  font-size: var(--t-label);
+  font-weight: 400;
+  letter-spacing: 0;
   color: var(--muted);
 }
 [data-platform="android"] .tab-ic {
   width: 56px;
   height: 32px;
-  border-radius: 16px;
+  border-radius: var(--r-nest);
   transition: background var(--dur-base) var(--ease-out), width var(--dur-slow) var(--spring-soft);
 }
 [data-platform="android"] .tab-ic svg {
@@ -616,8 +611,8 @@
   padding-left: 4px;
 }
 [data-platform="android"] .topbar-title strong {
-  font-size: 20px;
-  font-weight: 500;
+  font-size: var(--t-title);
+  font-weight: 400;
   font-family: var(--font-ui-title);
 }
 [data-platform="android"] .topbar .icon-btn {
@@ -631,11 +626,10 @@
 [data-platform="android"] .home-up,
 [data-platform="android"] .p-stat,
 [data-platform="android"] .x-card,
-[data-platform="android"] .mode-card,
-[data-platform="android"] .jn-entry-wrap {
+[data-platform="android"] .mode-card {
   background: var(--m-container) !important;
   box-shadow: none !important;
-  border-radius: 24px;
+  border-radius: var(--r-card);
 }
 [data-platform="android"] .x-list,
 [data-platform="android"] .home-up {
@@ -647,19 +641,19 @@
 [data-platform="android"] .x-row,
 [data-platform="android"] .hu-row {
   background: var(--m-container);
-  border-radius: 6px;
+  border-radius: var(--r-tag);
 }
 [data-platform="android"] .x-row:first-child,
 [data-platform="android"] .hu-row:first-child {
-  border-radius: 24px 24px 6px 6px;
+  border-radius: var(--r-card) var(--r-card) var(--r-tag) var(--r-tag);
 }
 [data-platform="android"] .x-row:last-child,
 [data-platform="android"] .hu-row:last-child {
-  border-radius: 6px 6px 24px 24px;
+  border-radius: var(--r-tag) var(--r-tag) var(--r-card) var(--r-card);
 }
 [data-platform="android"] .x-row:only-child,
 [data-platform="android"] .hu-row:only-child {
-  border-radius: 24px;
+  border-radius: var(--r-card);
 }
 [data-platform="android"] .x-row + .x-row::before,
 [data-platform="android"] .hu-row + .hu-row::before {
@@ -669,7 +663,7 @@
   box-shadow: none !important;
   background: var(--m-secondary-container);
   color: var(--m-on-secondary-container);
-  border-radius: 28px !important;
+  border-radius: var(--r-card) !important;
 }
 [data-platform="android"] .home-jn.hero::before {
   display: none;
@@ -710,7 +704,7 @@
   border-radius: 999px;
   min-height: 56px;
   font-weight: 600;
-  letter-spacing: 0.01em;
+  letter-spacing: 0;
 }
 [data-platform="android"] .cta:not(.secondary),
 [data-platform="android"] body[data-mode] .cta:not(.secondary) {
@@ -727,7 +721,7 @@
 [data-platform="android"] .cta:active,
 [data-platform="android"] .omni-go:active,
 [data-platform="android"] .x-go:active {
-  border-radius: 16px;
+  border-radius: var(--r-nest);
   transform: none;
 }
 
@@ -762,13 +756,13 @@
 
 /* Bottom sheets: 28 dp corners and a drag handle */
 [data-platform="android"] dialog.sheet {
-  border-radius: 28px 28px 0 0;
+  border-radius: var(--r-card) var(--r-card) 0 0;
   background: var(--m-container-high);
   overscroll-behavior: contain;
 }
 @media (min-width: 720px) {
   [data-platform="android"] dialog.sheet {
-    border-radius: 28px;
+    border-radius: var(--r-card);
   }
 }
 [data-platform="android"] .sheet-grab {
@@ -786,7 +780,7 @@
   z-index: 24;
   width: 56px;
   height: 56px;
-  border-radius: 16px;
+  border-radius: var(--r-nest);
   background: var(--m-primary);
   color: var(--m-on-primary);
   box-shadow: var(--shadow-float);
@@ -872,15 +866,8 @@
   font-family: var(--font-ui-title);
   font-variation-settings: normal;
   font-weight: 600;
-  font-size: 32px;
+  font-size: var(--t-num);
   letter-spacing: 0;
-}
-[data-platform="windows"] .section-label {
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--ink);
 }
 /* Navigation: acrylic, the selected item marked by the accent pill */
 [data-platform="windows"] .tabbar {
@@ -891,7 +878,7 @@
 }
 [data-platform="windows"] .tab {
   border-radius: 4px;
-  font-size: 11px;
+  font-size: var(--t-label);
   font-weight: 400;
   color: var(--ink-soft);
 }
@@ -1004,7 +991,7 @@
 [data-platform="windows"] .cta {
   border-radius: 4px;
   min-height: 44px;
-  font-size: 15.5px;
+  font-size: var(--t-body);
   font-weight: 600;
 }
 [data-platform="windows"] .cta:not(.secondary),
@@ -1086,7 +1073,7 @@
   min-height: 60px;
   padding: 12px;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--r-nest);
   background: var(--card);
   box-shadow: var(--shadow);
   text-align: left;
@@ -1097,13 +1084,13 @@
   transform: scale(0.96);
 }
 .look-pick b {
-  font-size: 14.5px;
+  font-size: var(--t-foot);
   font-weight: 700;
 }
 .look-pick small {
-  font-size: 12px;
+  font-size: var(--t-label);
   color: var(--muted);
-  line-height: 1.3;
+  line-height: 1.25;
 }
 .look-pick button[aria-checked="true"] {
   box-shadow: 0 0 0 2px var(--ink);

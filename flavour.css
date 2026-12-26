@@ -1,59 +1,21 @@
 /* Track: component shapes (boarding pass, cards, Ask, insights, Know before you go).
    Colours and type live in theme.css only. */
 /* ---------- Tab bar: tinted with where you are ---------- */
-:root[data-platform] .tab[aria-current="page"] {
-  color: var(--deep);
-}
-:root[data-platform] .tab[aria-current="page"] .tab-ic {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--deep);
-}
-:root[data-platform="ios"] .tab[aria-current="page"] {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-}
 :root[data-platform="windows"] .tab[aria-current="page"] .tab-ic svg,
 :root[data-platform="windows"] .tab[aria-current="page"]::after {
   color: var(--accent);
   background-color: transparent;
 }
-:root[data-platform="windows"] .tab[aria-current="page"]::after {
-  background: var(--accent);
-}
-.tab-badge {
-  background: var(--sun) !important;
-  color: #302e2d !important;
-}
 
 /* ---------- Main buttons: the mode's deep colour with a soft sheen ---------- */
-:root[data-platform] .cta:not(.secondary),
-:root[data-platform] body[data-mode] .cta:not(.secondary) {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 60%), var(--fill);
-  color: var(--on-fill);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 24px -12px color-mix(in srgb, var(--deep) 75%, transparent);
-}
-:root[data-platform] .omni-go,
-:root[data-platform] .x-go {
-  background: var(--fill);
-  color: var(--on-fill);
-}
 
 /* ---------- Today ---------- */
-:root[data-platform] .omni {
-  background: var(--card);
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--deep) 12%, transparent), 0 10px 26px -18px color-mix(in srgb, var(--deep) 60%, transparent);
-}
-:root[data-platform] .omni:focus-within {
-  box-shadow: 0 0 0 2px var(--deep), 0 14px 30px -18px color-mix(in srgb, var(--deep) 60%, transparent);
-}
 /* Example chips, like luggage tags */
 :root[data-platform] .omni-hint span {
   position: relative;
   padding-left: 24px;
-  background: var(--card);
-  color: var(--deep);
   border: 0;
   border-radius: 8px 999px 999px 8px;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--deep) 10%, transparent);
 }
 :root[data-platform] .omni-hint span::before {
   content: "";
@@ -71,32 +33,19 @@
 :root[data-platform] .mode-card {
   min-height: 188px;
   padding: 16px 16px 16px;
-  border-radius: 26px;
+  border-radius: var(--r-card);
   box-shadow: none !important;
   overflow: hidden;
   justify-content: space-between;
-}
-:root[data-platform] .mode-card.train {
-  background: linear-gradient(165deg, var(--mint-tint), color-mix(in srgb, var(--mint-tint) 55%, var(--card))) !important;
-  color: var(--mint-deep) !important;
-}
-:root[data-platform] .mode-card.flight {
-  background: linear-gradient(165deg, var(--blue-tint), color-mix(in srgb, var(--blue-tint) 55%, var(--card))) !important;
-  color: var(--blue-deep) !important;
 }
 
 /* Your next trip: a boarding pass */
 :root[data-platform] .home-jn.hero {
   padding: 0;
   gap: 0;
-  border-radius: 26px !important;
+  border-radius: var(--r-card) !important;
   overflow: visible;
-  background: var(--card);
   color: var(--ink);
-  box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--mint-deep) 70%, transparent), 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent) !important;
-}
-:root[data-platform] .home-jn.hero.flight {
-  box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--blue-deep) 70%, transparent), 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent) !important;
 }
 :root[data-platform] .home-jn.hero::before {
   display: none;
@@ -106,7 +55,7 @@
   display: grid;
   gap: 12px;
   padding: 16px 16px 16px;
-  border-radius: 26px 26px 0 0;
+  border-radius: var(--r-card) var(--r-card) 0 0;
   background: var(--pass);
   color: #fff;
   position: relative;
@@ -124,28 +73,15 @@
   border: 2px dashed rgba(255, 255, 255, 0.16);
   pointer-events: none;
 }
-:root[data-platform] .home-jn.hero.train {
-  --pass: linear-gradient(135deg, #14513a, #23855d 70%, #3a9d70);
-}
-:root[data-platform] .home-jn.hero.flight {
-  --pass: linear-gradient(135deg, #1b3d6c, #2f68b8 70%, #4a83d0);
-}
 
 :root[data-platform] .home-jn.hero .home-jn-icon {
-  background: rgba(255, 255, 255, 0.18) !important;
   color: #fff !important;
 }
 :root[data-platform] .home-jn.hero .hj-label {
   color: rgba(255, 255, 255, 0.86);
 }
-:root[data-platform] .home-jn.hero .hj-count {
-  background: var(--sun);
-  color: #302e2d;
-  border-radius: 999px;
-}
 :root[data-platform] .home-jn.hero .hj-code {
-  font-size: 46px;
-  color: #fff;
+  font-size: var(--t-hero);
 }
 :root[data-platform] .home-jn.hero .hj-city {
   color: rgba(255, 255, 255, 0.78);
@@ -166,7 +102,6 @@
 :root[data-platform] .home-jn.hero .hj-foot {
   position: relative;
   padding: 12px 16px 16px;
-  border-top: 2px dashed color-mix(in srgb, var(--ink) 14%, transparent);
   color: var(--ink-soft);
 }
 :root[data-platform] .home-jn.hero .hj-foot::before,
@@ -177,16 +112,12 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--world);
 }
 :root[data-platform] .home-jn.hero .hj-foot::before {
   left: -10px;
 }
 :root[data-platform] .home-jn.hero .hj-foot::after {
   right: -10px;
-}
-:root[data-platform] .home-jn.hero .hj-go {
-  color: var(--accent);
 }
 /* the trips after it: small tickets with a coloured stub */
 :root[data-platform] .home-up {
@@ -197,7 +128,7 @@
 }
 :root[data-platform] .hu-row {
   background: var(--card);
-  border-radius: 16px !important;
+  border-radius: var(--r-nest) !important;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent), 0 6px 16px -12px rgba(0, 0, 0, 0.3);
   overflow: hidden;
   padding-left: 16px;
@@ -209,74 +140,37 @@
   top: 0;
   bottom: 0;
   width: 6px;
-  background: var(--mint);
 }
 :root[data-platform] .hu-row + .hu-row::before {
   display: none;
 }
-:root[data-platform] .home-jn-all {
-  color: var(--deep);
-}
 
 /* Ask Track, on Today: a postcard from your travel buddy */
-:root[data-platform] .ask-entry {
-  background: linear-gradient(120deg, var(--apricot-soft), color-mix(in srgb, var(--mint-tint) 70%, var(--card)));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--apricot) 25%, transparent);
-  border-radius: 20px;
-}
 :root[data-platform] .ask-entry strong {
   font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 19px;
-  color: var(--deep);
+  font-weight: 400;
 }
 
 /* ---------- Track's mark as the buddy's face ---------- */
-.ask-spark.buddy,
-.ask-avatar.buddy,
-.x-icon.ask.buddy {
-  background: none !important;
-  padding: 0;
-  border-radius: 50%;
-  box-shadow: 0 4px 10px -4px rgba(23, 58, 45, 0.5);
-}
-.buddy svg {
-  display: block !important;
-  width: 100% !important;
-  height: 100% !important;
-}
 
 /* ---------- Ask Track: a warm conversation ---------- */
 #view-ask .ask-log {
   gap: 16px;
 }
 .ask-msg.you p {
-  background: var(--fill);
-  color: var(--on-fill);
-  border-radius: 22px 22px 6px 22px;
+  border-radius: var(--r-card) var(--r-card) var(--r-tag) var(--r-card);
   box-shadow: 0 8px 18px -14px color-mix(in srgb, var(--deep) 80%, transparent);
 }
 .ask-body {
-  border-radius: 22px 22px 22px 6px;
-  background: var(--card);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent), 0 10px 24px -20px rgba(0, 0, 0, 0.4);
+  border-radius: var(--r-card) var(--r-card) var(--r-card) var(--r-tag);
 }
 .ask-body > p:first-child {
-  font-size: 15.5px;
-}
-.ask-act {
-  background: var(--fill);
-  color: var(--on-fill);
+  font-size: var(--t-body);
 }
 /* Follow-ups, like luggage tags */
 .ask-chip {
   position: relative;
-  padding-left: 24px;
   border: 0;
-  border-radius: 8px 999px 999px 8px;
-  background: var(--apricot-soft);
-  color: color-mix(in srgb, var(--apricot) 35%, var(--ink));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--apricot) 30%, transparent);
 }
 .ask-chip::before {
   content: "";
@@ -315,9 +209,7 @@
   left: 0;
   width: 22px;
   height: 12px;
-  border-radius: 5px 9px 3px 3px;
-  background: var(--accent);
-  box-shadow: inset -5px 2px 0 -2px rgba(255, 255, 255, 0.7);
+  border-radius: 4px 8px 2px 2px;
   animation: chugAlong 1.4s var(--ease-in-out) infinite alternate;
 }
 @keyframes chugAlong {
@@ -325,44 +217,19 @@
     left: 52px;
   }
 }
-.ask-send {
-  background: var(--fill) !important;
-  color: var(--on-fill) !important;
-}
 
 /* ---------- Insights: a note from Track, not a dashboard ---------- */
 .insight {
   position: relative;
-  background:
-    repeating-linear-gradient(180deg, transparent 0 27px, color-mix(in srgb, var(--accent) 7%, transparent) 27px 28px),
-    var(--card);
-  border-radius: 26px;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent), 0 14px 32px -24px rgba(0, 0, 0, 0.45);
-}
-
-.in-kicker {
-  font-family: var(--hand);
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-  color: color-mix(in srgb, var(--apricot) 55%, var(--ink));
-  gap: 4px;
-}
-.in-kicker svg {
-  display: none;
+  border-radius: var(--r-card);
 }
 .in-title {
-  font-family: var(--font-display);
-  font-variation-settings: "SOFT" 100, "opsz" 48;
-  font-weight: 500;
-  font-size: 20px;
-  line-height: 1.22;
-  color: var(--deep);
+  font-size: var(--t-title);
+  line-height: 1.25;
 }
 .in-chart {
   background: color-mix(in srgb, var(--world) 70%, var(--card));
-  border-radius: 18px;
+  border-radius: var(--r-card);
 }
 .in-mark {
   border-radius: 50%;
@@ -374,54 +241,13 @@
 }
 
 /* ---------- Search: the My trips ticket, as before ---------- */
-:root[data-platform] .jn-entry-wrap {
-  background: linear-gradient(135deg, var(--fill), var(--fill-2)) !important;
-  color: var(--on-fill);
-  box-shadow: 0 12px 28px -14px color-mix(in srgb, var(--deep) 70%, transparent) !important;
-  border-radius: 22px;
-}
-:root[data-platform] .jn-entry-wrap::before,
-:root[data-platform] .jn-entry-wrap::after {
-  display: block;
-}
-:root[data-platform] .jn-entry-icon {
-  background: color-mix(in srgb, var(--on-fill) 16%, transparent);
-  color: inherit;
-}
-:root[data-platform] .jn-entry small,
-:root[data-platform] .jn-entry-go svg {
-  color: inherit;
-  opacity: 0.82;
-}
-:root[data-platform] .jn-entry-add {
-  color: inherit;
-  border-top: 1.5px dashed color-mix(in srgb, var(--on-fill) 30%, transparent);
-}
 
 /* ---------- Explore and You: tinted icons, warm cards ---------- */
-:root[data-platform] .x-card.x-plane {
-  background: linear-gradient(160deg, var(--blue-tint), var(--card) 60%);
-}
-:root[data-platform] .p-stat strong {
-  color: var(--deep);
-}
-:root[data-platform] .p-stat.train strong {
-  color: var(--mint);
-}
-:root[data-platform] .p-stat.flight strong {
-  color: var(--blue);
-}
 
 @media (prefers-reduced-motion: reduce) {
   .dots::after {
     animation: none;
   }
-}
-:root[data-platform] .home-jn.hero.flight .hj-go {
-  color: var(--blue);
-}
-:root[data-platform] .home-jn.hero.train .hj-go {
-  color: var(--mint);
 }
 
 /* ---------- The boarding pass: fields, then the train or flight and the way in ---------- */
@@ -431,7 +257,6 @@
 }
 .hj-fields {
   display: grid;
-  grid-auto-flow: column;
   grid-auto-columns: 1fr;
   gap: 8px;
 }
@@ -441,17 +266,14 @@
   min-width: 0;
 }
 .hj-field small {
-  font-size: 10.5px;
+  font-size: var(--t-label);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
 }
 .hj-field b {
-  font-family: var(--font-display);
-  font-variation-settings: "SOFT" 50, "opsz" 48;
-  font-size: 22px;
-  font-weight: 500;
+  font-size: var(--t-title);
   line-height: 1.1;
   color: var(--ink);
   white-space: nowrap;
@@ -463,7 +285,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13.5px;
+  font-size: var(--t-foot);
   font-weight: 600;
   color: var(--ink-soft);
 }
@@ -476,7 +298,7 @@
 .hj-fields + .hj-foot-row {
   padding-top: 8px;
   border-top: 1px solid var(--hair);
-  font-size: 13.5px;
+  font-size: var(--t-foot);
   color: var(--muted);
 }
 
@@ -489,10 +311,6 @@
   gap: 8px;
   margin: 6px 0 4px;
 }
-.know .in-kicker {
-  font-size: 24px;
-  margin-bottom: -2px;
-}
 .kn-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
@@ -502,9 +320,8 @@
   display: grid;
   gap: 2px;
   padding: 12px;
-  border-radius: 18px;
+  border-radius: var(--r-card);
   background: var(--card);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
   animation: riseIn var(--dur-slow) var(--ease-out) both;
 }
 .kn-tile:nth-child(2) { animation-delay: 40ms; }
@@ -514,37 +331,22 @@
 .kn-ic {
   width: 30px;
   height: 30px;
-  border-radius: 10px;
+  border-radius: 8px;
   display: grid;
   place-items: center;
   margin-bottom: 6px;
-  background: var(--tint);
-  color: var(--accent);
-}
-.know.flight .kn-tile:nth-child(3n + 2) .kn-ic,
-.know.train .kn-tile:nth-child(3n + 2) .kn-ic {
-  background: var(--violet-tint);
-  color: var(--violet);
-}
-.know .kn-tile:nth-child(3n) .kn-ic {
-  background: color-mix(in srgb, var(--sun) 28%, var(--card));
-  color: color-mix(in srgb, var(--sun) 40%, var(--ink));
 }
 .kn-ic svg {
   width: 17px;
   height: 17px;
 }
 .kn-tile b {
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
   line-height: 1.1;
 }
 .kn-tile small {
-  font-size: 12px;
+  font-size: var(--t-label);
   color: var(--muted);
-  line-height: 1.3;
+  line-height: 1.25;
 }
 .kn-more {
   display: grid;
@@ -555,23 +357,19 @@
 }
 .kn-card {
   padding: 16px;
-  border-radius: 20px;
+  border-radius: var(--r-card);
   background: var(--card);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
   animation: riseIn var(--dur-slow) var(--ease-out) both;
 }
 .kn-card > b {
   display: block;
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: var(--t-lead);
   line-height: 1.25;
 }
 .kn-card > small {
   display: block;
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--t-label);
   color: var(--muted);
 }
 .kn-chart .chart {
@@ -584,7 +382,7 @@
   display: flex;
   gap: 8px;
   align-items: flex-start;
-  font-size: 14.5px;
+  font-size: var(--t-foot);
   color: var(--ink-soft);
 }
 .kn-line svg {
@@ -592,7 +390,6 @@
   width: 18px;
   height: 18px;
   margin-top: 2px;
-  color: var(--accent);
 }
 .kn-route {
   display: flex;
@@ -603,11 +400,9 @@
   flex: none;
   width: 34px;
   height: 34px;
-  border-radius: 11px;
+  border-radius: 8px;
   display: grid;
   place-items: center;
-  background: var(--tint);
-  color: var(--accent);
 }
 .kn-route-ic svg {
   width: 18px;
@@ -616,7 +411,7 @@
 .kn-route-lines {
   display: grid;
   gap: 4px;
-  font-size: 14.5px;
+  font-size: var(--t-foot);
   color: var(--ink-soft);
 }
 .kn-route-lines b {
@@ -626,12 +421,6 @@
   display: flex;
   gap: 12px;
   align-items: center;
-}
-.kn-wx.day {
-  background: linear-gradient(120deg, color-mix(in srgb, #ffd23f 22%, var(--card)), var(--card) 70%);
-}
-.kn-wx.night {
-  background: linear-gradient(120deg, color-mix(in srgb, #6c5cff 22%, var(--card)), var(--card) 70%);
 }
 .kn-wx-ic {
   flex: none;
@@ -646,12 +435,12 @@
 }
 .kn-wx b {
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: var(--t-title);
   font-weight: 700;
 }
 .kn-wx small {
   display: block;
-  font-size: 13.5px;
+  font-size: var(--t-foot);
   color: var(--muted);
 }
 .kn-points {
@@ -661,7 +450,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13.5px;
+  font-size: var(--t-foot);
   font-weight: 600;
   color: var(--muted);
 }

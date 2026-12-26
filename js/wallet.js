@@ -10,6 +10,7 @@
 
 import { closeOnBackdrop, h, svg, clock, dayLabel, longDate, addDays, todayIn, IST, flightNo } from "./util.js";
 import { icons } from "./icons.js";
+import { catchUpFlight } from "./catch-up.js";
 import { loadJourneys, addJourney, flightJourney, flownOn, historyRow, departsFrom, passJourney, updateJourney, isFlight } from "./journeys.js";
 import { peopleBook, myName } from "./people.js";
 import { readFile, readText, scanCamera, drawBarcode } from "./pass-scan.js";
@@ -241,6 +242,7 @@ export function openAddPass({ trip = null, old = false, toast = () => {}, onSave
           const t = tripFor(l.flight, l.date);
           if (!t && isOld(l.date)) {
             const j = addJourney(await oldTrip(l, { seat: l.seat || null, bookingCode: l.pnr || null, for: who }));
+            if (j) catchUpFlight(j).catch(() => {}); // its times, gates and plane, looked up once
             if (j) past.push(j);
             else unsaved = true;
             continue;

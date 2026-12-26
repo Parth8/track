@@ -18,7 +18,7 @@ export class ApiError extends Error {
 function wellFormed(path, b) {
   if (!b || typeof b !== "object") return false;
   if (path === "/api/train") return !!b.number && Array.isArray(b.stops) && b.stops.length > 1 && !!b.status;
-  if (path === "/api/flight") return !!b.number && !!b.departure && !!b.arrival && !!b.status;
+  if (path === "/api/flight" || path === "/api/flight/past") return !!b.number && !!b.departure && !!b.arrival && !!b.status;
   if (path === "/api/between") return Array.isArray(b.trains);
   if (path === "/api/flights") return Array.isArray(b.flights);
   if (path === "/api/aircraft") return !!b.reg;
@@ -40,7 +40,7 @@ export async function api(path, params = {}, { timeout = 20000, retries = 1 } = 
       // A reply cut short or missing what every screen needs is an error, not an empty journey
       if (res.ok && !wellFormed(path, body)) throw new ApiError("bad_reply", "Live data came back incomplete.", 502);
       if (res.ok) {
-        if (path === "/api/flight" || path === "/api/aircraft") return withCities(body);
+        if (path === "/api/flight" || path === "/api/flight/past" || path === "/api/aircraft") return withCities(body);
         // What travellers told Track about this run (where they got off, stations passed while it
         // went unreported), merged in before anything reads it: one answer for every screen.
         if (path === "/api/train") return withTravellerReports(body, params.no, params.date);

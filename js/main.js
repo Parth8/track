@@ -35,7 +35,7 @@ import { followRide, followedFor, checkRides } from "./ride.js";
 import { openAddPass, openWallet } from "./wallet.js";
 import { airlineMark } from "./airline.js";
 import { allRecords, clearRecords, importRecords } from "./trip-record.js";
-import { catchUpFlights } from "./catch-up.js";
+import { catchUpFlights, pastFlight } from "./catch-up.js";
 import { passesFor, onPassesChange, passesForBackup, clearPasses, restorePasses, savePasses } from "./passes.js";
 import { createJourneysView, createJourneySheets, checkDueBookings, copyLater } from "./journeys-ui.js";
 import { withExpected, knockOns } from "./knock-on.js";
@@ -289,7 +289,6 @@ function paintRailFirst() {
   const rail = railFirst();
   omniIn.placeholder = omniHint();
   for (const s of document.querySelectorAll("#omni-hint [data-rail]")) s.hidden = !rail;
-  $("#jn-entry-add").lastChild.textContent = rail ? "Add a trip: PNR, train or flight" : "Add a trip: flight or train";
 }
 paintRailFirst();
 onJourneysChange(paintRailFirst);
@@ -787,14 +786,14 @@ function paintProfile() {
   const mine = (j) => !j.for;
   const st = pastStats(mine);
   const up = sortedJourneys("upcoming").filter(mine).length;
+  const all = sortedJourneys("all").filter(mine);
+  const t = travelInsights(all);
   put($("#profile-stats"),
     st.count || up
-      ? statsCard(st, { upcoming: up })
+      ? statsCard(st, { upcoming: up, brief: !!st.count && t.past === st.count })
       : h("div", { class: "p-empty" }, h("strong", { text: "Your travel, added up" }), h("span", { text: "Save trips in Trips and they'll count here: kilometres, flights, and how often you arrived within 15 minutes." }))
   );
   // The year at a glance: trips by month, distance by train and air, and what stands out
-  const all = sortedJourneys("all").filter(mine);
-  const t = travelInsights(all);
   const year = t.months.reduce((n, m) => n + m.train + m.flight, 0);
   put($("#profile-year"),
     year
@@ -837,13 +836,6 @@ function syncModeSwitch(mode) {
   $("#mode-switch").dataset.on = mode;
 }
 
-$("#jn-entry-add").addEventListener("click", () => journeySheets.openAdd(null, { kind: current().mode === "flight" ? "flight" : "train" }));
-$("#jn-entry").addEventListener("click", (e) => {
-  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-  e.preventDefault();
-  navigate({ m: current().mode || "train", v: "journeys" });
-});
-
 $("#search-back").addEventListener("click", (e) => {
   e.preventDefault();
   navigate({}, { back: true });
@@ -873,7 +865,6 @@ const journeySheets = createJourneySheets({
     if (!views.status.hidden && session?.data) paint(); // "Save to My trips" on a train page: now saved
     if (!views.results.hidden) resultsBy.train.redraw();
     paintHomeJourney();
-    syncJourneyEntry();
   },
 });
 const journeysView = createJourneysView({ root: $("#journeys-root"), navigate, toast: (m, a) => toast(m, a), sheets: journeySheets });
@@ -886,25 +877,10 @@ $("#journeys-back").addEventListener("click", (e) => {
 onPassesChange(() => !views.home.hidden && paintHomeJourney());
 onJourneysChange(() => {
   paintHomeJourney();
-  syncJourneyEntry();
   syncTripsBadge();
   if (!views.profile.hidden) paintProfile();
   setTimeout(autoPinToday, 0); // a trip saved for today pins itself
 });
-
-/** On the train search screen: a way in, saying what's coming up. */
-function syncJourneyEntry() {
-  const up = sortedJourneys("upcoming");
-  const next = up[0];
-  const day = (iso) => new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: IST }).format(new Date(iso));
-  $("#jn-entry-sub").textContent = next
-    ? `${tripStage(next) === "onway" ? "On its way now" : `Next: ${day(next.dep)}`} · ${isFlight(next) ? "✈ " : ""}${next.from.code} → ${next.to.code}${next.coach ? ` · ${next.coach}${next.seat ? ` ${next.seat}` : ""}` : isFlight(next) && next.seat ? ` · Seat ${next.seat}` : ""}`
-    : "Live status, seats and bookings for your trains and flights, in one place";
-  const count = $("#jn-entry-count");
-  count.hidden = !up.length;
-  count.textContent = String(up.length);
-  $("#jn-entry-wrap").classList.toggle("has-trips", !!up.length);
-}
 
 /** How to open a saved trip: its live status when it can be tracked, else My trips. */
 function openTrip(j) {
@@ -1099,7 +1075,7 @@ function paintHomeJourney(opts = {}) {
         h("span", { class: "home-jn-icon" }, fl ? airlineMark(j.no, "l", j.startDate) : svg(icons.trainFront), live ? h("i", { class: "live-dot", "aria-hidden": "true" }) : null),
         avatar(j.for || null, { size: "s" }),
         // The date stays on one line ("Wed 16 Dec", never "Wed 16 / Dec")
-        h("small", { class: "hj-label" }, `${j.for ? `${j.for}'s` : at === 0 && tripStage(j) === "ahead" ? "Your next" : "Your"} ${fl ? "flight" : "train"} · `, h("span", { class: "nobr", text: when })),
+        h("small", { class: "hj-label" }, h("span", {}, `${j.for ? `${j.for}'s` : at === 0 && tripStage(j) === "ahead" ? "Your next" : "Your"} ${fl ? "flight" : "train"}`), " ", h("span", { class: "nobr", text: when })),
         count
       ),
       h(
@@ -2509,8 +2485,6 @@ function setupSearch(r) {
 
   document.title = `${byRoute ? (r.mode === "flight" ? "Flights between airports" : "Trains between stations") : r.mode === "flight" ? "Find a flight" : "Find a train"} · Track`;
   byToggle.hidden = !MODES[r.mode]?.route;
-  $("#jn-entry-wrap").hidden = !r.mode; // My trips holds trains and flights, so it's on both
-  syncJourneyEntry();
   const [numberLabel, groupLabel] = BY_LABEL[r.mode] || BY_LABEL.train;
   $("#by-number-label").textContent = numberLabel;
   byToggle.setAttribute("aria-label", groupLabel);
@@ -2730,9 +2704,16 @@ async function fetchStatus(s, params) {
   throw new ApiError("not_found", s.mode === "train" ? `Train ${s.no} wasn't found running recently, so its timetable isn't available.` : `Flight ${fmtFlight(s.no)}'s schedule couldn't be read from a free source just now. It shows within two days of the flight, or try again later.`, 404);
 }
 
+/** That day's own record, looked up once and kept by the server: gates, belt, plane and real times. */
+async function dayRecord(s, want) {
+  const f = await pastFlight(s.no, want);
+  if (!["landed", "cancelled", "diverted"].includes(f?.status?.phase)) return null;
+  return { ...f, status: { ...f.status, past: true, record: true, reported: true, leftGate: true, planned: false } };
+}
+
 /**
  * A day older than the live sources keep. Flights: today's flight carries about two weeks of
- * records (when it really left and arrived), so a day in there shows its real times. Older, and
+ * records (when it really left and arrived); up to a year back, one lookup has that day. Older, and
  * for trains past 3 days, the timetable for that day, marked as such.
  */
 async function pastDay(s, want, opts) {
@@ -2746,7 +2727,12 @@ async function pastDay(s, want, opts) {
     p.status.past = true;
     const rec = s.mode === "flight" ? (x.history || []).find((r) => r.date === want) : null;
     if (rec) Object.assign(p, flightFromRecord(p, rec));
+    else if (s.mode === "flight") return (await dayRecord(s, want)) || p;
     return p;
+  }
+  if (s.mode === "flight") {
+    const f = await dayRecord(s, want);
+    if (f) return f;
   }
   throw new ApiError("not_found", s.mode === "train" ? `Train ${s.no} wasn't found running recently, so its timetable isn't available.` : `Flight ${fmtFlight(s.no)} wasn't found around today, so its record isn't available.`, 404);
 }
@@ -2856,7 +2842,7 @@ function paint() {
       ? "From the flight's record: when it really left and arrived, with whatever else was reported that day."
       : s.mode === "train"
         ? "Live records go back 3 days, so this is the timetable for that day, not how it ran."
-        : "Flight records go back about two weeks, so this is the schedule for that day, not how it went.";
+        : "No record of how it went, so this is the schedule for that day.";
     view.node.prepend(h("div", { class: "banner info planned", role: "note" }, svg(icons.calendar), h("span", {}, h("strong", { text: `${longDate(s.date)}. ` }), words)));
   } else if (s.data.status?.planned) {
     const when = s.mode === "train" ? "when the run starts" : "two days before the flight";
@@ -3287,7 +3273,7 @@ function describe(err, s) {
         title: `${when}${date.slice(0, 4) !== today().slice(0, 4) ? ` ${date.slice(0, 4)}` : ""} is too old to fetch`,
         body: isTrain
           ? "Trains are kept for 3 days after they run, so how this one ran isn't available any more."
-          : "Flights are kept for about two weeks, so how this one went isn't available any more.",
+          : "Flights are kept for about a year, so how this one went isn't available any more.",
         actions: [{ label: isTrain ? "Show its usual timetable" : "Show its usual schedule", run: () => ((s.timetableOk = true), load()) }, edit],
       };
     case "offline":

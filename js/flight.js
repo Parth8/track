@@ -1,7 +1,7 @@
 import { airlineMark } from "./airline.js";
 import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, isLateTone, delayTone, fmtMin, LATE_FROM, flightArrival, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
 import { heightChart } from "./charts.js";
-import { icons, weatherLook, bodyType } from "./icons.js";
+import { icons, weatherLook } from "./icons.js";
 import { endBadge, tripFacts, signal } from "./marks.js";
 import { zoneChip, zoneName, offsetMin, tzHintSeen, deviceZone } from "./tz.js";
 import { conditions, forecastAt, rough, wxWords, skyWords } from "./airwx.js";
@@ -655,22 +655,16 @@ export function renderFlight(f, ctx = {}) {
           small ? h("small", { text: small }) : null
         );
 
+  // Only what the cards above don't already say: the plane, length, distance and terminals are up there
   const fixed = [];
-  const body = bodyType(f.aircraft?.model);
-  if (body) fixed.push(tile(body.icon, "", body.label, f.aircraft.model, f.aircraft.reg ? `Registration ${f.aircraft.reg}` : f.aircraft.code ? `Type ${f.aircraft.code}` : null));
   if (f.plan?.eteMin && !(phase === "landed" && dep.actual && arr.actual))
     fixed.push(tile(icons.plane, "", "Planned air time", duration(f.plan.eteMin * 60000), [f.plan.speedKmh ? `Cruise ${f.plan.speedKmh.toLocaleString("en-IN")} km/h` : null, f.plan.altitudeFt ? `${f.plan.altitudeFt.toLocaleString("en-IN")} ft` : null].filter(Boolean).join(", ") || null));
   const seats = f.seats && [f.seats.first ? `${f.seats.first} first` : null, f.seats.business ? `${f.seats.business} business` : null, f.seats.economy ? `${f.seats.economy} economy` : null].filter(Boolean);
   if (seats?.length) fixed.push(tile(icons.seat || icons.desk, "lav", "Seats", seats.join(", "), null));
   if (phase === "landed" && dep.actual && arr.actual) {
     fixed.push(tile(icons.timer, "", "Time in the air", duration(Date.parse(arr.actual) - Date.parse(dep.actual)), "Runway to runway"));
-  } else if (blockMins) {
-    fixed.push(tile(icons.timer, "", "Flight time", duration(blockMins), "Gate to gate"));
   }
-  if (f.distanceKm) fixed.push(tile(icons.route, "", "Distance", `${f.distanceKm.toLocaleString("en-IN")} km`, "In a straight line, airport to airport"));
   if (phase === "pre" && dep.checkIn) fixed.push(tile(icons.desk, "lav", "Check-in", `Desks ${dep.checkIn}`, `At ${dep.code}`));
-  if (dep.terminal || arr.terminal)
-    fixed.push(tile(icons.terminal, "lav", "Terminals", `${dep.terminal ? `T${dep.terminal}` : dep.code} to ${arr.terminal ? `T${arr.terminal}` : arr.code}`, null));
 
   const wide = [];
   for (const [m, when] of [[dep, "departures"], [arr, "arrivals"]]) {

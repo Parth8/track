@@ -35,7 +35,7 @@ const isText = (v) => typeof v === "string";
 const isNum = (v) => Number.isFinite(v);
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const TYPES = [
-  [isText, "kind name arr depTz arrTz fromArr cls coach seat pnr bookingCode notes for aircraft createdAt filledAt gate terminal caughtAt"],
+  [isText, "kind name arr depTz arrTz fromArr cls coach seat pnr bookingCode notes for aircraft createdAt filledAt gate terminal caughtAt pastAt"],
   [isNum, "schedMin km"],
   [isObj, "stopOverride booking result lastSeen travellers timeCheck coachOrder told"],
   [Array.isArray, "changes classes"],

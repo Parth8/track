@@ -3,13 +3,14 @@
 
 import { openAddPass, openWallet } from "./wallet.js";
 import { airlineMark } from "./airline.js";
-import { catchUpFlight } from "./catch-up.js";
+import { catchUpFlight, pastFlight, pastRow } from "./catch-up.js";
+import { keepRunRecord, distilFlight } from "./trip-record.js";
 import { passesFor } from "./passes.js";
-import { closeOnBackdrop, h, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion, LATE_FROM, delayTone, tzOffset, flightNo } from "./util.js";
+import { closeOnBackdrop, h, put, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion, LATE_FROM, delayTone, tzOffset, flightNo } from "./util.js";
 import { icons } from "./icons.js";
 import { api, ApiError } from "./api.js";
 import { get as getLive } from "./live.js";
-import { statsCard } from "./stats-ui.js";
+import { statsLine } from "./stats-ui.js";
 import { flightStory, trainStory } from "./trip-story.js";
 import { tripLink } from "./links.js";
 import { stationField, shortDay } from "./finder.js";
@@ -18,7 +19,7 @@ import { endBadge, tripFacts } from "./marks.js";
 import { zoneChip } from "./tz.js";
 import { knowBefore, describeChange } from "./know.js";
 import { createDateField } from "./datefield.js";
-import { pickRange, dayHint } from "./dates.js";
+import { pickRange, dayHint, dayKind } from "./dates.js";
 import { avatar, peopleBook, setPerson, personPhoto, myPhoto, canPickContact, pickContact, photoInput } from "./people.js";
 import {
   isFlight,
@@ -520,6 +521,10 @@ const seatText = (j) => (isFlight(j) ? [j.seat ? `Seat ${j.seat}` : null, j.book
 const tzFrom = (j) => (isFlight(j) && j.depTz) || IST;
 const tzTo = (j) => (isFlight(j) && j.arrTz) || IST;
 
+/** Why a past flight doesn't show how it went. */
+const PAST_NOTE = (j) =>
+  daysUntil(j.startDate) < -360 ? " Flight records go back about a year, so how it went isn't known." : j.pastAt ? " Track looked, and found no record of how it went." : " Track is looking for how it went.";
+
 /* ================================================================== */
 /* The list                                                            */
 /* ================================================================== */
@@ -557,26 +562,19 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
       h(
         "span",
         { class: "jc-body", "aria-hidden": "true" },
+        h("span", { class: "jc-top" }, h("span", { class: `jc-for${j.for ? "" : " mine"}` }, avatar(j.for || null, { size: "xs", label: false }), j.for ? `${j.for}'s trip` : "Your trip"), chip ? h("span", { class: `chip ${chip.cls}`, text: chip.text }) : null),
+        h("span", { class: "jc-route", text: `${shortPlace(j.from.name)} to ${shortPlace(j.to.name)}` }),
+        j.noTimes ? h("span", { class: "jc-times" }, h("span", { text: j.from.code }), h("i", { text: "→" }), h("span", { text: j.to.code })) : h("span", { class: "jc-times" }, timeNode(dep, tzFrom(j)), h("i", { text: "→" }), timeNode(arr, tzTo(j), { shift: Math.max(0, dayShift(arr, bd, tzTo(j))) })),
+        h("span", { class: "jc-train" }, fl ? airlineMark(j.no, "s", j.startDate) : svg(icons.trainFront), h("span", { class: "tn", text: fl ? flightNo(j.no) : j.no }), ` ${j.name}`),
         h(
           "span",
-          { class: "jc-top" },
-          j.noTimes ? h("span", { class: "jc-times" }, h("span", { text: j.from.code }), h("i", { text: "→" }), h("span", { text: j.to.code })) : h("span", { class: "jc-times" }, timeNode(dep, tzFrom(j)), h("i", { text: "→" }), timeNode(arr, tzTo(j), { shift: Math.max(0, dayShift(arr, bd, tzTo(j))) })),
-          chip ? h("span", { class: `chip ${chip.cls}`, text: chip.text }) : null
-        ),
-        h("span", { class: `jc-for${j.for ? "" : " mine"}` }, avatar(j.for || null, { size: "xs", label: false }), j.for ? `${j.for}'s trip` : "Your trip"),
-        h("span", { class: "jc-route" }, h("b", { text: shortPlace(j.from.name) }), h("span", { class: "jc-arrow", text: " to " }), h("b", { text: shortPlace(j.to.name) })),
-        h("span", { class: "jc-train" }, fl ? airlineMark(j.no, "s", j.startDate) : svg(icons.trainFront), h("span", { class: "tn", text: fl ? flightNo(j.no) : j.no }), ` ${j.name}`),
-        // A past trip shows its real times, so its real length too (the timetable's goes with planned times)
-        tripFacts({ km: j.noTimes ? j.km : null, ms: past && r?.travelMin > 0 ? r.travelMin * 60000 : tripMin(j) > 0 ? tripMin(j) * 60000 : null, overnight: dayShift(arr, bd, tzTo(j)) > 0 }),
-        seatLine || bkChip || j.notes
-          ? h(
-              "span",
-              { class: "jc-meta" },
-              bkChip ? h("span", { class: `chip small ${bkChip.cls}`, text: bkChip.text }) : null,
-              seatLine ? h("span", {}, svg(icons.seat), seatLine) : null,
-              j.notes ? h("span", { class: "jc-note" }, svg(icons.note), j.notes) : null
-            )
-          : null
+          { class: "jc-meta" },
+          // A past trip shows its real times, so its real length too (the timetable's goes with planned times)
+          tripFacts({ km: j.noTimes ? j.km : null, ms: past && r?.travelMin > 0 ? r.travelMin * 60000 : tripMin(j) > 0 ? tripMin(j) * 60000 : null, overnight: dayShift(arr, bd, tzTo(j)) > 0 }),
+          bkChip ? h("span", { class: `chip small ${bkChip.cls}`, text: bkChip.text }) : null,
+          seatLine ? h("span", {}, svg(icons.seat), seatLine) : null,
+          j.notes ? h("span", { class: "jc-note" }, svg(icons.note), j.notes) : null
+        )
       )
     );
     const del = h("button", { type: "button", class: "jcard-del", tabindex: "-1", "aria-label": `Delete ${j.no} on ${longDate(bd)}` }, svg(icons.trash), h("span", { text: "Delete" }));
@@ -648,9 +646,9 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
       : null;
     const nodes = [tabs, whoRow];
     if (filter === "past" && counts.past) {
-      // The numbers for whoever the filter shows, as a summary card: never chips like the filter's
+      // The numbers for whoever the filter shows, in one line: the trips are what this list is for, the full count is on You
       const scope = whose == null ? (names.length ? "Everyone's past trips" : "Your past trips") : whose === "" ? "Your past trips" : `${whose}'s past trips`;
-      nodes.push(statsCard(pastStats(mineOrTheirs), { title: scope }));
+      nodes.push(statsLine(pastStats(mineOrTheirs), { title: scope }));
     }
 
     // Old boarding passes become past trips, a scan each
@@ -1194,7 +1192,6 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           chip ? ["Arrived", chip.text, r.arrActual ? `at ${clock(r.arrActual, tzTo(j))}` : null, chip.cls] : null,
           r.travelMin != null ? ["Gate to gate", duration(r.travelMin * 60000), r.schedMin ? `planned ${duration(r.schedMin * 60000)}` : null] : null,
           Number.isFinite(r.depDelay) ? ["Left", Math.abs(r.depDelay) < LATE_FROM ? "On time" : `${fmtMin(Math.abs(r.depDelay))} ${r.depDelay > 0 ? "late" : "early"}`, r.depActual ? `at ${clock(r.depActual, tzFrom(j))}` : null] : null,
-          r.km ? ["Distance", `${r.km.toLocaleString("en-IN")} km`, null] : null,
         ].filter(Boolean);
         nodes.push(
           h("p", { class: "sheet-label", text: "How it went" }),
@@ -1203,9 +1200,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         );
         nodes.push(...flightStory(j, { tzFrom: tzFrom(j), tzTo: tzTo(j) }));
       } else {
-        if (j.noTimes) nodes.push(h("p", { class: "jn-fine", text: "Added from your boarding pass. A pass's code has no times, and flight records only go back about two weeks." }));
-        const late = !j.noTimes && j.createdAt && Date.parse(j.createdAt) - Date.parse(j.dep) > 14 * 864e5;
-        if (!j.noTimes) nodes.push(h("p", { class: "jn-fine", text: late ? "You added this flight after it flew. Flight records go back about two weeks, so how it went isn't known; the times above are the schedule's." : "No record of how this flight went. Track looks for one for two weeks after the day; the times above are the schedule's." }));
+        if (j.noTimes) nodes.push(h("p", { class: "jn-fine", text: "Added from your boarding pass. A pass's code has no times." + PAST_NOTE(j) }));
+        if (!j.noTimes) nodes.push(h("p", { class: "jn-fine", text: `The times above are the schedule's.${PAST_NOTE(j)}` }));
         // Still: where it went, and the plane if Track saw it
         nodes.push(...flightStory(j, { tzFrom: tzFrom(j), tzTo: tzTo(j) }));
       }
@@ -1388,6 +1384,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         const far = date.value > addDays(today(), 2) || date.value < addDays(today(), -2);
         const back = date.value < addDays(today(), -2);
         let f = null;
+        let own = null; // that day's own record, looked up once
         // Through the shared copy (live.js): the same answer every screen shows, asked once
         if (!far) f = await getLive("flight", raw, date.value);
         else
@@ -1395,9 +1392,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
             f = await getLive("flight", raw, d, { free: true }).catch((e) => (e instanceof ApiError && e.code === "not_found" ? null : Promise.reject(e)));
             if (f) break;
           }
-        if (!f) throw new ApiError("not_found", "not found", 404);
-        let base = flightJourney(f);
-        if (far) {
+        let base = f && flightJourney(f);
+        if (base && far) {
           let shift = Date.parse(`${date.value}T00:00:00Z`) - Date.parse(`${f.date}T00:00:00Z`);
           // Same local clock time across a clock change (whole UTC days would be an hour out)
           const ref = Date.parse(base.dep || "");
@@ -1405,19 +1401,26 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           const move = (iso) => (iso ? new Date(Date.parse(iso) + shift).toISOString() : iso);
           base = { ...base, startDate: date.value, dep: move(base.dep), arr: move(base.arr), ...(back ? {} : { planned: true }) };
         }
-        const rec = back ? historyRow(f, base) || (f.history || []).find((r) => r.date === date.value && r.cancelled) : null;
+        const rec = back && f ? historyRow(f, base) || (f.history || []).find((r) => r.date === date.value && r.cancelled) : null;
         if (rec && !rec.cancelled) {
           base = flownOn(base, rec);
+        } else if (back && !rec && dayKind("flight", date.value, today()) !== "old") {
+          own = await pastFlight(raw, date.value);
+          if (own?.status?.phase === "landed") {
+            base = flownOn({ ...flightJourney(own), startDate: date.value }, pastRow(own));
+            keepRunRecord("flight", raw, date.value, distilFlight(own));
+          } else own = null;
         }
+        if (!base) throw new ApiError("not_found", "not found", 404);
         const note = !far
           ? null
           : !back
             ? `Times are from ${flightNo(raw)}'s current schedule. Track checks the real flight from two days before.`
             : rec?.cancelled
               ? `${flightNo(raw)} was cancelled that day, by its record.`
-              : rec
+              : rec || own
                 ? `From ${flightNo(raw)}'s record for that day: when it really left and arrived.`
-                : `Too old for us to fetch how it went, so the times are from ${flightNo(raw)}'s current schedule. Check they match your ticket.`;
+                : `No record of how it went, so the times are from ${flightNo(raw)}'s current schedule. Check they match your ticket.`;
         out.replaceChildren(...(note ? [h("p", { class: "jn-fine", text: note })] : []), ...details(base));
       } catch (e) {
         out.replaceChildren();
@@ -1922,7 +1925,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         const back = (iso) => (iso && weeks ? new Date(Date.parse(iso) - weeks * 7 * 864e5).toISOString() : iso);
         const trains = (data.trains || []).map((tr) => (weeks ? { ...tr, dep: back(tr.dep), arr: back(tr.arr), startDate: tr.startDate ? addDays(tr.startDate, -weeks * 7) : tr.startDate } : tr));
         if (!trains.length) return void results.replaceChildren(h("p", { class: "jn-fine", text: "No direct train between these stations that day. Check the date, or try a nearby station." }));
-        results.replaceChildren(
+        put(
+          results,
           weeks > 0 ? h("p", { class: "jn-fine", text: "Too old for us to fetch how it ran, so the times are from the current timetable. Check they match your ticket." }) : weeks < 0 ? h("p", { class: "jn-fine", text: "Times are from the current timetable. Track fills in the live details as the day comes closer." }) : null,
           h("p", { class: "sheet-label", text: "Which one is yours?" }),
           h(

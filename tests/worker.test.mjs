@@ -1776,3 +1776,47 @@ test("health says how the last read of the free flight page went", async () => {
   assert.match(flightPage.how, /^(ok|no answer|answered \d+|page without flight data)$/);
   assert.equal((await get("/api/health", { with: flightEnv({ FA_PAGE: "off" }) })).body.flightPage.how, "switched off");
 });
+
+/* ---------- past flights: one lookup, kept ---------- */
+
+test("past flight: looked up once with its gates and real times, then kept for everyone", async () => {
+  const day = addDays(istToday(), -100);
+  const e = flightEnv();
+  const leg = (from, to, gate) => ({
+    number: "6E 6254", status: "Arrived", airline: { name: "IndiGo", iata: "6E", icao: "IGO" }, aircraft: { model: "Airbus A321neo", reg: "VT-IUA", modeS: "800ABC" }, greatCircleDistance: { km: 1709 },
+    departure: { airport: { iata: from, timeZone: "Asia/Kolkata" }, scheduledTime: { utc: `${day} 05:00Z` }, revisedTime: { utc: `${day} 05:12Z` }, runwayTime: { utc: `${day} 05:27Z` }, terminal: "1", gate },
+    arrival: { airport: { iata: to, timeZone: "Asia/Kolkata" }, scheduledTime: { utc: `${day} 07:45Z` }, revisedTime: { utc: `${day} 07:50Z` }, runwayTime: { utc: `${day} 07:41Z` }, terminal: "3", baggageBelt: "6" },
+  });
+  globalThis.fetch = async (url) => (calls.push(String(url)), new Response(JSON.stringify([leg("HYD", "BLR", "9"), leg("BLR", "DEL", "22")]), { headers: { "Content-Type": "application/json" } }));
+  const path = `/api/flight/past?no=6E6254&date=${day}&from=BLR&to=DEL`;
+  const { status, body } = await get(path, { with: e });
+  assert.equal(status, 200);
+  assert.deepEqual([body.departure.code, body.departure.gate, body.arrival.terminal, body.arrival.belt, body.aircraft.reg], ["BLR", "22", "3", "6", "VT-IUA"], "the leg asked about");
+  assert.deepEqual(["out", "off", "on", "in"].map((k) => body.times[k].actual.slice(11, 16)), ["05:12", "05:27", "07:41", "07:50"]);
+  assert.equal((await get(path, { with: e })).body.arrival.belt, "6");
+  assert.equal(calls.length, 1, "asked once, then kept");
+  const gone = `/api/flight/past?no=6E6254&date=${day}&from=BLR&to=BOM`;
+  assert.deepEqual([(await get(gone, { with: e })).body.error, (await get(gone, { with: e })).body.error], ["no_record", "no_record"]);
+  assert.equal(calls.length, 2, "no record is an answer, kept too");
+  assert.equal((await get(`/api/flight/past?no=6E6254&date=${addDays(istToday(), -400)}`, { with: e })).status, 400);
+});
+
+test("past flight: has its own share of the month, so live tracking is never used up by it", async () => {
+  const e = flightEnv({ FLIGHT_PAST_CAP: "1" });
+  globalThis.fetch = async (url) => (calls.push(String(url)), new Response(null, { status: 204 }));
+  const day = addDays(istToday(), -50);
+  assert.equal((await get(`/api/flight/past?no=6E1&date=${day}`, { with: e })).status, 404);
+  const { status, body } = await get(`/api/flight/past?no=6E2&date=${day}`, { with: e });
+  assert.deepEqual([status, body.error, calls.length], [503, "past_resting", 1]);
+});
+
+test("flightaware page: told too many, it's left alone for a while", async () => {
+  globalThis.fetch = async (url) => (calls.push(String(url)), new Response("", { status: String(url).includes("flightaware") ? 429 : 204 }));
+  const asks = () => calls.filter((u) => u.includes("flightaware")).length;
+  await get(`/api/flight?no=6E7777&date=${istToday()}&free=1`, { with: flightEnv() });
+  const n = asks();
+  assert.ok(n >= 1);
+  await get(`/api/flight?no=6E7778&date=${istToday()}&free=1`, { with: flightEnv() });
+  assert.equal(asks(), n);
+  caches.default.expire("fapage-rest");
+});

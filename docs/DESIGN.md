@@ -70,6 +70,18 @@ on a bad network, and may be anxious. Eight rules follow from that.
 7. **What changed.**
 8. **Actions:** Share, Edit, then Delete, always last and always red.
 
+**Each fact, and each way in, once.** Before adding something, look for it on the same screen and in the
+tab bar. If it's there, don't add it again:
+
+- A tab is reached from the tab bar, so a screen has no card that only opens a tab. (Today's "All my
+  trips", beside the pass it belongs to, is the one exception.)
+- A length, a distance or a terminal shown between the two airports isn't shown again as a tile.
+- Totals live on You. A list says its own in one line, so the trips come first.
+- When a whole card opens something, one arrow says so. No "Track live" on every card.
+
+Why: every extra unit of information competes with the ones that matter and makes them harder to see
+([Nielsen Norman Group, heuristic 8](https://www.nngroup.com/articles/aesthetic-minimalist-design/)).
+
 A section that would be empty isn't drawn. Never show an empty heading, "null", or a lone "Not
 added" where nothing could be added.
 
@@ -106,6 +118,7 @@ Rules:
 
 | Token | Value | Use |
 |---|---|---|
+| `--r-sheet` | 32px | Sheets and the opened island |
 | `--r-card` | 24px | Every card on a page, the stats card, the map card |
 | `--r-nest` | 16px | Tiles, rows, main buttons: a rounded thing on the page or in a sheet |
 | capsule | 999px | Anything you tap that's smaller than a main button (pills), the island |
@@ -122,9 +135,12 @@ written with the tokens, so it stays right if a token changes:
 | Outer | Gap | Inner |
 |---|---|---|
 | Card, 24 | 16 | 8: a trip card's date block, a search card's icon |
-| Card, 24 | 14 | 10: the pass's mode icon, the Trips entry icon |
+| Card, 24 | 14 | 10: the pass's mode icon |
 | Tile, 16 | 12 | 4: a tile's icon box |
 | Segmented control, 16 | 4 | 12: its thumb |
+
+The only other corners allowed are 2, 4, 8 and 12px for nested parts, and a full circle. Every card has
+the same single edge, `--card-edge`, and 16px inside.
 
 A circle (a face, a round icon button) is exempt. Anything layered behind a card (the delete
 colour revealed by a swipe) takes the card's own radius.
@@ -143,29 +159,30 @@ colour revealed by a swipe) takes the card's own radius.
 **Manrope only**, on every screen, sheet, page and error page. Numbers that change or line up use
 tabular figures (`.tn`), so "4:22" doesn't jiggle into "4:21".
 
-| Role | Size / weight | Line height and tracking | Example |
+| Token | Size | Use | Weight, line height, tracking |
 |---|---|---|---|
-| Display | `clamp(34px, 9vw, 44px)` / 800 | 1.02, −0.03em | "Mumbai to Bengaluru", the big time |
-| Sheet title | 24px / 800 | 1.08, −0.03em | "BOM to BLR" |
-| Big number | 28px / 800 | 1.10 | A stat ("834 km") |
-| Tile value | 17px / 800 | 1.5 | "37m late" in a tile |
-| Top bar title | 15.5px / 700 | 1.5 | "My trips" in the bar |
-| Body | 15.5px / 400 (700 for emphasis) | 1.5 | Sentences, rows |
-| Callout | 13.5px / 400–600 | 1.5; 1.35 in compact rows | Secondary lines, tile labels, notes |
-| Label | 12px / 700–800 | 1.5; UPPERCASE labels +0.14em | Tags; section labels |
-| Button | 17px / 700 | 1 (label trimmed to cap height) | `.cta` text |
+| `--t-hero` | 48px | Airport codes on a pass, the countdown | 800, 1.1, −0.03em |
+| `--t-display` | 34–40px, by width | A screen's title | 800, 1.1, −0.03em |
+| `--t-head` | 34px | A big time in a card | 800, 1.1, −0.02em |
+| `--t-num` | 28px | A stat, a time | 800, 1.1, −0.02em |
+| `--t-sheet` | 24px | A sheet's title | 800, 1.1, −0.03em |
+| `--t-title` | 20px | A card's title, a section's title | 700–800, 1.25, −0.02em |
+| `--t-lead` | 17px | A tile's value, a button | 700–800, 1.35, −0.01em |
+| `--t-body` | 15.5px | Sentences, rows | 400, or 700 for emphasis, 1.5 |
+| `--t-foot` | 13.5px | Section labels, notes, tile labels | 400–700, 1.35–1.5 |
+| `--t-label` | 12px | Tags; the capitals on a pass or a form field | 700, 1.35, 0.08em in capitals |
 
-Line height falls as size rises: 1.5 to read, 1.08–1.10 for titles and big numbers, 1.02 for
-display. (Measured in the app; `styles.css` still carries older `--t-*` sizes underneath.) Tracking tightens the
-same way: big display text closes up, small uppercase labels open up.
+Line heights are 0, 1, 1.1, 1.25, 1.35 and 1.5. Tracking is −0.03, −0.02, −0.01, 0 and 0.08em. Nothing in
+between: `tests/scale.test.mjs` fails on any other value.
 
 Rules:
 
 - **Nothing under 12px.** That includes AM/PM, "+1" and map labels.
 - Four weights carry the hierarchy, and no others: 400 to read, 600 for quiet emphasis, 700 to
   label and act, 800 for the one thing to see first.
-- Sentence case everywhere ("Your booking", not "Your Booking"). Section labels on the You screen
-  are the one uppercase style.
+- Sentence case everywhere ("Your booking", not "Your Booking"). Section labels
+  are 13.5px, 700, muted, sentence case, on every screen. Capitals are only for the field names on a
+  pass and in a form ("SEAT", "FROM").
 - AM/PM sits smaller beside the time, and "+1" marks a later day. Both come from the shared
   `timeNode`, never typed by hand.
 
@@ -508,7 +525,10 @@ It never changes:
 5. Does it work at 320px wide, offline, with a long station name and with no data?
 6. Does an entrance replay on refresh? It shouldn't.
 7. Does a section show when it's empty? It shouldn't.
-8. Unit tests (`node --test tests/*.test.mjs`) and the browser suite (`tests/finder.e2e.mjs`) pass.
+8. Is each fact and each way in on the screen once (section 2)?
+9. Unit tests (`node --test tests/*.test.mjs`) and the browser suite (`tests/finder.e2e.mjs`) pass.
+   `scale.test.mjs` holds every stylesheet to one scale of sizes, weights and corners.
+   `cascade.test.mjs` fails when a selector sets a property that it sets again further on.
    The suite's "design rules hold on every screen and sheet" test opens every screen and sheet
    and fails on:
    - text under 12px;
@@ -568,11 +588,9 @@ It never changes:
 
 These are known gaps, to be closed as the code is touched. They're listed here so nobody copies them.
 
-- `styles.css` still declares older type tokens (`--t-body: 17px`, `--t-callout: 15px`,
-  `--t-foot: 13px`). `theme.css` folds them onto this scale with overrides. New code uses the
-  scale in section 5 directly.
-- About 200 `!important` rules in `theme.css` exist only to win over older rules in `styles.css`.
-  Remove each pair together, rather than adding another.
+- The look is still spread over five stylesheets. Rules that never took effect are gone, but `theme.css`
+  still has about 260 `!important`s that win over a different selector in `styles.css`. When you touch a
+  component, bring it together in one place and remove the pair.
 - Some colours, such as dark mode's `#3b3b3b` cards, are mixes rather than palette hexes.
   They're derived from the palette and must stay that way.
 - The search form still fills a date readout that's hidden. It's left from the old date picker;

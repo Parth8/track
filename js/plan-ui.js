@@ -65,7 +65,8 @@ const mapsTo = (leg) => {
   return `https://www.google.com/maps/dir/?api=1&origin=${q(leg.from)}&destination=${q(leg.to)}${leg.mode ? `&travelmode=${how}` : ""}`;
 };
 
-const timeIn = (iso, tz) => (iso ? clock(iso, tz || IST) : "");
+/** A time inside a sentence: "1:00 AM" never splits over two lines. */
+const timeIn = (iso, tz) => (iso ? clock(iso, tz || IST).replace(" ", "\u00a0") : "");
 const zoneWord = (tz) => (tz === "Asia/Kolkata" || tz === "Asia/Calcutta" ? "India" : zoneCity(tz));
 // Phones name India's zone either way (Kolkata or the older Calcutta)
 const sameZone = (a, b) => a === b || zoneWord(a) === zoneWord(b);
@@ -235,7 +236,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const sum = planSummary({ legs }, now);
     document.title = `${plan.name} · Journeys · Track`;
 
-    const back = h("button", { type: "button", class: "pl-back", on: { click: () => navigate({ v: "plans" }) } }, svg(icons.back), "Journeys");
+    const back = h("button", { type: "button", class: "icon-btn", "aria-label": "Back to Journeys", on: { click: () => navigate({ v: "plans" }) } }, svg(icons.back));
     const title = h("h1", { class: "display pl-title", id: "plan-title", tabindex: "-1", "data-focus": "", text: plan.name });
     const rename = editable
       ? h("button", { type: "button", class: "icon-btn pl-rename", "aria-label": "Rename this journey", on: { click: () => renameInline() } }, svg(icons.edit))
@@ -256,7 +257,8 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     }
     const tz0 = legs[0]?.tz || IST;
     const sub = [sum.start ? dayShort(sum.start, tz0) + (sum.end && dayKey(sum.end, tz0) !== dayKey(sum.start, tz0) ? ` to ${dayShort(sum.end, legs.at(-1)?.arrTz || tz0)}` : "") : null, `${legs.length} leg${legs.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
-    const head = h("header", { class: "page-head pl-head" }, back, h("div", { class: "pl-title-row" }, title, rename), h("p", { class: "greet pl-sub", text: sub }));
+    const bar = h("div", { class: "topbar" }, back, h("div", { class: "topbar-title" }, h("strong", { text: sharedId != null ? "Shared journey" : "Journey" })), rename || h("span", { class: "tb-gap" }));
+    const head = h("header", { class: "page-head pl-head" }, title, h("p", { class: "greet pl-sub", text: sub }));
 
     // The map: legs with both ends placed are drawn; the rest are listed below it
     // One map box per journey on screen, kept across repaints so the map (and your view of it) stays
@@ -303,7 +305,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     );
     const sharedBanner = sharedId != null ? h("p", { class: "pl-shared", role: "note", text: "Someone shared this journey with you. It's only on your phone if you save it." }) : null;
 
-    root.replaceChildren(...[head, sharedBanner, knock, mapBox, h("div", { class: "pl-map-foot" }, drawn.length ? follow : null), mapNote, nowCard, list, acts].filter(Boolean));
+    root.replaceChildren(...[bar, head, sharedBanner, knock, mapBox, h("div", { class: "pl-map-foot" }, drawn.length ? follow : null), mapNote, nowCard, list, acts].filter(Boolean));
 
     if (reuse) map.update({ legs: mapLegs, me });
     else {

@@ -98,7 +98,6 @@ export function flightStory(j, { tzFrom, tzTo }) {
     airMin > 0 ? tile(duration(airMin * 60000), rec.plan?.eteMin ? `in the air, planned ${duration(rec.plan.eteMin * 60000)}` : "in the air", "plane") : null,
     rec.flown?.peakFt ? tile(`${fmtN(rec.flown.peakFt)} ft`, "highest it flew", "up") : null,
     rec.flown?.topKmh ? tile(`${fmtN(rec.flown.topKmh)} km/h`, "fastest over the ground", "timer") : null,
-    r.km || j.km ? tile(`${fmtN(r.km || j.km)} km`, "airport to airport", "route") : null,
     gates ? tile(gates, where(gOut, gIn, "gate"), "gate") : null,
     terms ? tile(terms, where(tOut, tIn, "terminal"), "terminal") : null,
     belt ? tile(`Belt ${belt}`, "for your bags", "belt") : null,
@@ -107,8 +106,8 @@ export function flightStory(j, { tzFrom, tzTo }) {
     shift ? tile(`${shift > 0 ? "+" : "-"}${duration(Math.abs(shift) * 60000)}`, `time change in ${j.to.name}`, "globe") : null,
     rec.codeshares?.length ? tile(rec.codeshares.join(", "), "also sold as", "ticket") : null,
   ]);
-  // (the distance alone is already above)
-  if (gates || terms || nums?.children.length > 1) out.push(label("The flight in numbers"), nums);
+  // (the distance is already above, between the two airports)
+  if (nums?.children.length) out.push(label("The flight in numbers"), nums);
 
   // Height through the flight, from the recorded path
   const pts = (rec.track || []).filter((p) => Number.isFinite(p[2]) && Number.isFinite(p[4]));

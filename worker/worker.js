@@ -13,6 +13,7 @@
  *                              weather service; worldwide, free)
  *   /api/between?from=MYS&to=KCG&date=2026-10-02
  *   /api/seats?no=12306&from=NDLS&to=HWH&date=2026-10-09&cls=3A&quota=GN
+ *   /api/flight/past?no=6E6252&date=2026-09-29&from=BLR&to=DEL
  *   /api/flights?from=DEL&to=BLR&date=2026-10-02&after=17:00
  *   /api/coaches?no=12786     (the train's published coach order, kept a day)
  *   /api/dayof?no=12786&date=2026-11-14&at=SBC   (today's run at your station: coach order and
@@ -42,6 +43,7 @@
  *                             without it. It holds this month's count of paid lookups, a tiny
  *                             per-visitor count for today (a hashed address, kept 2 days), and
  *                             airport details learned once and kept.
+ *   FLIGHT_PAST_CAP   text    optional, how many of those may fill in past flights (default 60)
  *   FLIGHT_LOOKUP_CAP text    optional, paid AeroDataBox calls a month for tracking and search
  *                             together (default 180, which is 360 of the free plan's 400 units).
  *                             They're released day by day, and unused days roll over.
@@ -128,6 +130,8 @@ export default {
         case "/api/flight":
           // free=1: the app is only reading a schedule for another day (a far date): free sources only
           return reply(await flightRoute(url, env, ctx, request, { freeOnly: url.searchParams.get("free") === "1" }), 200, cors, TTL.flight, env);
+        case "/api/flight/past":
+          return reply(await pastFlightRoute(url, env, ctx, request), 200, cors, 86400, env);
         case "/api/place":
           return reply(await placeRoute(url, ctx), 200, cors, 86400, env);
         case "/api/weather":
@@ -706,6 +710,59 @@ const AIRLINE_ICAO = {
   AA: "AAL", UA: "UAL", DL: "DAL", VS: "VIR", LX: "SWR", QF: "QFA", NH: "ANA", JL: "JAL",
 };
 
+const PAST_DAYS = 360; // AeroDataBox's free plan keeps 365
+const PAST_CAP_DEFAULT = 60; // of the month's lookups, so filling in old trips can't stop live tracking
+
+/**
+ * How a past flight went: gates, terminals, belt, plane, and the gate and runway times. FlightAware's
+ * page covers two weeks when it answers; AeroDataBox's free plan covers a year. A day that's over
+ * doesn't change, so one lookup is made and its answer kept for over a year, for everyone.
+ */
+async function pastFlightRoute(url, env, ctx, request) {
+  if (!env.ADB_KEY || !env.QUOTA?.get) throw new ApiError(503, "flights_not_configured", "Past flights are not switched on yet.");
+  const raw = (url.searchParams.get("no") || "").toUpperCase().replace(/\s+/g, "");
+  if (!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(raw)) throw new ApiError(400, "invalid_flight", "Flight numbers look like 6E 6252 or AI 101.");
+  const [from, to] = ["from", "to"].map((k) => (url.searchParams.get(k) || "").toUpperCase());
+  // Which leg, when it's known: a trip knows, a search by number doesn't
+  if (![from, to].every((c) => /^([A-Z]{3})?$/.test(c)) || !from !== !to) throw new ApiError(400, "invalid_airport", "Airports are three letters, like BLR.");
+  const today = istToday();
+  const date = validDate(url.searchParams.get("date"), addDays(today, -PAST_DAYS), addDays(today, -1));
+  const key = `past/${raw}/${date}/${from}${to}`;
+  const none = () => new ApiError(404, "no_record", `No record of ${raw} on ${date}.`);
+
+  const kept = JSON.parse((await env.QUOTA.get(key).catch(() => null)) || "null");
+  if (kept) {
+    if (kept.none) throw none();
+    return kept;
+  }
+  await spend(env, request, "past", key);
+  let flight;
+  try {
+    flight = await fetchFlight(env, ctx, raw, date, from ? (f) => f.departure?.airport?.iata === from && f.arrival?.airport?.iata === to : null);
+  } catch (err) {
+    if (err instanceof ApiError && err.code === "not_found") {
+      await env.QUOTA.put(key, JSON.stringify({ none: true }), { expirationTtl: 30 * 86400 });
+      throw none();
+    }
+    throw err;
+  }
+  const { departure: d, arrival: a } = flight;
+  const landed = flight.status.phase === "landed";
+  // The gate time is the airline's last word on it; the runway time is take-off or landing
+  flight.times = {
+    out: { sched: d.sched, actual: landed ? d.revised : null },
+    off: { sched: null, actual: d.runway },
+    on: { sched: null, actual: a.runway },
+    in: { sched: a.sched, actual: landed ? a.revised : null },
+  };
+  flight.position = null;
+  // A flight that ended yesterday may still be being written up: ask again tomorrow if it isn't done
+  const done = landed || ["cancelled", "diverted"].includes(flight.status.phase);
+  // Asked for by number alone: kept under its leg too, for the trip that asks by leg
+  for (const k of new Set([key, `past/${raw}/${date}/${d.code}${a.code}`])) await env.QUOTA.put(k, JSON.stringify(flight), { expirationTtl: done ? 400 * 86400 : 86400 });
+  return flight;
+}
+
 /**
  * A flight's status. Paid lookups are the last resort, in this order:
  *   1. a fresh copy someone already paid for (cached by phase, see flightTtl)
@@ -939,7 +996,7 @@ function mayBeFlying(f) {
 }
 
 /** The paid lookup itself. */
-async function fetchFlight(env, ctx, raw, date) {
+async function fetchFlight(env, ctx, raw, date, which = null) {
   const host = env.ADB_HOST || "aerodatabox.p.rapidapi.com";
   if (!ADB_HOSTS.has(host)) throw new ApiError(503, "flights_not_configured", "Flight tracking is not switched on yet.");
   let res;
@@ -953,7 +1010,9 @@ async function fetchFlight(env, ctx, raw, date) {
   if (res.status === 204 || res.status === 404) throw new ApiError(404, "not_found", `No flight ${raw} found on ${date}.`);
   if (res.status === 429 || res.status === 403) throw new ApiError(503, "quota_exhausted", "This month's free flight lookups are used up. Trains still work.");
   if (!res.ok) throw new ApiError(502, "upstream_unavailable", "Flight data is slow right now. Try again shortly.");
-  const list = await res.json();
+  let list = await res.json();
+  // One number can fly several legs in a day: the one that was asked about
+  if (which && Array.isArray(list)) list = list.filter(which);
   if (!Array.isArray(list) || !list.length) throw new ApiError(404, "not_found", `No flight ${raw} found on ${date}.`);
   ctx.waitUntil(rememberAirports(env, [list[0].departure?.airport, list[0].arrival?.airport]).catch(() => {}));
   return normaliseFlight(raw, date, list);
@@ -1384,7 +1443,11 @@ export function faPageData(html) {
 // How the last read of the page went, for /api/health: "ok", or why not. No flight, no visitor.
 const noteFaPage = (how) => caches.default.put(cacheKey("fapage-last"), new Response(JSON.stringify({ how, at: new Date().toISOString() }), { headers: { "Cache-Control": "max-age=86400" } })).catch(() => {});
 
+// Told "too many" (429) or "no" (403), leave the page alone for a while rather than keep asking.
+const FA_REST_S = 15 * 60;
+
 async function fetchFaPage(ident) {
+  if (await cacheGet("fapage-rest").catch(() => null)) throw new ApiError(502, "upstream_unavailable", "FlightAware is resting.");
   let res;
   try {
     res = await getWithRetry(`https://www.flightaware.com/live/flight/${encodeURIComponent(ident)}`, { headers: { "User-Agent": UA, Accept: "text/html" } }, { timeout: 7000, retries: 0 });
@@ -1394,6 +1457,7 @@ async function fetchFaPage(ident) {
   }
   if (!res.ok) {
     await noteFaPage(`answered ${res.status}`);
+    if (res.status === 429 || res.status === 403) await caches.default.put(cacheKey("fapage-rest"), new Response("{}", { headers: { "Cache-Control": `max-age=${FA_REST_S}` } })).catch(() => {});
     throw new ApiError(502, "upstream_unavailable", `FlightAware answered ${res.status}.`);
   }
   const data = faPageData(await res.text());
@@ -1980,6 +2044,7 @@ function departureSlot(env, ctx, request, from, date, slot, { kind = "search", i
 const LOOKUP_CAP_DEFAULT = 180; // paid calls a month: 360 of the free plan's 400 units, 40 kept spare
 const VISITOR_DAILY_DEFAULT = 3;
 const PER_FLIGHT_DAILY_DEFAULT = 8;
+const PAST_VISITOR_DAILY = 10; // old trips one visitor can fill in a day
 const SEARCH_KEEP = 2; // the last calls of each day's share are kept for tracking
 
 const intEnv = (v, d) => {
@@ -2029,6 +2094,11 @@ async function spendOne(env, request, kind, item, { noCopy = false } = {}) {
       : new ApiError(503, "flights_resting", "Today's new flight lookups are used up. Flights someone already checked still show, and new ones are back tomorrow. Trains work as usual.");
   if (kind === "search" && left <= SEARCH_KEEP)
     throw new ApiError(503, "search_paused", "Flight search is resting until tomorrow so live tracking keeps working. Tracking by flight number still works.");
+  // Old trips are filled in from a share of their own, and never from the day's last lookups
+  const pk = kind === "past" ? `past-calls/${istToday().slice(0, 7)}` : null;
+  const past = pk ? Number(await kv.get(pk)) || 0 : 0;
+  if (pk && (left <= SEARCH_KEEP || past >= intEnv(env.FLIGHT_PAST_CAP, PAST_CAP_DEFAULT)))
+    throw new ApiError(503, "past_resting", "Past flights are resting so live tracking keeps working. This one is looked up again later.");
   // One flight can't eat the day: at most a few paid refreshes each.
   const fk = kind === "track" && item ? `calls/${istToday()}/${item}` : null;
   let n = 0;
@@ -2040,7 +2110,8 @@ async function spendOne(env, request, kind, item, { noCopy = false } = {}) {
   }
   // Each visitor can bring in a few *new* flights or searches a day; refreshing ones they follow is free of that.
   if (kind !== "airport") {
-    const vk = await visitorKey(request);
+    const who = await visitorKey(request);
+    const vk = who && pk ? `${who}/past` : who;
     if (vk) {
       let seen = [];
       try {
@@ -2050,7 +2121,7 @@ async function spendOne(env, request, kind, item, { noCopy = false } = {}) {
       }
       const id = item || `${kind}/${Date.now()}`;
       if (!seen.includes(id)) {
-        if (seen.length >= intEnv(env.FLIGHT_VISITOR_DAILY, VISITOR_DAILY_DEFAULT))
+        if (seen.length >= (pk ? PAST_VISITOR_DAILY : intEnv(env.FLIGHT_VISITOR_DAILY, VISITOR_DAILY_DEFAULT)))
           throw new ApiError(429, "visitor_limit", "You've looked up a few new flights today. Flights others have checked still work, and you can look up more tomorrow.");
         await kv.put(vk, JSON.stringify([...seen, id]), { expirationTtl: 2 * 86400 });
       }
@@ -2058,6 +2129,7 @@ async function spendOne(env, request, kind, item, { noCopy = false } = {}) {
   }
   // Counted only now: a refused visitor mustn't use up the flight's refreshes.
   if (fk) await kv.put(fk, String(n + 1), { expirationTtl: 2 * 86400 });
+  if (pk) await kv.put(pk, String(past + 1), { expirationTtl: 45 * 86400 });
   // KV isn't atomic across Workers, so a busy minute can overshoot by a call or two. Fine for a monthly budget.
   await kv.put(key, String(used + 1), { expirationTtl: 45 * 86400 });
 }
