@@ -27,7 +27,6 @@
 
   /* Shape */
   --radius-xl: 26px;
-  --radius-lg: 20px;
   --radius-md: 16px;
   --radius-sm: 12px;
 
@@ -6535,6 +6534,9 @@ textarea.jn-input {
   border-radius: var(--r-card);
   overflow: hidden;
   background: var(--hair);
+}
+p + .plane-photo {
+  margin-top: 12px;
 }
 .plane-photo img {
   display: block;

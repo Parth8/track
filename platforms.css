@@ -23,7 +23,6 @@
 :root[data-platform="macos"] { /* systemGroupedBackground */ /* separator */ /* secondaryLabel */
   --tint-apple: #0088ff; /* iOS 26 system blue */
   --radius-xl: 28px;
-  --radius-lg: 24px;
   --radius-md: 16px;
   --radius-sm: 12px;
   /* Liquid Glass, regular variant: blurs and brightens what's beneath, with a specular rim */
@@ -386,7 +385,6 @@
   --m-outline: #717972;
   --m-outline-variant: #c0c9c1; /* on surface */ /* on surface variant */
   --radius-xl: 28px; /* extra large */
-  --radius-lg: 20px; /* large increased */
   --radius-md: 16px;
   --radius-sm: 12px;
   --shadow: none;
@@ -713,7 +711,6 @@
   --w-accent-text: #ffffff;
   --w-stroke: rgba(0, 0, 0, 0.0578);
   --radius-xl: 8px;
-  --radius-lg: 8px;
   --radius-md: 4px;
   --radius-sm: 4px;
   --shadow: 0 0 0 1px var(--w-stroke), 0 2px 4px rgba(0, 0, 0, 0.04);

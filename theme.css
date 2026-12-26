@@ -4440,7 +4440,7 @@ button.jn-pass .x-chev {
 }
 
 /* Icon tiles in a card's corner follow the card's curve, in every look (the card's radius is the
-   look's --radius-lg): Good to know's icons sit 16px in, the route card's 14px, the tracker's hint
+   --r-card): Good to know's icons sit 16px in, the route card's 14px, the tracker's hint
    12px. The map's badge sits 14px inside a 24px map; the pass preview's code 15px inside its card. */
 :root[data-platform] .gtk-icon {
   border-radius: calc(var(--r-card) - 16px);
@@ -4449,7 +4449,7 @@ button.jn-pass .x-chev {
   border-radius: max(4px, calc(20px - 14px));
 }
 :root[data-platform] .tl-hint {
-  border-radius: max(4px, calc(var(--radius-lg) - 12px));
+  border-radius: max(4px, calc(var(--r-card) - 12px));
 }
 :root[data-platform] .map-badge {
   left: 16px;
@@ -4479,7 +4479,7 @@ button.jn-pass .x-chev {
 
 /* Boarding today: the board's row sits 12px inside its card; its corners follow the card's */
 :root[data-platform] .board-row {
-  border-radius: max(4px, calc(var(--radius-lg) - 12px));
+  border-radius: max(4px, calc(var(--r-card) - 12px));
 }
 /* Drawn small, tapped at 44: the bubble's close, the wallet's Remove, your photo's Remove */
 :root[data-platform] :is(.wl-remove, .me-photo-x) {
