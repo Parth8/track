@@ -239,7 +239,7 @@ export function between(a, b) {
 export function chainsIn(trips, plans, now = Date.now()) {
   const used = new Set(plans.flatMap((p) => p.legs.map((l) => l.tripId)).filter(Boolean));
   const list = trips
-    .filter((j) => !used.has(j.id) && !j.for && tOf(j.arr || j.dep) > now - 86400000)
+    .filter((j) => !used.has(j.id) && !j.for && !j.noTimes && tOf(j.arr || j.dep) > now - 86400000)
     .sort((a, b) => tOf(a.dep) - tOf(b.dep));
   const chains = [];
   let cur = [];

@@ -437,7 +437,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const inPlan = new Set(plan.legs.map((l) => l.tripId).filter(Boolean));
     const now = Date.now();
     const yours = allTrips()
-      .filter((j) => !inPlan.has(j.id) && Date.parse(j.arr || j.dep) > now - 2 * 86400000)
+      .filter((j) => !inPlan.has(j.id) && !j.noTimes && Date.parse(j.arr || j.dep) > now - 2 * 86400000)
       .sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep))
       .slice(0, 8);
     const attach = async (j) => {

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 globalThis.document = { createElement: () => ({}) };
-const { parseBcbp, bcbpName, flightDate, dayOfYear } = await import("../js/bcbp.js");
+const { parseBcbp, bcbpName, flightDate, dayOfYear, pastDates, dateLegs } = await import("../js/bcbp.js");
 
 /** A pass's barcode text, built the way airlines build it (for tests). */
 export function makeBcbp({ name = "DOE/JANE MS", legs, issued = null }) {
@@ -108,4 +108,19 @@ test("junk that starts like a pass isn't one", () => {
   assert.ok(parseBcbp(good), "a well-formed pass reads");
   assert.equal(parseBcbp(makeBcbp({ legs: [{ ...leg, to: "BOM" }] })), null, "from and to the same airport");
   assert.equal(parseBcbp(good.slice(0, 44) + "3X5" + good.slice(47)), null, "a day of the year with a letter in it");
+});
+
+test("an old pass: the year from its issue date, or left for you to say, never a future flight", () => {
+  const now = Date.parse("2026-12-26T00:00:00Z");
+  const old = (day, issued) => parseBcbp(makeBcbp({ legs: [{ pnr: "Q7XK2P", from: "BOM", to: "BLR", carrier: "AI", number: "2621", day, seat: "014C", seq: "9" }], issued }), now);
+  assert.deepEqual([old(200, "3200").legs[0].date, old(200, "3200").year], ["2023-07-19", "pass"]);
+  assert.equal(old(200, "7199").legs[0].date, "2017-07-19", "a year ending in 7 isn't next year");
+  assert.equal(old(365, "2001").legs[0].date, "2021-12-31", "ran past midnight on New Year's Eve");
+  assert.equal(old(120).year, null, "nothing to go on: ask");
+  assert.equal(old(350).year, "near");
+  const days = pastDates(365, now);
+  assert.deepEqual([days[0], days.at(-1)], ["2025-12-31", "2005-12-31"]);
+  assert.ok(pastDates(366, now).every((d) => d.endsWith("-12-31")), "leap years only");
+  const two = parseBcbp(makeBcbp({ legs: [{ pnr: "ZX9Q2L", from: "BLR", to: "DXB", carrier: "EK", number: "565", day: 365, seat: "029G", seq: "3" }, { pnr: "ZX9Q2L", from: "DXB", to: "LHR", carrier: "EK", number: "1", day: 1, seat: "041A", seq: "12" }] }), now);
+  assert.deepEqual(dateLegs(two, "2019-12-31").legs.map((l) => l.date), ["2019-12-31", "2020-01-01"]);
 });

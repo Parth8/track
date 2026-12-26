@@ -2226,8 +2226,8 @@ await test("boarding passes: read from a picture, filed with the flight, shown f
   await p.locator(".wl-review").waitFor({ timeout: 20000 });
   const review = (await p.locator("#wallet-add .jn-sheet-body").textContent()).replace(/\s+/g, " ");
   assert.match(review, /Ananya Sharma/);
-  assert.match(review, /Booking Q7XK2P · Seq 9 · Economy/);
-  assert.match(review, /AI 2621 · Mon 14 Dec · Seat 14C/);
+  assert.match(review, /Booking ?Q7XK2P ?Seq ?9 ?Cabin ?Economy/i);
+  assert.match(review, /AI 2621 ?Mon,? 14 Dec.*Seat ?14C/i);
   assert.match(review, /Goes with your saved flight/);
   await p.locator("#wallet-add .wl-actions .cta:not(.secondary)").click();
   await p.locator(".home-pass-btn", { hasText: "Boarding pass" }).waitFor();
@@ -2251,6 +2251,67 @@ await test("boarding passes: read from a picture, filed with the flight, shown f
   assert.equal(JSON.parse(await p.evaluate(() => localStorage.getItem("journeys")))[0].seat, "14C", "the seat filled in from the pass");
   assert.deepEqual(p.errors, []);
   await p.close();
+});
+
+await test("old boarding passes: each scan becomes a past trip, with the year asked for and no times made up", async () => {
+  const p = await page();
+  await p.clock.setFixedTime(new Date("2026-12-26T12:00:00+05:30"));
+  let looked = 0;
+  await p.context().route(`${API}/api/flight**`, (route) => (looked++, route.abort("failed")));
+  await p.goto(`${SITE}?m=train&v=journeys`);
+  await settle(p, 900);
+  const png = (text, kind) => p.evaluate(async ([t, k]) => (await (await import("./js/pass-scan.js")).drawBarcode(t, k)).split(",")[1], [text, kind]);
+  // No issue date on this one; the second was issued on day 200 of a year ending in 3
+  const cards = [await png("M1SHARMA/ANANYA MS    EQ7XK2P BOMBLR9W 0411 120Y014C0009 100", "pdf417"), await png("M1SHARMA/ANANYA MS    EZX9Q2LBBLRDXBEK 0565 200Y029G0003 10F>60B0WW3200BEK ", "aztec")];
+  const shot = async (n) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/old-${n}.png` });
+  await p.locator(".jn-tabs").getByRole("radio", { name: /Past/ }).click();
+  await shot("past");
+  await p.getByRole("button", { name: /Add old boarding passes/ }).click();
+  await settle(p, 500);
+  await shot("start");
+  const sheet = p.locator("#wallet-add");
+  const pick = (i) => sheet.locator("input[type=file]").setInputFiles({ name: "card.png", mimeType: "image/png", buffer: Buffer.from(cards[i], "base64") });
+  await pick(0);
+  await sheet.getByText("Which year was 30 April?").waitFor({ timeout: 20000 });
+  const add = sheet.getByRole("button", { name: "Add trip" });
+  assert.ok(await add.isDisabled(), "not until the year is known");
+  await settle(p, 1000);
+  await shot("year");
+  await sheet.getByRole("radio", { name: "2018, a Monday" }).or(sheet.getByRole("button", { name: "Earlier" })).first().click();
+  if (await add.isDisabled()) await sheet.getByRole("radio", { name: "2018, a Monday" }).click();
+  assert.match(await sheet.locator(".wl-ticket").innerText(), /Jet Airways 9W 411[\s\S]*Mon,? 30 Apr 2018[\s\S]*Mumbai[\s\S]*Bengaluru/);
+  await shot("ready");
+  await add.click();
+  await sheet.getByText("is in your past trips").waitFor();
+  await settle(p, 900);
+  await shot("added");
+  // Straight on to the next card, whose code says its year
+  await pick(1);
+  await sheet.getByRole("button", { name: "Add trip" }).waitFor({ timeout: 20000 });
+  assert.match(await sheet.locator(".wl-ticket").innerText(), /19 Jul 2023/);
+  await sheet.getByRole("button", { name: "Add trip" }).click();
+  await sheet.getByText("from 2 old trips").waitFor();
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await settle(p, 700);
+  await shot("list");
+  const list = await p.locator("#view-journeys, main").first().innerText();
+  assert.match(list, /April 2018/i);
+  assert.match(list, /July 2023/i);
+  const saved = JSON.parse(await p.evaluate(() => localStorage.getItem("journeys")));
+  assert.deepEqual(saved.map((j) => [j.no, j.startDate, j.noTimes, j.arr ?? null, j.seat, j.km > 700]), [["9W411", "2018-04-30", true, null, "14C", true], ["EK565", "2023-07-19", true, null, "29G", true]]);
+  await p.locator(".jcard", { hasText: "9W 411" }).click();
+  await settle(p, 1200);
+  await shot("trip");
+  const detail = await p.locator("dialog[open]").innerText();
+  assert.match(detail, /30 April 2018/);
+  assert.match(detail, /Added from your boarding pass/);
+  assert.doesNotMatch(detail + list, /\d:\d\d|Invalid|NaN|undefined/, "no made-up times");
+  await p.getByRole("button", { name: "Edit details" }).click();
+  await settle(p, 500);
+  assert.doesNotMatch(await p.locator("dialog[open]").innerText(), /\d:\d\d|Invalid|NaN/);
+  assert.equal(looked, 0, "no look-up for a flight this old");
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
 });
 
 await test("journeys: a late flight says what it does to the train after it, on Today and in the journey", async () => {

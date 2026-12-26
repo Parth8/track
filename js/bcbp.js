@@ -33,29 +33,62 @@ export function dayOfYear(year, day) {
 }
 
 /**
+ * The day a pass was issued, from its issue date "6345": a year ending in 6, day 345. A pass
+ * can't be issued in the future, so it's the latest such year up to now.
+ */
+function issueDay(issued, now) {
+  const digit = Number(issued?.[0]);
+  const day = Number(issued?.slice(1));
+  const y = new Date(now).getUTCFullYear() + 1;
+  for (let yr = y; yr > y - 11; yr--) {
+    const date = yr % 10 === digit && day >= 1 ? dayOfYear(yr, day) : null;
+    if (date && Date.parse(date) <= now + 2 * 86400000) return date;
+  }
+  return null;
+}
+
+const daysFrom = (date, now) => (Date.parse(`${date}T00:00:00Z`) - now) / 86400000;
+
+/**
  * The year a pass's flight is in. The barcode only says the day of the year; the pass's issue
  * date, when it's there, gives the year's last digit. Otherwise: the year that puts the flight
  * nearest to now, leaning ahead (a pass is added before you fly, or soon after).
  */
 export function flightDate(day, issued = null, now = Date.now()) {
   const y = new Date(now).getUTCFullYear();
-  const options = [y - 1, y, y + 1].map((yr) => ({ yr, date: dayOfYear(yr, day) })).filter((o) => o.date);
-  if (issued) {
-    // issue date "6345": year ending in 6, day 345. The flight is on or after it.
-    const digit = Number(issued[0]);
-    const issueDay = Number(issued.slice(1));
-    const issueYear = [y - 1, y, y + 1].find((yr) => yr % 10 === digit);
-    if (issueYear != null && Number.isFinite(issueDay)) {
-      const yr = day >= issueDay ? issueYear : issueYear + 1;
-      const date = dayOfYear(yr, day);
-      if (date) return date;
-    }
+  const nearest = (at) => (x, z) => Math.abs(daysFrom(x, at)) - Math.abs(daysFrom(z, at));
+  const on = issueDay(issued, now);
+  if (on) {
+    // Flown soon after it was issued (or that night, a day "before" it, when the flight ran late)
+    const at = Date.parse(on);
+    const iy = Number(on.slice(0, 4));
+    const dates = [iy - 1, iy, iy + 1].map((yr) => dayOfYear(yr, day)).filter((d) => d && daysFrom(d, at) >= -3);
+    if (dates.length) return dates.sort(nearest(at))[0];
   }
-  const score = (o) => {
-    const diff = (Date.parse(`${o.date}T00:00:00Z`) - now) / 86400000;
-    return diff >= -60 ? Math.abs(diff) : 1000 + Math.abs(diff); // up to two months ago, or ahead
-  };
-  return options.sort((a, b) => score(a) - score(b))[0]?.date || null;
+  const score = (d) => (daysFrom(d, now) >= -60 ? 0 : 1000) + Math.abs(daysFrom(d, now)); // up to two months ago, or ahead
+  return [y - 1, y, y + 1].map((yr) => dayOfYear(yr, day)).filter(Boolean).sort((a, b) => score(a) - score(b))[0] || null;
+}
+
+/** Every day an old pass could be for, latest first: barcoded passes began in 2005. */
+export function pastDates(day, now = Date.now()) {
+  const out = [];
+  for (let yr = new Date(now).getUTCFullYear(); yr >= 2005; yr--) {
+    const d = dayOfYear(yr, day);
+    if (d && Date.parse(d) <= now) out.push(d);
+  }
+  return out;
+}
+
+/** Put a pass's flights on their days, from the first one's (a connection can cross New Year). */
+export function dateLegs(parsed, first) {
+  let year = Number(first.slice(0, 4));
+  let last = null;
+  for (const l of parsed.legs) {
+    if (last != null && l.day < last - 3) year++;
+    last = l.day;
+    l.date = dayOfYear(year, l.day);
+  }
+  return parsed;
 }
 
 const CABINS = { F: "First", A: "First", P: "First", J: "Business", C: "Business", D: "Business", I: "Business", Z: "Business", R: "Business", W: "Premium economy", E: "Premium economy" };
@@ -122,5 +155,8 @@ export function parseBcbp(text, now = Date.now()) {
     delete leg.seatRaw;
     delete leg.seqRaw;
   }
-  return { name: bcbpName(nameRaw), nameRaw: nameRaw.trim(), eticket, legs, raw: s };
+  // How the year is known: from the pass's issue date, from being close to now, or not at all
+  const first = legs[0].date;
+  const year = !first ? null : issueDay(issued, now) ? "pass" : Math.abs(daysFrom(first, now)) <= 60 ? "near" : null;
+  return { name: bcbpName(nameRaw), nameRaw: nameRaw.trim(), eticket, legs, year, raw: s };
 }

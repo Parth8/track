@@ -1239,3 +1239,206 @@ html:root[data-platform] #omni-hint .hint-pill[hidden] {
   font-size: 13.5px;
   font-weight: 600;
 }
+
+/* A boarding pass read back as a ticket (wallet.js), and old passes turned into trips */
+.wl-review {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+}
+.wl-tickets {
+  display: grid;
+  gap: 12px;
+}
+.wl-ticket .wl-head {
+  border-radius: 24px 24px 0 0;
+}
+.wl-ticket .wl-body {
+  border-radius: 0 0 24px 24px;
+  border: 1px solid #ded3b5;
+  border-top: 2px dashed #ded3b5;
+}
+.wl-ticket .wl-body::before,
+.wl-ticket .wl-body::after {
+  background: var(--bg, #eee8dc);
+}
+.wl-ticket .wl-route {
+  margin-bottom: 0;
+}
+.wl-ticket .wl-leg-trip {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.wl-ticket .wl-review-code {
+  width: 88px;
+  height: 88px;
+  padding: 0;
+  border-radius: 0 !important;
+}
+.wl-ticket .wl-review-code.pdf417 {
+  width: 100%;
+  height: 56px;
+  object-fit: fill;
+}
+.wl-year {
+  display: grid;
+  gap: 8px;
+}
+.wl-year[hidden] {
+  display: none;
+}
+.wl-year p {
+  margin: 0;
+}
+.wl-year-why,
+.wl-tally {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+.wl-years {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  gap: 8px;
+}
+.wl-year-chip {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: 52px;
+  padding: 4px;
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+  background: var(--card, #fbfbf9);
+  color: var(--ink, #302e2d);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wl-year-chip b {
+  font-size: 16px;
+  font-weight: 800;
+}
+.wl-year-chip small {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+.wl-year-chip[aria-checked="true"] {
+  background: #302e2d;
+  border-color: #302e2d;
+  color: #fbfbf9;
+}
+.wl-year-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wl-review.stamped .wl-body {
+  min-height: 104px;
+  align-content: start;
+}
+.wl-review.stamped .wl-field.wide {
+  flex: 0 1 auto;
+}
+.wl-review.stamped .wl-fields {
+  display: grid;
+  justify-content: start;
+}
+.wl-review {
+  margin-top: 6px;
+}
+.jn-old-pass {
+  margin: 8px 0;
+}
+.wl-actions {
+  flex-wrap: wrap;
+}
+.wl-actions .cta {
+  flex: 1 1 auto;
+  padding-inline: 16px;
+  white-space: nowrap;
+}
+.wl-way.first {
+  order: -1;
+}
+.wl-stamp {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  display: grid;
+  justify-items: center;
+  padding: 5px 12px;
+  border: 3px solid #743b30;
+  border-radius: 10px;
+  color: #743b30;
+  text-transform: uppercase;
+  transform: rotate(-11deg);
+  opacity: 0.88;
+}
+.wl-stamp b {
+  font-size: 20px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+.wl-stamp small {
+  font-size: 11px;
+  font-weight: 700;
+}
+.wl-cam-frame > i {
+  position: absolute;
+  inset: 0 10px auto;
+  height: 3px;
+  border-radius: 3px;
+  background: #e3bd90;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wl-review:not(.stamped) .wl-ticket {
+    animation: wl-print 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .wl-review:not(.stamped) .wl-mid svg {
+    animation: wl-fly 0.9s 0.25s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  }
+  .wl-review.settled .wl-ticket,
+  .wl-review.settled .wl-mid svg {
+    animation: none;
+  }
+  .wl-stamp {
+    animation: wl-stamp 0.35s 0.2s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+  .wl-cam-frame > i {
+    animation: wl-scan 1.8s ease-in-out infinite alternate;
+  }
+}
+@keyframes wl-print {
+  from {
+    transform: translateY(-101%);
+  }
+}
+@keyframes wl-fly {
+  from {
+    transform: translateX(-70px);
+    opacity: 0;
+  }
+}
+@keyframes wl-stamp {
+  from {
+    transform: rotate(-24deg) scale(2.4);
+    opacity: 0;
+  }
+}
+@keyframes wl-scan {
+  from {
+    top: 6%;
+  }
+  to {
+    top: 92%;
+  }
+}

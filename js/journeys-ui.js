@@ -20,7 +20,7 @@ import { pickRange, dayHint } from "./dates.js";
 import { avatar, peopleBook, setPerson, personPhoto, myPhoto, canPickContact, pickContact, photoInput } from "./people.js";
 import {
   isFlight,
-  flightJourney,
+  flightJourney, flownOn,
   loadJourneys,
   addJourney,
   updateJourney,
@@ -427,17 +427,17 @@ function tripPass(j) {
     subtitle: j.name || "",
     fromCode: j.from.code,
     fromName: shortPlace(j.from.name),
-    fromTime: clock(j.dep, tzFrom(j)),
+    fromTime: j.noTimes ? "\u00a0" : clock(j.dep, tzFrom(j)),
     toCode: stop.code,
     toName: shortPlace(stop.name),
-    toTime: stop === j.to && j.arr ? clock(j.arr, tzTo(j)) : "",
+    toTime: j.noTimes ? "\u00a0" : stop === j.to && j.arr ? clock(j.arr, tzTo(j)) : "",
     fraction: isPast(j) ? 1 : 0,
     status,
     fields: fl
       ? [{ label: "Seat", value: j.seat }, { label: "Plane", value: j.aircraft ? j.aircraft.replace(/^(Airbus|Boeing|ATR|Embraer|Bombardier)\s+/i, "") : null }]
       : [{ label: "Coach", value: j.coach }, { label: sleeper ? "Berth" : "Seat", value: j.seat }, { label: "Class", value: j.cls }],
     now: [mins > 0 ? `${duration(mins * 60000)} ${fl ? "gate to gate" : "on the move"}` : null, j.km ? `${Math.round(j.km).toLocaleString("en-IN")} km` : null, r && Number.isFinite(r.depDelay) && Math.abs(r.depDelay) >= 5 ? `left ${fmtMin(Math.abs(r.depDelay))} ${r.depDelay > 0 ? "late" : "early"}` : null].filter(Boolean).join(" · "),
-    day: longDate(bd),
+    day: withYear(bd),
     who: j.for || null,
     mine: !j.for,
     photo: j.for ? personPhoto(j.for) : myPhoto(),
@@ -507,8 +507,10 @@ function whenChip(j) {
 
 /** The day a moment falls on in India, "Sat 14 Nov", so each end of a trip says its own date. */
 const dayOf = (iso) => shortDay(boardDay({ dep: iso }));
+/** A long date, with its year when it isn't this one: "Saturday 14 November 2020". */
+const withYear = (d) => (d.slice(0, 4) === todayIn(IST).slice(0, 4) ? longDate(d) : `${longDate(d)} ${d.slice(0, 4)}`);
 /** The timetable's journey time, in minutes. */
-const tripMin = (j) => j.schedMin ?? Math.round((Date.parse(j.arr) - Date.parse(j.dep)) / 60000);
+const tripMin = (j) => (j.noTimes ? null : j.schedMin) ?? Math.round((Date.parse(j.arr) - Date.parse(j.dep)) / 60000);
 
 const seatText = (j) => (isFlight(j) ? [j.seat ? `Seat ${j.seat}` : null, j.bookingCode ? `Booking ${j.bookingCode}` : null] : [j.cls, j.coach, j.seat]).filter(Boolean).join(" · ");
 /** "6E 6254" from "6E6254". */
@@ -544,7 +546,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
     const pax = j.booking?.passengers?.length || 0;
     const seatLine = [seatText(j), pax > 1 ? `${pax} travellers` : null].filter(Boolean).join(" · ");
     const fl = isFlight(j);
-    const spoken = `${fl ? `Flight ${flightNo(j.no)}` : j.no} ${j.name}, ${longDate(bd)}. ${j.from.name} at ${clock(dep, tzFrom(j))} to ${j.to.name} at ${clock(arr, tzTo(j))}.${chip ? ` ${chip.text}.` : ""}${bkChip ? ` Booking ${bkChip.text}.` : ""}${seatLine ? ` ${seatLine}.` : ""} ${isTrackable(j) && !past ? "Opens live status." : "Opens details."} Press Delete to remove it.`;
+    const spoken = `${fl ? `Flight ${flightNo(j.no)}` : j.no} ${j.name}, ${longDate(bd)}. ${j.noTimes ? `${j.from.name} to ${j.to.name}` : `${j.from.name} at ${clock(dep, tzFrom(j))} to ${j.to.name} at ${clock(arr, tzTo(j))}`}.${chip ? ` ${chip.text}.` : ""}${bkChip ? ` Booking ${bkChip.text}.` : ""}${seatLine ? ` ${seatLine}.` : ""} ${isTrackable(j) && !past ? "Opens live status." : "Opens details."} Press Delete to remove it.`;
 
     const face = h(
       "button",
@@ -556,14 +558,14 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
         h(
           "span",
           { class: "jc-top" },
-          h("span", { class: "jc-times" }, timeNode(dep, tzFrom(j)), h("i", { text: "→" }), timeNode(arr, tzTo(j), { shift: Math.max(0, dayShift(arr, bd, tzTo(j))) })),
+          j.noTimes ? h("span", { class: "jc-times" }, h("span", { text: j.from.code }), h("i", { text: "→" }), h("span", { text: j.to.code })) : h("span", { class: "jc-times" }, timeNode(dep, tzFrom(j)), h("i", { text: "→" }), timeNode(arr, tzTo(j), { shift: Math.max(0, dayShift(arr, bd, tzTo(j))) })),
           chip ? h("span", { class: `chip ${chip.cls}`, text: chip.text }) : null
         ),
         h("span", { class: `jc-for${j.for ? "" : " mine"}` }, avatar(j.for || null, { size: "xs", label: false }), j.for ? `${j.for}'s trip` : "Your trip"),
         h("span", { class: "jc-route" }, h("b", { text: shortPlace(j.from.name) }), h("span", { class: "jc-arrow", text: " to " }), h("b", { text: shortPlace(j.to.name) })),
         h("span", { class: "jc-train" }, fl ? svg(icons.plane) : svg(icons.trainFront), h("span", { class: "tn", text: fl ? flightNo(j.no) : j.no }), ` ${j.name}`),
         // A past trip shows its real times, so its real length too (the timetable's goes with planned times)
-        tripFacts({ ms: past && r?.travelMin > 0 ? r.travelMin * 60000 : tripMin(j) > 0 ? tripMin(j) * 60000 : null, overnight: dayShift(arr, bd, tzTo(j)) > 0 }),
+        tripFacts({ km: j.noTimes ? j.km : null, ms: past && r?.travelMin > 0 ? r.travelMin * 60000 : tripMin(j) > 0 ? tripMin(j) * 60000 : null, overnight: dayShift(arr, bd, tzTo(j)) > 0 }),
         seatLine || bkChip || j.notes
           ? h(
               "span",
@@ -649,6 +651,9 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
       nodes.push(statsCard(pastStats(mineOrTheirs), { title: scope }));
     }
 
+    // Old boarding passes become past trips, a scan each
+    if (filter === "past" && !whose)
+      nodes.push(h("button", { type: "button", class: "wl-way jn-old-pass", on: { click: () => openAddPass({ toast, onSaved: paint, old: true }) } }, h("span", { class: "wl-way-ic" }, svg(icons.ticket)), h("span", {}, h("b", { text: "Add old boarding passes" }), h("small", { text: "Scan a card and it becomes a trip" }))));
     if (!list.length) {
       const msg = {
         upcoming: ["No upcoming trips", "Add your next train or flight to keep its date, seat and booking in one place, a tap away from live status."],
@@ -1152,9 +1157,9 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           "div",
           {},
           h("p", { class: "jn-leg-place" }, endBadge(side === "from" ? "leave" : "arrive"), h("b", { text: a.name }), h("span", { class: "tc-code", text: a.code })),
-          h("p", { class: "jn-leg-sub", text: [side === "from" ? "Leaves the gate" : "Reaches the gate", side === "to" && r?.belt ? `Belt ${r.belt}` : null].filter(Boolean).join(" · ") })
+          h("p", { class: "jn-leg-sub", text: [j.noTimes ? "" : side === "from" ? "Leaves the gate" : "Reaches the gate", side === "to" && r?.belt ? `Belt ${r.belt}` : null].filter(Boolean).join(" · ") })
         ),
-        h(
+        j.noTimes ? null : h(
           "div",
           { class: "jn-leg-time" },
           h("span", {}, timeNode(actual || sched, tz, { shift }), zoneChip(actual || sched, tz, { label: a.name, places: [{ tz: tzFrom(j), city: j.from.name, role: "Departure" }, { tz: tzTo(j), city: j.to.name, role: "Arrival" }] })),
@@ -1165,7 +1170,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     };
     const overnight = dayShift(j.arr, bd, tzTo(j)) > 0;
     const nodes = [
-      h("p", { class: "jn-sub" }, h("b", {}, svg(icons.plane), ` ${flightNo(j.no)} ${j.name}`), h("span", { text: longDate(bd) })),
+      h("p", { class: "jn-sub" }, h("b", {}, svg(icons.plane), ` ${flightNo(j.no)} ${j.name}`), h("span", { text: withYear(bd) })),
       tripWhoLine(j),
       h(
         "div",
@@ -1191,8 +1196,9 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         );
         nodes.push(...flightStory(j, { tzFrom: tzFrom(j), tzTo: tzTo(j) }));
       } else {
-        const late = j.createdAt && Date.parse(j.createdAt) - Date.parse(j.dep) > 14 * 864e5;
-        nodes.push(h("p", { class: "jn-fine", text: late ? "You added this flight after it flew. Flight records go back about two weeks, so how it went isn't known; the times above are the schedule's." : "We couldn't record how this flight went. Open it in the app during or soon after the flight next time." }));
+        if (j.noTimes) nodes.push(h("p", { class: "jn-fine", text: "Added from your boarding pass. A pass's code has no times, and flight records only go back about two weeks." }));
+        const late = !j.noTimes && j.createdAt && Date.parse(j.createdAt) - Date.parse(j.dep) > 14 * 864e5;
+        if (!j.noTimes) nodes.push(h("p", { class: "jn-fine", text: late ? "You added this flight after it flew. Flight records go back about two weeks, so how it went isn't known; the times above are the schedule's." : "We couldn't record how this flight went. Open it in the app during or soon after the flight next time." }));
         // Still: where it went, and the plane if Track saw it
         nodes.push(...flightStory(j, { tzFrom: tzFrom(j), tzTo: tzTo(j) }));
       }
@@ -1340,7 +1346,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         h(
           "div",
           { class: "jn-summary" },
-          h(
+          base.noTimes ? h("div", { class: "jn-summary-t" }, h("span", { class: "jn-end" }, withYear(bd))) : h(
             "div",
             { class: "jn-summary-t" },
             h("span", { class: "jn-end" }, timeNode(base.dep, tzFrom(base)), h("small", { class: "jn-end-day", text: shortDay(bd) })),
@@ -1394,16 +1400,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         }
         const rec = back ? (f.history || []).find((r) => r.date === date.value) : null;
         if (rec && !rec.cancelled) {
-          const mins = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 60000) : null);
-          const dep = rec.out?.sched || base.dep;
-          const arr = rec.in?.sched || base.arr;
-          base = {
-            ...base,
-            dep,
-            arr,
-            schedMin: mins(dep, arr) ?? base.schedMin,
-            result: { depSched: dep, depActual: rec.out?.actual || null, arrSched: arr, arrActual: rec.in?.actual || null, depDelay: rec.depDelay, arrDelay: rec.arrDelay, travelMin: mins(rec.out?.actual, rec.in?.actual), schedMin: mins(dep, arr), km: base.km ?? null, complete: !!(rec.out?.actual && rec.in?.actual), recordedAt: new Date().toISOString() },
-          };
+          base = flownOn(base, rec);
         }
         const note = !far
           ? null
@@ -1429,7 +1426,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       add.body,
       kindTabs("flight"),
       // Got the boarding pass already? It has everything: flight, day, seat, booking code
-      h("button", { type: "button", class: "wl-way main jn-from-pass", on: { click: () => (add.d.close(), openAddPass({ toast, onSaved })) } }, h("span", { class: "wl-way-ic" }, svg(icons.ticket)), h("span", {}, h("b", { text: "Add from a boarding pass" }), h("small", { text: "The airline's PDF, a screenshot or a photo" }))),
+      h("button", { type: "button", class: "wl-way main jn-from-pass", on: { click: () => (add.d.close(), openAddPass({ toast, onSaved })) } }, h("span", { class: "wl-way-ic" }, svg(icons.ticket)), h("span", {}, h("b", { text: "Add from a boarding pass" }), h("small", { text: "Scan it, or pick a PDF or photo. Old ones work too" }))),
       h("p", { class: "jn-or", text: "or by flight number" }),
       h("label", { class: "field-label", for: "jn-fno", text: "Flight number" }),
       noIn,

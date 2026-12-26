@@ -746,7 +746,7 @@ async function importPasses(text) {
   }
   const list = Array.isArray(data?.passes) ? data.passes.filter((p) => p && typeof p.raw === "string") : [];
   if (!list.length) return 0;
-  const { parseBcbp } = await import("./bcbp.js");
+  const { parseBcbp, dateLegs, dayOfYear } = await import("./bcbp.js");
   const { drawBarcode } = await import("./pass-scan.js");
   let n = 0;
   for (const p of list.slice(0, 100)) {
@@ -754,6 +754,8 @@ async function importPasses(text) {
     const then = Date.parse(p.addedAt || "");
     const parsed = parseBcbp(p.raw, Number.isFinite(then) && then <= Date.now() ? then : Date.now());
     if (!parsed) continue;
+    // Newer backups say the day itself (an old pass, whose year you picked)
+    if (/^\d{4}-\d\d-\d\d$/.test(p.date || "") && dayOfYear(Number(p.date.slice(0, 4)), parsed.legs[0].day) === p.date) dateLegs(parsed, p.date);
     const img = await drawBarcode(parsed.raw, p.format).catch(() => null);
     await savePasses(parsed, { format: p.format || "qr_code", img, who: typeof p.who === "string" ? p.who : null, addedAt: Number.isFinite(then) && then <= Date.now() ? new Date(then).toISOString() : null });
     n++;

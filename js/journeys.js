@@ -337,6 +337,41 @@ export function flightJourney(f, extra = {}) {
   };
 }
 
+/** The same trip with how that day really went, from the flight's record (about two weeks of them). */
+export function flownOn(base, rec) {
+  const mins = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 60000) : null);
+  const dep = rec.out?.sched || base.dep;
+  const arr = rec.in?.sched || base.arr;
+  return {
+    ...base,
+    dep,
+    arr,
+    schedMin: mins(dep, arr) ?? base.schedMin,
+    result: { depSched: dep, depActual: rec.out?.actual || null, arrSched: arr, arrActual: rec.in?.actual || null, depDelay: rec.depDelay, arrDelay: rec.arrDelay, travelMin: mins(rec.out?.actual, rec.in?.actual), schedMin: mins(dep, arr), km: base.km ?? null, complete: !!(rec.out?.actual && rec.in?.actual), recordedAt: new Date().toISOString() },
+  };
+}
+
+/**
+ * A flight from an old boarding pass: the airports and the day, and no times, because the pass
+ * has none and nothing keeps them that far back. noTimes says so everywhere; dep is only noon on
+ * the day, so the trip sorts and groups by its date.
+ */
+export const passJourney = (leg, { name = "", from, to, km = null, ...extra }) => ({
+  kind: "flight",
+  no: leg.flight,
+  name,
+  startDate: leg.date,
+  from: { code: leg.from, name: from || leg.from },
+  to: { code: leg.to, name: to || leg.to },
+  dep: `${leg.date}T12:00:00.000Z`,
+  arr: null,
+  depTz: "UTC",
+  arrTz: "UTC",
+  km,
+  noTimes: true,
+  ...extra,
+});
+
 /** Saved flight trips for this flight on this day. */
 export const flightTrips = (number, date) => loadJourneys().filter((j) => isFlight(j) && j.no === number.replace(/\s+/g, "") && j.startDate === date);
 
@@ -760,7 +795,7 @@ export function importJourneys(text) {
     }
     // Only fields Track uses, as plain values: nothing from the file runs or renders as markup
     // Every field Track keeps on a trip, so a backup round trip (or Undo) loses nothing
-    const keep = ["id", "kind", "no", "name", "startDate", "dep", "arr", "depTz", "arrTz", "fromArr", "schedMin", "km", "cls", "coach", "seat", "pnr", "pnrLinked", "bookingCode", "notes", "for", "aircraft", "stopOverride", "booking", "result", "changes", "lastSeen", "createdAt", "travellers", "timeCheck", "classes", "coachOrder", "gate", "terminal", "told", "tellSkip", "filledAt", "planned"];
+    const keep = ["id", "kind", "no", "name", "startDate", "dep", "arr", "depTz", "arrTz", "fromArr", "schedMin", "km", "cls", "coach", "seat", "pnr", "pnrLinked", "bookingCode", "notes", "for", "aircraft", "stopOverride", "booking", "result", "changes", "lastSeen", "createdAt", "travellers", "timeCheck", "classes", "coachOrder", "gate", "terminal", "told", "tellSkip", "filledAt", "planned", "noTimes"];
     const clean = Object.fromEntries(keep.filter((k) => j[k] !== undefined).map((k) => [k, j[k]]));
     clean.from = { code: j.from.code, name: j.from.name };
     clean.to = { code: j.to.code, name: j.to.name };
