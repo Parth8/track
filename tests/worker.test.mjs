@@ -1768,3 +1768,11 @@ test("budget: a flight that doesn't exist is paid for once, then remembered", as
   }
   assert.equal(paid().length - before, 1);
 });
+
+test("health says how the last read of the free flight page went", async () => {
+  serveAll();
+  await get(`/api/flight?no=6E6254&date=${istToday()}&free=1`, { with: flightEnv({}) });
+  const { flightPage } = (await get("/api/health", { with: flightEnv({}) })).body;
+  assert.match(flightPage.how, /^(ok|no answer|answered \d+|page without flight data)$/);
+  assert.equal((await get("/api/health", { with: flightEnv({ FA_PAGE: "off" }) })).body.flightPage.how, "switched off");
+});

@@ -103,7 +103,10 @@ export default {
 
     try {
       if (request.method !== "GET" && !(request.method === "POST" && (url.pathname === "/api/short" || url.pathname === "/api/ride"))) throw new ApiError(405, "method_not_allowed", "Only GET is supported.");
-      if (url.pathname === "/api/health") return reply({ ok: true, time: new Date().toISOString(), share: true }, 200, cors, 0, env);
+      if (url.pathname === "/api/health") {
+        const last = env.FA_PAGE === "off" ? { how: "switched off" } : (await cacheGet("fapage-last").catch(() => null))?.data;
+        return reply({ ok: true, time: new Date().toISOString(), share: true, flightPage: last || { how: "not read yet" } }, 200, cors, 0, env);
+      }
 
       // Share links: a page link previews read (WhatsApp, iMessage, Slack), with the trip's live
       // status in its title and description, that opens the trip in the app. Public: previews
@@ -738,7 +741,7 @@ async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
       flight = await fromFaPage(ctx, raw, date, fresh, env);
     } catch (err) {
       if (err instanceof ApiError && err.code === "not_found") throw err; // known not to fly that day
-      log("warn", "flightaware page", err.code || String(err.message || err).slice(0, 80));
+      log("warn", "flightaware page", String(err.message || err.code || err).slice(0, 80));
     }
     if (flight) putFlight(ctx, key, flight); // the fallback copy, should the page stop answering
     else {
@@ -1378,15 +1381,23 @@ export function faPageData(html) {
   }
 }
 
+// How the last read of the page went, for /api/health: "ok", or why not. No flight, no visitor.
+const noteFaPage = (how) => caches.default.put(cacheKey("fapage-last"), new Response(JSON.stringify({ how, at: new Date().toISOString() }), { headers: { "Cache-Control": "max-age=86400" } })).catch(() => {});
+
 async function fetchFaPage(ident) {
   let res;
   try {
     res = await getWithRetry(`https://www.flightaware.com/live/flight/${encodeURIComponent(ident)}`, { headers: { "User-Agent": UA, Accept: "text/html" } }, { timeout: 7000, retries: 0 });
   } catch {
+    await noteFaPage("no answer");
     throw new ApiError(502, "upstream_unavailable", "FlightAware is slow right now.");
   }
-  if (!res.ok) throw new ApiError(502, "upstream_unavailable", `FlightAware answered ${res.status}.`);
+  if (!res.ok) {
+    await noteFaPage(`answered ${res.status}`);
+    throw new ApiError(502, "upstream_unavailable", `FlightAware answered ${res.status}.`);
+  }
   const data = faPageData(await res.text());
+  await noteFaPage(data?.flights ? "ok" : "page without flight data");
   if (!data?.flights) throw new ApiError(502, "upstream_changed", "FlightAware's page didn't carry its flight data.");
   return data;
 }
