@@ -1429,7 +1429,7 @@ await test("my trips: a flight saved from its status, with its booking code, ope
   await p.goto(`${SITE}?m=flight&v=journeys`);
   await p.locator(".jcard").waitFor();
   assert.match(await p.locator(".jc-train").textContent(), /6E 6254 IndiGo/);
-  assert.match(await p.locator(".jcard").textContent(), /2h 30m/);
+  assert.match(await p.locator(".jcard").textContent(), /2h 25m/);
   // Its details: the booking, and live status opening inside
   await p.locator(".jcard").click();
   await p.locator("#journey-detail[open]").waitFor();
