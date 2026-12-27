@@ -898,7 +898,7 @@ async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
       }
     }
   }
-  if (!flight) flight = (await cacheGet(key))?.data || null;
+  if (!flight) flight = (await cacheGet(key))?.data || (await flightFromElsewhere(key));
   if (!flight) {
     const old = (await cacheGet(`${key}/stale`))?.data || null;
     const now = Date.now();
@@ -1762,7 +1762,9 @@ async function paidGateBelt(env, ctx, request, f, raw, date, item) {
   const kv = env.QUOTA;
   const key = `paidx/${raw}/${date}/${kind}`;
   const hit = await cacheGet(key);
-  let got = hit?.data || null;
+  const keepS = kind === "gate" ? 1800 : 900; // before a second try
+  const other = hit ? null : await sharedGet(key).catch(() => null);
+  let got = hit?.data || (other && other.age < keepS * 1000 ? other.data : null);
   if (!got) got = await askOnce(key, () => unlessDown(ctx, key, async () => {
     const tries = Number(kv?.get ? await kv.get(key) : 0) || 0;
     if (tries >= 2) return {};
@@ -1773,7 +1775,8 @@ async function paidGateBelt(env, ctx, request, f, raw, date, item) {
     const a = await fetchFlight(env, ctx, raw, date, (x) => (!at(x.departure) || at(x.departure) === dep.code) && (!at(x.arrival) || at(x.arrival) === arr.code));
     const found = { gate: a.departure.gate || null, depTerminal: a.departure.terminal || null, belt: a.arrival.belt || null, arrTerminal: a.arrival.terminal || null };
     // Wait before a second try: 30 minutes for a gate, 15 for a belt
-    ctx.waitUntil(caches.default.put(cacheKey(key), new Response(JSON.stringify(found), { headers: { "Cache-Control": `max-age=${kind === "gate" ? 1800 : 900}`, "X-Fetched-At": String(now) } })).catch(() => {}));
+    ctx.waitUntil(sharedPut(key, found, now).catch(() => {}));
+    ctx.waitUntil(caches.default.put(cacheKey(key), new Response(JSON.stringify(found), { headers: { "Cache-Control": `max-age=${keepS}`, "X-Fetched-At": String(now) } })).catch(() => {}));
     return found;
   }));
   if (got.gate && !dep.gate) ((dep.gate = got.gate), (dep.gateFrom = "AeroDataBox"));
@@ -2088,9 +2091,42 @@ async function fromFaPage(ctx, raw, date, fresh, env = {}) {
 }
 
 /** Store a flight the way cached() does: a copy fresh for its phase, and a 36-hour fallback. */
+/* Cloudflare's cache is kept by each data center on its own, and one phone can reach three of them in
+   a day. So whatever a paid lookup brought in is also kept in KV, which they all read: without it each
+   one paid again for a flight another already had. */
+const SHARED_S = 36 * 3600;
+async function sharedPut(name, data, at = Date.now()) {
+  if (logEnv.QUOTA?.put) await logEnv.QUOTA.put(`copy/${name}`, JSON.stringify({ at, data }), { expirationTtl: SHARED_S });
+}
+/** The shared copy and its age, or null. */
+async function sharedGet(name) {
+  const text = logEnv.QUOTA?.get ? await logEnv.QUOTA.get(`copy/${name}`).catch(() => null) : null;
+  if (!text) return null;
+  const { at, data } = JSON.parse(text);
+  return { data, age: Date.now() - at };
+}
+/** Keep a copy in this data center's cache, as old as it really is. */
+const plant = (name, { data, age }, seconds) =>
+  caches.default.put(cacheKey(name), new Response(JSON.stringify(data), { headers: { "Cache-Control": `max-age=${Math.round(seconds)}`, "X-Fetched-At": String(Date.now() - age) } }));
+
+/** Another data center's copy of a flight, when it's newer than ours. Returns it only while it's fresh enough to show as is. */
+async function flightFromElsewhere(key) {
+  const other = await sharedGet(key).catch(() => null);
+  if (!other) return null;
+  const mine = await cacheGet(`${key}/stale`);
+  if (mine && mine.age <= other.age + 1000) return null;
+  await plant(`${key}/stale`, other, SHARED_S).catch(() => {});
+  const left = flightTtl(other.data) - other.age / 1000;
+  if (left < 1) return null;
+  await plant(key, other, left).catch(() => {});
+  return other.data;
+}
+
 function putFlight(ctx, key, data) {
   const fetchedAt = Date.parse(data.status?.checkedAt || "") || Date.now();
   data.status.checkedAt ||= new Date(fetchedAt).toISOString();
+  // (FlightAware's page is free and read every minute: not worth a KV write each time)
+  if (data.status.source !== "flightaware-page") ctx.waitUntil(sharedPut(key, data, fetchedAt).catch(() => {}));
   const put = (k, seconds) =>
     caches.default.put(cacheKey(k), new Response(JSON.stringify(data), { headers: { "Cache-Control": `max-age=${seconds}`, "X-Fetched-At": String(fetchedAt) } }));
   const left = Math.max(60, flightTtl(data) - Math.round((Date.now() - fetchedAt) / 1000));
@@ -2388,13 +2424,20 @@ function departureSlot(env, ctx, request, from, date, slot, { kind = "search", i
     ctx.waitUntil(rememberAirports(env, departures.map((f) => f.arrival?.airport)).catch(() => {}));
     return { departures, status: {} };
   }), maxAgeMs != null ? { fresh: true, floorMs: maxAgeMs } : {});
-  return cacheGet(name).then((held) => {
+  return cacheGet(name).then(async (held) => {
     if (held && (maxAgeMs == null || held.age < maxAgeMs)) return held.data;
+    // Paid for by a search that went through another data center
+    const other = await sharedGet(name).catch(() => null);
+    if (other && other.age < Math.min(ttl * 1000, maxAgeMs ?? Infinity)) {
+      await Promise.all([plant(name, other, Math.max(1, ttl - other.age / 1000)), plant(`${name}/stale`, other, TTL.stale), indexBoard(from, date, slot, other.data.departures || [])]).catch(() => {});
+      return other.data;
+    }
     // One lookup per board at a time: whoever waited finds the copy the first one paid for.
     const turn = (boardQueue.get(name) || Promise.resolve()).then(async () => {
       const writes = [];
       const data = await load({ waitUntil: (p) => (writes.push(p), ctx.waitUntil(p)) });
       await Promise.all(writes).catch(() => {}); // in the cache before the next one looks
+      if (writes.length && !data.status?.servedStale) await sharedPut(name, data).catch(() => {});
       return data;
     });
     const tail = turn.catch(() => {}).then(() => boardQueue.get(name) === tail && boardQueue.delete(name));

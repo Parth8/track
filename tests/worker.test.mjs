@@ -1271,6 +1271,55 @@ test("live positions: the adsb.lol key goes to adsb.lol and nowhere else, and ne
   assert.ok(!JSON.stringify(body).includes("lol-key"));
 });
 
+test("one paid lookup serves every Cloudflare data center: each keeps its own cache, all read the shared copy", async () => {
+  const day = addDays(istToday(), 1);
+  const at = (h) => ({ utc: `${day} ${h}Z`, local: `${day} ${h}+05:30` });
+  const body = [{ number: "6E 778", status: "Expected", callSign: "IGO778", airline: { name: "IndiGo", iata: "6E" },
+    departure: { airport: { ...DEL_AIRPORT, iata: "GOX" }, scheduledTime: at("10:00") }, arrival: { airport: { ...DEL_AIRPORT, iata: "BLR", shortName: "Bengaluru" }, scheduledTime: at("12:00") } }];
+  let looked = 0;
+  let boards = 0;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("/flights/number/6E778/")) return (looked++, new Response(JSON.stringify(body)));
+    if (u.includes("/flights/airports/iata/")) return (boards++, fidsAnswer(url));
+    if (u.includes("adsb")) return new Response(JSON.stringify({ ac: [] }));
+    return new Response("no", { status: 429 });
+  };
+  const e = flightEnv();
+  const here = caches.default;
+  const Cache = here.constructor;
+  const a = await get(`/api/flight?no=6E778&date=${day}`, { with: e });
+  assert.equal(a.status, 200);
+  assert.equal(looked, 1);
+  try {
+    // The same phone, now reaching another data center
+    globalThis.caches.default = new Cache();
+    const b = await get(`/api/flight?no=6E778&date=${day}`, { with: e });
+    assert.equal(looked, 1, "not paid for again");
+    assert.deepEqual([b.body.departure.sched, b.body.status.checkedAt], [a.body.departure.sched, a.body.status.checkedAt], "the same copy, as old as it is");
+    // A free-only reading (a link preview) finds it too
+    globalThis.caches.default = new Cache();
+    assert.equal((await get(`/api/flight?no=6E778&date=${day}&free=1`, { with: e })).status, 200);
+    // And a departure board
+    const d2 = addDays(istToday(), 2);
+    const s1 = await get(`/api/flights?from=DEL&to=BLR&date=${d2}`, { with: e });
+    const n = boards;
+    assert.ok(n > 0);
+    globalThis.caches.default = new Cache();
+    const s2 = await get(`/api/flights?from=DEL&to=BLR&date=${d2}`, { with: e });
+    assert.equal(boards, n, "nor is a departure board");
+    assert.deepEqual(s2.body.flights.map((f) => f.no), s1.body.flights.map((f) => f.no));
+    // Too old to show as it is: asked for again
+    globalThis.caches.default = new Cache();
+    const k = `copy/flight/6E778/${day}`;
+    await e.QUOTA.put(k, JSON.stringify({ ...JSON.parse(await e.QUOTA.get(k)), at: Date.now() - 20 * 3600000 }));
+    await get(`/api/flight?no=6E778&date=${day}`, { with: e });
+    assert.ok(looked + boards > 1 + n, "an old copy doesn't stop a check that's due");
+  } finally {
+    globalThis.caches.default = here;
+  }
+});
+
 /* ---------- any airline, anywhere ---------- */
 
 test("any airline: FlightAware's search names the airline's ICAO code, and unknown owners are skipped", () => {
@@ -1334,10 +1383,12 @@ test("any airport: a belt nobody free has comes from one paid look-up after land
     await get(`/api/flight?no=6E6254&date=${day}`, { with: e });
     assert.equal(paid, 1, "the answer is kept 15 minutes before asking again");
     caches.default.expire(`paidx/6E6254/${day}/belt`);
+    await e.QUOTA.delete(`copy/paidx/6E6254/${day}/belt`);
     const b = await get(`/api/flight?no=6E6254&date=${day}`, { with: e });
     assert.equal(b.body.arrival.belt, "4");
     assert.equal(b.body.arrival.beltFrom, "AeroDataBox");
     caches.default.expire(`paidx/6E6254/${day}/belt`);
+    await e.QUOTA.delete(`copy/paidx/6E6254/${day}/belt`);
     caches.default.expire(`fapage/IGO6254`);
     await get(`/api/flight?no=6E6254&date=${day}`, { with: e });
     assert.ok(paid <= 2, "never more than twice for one flight's belt");

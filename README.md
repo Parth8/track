@@ -378,7 +378,7 @@ For an uptime monitor (also `HEAD`, no `Origin` needed): `200` when all is well,
    Without it, flight search shows "almost ready" and flight tracking runs unguarded.
 
    **How the budget stretches.** Each AeroDataBox call costs 2 units; the free plan has 400 a month. Paid calls are the last resort:
-   1. A copy already fetched (paid, or free from FlightAware's page) is reused for as long as the flight's stage allows: 12 hours when it's over 12 hours away, 3 hours at 6 to 12 hours, 1 hour at 2 to 6 hours, 30 minutes from 2 hours to 30 minutes, 10 minutes in the last 30 minutes. The app checks on the same pattern.
+   1. A copy already fetched (paid, or free from FlightAware's page) is reused, by every Cloudflare location (paid copies are shared through KV, for 36 hours), for as long as the flight's stage allows: 12 hours when it's over 12 hours away, 3 hours at 6 to 12 hours, 1 hour at 2 to 6 hours, 30 minutes from 2 hours to 30 minutes, 10 minutes in the last 30 minutes. The app checks on the same pattern.
    2. A flight known to be in the air is kept current on free live positions (adsb.lol, adsb.fi) instead of a paid refresh.
    3. A departure board fetched for a search (hundreds of flights in one call) answers tracking for any flight on it.
    4. The airports' own boards (`AIRPORT_BOARDS` in the Worker) bring the last copy up to date when they can settle it: cancelled, left, landed, unmoved, or both ends' new times. Read whole, at most every 3 minutes, shared by everyone; one that fails is left alone for 10 minutes. `/api/health` shows how each last answered.
