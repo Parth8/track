@@ -1184,14 +1184,23 @@
 .pl-leg-now {
   font-size: var(--t-foot);
 }
+/* After dark the sand tint is lighter than its words can stand on: less of it */
+:root[data-theme="dark"] .pl-knock {
+  background: color-mix(in srgb, #e3bd90 14%, var(--card));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pl-knock {
+    background: color-mix(in srgb, #e3bd90 14%, var(--card));
+  }
+}
 :root[data-theme="dark"] .pl-knock .missed,
 :root[data-theme="dark"] .pl-leg-now {
-  color: color-mix(in srgb, #743b30 30%, #eee8dc);
+  color: color-mix(in srgb, #743b30 18%, #eee8dc);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .pl-knock .missed,
   :root:not([data-theme="light"]) .pl-leg-now {
-    color: color-mix(in srgb, #743b30 30%, #eee8dc);
+    color: color-mix(in srgb, #743b30 18%, #eee8dc);
   }
 }
 .pl-knock-age {
