@@ -29,6 +29,8 @@
  *                             Add it with the "Secret" type, never "Text". It is only ever
  *                             sent to the AeroDataBox host, and every response is checked
  *                             so that no secret value can leave this Worker.
+ *   ADSB_LOL_KEY      SECRET  optional, a free adsb.lol key. Without it live positions share one
+ *                             daily allowance with every other Worker on the same address.
  *   FA_KEY            SECRET  optional, FlightAware AeroAPI key. With it, flights from 12 hours
  *                             before departure to 2 hours after landing come from FlightAware:
  *                             the airline's estimates for gate and runway times, the plane flying
@@ -2622,7 +2624,7 @@ export async function findByPosition(ctx, flight) {
   if (await idGet(tried)) return null; // looked a moment ago and found nothing certain
   const reachKm = Math.min(150, ((p.speedKmh || 900) * (p.ageSec ?? 60)) / 3600 + 25);
   const res = await fetch(`https://api.adsb.lol/v2/point/${p.lat.toFixed(4)}/${p.lon.toFixed(4)}/${Math.ceil(reachKm / 1.852)}`, {
-    headers: { "User-Agent": "journey-tracker/1.0", Accept: "application/json" },
+    headers: adsbHeaders("adsb.lol"),
     signal: AbortSignal.timeout(3500),
   });
   const list = res.ok ? (await res.json())?.ac || [] : [];
@@ -2672,9 +2674,12 @@ export async function findByPosition(ctx, flight) {
   };
 }
 
+/** adsb.lol's own key goes to adsb.lol only. (logEnv is the environment of this Worker.) */
+const adsbHeaders = (to) => ({ "User-Agent": "journey-tracker/1.0", Accept: "application/json", ...(to === "adsb.lol" && logEnv.ADSB_LOL_KEY ? { "x-api-key": logEnv.ADSB_LOL_KEY } : {}) });
+
 async function lookup(provider, path, value) {
   const res = await fetch(`${provider.base}/${path}/${encodeURIComponent(value)}`, {
-    headers: { "User-Agent": "journey-tracker/1.0", Accept: "application/json" },
+    headers: adsbHeaders(provider.name),
     signal: AbortSignal.timeout(3500),
   });
   if (!res.ok) throw new Error(`${provider.name} ${res.status}`);

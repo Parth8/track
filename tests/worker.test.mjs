@@ -1249,6 +1249,28 @@ test("flights: with FlightAware refusing, the airports' own boards bring a kept 
   assert.ok(day);
 });
 
+test("live positions: the adsb.lol key goes to adsb.lol and nowhere else, and never into an answer", async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    sent.push([new URL(u).hostname, new Headers(init?.headers).get("x-api-key"), JSON.stringify([...new Headers(init?.headers)])]);
+    return u.includes("adsb") ? new Response(JSON.stringify({ ac: [] })) : new Response("no", { status: 503 });
+  };
+  const day = istToday();
+  const at = (min) => new Date(Date.now() + min * 60000).toISOString();
+  await caches.default.put(new Request(`https://journey-cache.internal/flight/6E5058/${day}/stale`), new Response(JSON.stringify({
+    kind: "flight", number: "6E 5058", date: day, airline: { name: "IndiGo", iata: "6E" }, callsign: "IGO5058", aircraft: null, position: null, legs: 1,
+    status: { phase: "air", raw: "", source: "aerodatabox", reported: true, checkedAt: at(-5) },
+    departure: { code: "IXC", city: "Chandigarh", tz: "Asia/Kolkata", sched: at(-60), revised: at(-60), actual: at(-60) },
+    arrival: { code: "GOI", city: "Goa", tz: "Asia/Kolkata", sched: at(90), revised: at(90), actual: null },
+  }), { headers: { "Cache-Control": "max-age=9999", "X-Fetched-At": String(Date.now()) } }));
+  const { status, body } = await get(`/api/flight?no=6E5058&date=${day}&free=1`, { with: { ...flightEnv(), ADSB_LOL_KEY: "lol-key-123456" } });
+  assert.equal(status, 200);
+  assert.ok(sent.some(([h, k]) => h === "api.adsb.lol" && k === "lol-key-123456"));
+  for (const [h, , all] of sent) if (h !== "api.adsb.lol") assert.ok(!all.includes("lol-key"), h);
+  assert.ok(!JSON.stringify(body).includes("lol-key"));
+});
+
 /* ---------- any airline, anywhere ---------- */
 
 test("any airline: FlightAware's search names the airline's ICAO code, and unknown owners are skipped", () => {
