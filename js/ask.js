@@ -258,11 +258,11 @@ export async function answer(question, deps) {
       const a = f.arrival;
       const ph = f.status.phase;
       const { time: out, delay: outLate } = flightDeparture(f);
-      const { time: inn, delay: inLate, at: inAt } = flightArrival(f);
+      const { time: inn, delay: inLate, at: inAt, due: inDue } = flightArrival(f);
       let text;
-      if (ph === "pre") text = `${fmtFlight(f.number)} ${f.airline?.name || ""} leaves ${d.city || d.code} at ${clockIn(out, d.tz)}${Number.isFinite(outLate) ? `, ${lateText(outLate)}` : " by the timetable"}, ${untilWords(out, now)}. It lands in ${a.city || a.code} at ${clockIn(inn, a.tz)}.`;
-      else if (ph === "air") text = `${fmtFlight(f.number)} is in the air to ${a.city || a.code}, ${inAt === "gate" ? "at the gate" : "landing"} about ${clockIn(inn, a.tz)}${inLate >= LATE_FROM ? `, ${lateText(inLate)}` : ""}.`;
-      else if (ph === "landed") text = `${fmtFlight(f.number)} ${inAt === "gate" ? "reached the gate" : "landed"} in ${a.city || a.code} at ${clockIn(inn, a.tz)}${a.belt ? `. Bags on belt ${a.belt}` : ""}.`;
+      if (ph === "pre") text = `${fmtFlight(f.number)} ${f.airline?.name || ""} leaves ${d.city || d.code} at ${clockIn(out, d.tz)}${Number.isFinite(outLate) ? `, ${lateText(outLate)}` : " by the timetable"}, ${untilWords(out, now)}. ${inAt === "gate" ? "It arrives in" : "It lands in"} ${a.city || a.code} at ${clockIn(inn, a.tz)}.`;
+      else if (ph === "air") text = `${fmtFlight(f.number)} is in the air to ${a.city || a.code}, ${inAt === "gate" ? "at the gate" : "landing"} about ${clockIn(inn, a.tz)}${Math.abs(inLate) >= LATE_FROM ? `, ${lateText(inLate)}` : ""}.`;
+      else if (ph === "landed") text = inDue ? `${fmtFlight(f.number)} has landed in ${a.city || a.code} and is due at the gate about ${clockIn(inn, a.tz)}${a.belt ? `. Bags on belt ${a.belt}` : ""}.` : `${fmtFlight(f.number)} ${inAt === "gate" ? "reached the gate" : "landed"} in ${a.city || a.code} at ${clockIn(inn, a.tz)}${a.belt ? `. Bags on belt ${a.belt}` : ""}.`;
       else if (ph === "cancelled") text = `${fmtFlight(f.number)} is cancelled.`;
       else text = `${fmtFlight(f.number)}: ${f.status.raw || ph}.`;
       const gate = d.gate ? ` Gate ${d.gate}${d.terminal ? `, terminal ${d.terminal}` : ""}.` : has(w, /\bgate\b/) ? " The gate isn't out yet; airlines usually give it 30 to 60 minutes before boarding." : "";

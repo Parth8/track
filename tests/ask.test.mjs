@@ -50,7 +50,7 @@ test("my next trip, my seat, and a follow-up about it", async () => {
 
 test("live: a flight and a train, by number", async () => {
   const f = await answer("where's 6E 6254 now?", deps());
-  assert.match(f.text, /6E 6254 IndiGo leaves Chandigarh at 10:30 PM, on time, in 9 hours\. It lands in Hyderabad at 1:00 AM\./);
+  assert.match(f.text, /6E 6254 IndiGo leaves Chandigarh at 10:30 PM, on time, in 9 hours\. It arrives in Hyderabad at 1:00 AM\./);
   const g = await answer("what's the gate for it?", deps({ about: f.about }));
   assert.match(g.text, /The gate isn't out yet/);
   const t = await answer("where is train 12723", deps());
@@ -141,4 +141,19 @@ test("when does Mum's train arrive: the arrival at her station, not the departur
   const off = { ...d, train: async () => { throw new Error("offline"); } };
   const o = await answer("when does Mum's train arrive", off);
   assert.match(o.text, /^No connection on this phone, so no live status\. By the timetable, Mum's train 20703 leaves Kacheguda at 5:45 AM and is due in Yesvantpur Jn at 2:00 PM, Friday 11 December\.$/);
+});
+
+test("a flight that's down but still taxiing: landed, and due at the gate; never already there", async () => {
+  const at = (sched, est, actual) => ({ sched, est, actual });
+  const landed = (inActual) => async (no, date) => {
+    const f = await flight(no, date);
+    f.status = { phase: "landed", delayDep: 0, delayArr: 9 };
+    f.arrival = { ...f.arrival, belt: "6", actual: "2026-12-07T07:55:00Z", runway: "2026-12-07T07:55:00Z", sched: "2026-12-07T07:56:00Z", revised: "2026-12-07T08:05:00Z" };
+    f.times = { on: at("2026-12-07T07:48:00Z", null, "2026-12-07T07:55:00Z"), in: at("2026-12-07T07:56:00Z", "2026-12-07T08:05:00Z", inActual) };
+    return f;
+  };
+  const taxi = await answer("where's 6E 6254 now?", { ...deps(), flight: landed(null) });
+  assert.match(taxi.text, /^6E 6254 has landed in Hyderabad and is due at the gate about 1:35 PM\. Bags on belt 6\./);
+  const there = await answer("where's 6E 6254 now?", { ...deps(), flight: landed("2026-12-07T07:59:00Z") });
+  assert.match(there.text, /^6E 6254 reached the gate in Hyderabad at 1:29 PM\. Bags on belt 6\./);
 });
