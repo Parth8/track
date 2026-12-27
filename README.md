@@ -50,7 +50,7 @@ Track is built on one idea: **show what matters to the traveller right now, and 
 - A stay is a leg too: a hotel or a home, with check-in and check-out days (times optional). It sits after whatever brings you there, and its details never go into a shared link or a calendar file
 - Every leg's times are in its own place's zone, and say which when the journey crosses zones
 - Add to calendar makes one event for each leg and stay
-- A hand-drawn paper map in the app's palette that works offline: land and borders are bundled (`data/world.json`, 38 KB, Natural Earth via world-atlas), airports come from `data/airport-geo.json`, and stations are placed from train runs Track has read. Pills mark each leg; pan and pinch work inside the map only
+- A hand-drawn paper map in the app's palette that works offline: land and borders are bundled (`data/world.json`, 103 KB, 37 KB sent, Natural Earth via world-atlas), airports come from `data/airport-geo.json`, and stations are placed from train runs Track has read. Pills mark each leg; pan and pinch work inside the map only
 - Show me on the map follows you while the screen is open, after saying that your location stays on the phone
 - Share a whole journey as a `trackapp.dev/j/…` short link (or, when short links are off, a link that carries the journey itself). It holds places, times, and train and flight numbers only: never a PNR, booking code, seat, notes or whose trip it is. Whoever opens it sees it and can save it
 - Today shows the journey you're on, or one starting within a day and a half, with its next leg

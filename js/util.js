@@ -142,6 +142,13 @@ export function duration(ms) {
   return `${hrs}h ${String(rest).padStart(2, "0")}m`;
 }
 
+/** A countdown a screen keeps by itself: { left: when, long } → "1h 49m", "3d 4h". */
+export const countdown = (ms) => (ms >= 86400000 ? `${Math.floor(ms / 86400000)}d ${Math.floor((ms % 86400000) / 3600000)}h` : duration(ms));
+export function leftText({ left, long }) {
+  const ms = Math.max(0, Date.parse(left) - Date.now());
+  return ms < 60000 ? "under a minute" : long ? countdown(ms) : duration(ms);
+}
+
 export function ago(iso) {
   if (!iso) return "";
   const mins = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -284,17 +291,45 @@ export function bearing(a, b) {
   return (deg(Math.atan2(y, x)) + 360) % 360;
 }
 
+/** Touchdown to gate, by the source's own estimates or timetable, in ms. Null when it gives none. */
+export function taxiIn(times) {
+  for (const k of ["est", "sched"]) {
+    const ms = Date.parse(times?.in?.[k] || "") - Date.parse(times?.on?.[k] || "");
+    if (ms >= 0 && ms < 3600000) return ms;
+  }
+  return null;
+}
+
 /**
- * A flight's arrival as every screen shows it: the time (landed, else the live-speed estimate in
- * the air, else the airline's estimate, else the timetable) and how late that very time is against
- * the timetable, so a time and its "late" or "early" can never disagree.
+ * A flight's arrival as every screen shows it. Touching down and reaching the gate are two times,
+ * and the timetable is for the gate, so:
+ *   time   at the gate wherever that's known (at: "gate"), else touchdown (at: "runway")
+ *   lands  touchdown on its own, when it's known
+ *   delay  how late `time` is. A touchdown can only be called late: before the timetable's gate
+ *          time it isn't "early", as nobody has said how long the taxi in is
+ * In the air the plane's live speed comes first, then the airline's estimate, then the timetable.
  */
 export function flightArrival(f) {
   const ph = f?.status?.phase;
   const a = f?.arrival || {};
-  const live = ph === "air" ? a.liveEta : null;
-  const moved = (ph === "landed" && (a.actual || a.revised)) || live || a.revised || null;
-  return { ...reportedTime(f, a.sched, moved, f?.status?.delayArr), soft: ph !== "landed" && !!(a.liveEta || a.revised) };
+  const t = f?.times || {};
+  const soft = ph !== "landed" && !!(a.liveEta || a.revised);
+  const runway = (lands) => {
+    const r = reportedTime(f, a.sched, lands, null);
+    return { ...r, delay: r.delay > 0 ? r.delay : null, soft, at: "runway", lands };
+  };
+  if (ph === "air" && a.liveEta) {
+    const taxi = taxiIn(t);
+    if (taxi == null) return runway(a.liveEta);
+    return { ...reportedTime(f, a.sched, new Date(Date.parse(a.liveEta) + taxi).toISOString(), null), soft, at: "gate", lands: a.liveEta };
+  }
+  if (ph === "landed") {
+    const down = a.runway || t.on?.actual || null;
+    const gate = t.in?.actual || t.in?.est || (a.revised && a.revised !== down ? a.revised : null) || (a.actual && a.actual !== down ? a.actual : null);
+    if (!gate && down) return runway(down);
+    return { ...reportedTime(f, a.sched, gate, f?.status?.delayArr), soft, at: "gate", lands: down };
+  }
+  return { ...reportedTime(f, a.sched, a.revised || null, f?.status?.delayArr), soft, at: "gate", lands: ph === "air" ? t.on?.est || null : null };
 }
 
 /** The same for the departure: its time, how late that is, and whether anyone has said so. */

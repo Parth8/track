@@ -17,7 +17,7 @@ const EARTH = 40075016.686; // metres round the equator: the width of the Web Me
 const MAX_LAT = 85.0511287798; // where Web Mercator stops
 const MIN_SPAN = 2000; // metres across at the closest zoom
 const FIT_SPAN = 4000; // a fit never frames less than this (one place, or two very close)
-const LAND_KM = [140, 420]; // land fades out between these widths: 1:110m coasts are only a sketch close up
+const LAND_KM = [140, 420]; // land fades out between these widths: 1:50m coasts are only a sketch close up
 const GRID_STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30]; // degrees
 const MODES = { train: "Train", flight: "Flight", bus: "Bus", car: "Car", metro: "Metro", ferry: "Ferry", walk: "Walk", other: "Leg", stay: "Stay" };
 const GROUND_INK = { amp: 1.7, tremor: 0.6 }; // a hand-drawn line: a gentle sweep and a little tremor
@@ -205,15 +205,16 @@ export function pillLabel(leg) {
   return [parts[0] ? `${mode} ${parts[0]}` : mode, route, ...parts.slice(1), state].filter(Boolean).join(", ");
 }
 
-/** data/world.json (whole tenths of a degree, each point a step from the last) → [[lon, lat], ...] lines. */
+/** data/world.json (whole `unit`ths of a degree: tenths in copies phones saved before it said, each point a step from the last) → [[lon, lat], ...] lines. */
 export function decodeWorld(json) {
+  const unit = json?.unit > 0 ? json.unit : 10;
   const decode = (flat) => {
     const pts = [];
     let [x, y] = [0, 0];
     for (let i = 0; i + 1 < flat.length; i += 2) {
       x += flat[i];
       y += flat[i + 1];
-      pts.push([x / 10, y / 10]);
+      pts.push([x / unit, y / unit]);
     }
     return pts;
   };

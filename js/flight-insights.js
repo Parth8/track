@@ -9,6 +9,8 @@
 // the gate at or after our departure time is a fact (it can't leave on time); within the hour
 // before it, the minutes are said as they are.
 
+import { taxiIn } from "./util.js";
+
 export const ON_TIME_MIN = 15;
 
 const median = (xs) => {
@@ -49,8 +51,8 @@ export function historySummary(rows) {
 export function inboundAtGate(ib) {
   if (!ib) return null;
   if (ib.times?.in?.actual) return { at: ib.times.in.actual, how: "actual" };
-  // A live landing estimate plus a few minutes to taxi in
-  if (ib.liveEta) return { at: new Date(Date.parse(ib.liveEta) + 5 * 60000).toISOString(), how: "live" };
+  // A live landing estimate plus its own taxi in, or 5 minutes when the source gives none
+  if (ib.liveEta) return { at: new Date(Date.parse(ib.liveEta) + (taxiIn(ib.times) ?? 5 * 60000)).toISOString(), how: "live" };
   if (ib.times?.in?.est) return { at: ib.times.in.est, how: "estimate" };
   if (ib.times?.in?.sched) return { at: ib.times.in.sched, how: "schedule" };
   return null;

@@ -279,7 +279,7 @@ export function renderTrain(run, ctx) {
         h("p", { class: "map-note", text: "Position is placed on the line from the last reported station." })
       )
     );
-    map = { el, opts: { mode: "train", line, done: done.length > 1 ? done : [line[0], line[0]], ahead, position: point } };
+    map = { el, opts: { mode: "train", line, done: done.length > 1 ? done : [line[0], line[0]], ahead, position: point, stops: geo.filter((s) => s.halts).map((s) => ({ name: s.name, at: [s.lon, s.lat] })) } };
   }
 
   /* ---------------- timeline ---------------- */

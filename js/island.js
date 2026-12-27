@@ -9,9 +9,9 @@
 // Content is plain data (so a pinned journey can be saved on the device):
 //   { mode: "train" | "flight", top, main: [segment], chip: { cls, text }, detail: [text],
 //     progress, live, spoken, updatedAt }
-// where a segment is { text } | { strong } | { soft } | { time, tz, shift, soft }.
+// where a segment is { text } | { strong } | { left: when, long } (counts down by itself) | { soft } | { time, tz, shift, soft }.
 
-import { h, svg, ago, timeNode, prefersReducedMotion } from "./util.js";
+import { h, svg, ago, leftText, timeNode, prefersReducedMotion } from "./util.js";
 import { icons } from "./icons.js";
 
 const EASE = "cubic-bezier(0.32, 0.72, 0, 1)"; // the curve iOS uses for its own sheets and islands
@@ -133,6 +133,7 @@ export function createIsland({ onOpen, onPin } = {}) {
       if (s.approx) t.prepend(h("span", { class: "t-approx", "aria-label": "around", text: "~" })); // an expected time
       return s.soft ? h("span", { class: "isl-when" }, t) : t;
     }
+    if (s.left) return h("b", { "data-left": "", text: leftText(s) });
     if (s.strong != null) return h("b", { text: s.strong });
     if (s.soft != null) return h("span", { class: "isl-when", text: s.soft });
     return s.text ?? "";
@@ -224,6 +225,14 @@ export function createIsland({ onOpen, onPin } = {}) {
     document.body.style.setProperty("--island-space", `${Math.ceil(el.offsetTop + (compactH || 44)) + 14}px`);
   }
 
+
+  // The countdown follows the clock, not the next refresh: it can't disagree with the page under it
+  setInterval(() => {
+    if (!visible || document.hidden || !data) return;
+    const s = data.main.find((x) => x.left);
+    const b = s && mainLine.querySelector("[data-left]");
+    if (b && b.textContent !== leftText(s)) b.textContent = leftText(s);
+  }, 1000);
 
   return {
     update,

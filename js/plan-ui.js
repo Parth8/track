@@ -317,7 +317,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
       const tz = l.tz || IST;
       const t = l.dep ? timeIn(l.dep, tz) : "";
       if (isStay(l)) return legTitle(l);
-      return l.mode === "train" || l.mode === "flight" ? `${l.mode === "flight" ? flightNo(l.no) : l.no || "Train"}${t ? ` · ${t}` : ""}` : `${l.line || MODE_NAME[l.mode]}${t ? ` · ${t}` : ""}`;
+      return l.mode === "train" || l.mode === "flight" ? `${l.mode === "flight" ? flightNo(l.no) || "Flight" : l.no || "Train"}${t ? ` · ${t}` : ""}` : `${l.line || MODE_NAME[l.mode]}${t ? ` · ${t}` : ""}`;
     };
     const mapLegs = drawn.map((l) => ({ id: l.id || l.no, mode: l.mode, from: l.from, to: l.to, label: pill(l), state: states[legs.indexOf(l)] }));
     const unplaced = legs.length - drawn.length;

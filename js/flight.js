@@ -1,5 +1,5 @@
 import { airlineMark } from "./airline.js";
-import { h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, isLateTone, delayTone, fmtMin, LATE_FROM, flightArrival, flightDeparture, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
+import { leftText, countdown, h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, isLateTone, delayTone, fmtMin, LATE_FROM, flightArrival, flightDeparture, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
 import { heightChart } from "./charts.js";
 import { icons, weatherLook } from "./icons.js";
 import { endBadge, tripFacts } from "./marks.js";
@@ -15,7 +15,6 @@ import { flightInsightCard } from "./insight-ui.js";
  * before takeoff the departure leads, in the air the map leads, after landing the belt leads.
  */
 /** "2h 05m" for today; "2d 13h" when departure is more than a day away. */
-const countdown = (ms) => (ms >= 86400000 ? `${Math.floor(ms / 86400000)}d ${Math.floor((ms % 86400000) / 3600000)}h` : duration(ms));
 
 // Which sections someone opened or closed, kept across refreshes.
 const openState = {};
@@ -49,8 +48,10 @@ export function renderFlight(f, ctx = {}) {
   const tz12 = (iso, tz) => (zonesDiffer ? `${clock(iso, tz)} ${zoneName(iso, tz)}` : clock(iso, tz));
 
   const { time: depTime, delay: depDelay } = flightDeparture(f);
-  // In the air, the landing time comes from the plane's live speed and distance left (free and fresh).
-  const { time: arrTime, delay: arrDelay } = flightArrival(f);
+  // In the air, the arrival comes from the plane's live speed and distance left (free and fresh).
+  const { time: arrTime, delay: arrDelay, at: arrAt, lands } = flightArrival(f);
+  const atGate = arrAt === "gate";
+  const dueIn = f.status.phase === "landed" && !!f.times?.in?.est && !f.times.in.actual; // down, not yet at its gate
   // When it really took off, if anyone reported it; never the timetable passed off as a take-off
   const tookOff = dep.runway || dep.actual || null;
   const takeoff = tookOff || depTime;
@@ -74,7 +75,7 @@ export function renderFlight(f, ctx = {}) {
   }
   let fraction = phase === "landed" ? 1 : 0;
   if (phase === "air" && takeoff && arrTime) {
-    fraction = Math.min(0.99, Math.max(0.01, (now - Date.parse(takeoff)) / (Date.parse(arrTime) - Date.parse(takeoff))));
+    fraction = Math.min(0.99, Math.max(0.01, (now - Date.parse(takeoff)) / (Date.parse(lands || arrTime) - Date.parse(takeoff))));
   }
   if (phase === "air" && totalKm) {
     // From the plane's real position, the share of the way follows the distance, so the
@@ -103,7 +104,7 @@ export function renderFlight(f, ctx = {}) {
     const endBearing = bearing(line.at(-2), line.at(-1));
     let badge = { text: "Route", cls: "estimated" };
     let note = null;
-    const opts = { mode: "flight", line, fraction, position: null, trackDeg: startBearing };
+    const opts = { mode: "flight", line, fraction, position: null, trackDeg: startBearing, stops: [dep, arr].map((x) => ({ name: x.city || x.code, at: [x.lon, x.lat] })) };
 
     if (phase === "pre") {
       badge = { text: `Waiting at ${dep.code}`, cls: "estimated" };
@@ -250,9 +251,10 @@ export function renderFlight(f, ctx = {}) {
     tone(d);
     const dc = delayChip(d);
     banner.append(
-      lead("Lands in"),
+      lead(atGate ? "Arrives in" : "Lands in"),
       big(tickText(arrTime, (ms) => (ms < 60000 ? "any minute" : duration(ms)))), // never "0 min"
-      sub(`${tz12(arrTime, arrTz)} in ${arrCity}${dc ? `, ${dc.text.toLowerCase()}` : ""}`),
+      sub(`${tz12(arrTime, arrTz)} ${atGate ? "at the gate in" : "in"} ${arrCity}${dc ? `, ${dc.text.toLowerCase()}` : ""}`),
+      ...(atGate && lands ? [sub(`Touches down about ${tz12(lands, arrTz)}`)] : []),
       h("div", { class: "progress", "aria-hidden": "true" }, h("i")),
       h(
         "div",
@@ -269,7 +271,7 @@ export function renderFlight(f, ctx = {}) {
     tone(d);
     const dc = delayChip(d);
     if (unreported) banner.append(lead(`Due in ${arrCity}`), big(timeNode(arrTime, arrTz, { shift: dayShift(arrTime, baseDate, arrTz) })), sub(`Its landing wasn't reported. It was due ${ago(arrTime)}.`));
-    else banner.append(lead(`Landed in ${arrCity}`), big(timeNode(arrTime, arrTz, { shift: dayShift(arrTime, baseDate, arrTz) })), sub(`${[dc?.text, ago(arrTime)].filter(Boolean).join(", ")}.`));
+    else banner.append(lead(!atGate ? `Landed in ${arrCity}` : dueIn ? `Landed. Due at the gate in ${arrCity}` : `Reached the gate in ${arrCity}`), big(timeNode(arrTime, arrTz, { shift: dayShift(arrTime, baseDate, arrTz) })), sub(`${[dc?.text, ago(arrTime)].filter(Boolean).join(", ")}.`));
   }
   if (target) {
     banner.classList.add("go");
@@ -304,7 +306,7 @@ export function renderFlight(f, ctx = {}) {
       {
         type: "button",
         class: "cta secondary",
-        on: { click: () => navigator.share({ text: `Landed in ${arrCity} at ${t12(arrTime, arrTz)}. ${f.number}` }).catch(() => {}) },
+        on: { click: () => navigator.share({ text: `Landed in ${arrCity} at ${t12(lands || arrTime, arrTz)}. ${f.number}` }).catch(() => {}) },
       },
       svg(icons.message),
       "Tell someone you've landed"
@@ -320,6 +322,7 @@ export function renderFlight(f, ctx = {}) {
     const late = delayChip(delay);
     const changed = m.sched && time && Math.abs(Date.parse(time) - Date.parse(m.sched)) >= 60000;
     const known = delay != null;
+    const landsOnly = !isDep && !atGate && phase === "air";
     // How it compares, in words: ", 37m late", ", 5m early", or nothing when on time or unknown
     const vs = known && isLateTone(late?.cls) ? `, ${fmtMin(delay)} late` : known && late?.cls === "early" ? `, ${fmtMin(-delay)} early` : known ? ", on time" : "";
     // Say exactly what the big time is: the gate, the runway, or just the plan
@@ -328,8 +331,9 @@ export function renderFlight(f, ctx = {}) {
       if (phase === "pre") note = !reported0 ? "Scheduled, no update yet" : known ? `Leaves the gate${vs}` : "Scheduled";
       else if (f.status.inferred) note = "It's flying. The airline hasn't reported when it left";
       else note = `Left the gate${vs}${dep.runway ? ` · took off ${t12(dep.runway, tz)}` : ""}`;
-    } else if (phase === "landed") note = unreported ? "Due, landing not reported" : `Landed${vs}`;
+    } else if (phase === "landed") note = unreported ? "Due, landing not reported" : `${atGate ? (dueIn ? "Due at the gate" : "Reached the gate") : "Landed"}${vs}${atGate && lands ? ` · landed ${t12(lands, tz)}` : ""}`;
     else if (phase === "cancelled" || phase === "diverted") note = "Scheduled";
+    else if (landsOnly) note = `Lands, going by its live speed${vs}`;
     else note = !reported0 ? (m.predicted ? `Scheduled. A model estimates ${t12(m.predicted, tz)}` : "Scheduled") : known ? `Due at the gate${vs}` : "Scheduled";
     const neutral = !known || late?.cls === "ok";
     // The time itself in colour once someone has reported on it
@@ -400,7 +404,7 @@ export function renderFlight(f, ctx = {}) {
     const fmt = (p) => [t12(new Date(p.at).toISOString(), depTz), `${Math.round(p.ft).toLocaleString("en-IN")} ft`, p.kmh ? `${p.kmh.toLocaleString("en-IN")} km/h` : null].filter(Boolean).join(" · ");
     // The same chart a past trip draws (charts.js heightChart)
     const box = heightChart(hp, {
-      until: phase === "air" ? Date.parse(arrTime) || null : null,
+      until: phase === "air" ? Date.parse(lands || arrTime) || null : null,
       read: fmt,
       idle: phase === "air" ? `Now ${fmt(hp.at(-1))}` : `Cruised at ${Math.round(top).toLocaleString("en-IN")} ft`,
       aria: `Height through the flight, up to ${Math.round(top).toLocaleString("en-IN")} feet`,
@@ -418,7 +422,9 @@ export function renderFlight(f, ctx = {}) {
     ];
     const list = h("ol", { class: "g2g" });
     for (const [k, label, , tz] of rows) {
-      const t = f.times[k] || {};
+      // In the air, touchdown and gate are the same live times as the top of the page
+      const liveAt = phase === "air" && f.arrival.liveEta ? (k === "on" ? lands : k === "in" && atGate ? arrTime : null) : null;
+      const t = liveAt ? { ...f.times[k], est: liveAt } : f.times[k] || {};
       const shown = t.actual || t.est || t.sched;
       if (!shown) continue;
       const kind = t.actual ? "done" : t.est ? "est" : "sched";
@@ -443,10 +449,10 @@ export function renderFlight(f, ctx = {}) {
     }
     const taxiOut = f.times.out?.actual && f.times.off?.actual ? Date.parse(f.times.off.actual) - Date.parse(f.times.out.actual) : null;
     const taxiIn = f.times.on?.actual && f.times.in?.actual ? Date.parse(f.times.in.actual) - Date.parse(f.times.on.actual) : null;
-    const air = (f.times.off?.actual || f.times.off?.est) && (f.times.on?.actual || f.times.on?.est) ? Date.parse(f.times.on.actual || f.times.on.est) - Date.parse(f.times.off.actual || f.times.off.est) : null;
+    const air = (f.times.off?.actual || f.times.off?.est) && (f.times.on?.actual || f.times.on?.est) ? Date.parse(f.times.on.actual || (phase === "air" && lands) || f.times.on.est) - Date.parse(f.times.off.actual || f.times.off.est) : null;
     const notes = [air ? `${duration(air)} in the air` : null, taxiOut ? `${duration(taxiOut)} taxiing out` : null, taxiIn ? `${duration(taxiIn)} taxiing in` : null].filter(Boolean);
     const offT = f.times.off?.actual || f.times.off?.est || f.times.off?.sched;
-    const onT = f.times.on?.actual || f.times.on?.est || f.times.on?.sched;
+    const onT = f.times.on?.actual || (phase === "air" && lands) || f.times.on?.est || f.times.on?.sched;
     const preview = offT && onT ? `${f.times.off?.actual ? "Took off" : "Takes off"} ${t12(offT, depTz)} · ${f.times.on?.actual ? "landed" : "lands"} ${t12(onT, arrTz)}` : null;
     if (list.childElementCount) blocks.times = fold("times", "Gate to gate", preview, [list, notes.length ? h("p", { class: "g2g-note tn", text: notes.join(" · ") }) : null, phase === "landed" ? profile() : null]);
   }
@@ -878,9 +884,9 @@ export function renderFlight(f, ctx = {}) {
       unreported
         ? `✈️ ${f.number} was due in ${arrCity} at ${t12(arrTime, arrTz)}; its landing wasn't reported. The details:`
         : phase === "landed"
-        ? `✈️ ${f.number} has landed in ${arrCity}, ${t12(arrTime, arrTz)}${arr.belt ? `. Bags on belt ${arr.belt}` : ""}. The details:`
+        ? `✈️ ${f.number} has landed in ${arrCity}, ${t12(lands || arrTime, arrTz)}${arr.belt ? `. Bags on belt ${arr.belt}` : ""}. The details:`
         : phase === "air"
-          ? `✈️ ${f.number} is in the air, landing in ${arrCity} around ${t12(arrTime, arrTz)}. Follow it live:`
+          ? `✈️ ${f.number} is in the air, ${atGate ? "arriving" : "landing"} in ${arrCity} around ${t12(arrTime, arrTz)}. Follow it live:`
           : phase === "cancelled"
             ? `✈️ ${f.number} from ${depCity} to ${arrCity} is cancelled. The details:`
             : `✈️ ${f.number}, ${depCity} to ${arrCity}: leaves at ${t12(depTime, depTz)}${depDelay >= LATE_FROM ? `, ${fmtMin(depDelay)} late` : ""}. Follow it live:`,
@@ -898,7 +904,7 @@ export function renderFlight(f, ctx = {}) {
     const chip = boarding ? { cls: "accent", text: "Boarding" } : /GateClosed/.test(f.status.raw) ? { cls: "late", text: "Gate closed" } : delayChip(d); // the same words as the times below it: late, early or on time
     island = {
       top: route,
-      main: until > 0 ? [{ text: "Departs in " }, { strong: countdown(until) }] : [{ text: "Departs " }, timeAt(depTime, depTz)],
+      main: until > 0 ? [{ text: "Departs in " }, { left: depTime, long: true }] : [{ text: "Departs " }, timeAt(depTime, depTz)],
       chip,
       detail: [
         dep.gate ? `Gate ${dep.gate}` : null,
@@ -914,7 +920,7 @@ export function renderFlight(f, ctx = {}) {
     const d = arrDelay;
     island = {
       top: route,
-      main: left < 60000 ? [{ text: "Landing now" }, { soft: " · " }, timeAt(arrTime, arrTz, true)] : [{ text: "Lands in " }, { strong: duration(left) }, { soft: " · " }, timeAt(arrTime, arrTz, true)],
+      main: left < 60000 ? [{ text: atGate ? "Arriving now" : "Landing now" }, { soft: " · " }, timeAt(arrTime, arrTz, true)] : [{ text: atGate ? "Arrives in " : "Lands in " }, { left: arrTime }, { soft: " · " }, timeAt(arrTime, arrTz, true)],
       chip: delayChip(d),
       detail: [
         reported && f.position.altFt ? `${Math.round(f.position.altFt).toLocaleString("en-IN")} ft` : null,
@@ -926,7 +932,7 @@ export function renderFlight(f, ctx = {}) {
   } else if (phase === "landed") {
     island = {
       top: route,
-      main: [{ text: unreported ? "Due " : "Landed " }, timeAt(arrTime, arrTz)],
+      main: [{ text: unreported ? "Due " : atGate ? "At the gate " : "Landed " }, timeAt(arrTime, arrTz)],
       chip: unreported ? { cls: "info", text: "Not reported" } : landedChip(arrDelay),
       detail: [arr.belt ? `Belt ${arr.belt}` : null, arr.terminal ? `Terminal ${arr.terminal}` : null].filter(Boolean),
       progress: 1,
@@ -950,12 +956,12 @@ export function renderFlight(f, ctx = {}) {
             ? new Date(landAt + 6 * H).toISOString()
             : null;
   }
-  const mainText = island.main.map((x) => (x.time ? clock(x.time, x.tz) : x.text ?? x.strong ?? x.soft ?? "")).join("");
+  const mainText = island.main.map((x) => (x.time ? clock(x.time, x.tz) : x.left ? leftText(x) : x.text ?? x.strong ?? x.soft ?? "")).join("");
   island.spoken = `Flight ${f.number} from ${depCity} to ${arrCity}. ${mainText}.${island.chip ? ` ${island.chip.text}.` : ""} ${island.detail.join(". ")}`;
   if (island.chip && mainText === island.chip.text) island.chip = null;
   island.updatedAt = f.status.checkedAt || f.status.lastUpdated || new Date().toISOString();
 
-  // Countdowns tick every 20 s until the next refresh replaces this screen.
+  // Countdowns follow the clock (as the island's do, to the second) until the next refresh replaces this screen.
   if (ticks.length) {
     let seen = false;
     let unseen = 0;
@@ -966,8 +972,11 @@ export function renderFlight(f, ctx = {}) {
         return;
       }
       seen = true;
-      for (const t of ticks) t.el.textContent = t.fmt(Date.parse(t.target) - Date.now());
-    }, 20000);
+      for (const t of ticks) {
+        const s = t.fmt(Date.parse(t.target) - Date.now());
+        if (t.el.textContent !== s) t.el.textContent = s;
+      }
+    }, 1000);
   }
   return { node, map, currentRow: null, weather, airwx, plane, share, island, anchor: blocks.banner };
 }

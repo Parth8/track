@@ -2948,6 +2948,40 @@ await test("journeys: a hotel between two flights, by day alone or with its time
   await p.close();
 });
 
+await test("the live map: draws with the real library, keeps going after a bad tile, and says so when the service is down", async () => {
+  const run = rec("run-12785-running.json");
+  const cors = { "Access-Control-Allow-Origin": "*" };
+  const at = `${SITE}?m=train&no=12785&d=2026-11-05&s=BNC`;
+  // The base style, cut down: one layer of each kind Track restyles. Its tiles all fail.
+  const layer = (id, type, src, more = {}) => ({ id, type, source: "openmaptiles", "source-layer": src, ...more });
+  const style = {
+    version: 8,
+    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    sources: { openmaptiles: { type: "vector", tiles: ["https://tiles.openfreemap.org/t/{z}/{x}/{y}.pbf"], maxzoom: 14 } },
+    layers: [{ id: "background", type: "background", paint: { "background-color": "#fff" } }, layer("water", "fill", "water"), layer("waterway", "line", "waterway"), layer("building", "fill", "building"), layer("highway_major_inner", "line", "transportation"), layer("label_city", "symbol", "place", { layout: { "text-field": "{name}", "text-font": ["Noto Sans Regular"] } })],
+  };
+  for (const [up, dark] of [[true, false], [true, true], [false, false]]) {
+    const p = await page({ dark });
+    const said = [];
+    p.on("console", (m) => said.push(m.text()));
+    await p.clock.install({ time: new Date("2026-11-06T00:12:00Z") });
+    await p.context().route(`${API}/api/train**`, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": new URL(SITE).origin }, body: run }));
+    await p.context().route(/tiles\.openfreemap\.org/, (route) => (up && route.request().url().includes("/styles/") ? route.fulfill({ status: 200, contentType: "application/json", headers: cors, body: JSON.stringify(style) }) : route.fulfill({ status: 404, headers: cors, body: "" })));
+    await p.goto(at);
+    await p.locator(".hero-card").waitFor();
+    const box = p.locator(".map-box");
+    await box.scrollIntoViewIfNeeded();
+    if (up) {
+      await box.locator(".map-marker").waitFor({ timeout: 20000 }); // the train is on it: the route's layers went in
+      await settle(p, 800);
+      assert.equal(await box.locator("canvas").count(), 1);
+      assert.equal(await box.locator(".map-note").count(), 0, "a tile that fails doesn't take the map away");
+      assert.deepEqual(said.filter((x) => /color expected|layers\.|restyle/.test(x)), [], "the library accepts every layer");
+    } else await box.locator(".map-note", { hasText: "The map could not load" }).waitFor({ timeout: 20000 });
+    await p.close();
+  }
+});
+
 await test("a broken link, a damaged time zone and a registration without its dash still open the app", async () => {
   for (const [q, look] of [["#50%", "#view-home"], ["?m=flight&reg=VTIIK", "#view-status"]]) {
     const p = await page();
