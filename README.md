@@ -470,6 +470,14 @@ Track is not affiliated with Indian Railways, any airline, or any provider above
 
 ---
 
+## Licence
+
+Track's own code is [MIT](LICENSE): use it, change it and share it, for anything, keeping the notice.
+
+That covers the code only. The data, airline logos, plane photos, fonts and bundled libraries belong to others and keep their own terms, listed above. Some of the data is for personal, non-commercial use only, so check those terms before you run your own copy.
+
+---
+
 ## Roadmap
 
 Deliberately short. Depth over breadth.
