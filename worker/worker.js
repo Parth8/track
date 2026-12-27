@@ -1643,7 +1643,11 @@ async function fromAirportBoard(ctx, code, type, number, schedIso, tz) {
   const board = AIRPORT_BOARDS[code];
   if (!board) return null;
   const name = `board/${code}/${type}`;
-  const note = (how) => caches.default.put(cacheKey(`${name}/last`), new Response(JSON.stringify({ how, at: new Date().toISOString() }), { headers: { "Cache-Control": "max-age=86400" } })).catch(() => {});
+  // Said in the logs too: the note is kept by one Cloudflare data center, and can't be read from another
+  const note = (how) => {
+    log(how === "ok" ? "info" : "warn", "airport board", code, type, how);
+    return caches.default.put(cacheKey(`${name}/last`), new Response(JSON.stringify({ how, at: new Date().toISOString() }), { headers: { "Cache-Control": "max-age=86400" } })).catch(() => {});
+  };
   if (await cacheGet(`${name}/rest`).catch(() => null)) return null;
   const data = await cached(ctx, name, BOARD_TTL_S, async () => {
     const texts = await Promise.all(
