@@ -10,6 +10,8 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import worker from "../worker/worker.js";
 import { chromium, SITE, API, istToday, addDays, store, rec, QUOTA, results, test, browser, swipeDown, page, cover, breaks, settle, focusStations, params, pick, designAudit, IPHONE, finish, seat } from "./harness.mjs";
+import { flightArrival, flightDeparture, delayChip, clock } from "../js/util.js";
+import { shareWords } from "../worker/worker.js";
 
 /* ------------------------------------------------------------------ */
 
@@ -2946,6 +2948,68 @@ await test("journeys: a hotel between two flights, by day alone or with its time
   assert.match(await p.locator(".pl-card").innerText(), /Bengaluru to Bengaluru|Bengaluru/);
   if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/stay-list.png` });
   await p.close();
+});
+
+await test("one flight, one answer: Today, My trips, its page, the island and the share preview agree at every stage", async () => {
+  const now = Date.parse("2026-11-06T06:00:00Z");
+  const at = (m) => (m == null ? null : new Date(now + m * 60000).toISOString());
+  const x = (sched, est, actual) => ({ sched: at(sched), est: at(est), actual: at(actual) });
+  const flight = (phase, [ds, dr], [as, ar], more = {}) => ({
+    kind: "flight", number: "6E 6288", date: "2026-11-06", airline: { name: "IndiGo", iata: "6E" }, callsign: "IGO6288", distanceKm: 2063, legs: 1, position: null, aircraft: { model: "Airbus A320neo" },
+    status: { phase, raw: "", reported: true, source: "flightaware-page", delayDep: dr == null ? null : dr - ds, delayArr: ar == null ? null : ar - as, checkedAt: at(0), lastUpdated: at(0) },
+    departure: { code: "BLR", city: "Bengaluru", name: "Kempegowda Intl", tz: "Asia/Kolkata", lat: 13.2, lon: 77.7, terminal: "1", gate: "14", sched: at(ds), revised: at(dr), actual: at(more.off), runway: at(more.off) },
+    arrival: { code: "ATQ", city: "Amritsar", name: "Sri Guru Ram Dass Jee Intl", tz: "Asia/Kolkata", lat: 31.71, lon: 74.8, sched: at(as), revised: at(ar), actual: at(more.on), runway: at(more.on), liveEta: at(more.live), belt: more.belt || null },
+    times: more.times || null,
+  });
+  const stages = {
+    "before, late": flight("pre", [100, 142], [290, 331], { times: { out: x(100, 142), off: x(112, 154), on: x(280, 321), in: x(290, 331) } }),
+    "flying, early by its live speed": flight("air", [-67, -73], [123, 109], { off: -56, live: 98, times: { out: x(-67, null, -73), off: x(-55, null, -56), on: x(113, 99), in: x(123, 109) } }),
+    "flying, no taxi time known": flight("air", [-67, -60], [123, 130], { off: -60, live: 118 }),
+    "down, still taxiing": flight("landed", [-200, -200], [-9, 4], { off: -188, on: -4, belt: "6", times: { out: x(-200, null, -200), off: x(-188, null, -188), on: x(-15, null, -4), in: x(-9, 4) } }),
+    "at the gate, late": flight("landed", [-220, -190], [-25, -10], { off: -178, on: -18, belt: "6", times: { out: x(-220, null, -190), off: x(-208, null, -178), on: x(-35, null, -18), in: x(-25, null, -10) } }),
+    cancelled: flight("cancelled", [100, null], [290, null], { times: { out: x(100), off: x(112), on: x(280), in: x(290) } }),
+  };
+  for (const [name, f] of Object.entries(stages)) {
+    const p = await page();
+    const errs = [];
+    p.on("pageerror", (e) => errs.push(e.message));
+    await p.clock.install({ time: new Date(now) });
+    await p.context().route(`${API}/api/flight**`, (route) => route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": new URL(SITE).origin }, body: JSON.stringify(f) }));
+    await p.addInitScript((j) => localStorage.getItem("journeys") || localStorage.setItem("journeys", JSON.stringify([j])), { id: "agree001", kind: "flight", no: "6E6288", name: "IndiGo", startDate: f.date, from: { code: "BLR", name: "Bengaluru" }, to: { code: "ATQ", name: "Amritsar" }, dep: f.departure.sched, arr: f.arrival.sched, depTz: "Asia/Kolkata", arrTz: "Asia/Kolkata", createdAt: at(-9000) });
+    const words = async (sel) => (await p.locator(sel).first().innerText()).replace(/\s+/g, " ");
+    const seen = {};
+    await p.goto(SITE);
+    await p.locator("#home-journey .hj-live:visible, #home-journey .hj-plan").first().waitFor({ timeout: 8000 }).catch(() => {});
+    await settle(p, 500);
+    seen.today = await words("#home-journey");
+    await p.goto(`${SITE}?m=train&v=journeys`);
+    await p.locator(".jcard").first().waitFor();
+    seen.trips = await words(".jcard");
+    await p.goto(`${SITE}?m=flight&no=6E6288&d=${f.date}`);
+    await p.locator(".phase-banner").waitFor();
+    seen.page = `${await words(".phase-banner")} ${await words(".route-card")}`;
+    await p.evaluate(() => scrollTo(0, 900));
+    await settle(p, 700);
+    seen.island = await words(".island");
+    seen.preview = shareWords("f", f).line;
+    if (name === "cancelled") {
+      for (const [where, text] of Object.entries(seen)) assert.match(text, /Cancelled/, `${name}: ${where}`);
+      assert.doesNotMatch(seen.page, /Left the gate|Takes off/);
+    } else {
+      const { time: out } = flightDeparture(f);
+      const { time: inn, delay } = flightArrival(f);
+      for (const where of ["today", "trips", "page"]) for (const t of [out, inn]) assert.ok(seen[where].includes(clock(t, "Asia/Kolkata")), `${name}: ${where} says ${clock(t, "Asia/Kolkata")}: ${seen[where]}`);
+      assert.ok(seen.preview.includes(clock(inn, "Asia/Kolkata")), `${name}: ${seen.preview}`);
+      // How late or early, in the same figure everywhere (before it leaves, the departure's)
+      const min = f.status.phase === "pre" ? flightDeparture(f).delay : delay;
+      const chip = delayChip(min);
+      if (chip && chip.cls !== "ok") for (const where of ["today", "trips", "page", "island"]) assert.ok(seen[where].includes(chip.text), `${name}: ${where} says ${chip.text}: ${seen[where]}`);
+      if (f.status.phase === "landed") assert.doesNotMatch(seen.today, /Terminal 1|TERMINAL 1/i, "the terminal it left from isn't shown beside the belt");
+      if (name.includes("taxiing")) assert.match(`${seen.page} ${seen.island}`, /Due at the gate/);
+    }
+    assert.deepEqual(errs, [], name);
+    await p.close();
+  }
 });
 
 await test("the live map: draws with the real library, keeps going after a bad tile, and says so when the service is down", async () => {

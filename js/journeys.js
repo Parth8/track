@@ -4,7 +4,7 @@
 // tracker while it can still see that run (the tracker covers the last 4 days).
 
 import { rememberStations } from "./plans.js";
-import { dtf, addDays, todayIn, IST, flightNo, isZone } from "./util.js";
+import { dtf, addDays, todayIn, IST, flightNo, isZone, flightArrival, flightDeparture } from "./util.js";
 import { calendar } from "./ics.js";
 import { logRun } from "./run-log.js";
 import { keepRunRecord, distilFlight } from "./trip-record.js";
@@ -441,9 +441,14 @@ export function recordFlight(f) {
   if (!f?.number || !["air", "landed"].includes(f.status?.phase) || !liveData(f)) return;
   for (const j of tripsOn(f)) {
     if (j.result?.complete) continue;
-    // Gate out only: FlightAware's "actual departure" is the take-off (both its API and its page)
-    const out = f.times?.out?.actual || (/^flightaware/.test(f.status.source || "") ? null : f.departure.actual);
-    const inn = f.times?.in?.actual || f.arrival.actual || null;
+    // The same gate times as every screen shows (see flightDeparture and flightArrival): a take-off
+    // isn't leaving the gate, and a touchdown isn't reaching it
+    const left = flightDeparture(f);
+    const back = flightArrival(f);
+    const out = f.times?.out?.actual || (f.times ? null : f.departure.actual && left.time);
+    const inn = f.status.phase === "landed" && back.known ? (back.due ? back.lands : back.time) : null;
+    // Finished once the gate time itself is in; with a touchdown only, the rest is filled in later
+    const settled = !!f.times?.in?.actual || (back.at === "gate" && !!f.arrival.actual && (!f.times || f.status.boards === true));
     const mins = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 60000) : null);
     const patch = {
       result: {
@@ -451,15 +456,15 @@ export function recordFlight(f) {
         depActual: out || null,
         arrSched: f.arrival.sched,
         arrActual: inn,
-        depDelay: out ? (f.status.delayDep ?? mins(f.departure.sched, out)) : null,
-        arrDelay: inn ? (f.status.delayArr ?? mins(f.arrival.sched, inn)) : null,
+        depDelay: out ? mins(f.departure.sched, out) : null,
+        arrDelay: inn && !back.due ? back.delay : null,
         travelMin: mins(out, inn),
         schedMin: mins(f.departure.sched, f.arrival.sched),
         km: f.distanceKm ?? j.km ?? null,
         belt: f.arrival.belt || null,
         // Gate out, take-off, landing, gate in: planned and as it happened, where reported
         steps: ["out", "off", "on", "in"].map((k) => ({ k, s: f.times?.[k]?.sched || null, a: f.times?.[k]?.actual || null })).filter((x) => x.s || x.a),
-        complete: !!(out && inn),
+        complete: !!(out && inn && settled),
         recordedAt: new Date().toISOString(),
       },
     };

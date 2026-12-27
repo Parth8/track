@@ -11,7 +11,7 @@
 // Flights more than two days off are read from today's run of the same number: that comes
 // from the free FlightAware page and never spends the paid flight-data quota.
 
-import { dtf, h, svg, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip } from "./util.js";
+import { dtf, h, svg, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip, cancelNotice } from "./util.js";
 import { icons, weatherLook } from "./icons.js";
 import { weatherAt } from "./api.js";
 import { stopOf, isFlight, recordFlight, recordRun, isPast } from "./journeys.js";
@@ -20,7 +20,7 @@ import { flightInsights, lateText } from "./insights.js";
 import { delayBars } from "./charts.js";
 import { logRun, runsAt } from "./run-log.js";
 import { nowDelay, projectRun } from "./projection.js";
-import { get as getLive } from "./live.js";
+import { get as getLive, peek, stampOf } from "./live.js";
 
 const GAP_MS = 700; // between requests to the same service
 const memo = new Map(); // per session: key → { at, value }
@@ -357,11 +357,29 @@ function stopDelay(run, code) {
 // Today, which reads the status again: recording every time would go round for ever.
 const recorded = new WeakSet();
 
+/** Within a day of leaving and not over (reported in, or past its expected time, not just the timetable's). */
+const inWindow = (j, now) => Date.parse(j.dep) - now <= 24 * 3600000 && !isPast(j, now) && (isFlight(j) || j.startDate <= todayIn(IST));
+
 export async function liveStatus(j, now = Date.now()) {
-  const ahead = Date.parse(j.dep) - now;
-  const ended = isPast(j, now); // reported in, or past its expected time (not just the timetable's)
-  if (ahead > 24 * 3600000 || ended) return null;
-  const today = todayIn(IST);
+  if (!inWindow(j, now)) return null;
+  const run = await sharedRun(isFlight(j) ? "flight" : "train", j.no, j.startDate);
+  if (run && !recorded.has(run)) {
+    recorded.add(run); // once per copy: saving it repaints
+    if (isFlight(j)) recordFlight(run);
+    else recordRun(j.no, j.startDate, run);
+  }
+  return run ? statusOf(j, run, now) : null;
+}
+
+/** The same, from the copy this phone already holds, if it's from the last day. Asks nobody. */
+export function heldStatus(j, now = Date.now()) {
+  if (!inWindow(j, now)) return null;
+  const run = peek(isFlight(j) ? "flight" : "train", j.no, j.startDate);
+  return run && now - stampOf(run) < 24 * 3600000 ? statusOf(j, run, now) : null;
+}
+
+/** What a run's copy says about a trip: one reading, for Today's pass, My trips and the pass itself. */
+function statusOf(j, run, now) {
   // Per trip, not per train: two people on one train get off at different stops
   let value = null;
   // "On time" means what it does everywhere (under 5 min, see util.js); later says its minutes
@@ -370,85 +388,77 @@ export async function liveStatus(j, now = Date.now()) {
   // all when no delay has been reported, never an "On time" by default
   const step = (d) => delayChip(d);
   if (isFlight(j)) {
-    const f = await sharedRun("flight", j.no, j.startDate);
-    if (f) {
-      if (!recorded.has(f)) (recorded.add(f), recordFlight(f)); // once per copy: saving it repaints
-      const ph = f.status?.phase;
-      const arr = f.arrival || {};
-      // Still "in the air" half an hour after it was due, with no live position: landing not reported
-      const due = Date.parse(arr.liveEta || arr.revised || arr.sched || "");
-      const fresh = f.position?.source === "live" && now - Date.parse(f.position.at || 0) < 15 * 60000;
-      const quiet = ph === "air" && !fresh && Number.isFinite(due) && now > due + 30 * 60000;
-      // The same arrival time and lateness as the flight's page, island and share card
-      const fa = flightArrival(f);
-      const raw = f.status?.raw || "";
-      const chip =
-        ph === "cancelled" ? { cls: "bad", text: "Cancelled" }
-        : ph === "diverted" ? { cls: "bad", text: "Diverted" }
-        : quiet ? { cls: "info", text: "Not reported" }
-        : ph === "air" ? ((fa.delay ?? 0) >= LATE_FROM ? step(fa.delay) : { cls: "ok", text: "In the air" })
-        : ph === "landed" ? step(fa.delay)
-        // The airline's own word at the gate, as the island shows it
-        : /Boarding/.test(raw) ? { cls: "accent", text: "Boarding" }
-        : /GateClosed/.test(raw) ? { cls: "late", text: "Gate closed" }
-        : step(flightDeparture(f).delay);
-      value = {
-        chip,
-        stage: ph === "landed" ? "Landed" : quiet ? "Not reported" : ph === "air" ? "On its way" : ph === "cancelled" ? "Cancelled" : ph === "diverted" ? "Diverted" : null,
-        gate: f.departure?.gate || null,
-        terminal: f.departure?.terminal || null,
-        // after landing, what you look for: the belt and the arrival terminal
-        belt: arr.belt || null,
-        arrTerminal: arr.terminal || null,
-        // Left the gate, as the flight page and the trip's record count it (FlightAware's "actual"
-        // departure is take-off)
-        dep: f.times?.out?.actual || (f.status?.source === "flightaware" ? null : f.departure?.actual) || f.departure?.revised || f.departure?.sched || null,
-        // The same landing time as the flight's page and island
-        arr: fa.time,
-        arrSoft: fa.soft,
-      };
-    }
-  } else if (j.startDate <= today) {
-    const run = await sharedRun("train", j.no, j.startDate);
-    if (run) {
-      if (!recorded.has(run)) (recorded.add(run), recordRun(j.no, j.startDate, run));
-      const snapHalts = (run.stops || []).filter((x) => x.halts);
-      const a = snapHalts.find((x) => x.code === j.from.code);
-      const ph = run.status?.phase;
-      // How late it is now, from the latest report: the same figure as the island and the trip page
-      const delay = nowDelay(run) ?? (a && !a.passed ? (a.delay?.dep ?? run.status?.delayMin) : run.status?.delayMin);
-      const end = runEnd(run, stopOf(j).code, now);
-      const chip =
-        ph === "cancelled"
-          ? { cls: "bad", text: "Cancelled" }
-          : ph === "not_started"
-            ? { cls: "info", text: "Not started yet" }
-            : ph === "arrived" || end.state === "arrived" || end.state === "you"
-              ? step(stopDelay(run, stopOf(j).code)) // the pass already says "Arrived": the chip says how late
-              : end.state === "unreported"
-                ? { cls: "info", text: "Not reported" }
-                : step(delay);
-      // Times at your two stations, worked out the way the trip page does (projected from the latest report)
-      const pj = projectRun(run, now);
-      const pa = pj.stops.find((x) => x.code === j.from.code);
-      const pb = pj.stops.find((x) => x.code === stopOf(j).code);
-      const arrAt = pb ? pb.actual?.arr || (end.state === "unreported" ? end.expected : pb.expected?.arr) || pb.sched?.arr : null;
-      value = {
-        chip,
-        stage:
-          ph === "cancelled" ? "Cancelled"
-          : end.state === "arrived" || end.state === "you" ? "Arrived"
-          : end.state === "unreported" ? "Not reported"
-          : ph === "running" && (pa?.passed || pa?.actual?.dep) ? "On its way"
-          : null, // not left yet: the countdown stays
-        platform: a?.platform || null,
-        dep: pa ? pa.actual?.dep || pa.expected?.dep || pa.sched?.dep : a ? a.expected?.dep || a.actual?.dep || a.sched?.dep : null,
-        // a projected departure (no report at your station yet) is a guess: "~" on the pass
-        depSoft: !!pa && !pa.actual?.dep && !!pa.est?.dep,
-        arr: arrAt,
-        arrSoft: !pb?.actual?.arr,
-      };
-    }
+    const f = run;
+    const ph = f.status?.phase;
+    const arr = f.arrival || {};
+    // Still "in the air" half an hour after it was due, with no live position: landing not reported
+    const due = Date.parse(arr.liveEta || arr.revised || arr.sched || "");
+    const fresh = f.position?.source === "live" && now - Date.parse(f.position.at || 0) < 15 * 60000;
+    const quiet = ph === "air" && !fresh && Number.isFinite(due) && now > due + 30 * 60000;
+    // The same arrival time and lateness as the flight's page, island and share card
+    const fa = flightArrival(f);
+    const raw = f.status?.raw || "";
+    const chip =
+      ph === "cancelled" ? { cls: "bad", text: "Cancelled" }
+      : ph === "diverted" ? { cls: "bad", text: "Diverted" }
+      : quiet ? { cls: "info", text: "Not reported" }
+      : ph === "air" ? (Math.abs(fa.delay ?? 0) >= LATE_FROM ? step(fa.delay) : { cls: "ok", text: "In the air" })
+      : ph === "landed" ? step(fa.delay)
+      // The airline's own word at the gate, as the island shows it
+      : /Boarding/.test(raw) ? { cls: "accent", text: "Boarding" }
+      : /GateClosed/.test(raw) ? { cls: "late", text: "Gate closed" }
+      : step(flightDeparture(f).delay);
+    value = {
+      chip,
+      stage: ph === "landed" ? "Landed" : quiet ? "Not reported" : ph === "air" ? "On its way" : ph === "cancelled" ? "Cancelled" : ph === "diverted" ? "Diverted" : null,
+      gate: f.departure?.gate || null,
+      terminal: f.departure?.terminal || null,
+      // after landing, what you look for: the belt and the arrival terminal
+      belt: arr.belt || null,
+      arrTerminal: arr.terminal || null,
+      // Leaving the gate, as the flight page and the trip's record count it
+      dep: flightDeparture(f).time,
+      // The same landing time as the flight's page and island
+      arr: fa.time,
+      arrSoft: fa.soft,
+    };
+  } else {
+    const snapHalts = (run.stops || []).filter((x) => x.halts);
+    const a = snapHalts.find((x) => x.code === j.from.code);
+    const ph = run.status?.phase;
+    // How late it is now, from the latest report: the same figure as the island and the trip page
+    const delay = nowDelay(run) ?? (a && !a.passed ? (a.delay?.dep ?? run.status?.delayMin) : run.status?.delayMin);
+    const end = runEnd(run, stopOf(j).code, now);
+    const chip =
+      ph === "cancelled"
+        ? { cls: "bad", text: "Cancelled" }
+        : ph === "not_started"
+          ? cancelNotice(run) || { cls: "info", text: "Not started yet" }
+          : ph === "arrived" || end.state === "arrived" || end.state === "you"
+            ? step(stopDelay(run, stopOf(j).code)) // the pass already says "Arrived": the chip says how late
+            : end.state === "unreported"
+              ? { cls: "info", text: "Not reported" }
+              : step(delay);
+    // Times at your two stations, worked out the way the trip page does (projected from the latest report)
+    const pj = projectRun(run, now);
+    const pa = pj.stops.find((x) => x.code === j.from.code);
+    const pb = pj.stops.find((x) => x.code === stopOf(j).code);
+    const arrAt = pb ? pb.actual?.arr || (end.state === "unreported" ? end.expected : pb.expected?.arr) || pb.sched?.arr : null;
+    value = {
+      chip,
+      stage:
+        ph === "cancelled" ? "Cancelled"
+        : end.state === "arrived" || end.state === "you" ? "Arrived"
+        : end.state === "unreported" ? "Not reported"
+        : ph === "running" && (pa?.passed || pa?.actual?.dep) ? "On its way"
+        : null, // not left yet: the countdown stays
+      platform: a?.platform || null,
+      dep: pa ? pa.actual?.dep || pa.expected?.dep || pa.sched?.dep : a ? a.expected?.dep || a.actual?.dep || a.sched?.dep : null,
+      // a projected departure (no report at your station yet) is a guess: "~" on the pass
+      depSoft: !!pa && !pa.actual?.dep && !!pa.est?.dep,
+      arr: arrAt,
+      arrSoft: !pb?.actual?.arr,
+    };
   }
   return value;
 }

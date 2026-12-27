@@ -183,6 +183,9 @@ export const LATE_BAD = 30;
 export const delayTone = (min) => (!Number.isFinite(min) ? null : min >= LATE_BAD ? "bad" : min >= LATE_FROM ? "late" : min <= -LATE_FROM ? "early" : "ok");
 export const isLateTone = (cls) => cls === "late" || cls === "bad";
 
+/** A train not yet started whose notice from the railway speaks of a cancellation (all or part of the run: the notice says which). */
+export const cancelNotice = (run) => (run?.status?.phase === "not_started" && /cancel/i.test(run.status.message || "") ? { cls: "bad", text: "Cancellation notice" } : null);
+
 /** A delay in words and its colour, or null when there's no delay to speak of (never "On time" by default). */
 export function delayChip(min) {
   if (!Number.isFinite(min)) return null;
@@ -307,6 +310,7 @@ export function taxiIn(times) {
  *   lands  touchdown on its own, when it's known
  *   delay  how late `time` is. A touchdown can only be called late: before the timetable's gate
  *          time it isn't "early", as nobody has said how long the taxi in is
+ *   due    landed, and not yet reported at the gate, so `time` is an estimate (soft)
  * In the air the plane's live speed comes first, then the airline's estimate, then the timetable.
  */
 export function flightArrival(f) {
@@ -327,7 +331,9 @@ export function flightArrival(f) {
     const down = a.runway || t.on?.actual || null;
     const gate = t.in?.actual || t.in?.est || (a.revised && a.revised !== down ? a.revised : null) || (a.actual && a.actual !== down ? a.actual : null);
     if (!gate && down) return runway(down);
-    return { ...reportedTime(f, a.sched, gate, f?.status?.delayArr), soft, at: "gate", lands: down };
+    // Down but still taxiing: its gate time is only what's expected
+    const due = !!t.in?.est && !t.in.actual;
+    return { ...reportedTime(f, a.sched, gate, f?.status?.delayArr), soft: due, due, at: "gate", lands: down };
   }
   return { ...reportedTime(f, a.sched, a.revised || null, f?.status?.delayArr), soft, at: "gate", lands: ph === "air" ? t.on?.est || null : null };
 }

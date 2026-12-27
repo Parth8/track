@@ -1,4 +1,4 @@
-import { dtf, closeOnBackdrop, h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, LATE_FROM, dayShift, flightNo } from "./util.js";
+import { dtf, closeOnBackdrop, h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, dayShift, flightNo, flightArrival } from "./util.js";
 import { icons, art, buddy, actionIcon } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
 import { tripLink, readTripPath, rideIn, linksMade, deleteLinks } from "./links.js";
@@ -1201,11 +1201,11 @@ function paintHomeJourney(opts = {}) {
         if (liveStage && liveChip.textContent === liveStage) liveChip.hidden = true; // said once is enough
       }
       // The pass shows the times that will really happen, as the island and the trip page do:
-      // the real or expected time when it's 5 min or more off the plan, the plan beside it
+      // the real or expected time as soon as it's a minute off the plan, the plan beside it
       const moveTime = (side, iso, soft, tz) => {
         const box = iso && slot.querySelector(`.hj-end[data-side="${side}"]`);
         const plan = side === "from" ? j.dep : j.arr;
-        if (!box || !plan || Math.abs(Date.parse(iso) - Date.parse(plan)) < LATE_FROM * 60000) return false;
+        if (!box || !plan || Math.abs(Date.parse(iso) - Date.parse(plan)) < 60000) return false;
         const node = timeNode(iso, tz || IST, { cls: "hj-time moved", shift: shiftOf(iso, tz) });
         if (soft) node.prepend(h("span", { class: "t-approx", "aria-label": "around", text: "~" }));
         box.querySelector(".hj-time")?.replaceWith(node);
@@ -1238,7 +1238,7 @@ function paintHomeJourney(opts = {}) {
           box.classList.add("fresh");
         }
       };
-      if (st?.stage === "Landed") (setField("Gate", st.belt || "Later", "Belt"), setField("Terminal", st.arrTerminal));
+      if (st?.stage === "Landed") (setField("Gate", st.belt || "Later", "Belt"), st.arrTerminal ? setField("Terminal", st.arrTerminal) : slot.querySelector('.hj-field[data-k="Terminal"]')?.remove()); // the one you left from is no use now
       else if (st) (setField("Gate", st.gate), setField("Terminal", st.terminal), setField("Platform", st.platform));
     })();
   }
@@ -3009,7 +3009,7 @@ function freshNote(s) {
     // The same rule the screen refreshes by, so the words match what happens
     const c = flightCadence(d);
     if (c.ms) line = `Flight details checked ${d.status.checkedAt ? ago(d.status.checkedAt) : "recently"}, ${c.text}`;
-  } else if (d.status.phase === "landed") line = "Landed. These details are final";
+  } else if (d.status.phase === "landed") line = flightArrival(d).due ? "Landed. Its gate time is still an estimate" : "Landed. These details are final";
   if (!line) return document.createDocumentFragment();
 
   const more = h("p", {

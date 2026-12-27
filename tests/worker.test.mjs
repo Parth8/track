@@ -1212,6 +1212,43 @@ test("flights: the belt at Hyderabad comes from Hyderabad airport's own board", 
   }
 });
 
+test("flights: with FlightAware refusing, the airports' own boards bring a kept copy up to date, and nothing is paid", async () => {
+  const day = istToday();
+  const soon = (min) => new Date(Math.floor(Date.now() / 60000) * 60000 + min * 60000);
+  const ist = (d) => new Date(d.getTime() + 330 * 60000).toISOString().replace(/\D/g, "").slice(0, 14);
+  // two hours out, so both ends fall on the board's own days whatever the time now
+  const [dep, arr] = [soon(120), soon(260)];
+  const date = new Date(dep.getTime() + 330 * 60000).toISOString().slice(0, 10);
+  const kept = {
+    kind: "flight", number: "6E 5057", date, airline: { name: "IndiGo", iata: "6E" }, callsign: "IGO5057", aircraft: null, position: null, legs: 1,
+    status: { phase: "pre", raw: "Expected", source: "aerodatabox", reported: true, delayDep: 0, delayArr: 0, checkedAt: soon(-70).toISOString() },
+    departure: { code: "HYD", city: "Hyderabad", tz: "Asia/Kolkata", sched: dep.toISOString(), revised: dep.toISOString(), gate: null, terminal: null, actual: null },
+    arrival: { code: "DEL", city: "Delhi", tz: "Asia/Kolkata", sched: arr.toISOString(), revised: arr.toISOString(), belt: null, terminal: null, actual: null },
+  };
+  const e = flightEnv();
+  await caches.default.put(new Request(`https://journey-cache.internal/flight/6E5057/${date}/stale`), new Response(JSON.stringify(kept), { headers: { "Cache-Control": "max-age=9999", "X-Fetched-At": String(Date.now() - 70 * 60000) } }));
+  calls.length = 0;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    calls.push(u);
+    if (u.includes("flightaware.com")) return new Response("no", { status: 429 });
+    if (u.includes("hyderabad.aero")) return new Response(JSON.stringify({ data: u.includes("departures") ? [{ flightNumber: "6E 5057", destination: "DEL", rawScheduledTime: ist(dep), rawEstimatedTime: ist(soon(160)), rawActualTime: "", gate: "17", statusDescription: "DELAYED" }] : [] }));
+    if (u.includes("newdelhiairport.in")) {
+      const t = ist(soon(298));
+      return new Response(JSON.stringify(u.includes("FltWay=D") ? [{ FLIGHTNUMBER: "6E 5057", estimated_date_display: `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}`, SCHEDULED_TIME: `${t.slice(8, 10)}:${t.slice(10, 12)}`, terminal: "T1", FLIGHT_STATUS_DESCRIPTION: "Delayed", FLIGHTDATE: new Date(arr.getTime() + 330 * 60000).toISOString().slice(0, 10), GATE_BELT: "06" }] : []));
+    }
+    if (u.includes("adsb")) return new Response(JSON.stringify({ ac: [] }));
+    throw new Error(`unexpected ${u}`);
+  };
+  const { status, body: f } = await get(`/api/flight?no=6E5057&date=${date}`, { with: e });
+  assert.equal(status, 200);
+  assert.ok(!calls.some((u) => u.includes("aerodatabox")), "nothing paid");
+  assert.deepEqual([f.status.delayDep, f.status.delayArr, f.departure.revised, f.arrival.revised], [40, 38, soon(160).toISOString(), soon(298).toISOString()]);
+  assert.deepEqual([f.departure.gate, f.arrival.terminal], ["17", null], "the arrival terminal waits until four hours before landing");
+  assert.deepEqual(f.boards.map((b) => b.name), ["Hyderabad airport", "Delhi airport"]);
+  assert.ok(day);
+});
+
 /* ---------- any airline, anywhere ---------- */
 
 test("any airline: FlightAware's search names the airline's ICAO code, and unknown owners are skipped", () => {
@@ -1392,8 +1429,8 @@ test("pnr extraction: a station name with its city in brackets, \"YESVANTPUR JN 
 test("share links: live words for previews, escaped, and a redirect only into Track", async () => {
   // The words, from live status, in each phase
   const f = { number: "6E 6254", status: { phase: "pre", delayDep: 25 }, departure: { city: "Chandigarh", code: "IXC", sched: "2026-12-07T17:00:00Z", revised: "2026-12-07T17:25:00Z", gate: "14", tz: "Asia/Kolkata" }, arrival: { city: "Hyderabad", code: "HYD", sched: "2026-12-07T19:30:00Z", revised: "2026-12-07T19:50:00Z", tz: "Asia/Kolkata" } };
-  assert.deepEqual(shareWords("f", f), { title: "6E 6254 Chandigarh → Hyderabad", line: "Departs Chandigarh 10:55 PM, 25 min late, gate 14. Lands 1:20 AM." });
-  assert.match(shareWords("f", { ...f, status: { phase: "landed" }, arrival: { ...f.arrival, actual: "2026-12-07T19:45:00Z", belt: "8" } }).line, /^Landed in Hyderabad at 1:15 AM\. Bags on belt 8\.$/);
+  assert.deepEqual(shareWords("f", f), { title: "6E 6254 Chandigarh → Hyderabad", line: "Departs Chandigarh 10:55 PM, 25 min late, gate 14. Arrives 1:20 AM." });
+  assert.match(shareWords("f", { ...f, status: { phase: "landed" }, arrival: { ...f.arrival, actual: "2026-12-07T19:45:00Z", belt: "8" } }).line, /^Arrived in Hyderabad at 1:20 AM, 20 min late\. Bags on belt 8\.$/);
   const run = { number: "12723", name: "Telangana Express", status: { phase: "running", delayMin: 33 }, position: { stationName: "Manikgarh" }, stops: [{ code: "HYB", name: "Hyderabad Deccan", halts: true, passed: true }, { code: "NDLS", name: "New Delhi", halts: true, passed: false, platform: "5", expected: { arr: "2026-12-08T02:30:00Z" } }] };
   assert.equal(shareWords("t", run, "NDLS").line, "Running 33 min late, near Manikgarh. Reaches New Delhi about 8:00 AM, platform 5.");
   // A bad link is a 404, not a redirect anywhere

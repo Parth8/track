@@ -2,7 +2,7 @@ import { onboardCard } from "./onboard.js";
 import { followedFor } from "./ride.js";
 import { trainInsightCard } from "./insight-ui.js";
 import { recentRunsCard } from "./know.js";
-import { h, svg, clock, clockDay, dayLabel, dateKey, duration, ago, delayChip, isLateTone, fmtMin, pointAtKm, timeNode, dayShift, IST, LATE_FROM } from "./util.js";
+import { h, svg, clock, clockDay, dayLabel, dateKey, duration, ago, delayChip, cancelNotice, isLateTone, fmtMin, pointAtKm, timeNode, dayShift, IST, LATE_FROM } from "./util.js";
 import { runEnd, ASK_AFTER_MIN } from "./run-end.js";
 import { tellCard } from "./tell.js";
 import { icons, weatherLook } from "./icons.js";
@@ -63,7 +63,7 @@ export function renderTrain(run, ctx) {
 
   const chips = [];
   if (past) chips.push({ cls: "info", text: "No record for this day" });
-  else if (phase === "not_started" && !mine.passed) chips.push({ cls: "info", text: "Not started yet" });
+  else if (phase === "not_started" && !mine.passed) chips.push(cancelNotice(j) || { cls: "info", text: "Not started yet" });
   // While it runs, the delay shown everywhere is the one in the latest report, not a forecast.
   const runDelay = !mine.passed && !unreported ? nowDelay(j) : null;
   const rc = delayChip(runDelay);
@@ -538,7 +538,7 @@ export function renderTrain(run, ctx) {
       : dc
         ? { cls: dc.cls, text: dc.cls === "ok" ? "On time" : dc.text }
         : phase === "not_started"
-          ? { cls: "info", text: "Not started yet" }
+          ? cancelNotice(j) || { cls: "info", text: "Not started yet" }
           : null;
   const island = unreported
     ? {

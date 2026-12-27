@@ -185,3 +185,20 @@ test("a delete the phone's storage refuses changes nothing and says so", () => {
   }
   assert.ok(J.journeyById(j.id), "still there");
 });
+
+test("a flight is finished only by its gate time: a touchdown is kept as where it stands, and called no delay", () => {
+  reset();
+  const j = J.addJourney({ ...trip });
+  const f = flying({ phase: "landed", inn: "2026-12-14T10:05:00Z" });
+  f.arrival.runway = "2026-12-14T10:05:00Z";
+  f.arrival.revised = null;
+  f.times.on = { sched: null, est: null, actual: "2026-12-14T10:05:00Z" };
+  f.times.in = { sched: "2026-12-14T10:15:00Z", est: null, actual: null };
+  J.recordFlight(f);
+  let r = J.journeyById(j.id).result;
+  assert.deepEqual([r.arrActual, r.arrDelay, r.complete], ["2026-12-14T10:05:00Z", null, false]);
+  f.times.in.actual = f.arrival.revised = "2026-12-14T10:12:00Z";
+  J.recordFlight(f);
+  r = J.journeyById(j.id).result;
+  assert.deepEqual([r.arrActual, r.arrDelay, r.complete, r.travelMin], ["2026-12-14T10:12:00Z", -3, true, 75]);
+});

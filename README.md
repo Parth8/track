@@ -83,6 +83,7 @@ Cloudflare Worker ── validates input, checks origin, rate-limits, caches
    │            published timetable (trains between two stations)
    │            IRCTC seat availability, via the same feed's seat enquiry
    ├── Flights: FlightAware AeroAPI on the day (estimates, inbound plane, history), AeroDataBox (schedule, gate, belt, airport departure boards)
+   │            airports' own boards, free: HYD, DEL, HKG, TPE and Avinor's in Norway (times, cancellations, gate, belt)
    │            adsb.lol + adsb.fi (live position, raced in parallel)
    └── Weather: Open-Meteo
    │
@@ -380,8 +381,9 @@ For an uptime monitor (also `HEAD`, no `Origin` needed): `200` when all is well,
    1. A copy already fetched (paid, or free from FlightAware's page) is reused for as long as the flight's stage allows: 12 hours when it's over 12 hours away, 3 hours at 6 to 12 hours, 1 hour at 2 to 6 hours, 30 minutes from 2 hours to 30 minutes, 10 minutes in the last 30 minutes. The app checks on the same pattern.
    2. A flight known to be in the air is kept current on free live positions (adsb.lol, adsb.fi) instead of a paid refresh.
    3. A departure board fetched for a search (hundreds of flights in one call) answers tracking for any flight on it.
-   4. Otherwise a paid call, if today's share of the month and the visitor's daily share allow it.
-   5. If not, the last known copy is shown with its age, or a clear "resting for today" message. Trains are never affected.
+   4. The airports' own boards (`AIRPORT_BOARDS` in the Worker) bring the last copy up to date when they can settle it: cancelled, left, landed, unmoved, or both ends' new times. Read whole, at most every 3 minutes, shared by everyone; one that fails is left alone for 10 minutes. `/api/health` shows how each last answered.
+   5. Otherwise a paid call, if today's share of the month and the visitor's daily share allow it.
+   6. If not, the last known copy is shown with its age, or a clear "resting for today" message. Trains are never affected.
 
 Optionally, add a Rate Limiting binding named `LIMITER` for platform-level rate limits. Without it, the Worker uses a simpler limiter that runs separately in each Cloudflare data center.
 
@@ -450,6 +452,7 @@ To refresh the station list, save NTES's station list (the `arrStationList` arra
 | Seat availability and fares | IRCTC, via the crowd-sourced feed's seat enquiry | Public pages, unofficial use |
 | Airport names and codes | [OurAirports](https://ourairports.com/data/) | Public domain |
 | Flight schedules, gates, belts | [AeroDataBox](https://aerodatabox.com) | Attribution required (shown on every flight screen) |
+| Gates, belts, times, cancellations | [Hyderabad](https://www.hyderabad.aero), [Delhi](https://www.newdelhiairport.in), [Hong Kong](https://data.gov.hk/en-data/dataset/aahk-team1-flight-info) and [Taoyuan](https://www.taoyuan-airport.com) airports; [Avinor](https://partner.avinor.no/en/services/flight-data/) | Public boards; Avinor asks for "Flight data from Avinor" linked beside the data, and a read at most every 3 minutes |
 | Live aircraft positions | [adsb.lol](https://adsb.lol), [adsb.fi](https://adsb.fi) | ODbL (adsb.lol); non-commercial with credit (adsb.fi) |
 | Map tiles | [OpenFreeMap](https://openfreemap.org), [OpenMapTiles](https://openmaptiles.org) | Free, attribution required |
 | Map data | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | ODbL |

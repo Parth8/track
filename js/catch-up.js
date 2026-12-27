@@ -27,11 +27,14 @@ const askedAt = (j) => Math.max(asked.get(j.id) || 0, Date.parse(j.caughtAt || "
 export const pastFlight = (no, date, from, to) =>
   api("/api/flight/past", { no: no.replace(/\s+/g, ""), date, ...(from ? { from, to } : {}) }, { retries: 0 }).catch((err) => (err?.code === "no_record" ? { none: true } : null));
 
+// The time an end is known by when no gate time was kept. A take-off or a touchdown isn't one
+const endTime = (end, runway) => [end.revised, end.actual].find((x) => x && x !== end.runway && x !== runway?.actual) || end.actual || null;
+
 /** Its times and delays, in the shape a trip's record has. */
 export const pastRow = (f) => ({
   ...f.times,
-  out: { ...f.times.out, actual: f.times.out.actual || f.departure.actual },
-  in: { ...f.times.in, actual: f.times.in.actual || f.arrival.actual },
+  out: { ...f.times.out, actual: f.times.out.actual || endTime(f.departure, f.times.off) },
+  in: { ...f.times.in, actual: f.times.in.actual || endTime(f.arrival, f.times.on) },
   depDelay: f.status.delayDep,
   arrDelay: f.status.delayArr,
 });

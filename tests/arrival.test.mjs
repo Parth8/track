@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { flightArrival, taxiIn, leftText } from "../js/util.js";
+import { flightArrival as inWorker, shareWords } from "../worker/worker.js";
 
 const T = (hm) => `2026-12-27T${hm}:00.000Z`;
 const air = (o = {}) => ({
@@ -57,4 +58,32 @@ test("map: only colours the library can read go in, and a late error never takes
   assert.doesNotMatch(js, /["`]color-mix/);
   assert.doesNotMatch(js, /c = \{|: v\("--[a-z]+"\)/, "every colour from the stylesheet has a plain one to fall back on");
   assert.match(js, /if \(styled \|\| gone\) return;/);
+});
+
+test("the worker's copy of the rule (for share previews) gives exactly the app's answer", () => {
+  const cases = [];
+  for (const phase of ["pre", "air", "landed"])
+    for (const liveEta of [null, T("04:36"), T("05:20")])
+      for (const revised of [null, T("04:50"), T("05:30")])
+        for (const actual of [null, T("04:41")])
+          for (const times of [null, { on: { sched: T("04:50"), est: T("04:40") }, in: { sched: T("05:00"), est: T("04:50") } }, { on: { actual: T("04:41") }, in: { actual: T("04:52") } }]) cases.push({ status: { phase, delayArr: 7 }, arrival: { sched: T("05:00"), revised, actual, liveEta }, times });
+  for (const c of cases) assert.deepEqual(inWorker(c), flightArrival(c));
+  assert.equal(cases.length, 162);
+});
+
+test("a preview names the gate for a gate time and the landing for a touchdown", () => {
+  const f = { ...air(), number: "6E 1", departure: { city: "A" } };
+  Object.assign(f.arrival, { city: "Amritsar", tz: "UTC" });
+  assert.equal(shareWords("f", f).line, "In the air. At the gate in Amritsar about 4:46 AM, 14 min early.");
+  assert.equal(shareWords("f", { ...f, times: null }).line, "In the air, landing in Amritsar about 4:36 AM.");
+});
+
+test("landed and still taxiing: the gate time is an estimate, marked as one; at the gate it isn't", () => {
+  const f = air({ arrival: { liveEta: null, revised: T("05:04"), runway: T("04:56"), actual: T("04:56") }, times: { on: { actual: T("04:56") }, in: { sched: T("05:00"), est: T("05:04"), actual: null } } });
+  f.status.phase = "landed";
+  const a = flightArrival(f);
+  assert.deepEqual([a.time, a.lands, a.due, a.soft], [T("05:04"), T("04:56"), true, true]);
+  f.times.in.actual = T("05:03");
+  const b = flightArrival(f);
+  assert.deepEqual([b.time, b.due, b.soft], [T("05:03"), false, false]);
 });

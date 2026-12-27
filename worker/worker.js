@@ -113,7 +113,7 @@ export default {
         if (Date.now() - storeSeen.at > 60000) storeSeen = { at: Date.now(), how: env.QUOTA?.get ? await env.QUOTA.get("health").then(() => "ok", () => "not answering") : "not set up" };
         const store = storeSeen.how;
         const ok = store !== "not answering";
-        return reply({ ok, time: new Date().toISOString(), store, flights: !!(env.ADB_KEY || env.FA_KEY), share: true, flightPage: last || { how: "not read yet" } }, ok ? 200 : 503, cors, 0, env);
+        return reply({ ok, time: new Date().toISOString(), store, flights: !!(env.ADB_KEY || env.FA_KEY), share: true, flightPage: last || { how: "not read yet" }, boards: await boardHealth() }, ok ? 200 : 503, cors, 0, env);
       }
 
       // Share links: a page link previews read (WhatsApp, iMessage, Slack), with the trip's live
@@ -924,6 +924,14 @@ async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
         liveDone = true;
       }
     }
+    // The airports' own boards, free: often they can bring the last copy up to date by themselves
+    if (!flight && old && ["pre", "air"].includes(old.status.phase)) {
+      const own = await bothBoards(ctx, old).then((b) => settleFromBoards(old, b)).catch(() => null);
+      if (own) {
+        flight = own;
+        putFlight(ctx, key, flight);
+      }
+    }
     // FlightAware's AeroAPI, when a key is set: the airline's own estimates for all four times,
     // the plane flying in, and the last two weeks of this flight. Used around the flight only.
     if (!flight && env.FA_KEY && faWindow(old, date, now)) {
@@ -1012,14 +1020,27 @@ async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
     const dep = flight.departure;
     const arr = flight.arrival;
     const nearArr = Date.parse(arr.revised || arr.sched || 0) - Date.now() < 4 * 3600000;
-    const [g, b] = await Promise.all([
-      ph === "pre" && AIRPORT_BOARDS[dep.code] ? fromAirportBoard(ctx, dep.code, "departures", flight.number, dep.sched, dep.tz) : null,
-      ph !== "cancelled" && ph !== "diverted" && nearArr && AIRPORT_BOARDS[arr.code] ? fromAirportBoard(ctx, arr.code, "arrivals", flight.number, arr.sched, arr.tz) : null,
-    ]);
+    const both = await bothBoards(ctx, flight).catch(() => ({}));
+    const g = ph === "pre" ? both.dep : null;
+    const b = ph !== "cancelled" && ph !== "diverted" && nearArr ? both.arr : null;
     if (g?.gate) ((dep.gate = g.gate), (dep.gateFrom = g.from));
     if (g?.terminal && !dep.terminal) dep.terminal = g.terminal;
     if (b?.belt) ((arr.belt = b.belt), (arr.beltFrom = b.from));
     if (b?.terminal && !arr.terminal) arr.terminal = b.terminal;
+    // Called off since the last check: said at once, not at the next one
+    if (ph === "pre" && (both.dep?.state === "cancelled" || both.arr?.state === "cancelled")) flight.status.phase = "cancelled";
+    // Down, by the arrival airport's own board, and no live position still has it up there: landed
+    const flying = (flight.position?.altFt ?? 0) > 1500 && (flight.position?.speedKmh ?? 0) > 220 && (flight.position?.ageSec ?? 0) < 180;
+    if (ph === "air" && both.arr?.state === "arrived" && !flying) {
+      const down = settleFromBoards(flight, { arr: both.arr });
+      if (down) {
+        Object.assign(flight, down);
+        putFlight(ctx, key, flight);
+      }
+    }
+    // Whose boards these are, for the page's credits
+    const used = [g?.gate || g?.terminal || flight.status.boards ? both.dep : null, b?.belt || b?.terminal || flight.status.boards ? both.arr : null].filter(Boolean);
+    flight.boards = [...new Map(used.map((x) => [x.from, { name: x.credit || x.from, link: x.link }])).values()];
   }
   // Anywhere else: a paid look-up, but only when a gate or belt can exist and nothing free has it,
   // at most twice each per flight, and within the month's budget.
@@ -1459,35 +1480,261 @@ function haversineKm(lat1, lon1, lat2, lon2) {
 // The airport assigns gates and belts, and some publish their boards openly. One read of a
 // board (arrivals or departures) serves every flight on it for everyone for 3 minutes, so it
 // costs nothing per flight. Add an airport here once its board is known to answer.
+const digits = (v) => String(v || "").replace(/\D/g, "");
+/** "2026-12-27", "05:30" at an airport `off` minutes ahead of UTC → an ISO time; null when it isn't a time. */
+const boardIso = (day, time, off) => {
+  const d = digits(day).slice(0, 8);
+  const t = digits(time).padEnd(6, "0").slice(0, 6);
+  if (d.length !== 8 || digits(time).length < 4) return null;
+  const ms = Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), +t.slice(0, 2), +t.slice(2, 4), +t.slice(4, 6)) - off * 60000;
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+};
+/** What a board's own status words come to: cancelled, departed, arrived, or nothing we can use. */
+const boardState = (words) => (/cancel/i.test(words) ? "cancelled" : /arrived|landed|at gate/i.test(words) ? "arrived" : /departed|^dep\b/i.test(words) ? "departed" : null);
+
+const hydUrl = (type) => `https://www.hyderabad.aero/next-api/flights?type=${type}&flightType=all&limit=1000`;
+const delUrl = (type, way) => `https://www.newdelhiairport.in/dial-api/flight-info/flight/${type === "arrivals" ? "arrival" : "departure"}?FltWay=${way}&Terminal=&search=&loadMore=true`;
+const IST_MIN = 330;
+
+// Each board: its web address(es) for "departures" or "arrivals", and `rows`, which turns an answer
+// into { flightNumber, also, rawScheduledTime, at, done, state, gate, belt, terminal, other }.
+// `at` is the latest time it gives (ISO) and `done` says that time has happened.
 const AIRPORT_BOARDS = {
   HYD: {
     name: "Hyderabad airport",
-    url: (type) => `https://www.hyderabad.aero/next-api/flights?type=${type}&flightType=all&limit=1000`,
-    rows: (json) => (Array.isArray(json?.data) ? json.data : []),
+    link: "https://www.hyderabad.aero",
+    urls: (type) => [hydUrl(type)],
+    rows: (text) =>
+      (JSON.parse(text)?.data || []).map((r) => {
+        const done = boardIso(digits(r.rawActualTime).slice(0, 8), digits(r.rawActualTime).slice(8), IST_MIN);
+        const est = boardIso(digits(r.rawEstimatedTime).slice(0, 8), digits(r.rawEstimatedTime).slice(8), IST_MIN);
+        return { ...r, at: done || est, done: !!done, state: boardState(r.statusDescription || ""), other: r.destination || r.origin || null };
+      }),
+  },
+  DEL: {
+    name: "Delhi airport",
+    link: "https://www.newdelhiairport.in",
+    urls: (type) => [delUrl(type, "D"), delUrl(type, "I")],
+    // One time per flight: the schedule while "On Time", else the time now expected (or when it happened)
+    rows: (text, type) =>
+      (JSON.parse(text) || []).map((r) => {
+        const state = boardState(r.FLIGHT_STATUS_DESCRIPTION || "");
+        const place = r.GATE_BELT === "__" ? null : r.GATE_BELT;
+        return {
+          flightNumber: r.FLIGHTNUMBER,
+          also: String(r.CodeShareInfo || "").split("#").filter(Boolean),
+          rawScheduledTime: digits(r.FLIGHTDATE),
+          at: state === "cancelled" ? null : boardIso(r.estimated_date_display, r.SCHEDULED_TIME, IST_MIN),
+          done: state === "departed" || state === "arrived",
+          state,
+          gate: type === "departures" ? place : null,
+          belt: type === "arrivals" ? place : null,
+          terminal: r.terminal,
+        };
+      }),
+  },
+  HKG: {
+    name: "Hong Kong airport",
+    link: "https://www.hongkongairport.com",
+    // The airport authority's open data (data.gov.hk): the day's flights, by its own date
+    urls: (type) => [`https://www.hongkongairport.com/flightinfo-rest/rest/flights/past?date=${localDay(new Date().toISOString(), "Asia/Hong_Kong")}&arrival=${type === "arrivals"}&cargo=false&lang=en`],
+    rows: (text) =>
+      (JSON.parse(text) || []).flatMap((d) =>
+        (d.list || []).map((r) => {
+          const words = r.status || "";
+          const m = /(\d\d:\d\d)(?: \((\d\d)\/(\d\d)\/(\d{4})\))?/.exec(words);
+          const state = boardState(words);
+          return {
+            flightNumber: r.flight?.[0]?.no,
+            also: (r.flight || []).slice(1).map((x) => x.no),
+            rawScheduledTime: digits(d.date) + digits(r.time) + "00",
+            at: m ? boardIso(m[2] ? m[4] + m[3] + m[2] : d.date, m[1], 480) : null,
+            done: state === "departed" || state === "arrived",
+            state,
+            gate: r.gate,
+            belt: r.baggage,
+            terminal: r.terminal,
+            other: (r.origin || r.destination || [])[0] || null,
+          };
+        })
+      ),
+  },
+  TPE: {
+    name: "Taoyuan airport",
+    link: "https://www.taoyuan-airport.com",
+    urls: () => ["https://www.taoyuan-airport.com/uploads/flightx/a_flight_v4.txt"],
+    // One file for both ways, three days: terminal, A or D, airline, its name, number, gate,
+    // scheduled day and time, latest day and time, the other airport…, status, …, belt
+    rows: (text, type) =>
+      text.split("\n").filter((l) => l[2] === (type === "arrivals" ? "A" : "D")).map((l) => l.split(/ *, */)).filter((c) => c.length >= 19).map((c) => {
+        const state = boardState(/[A-Z][A-Z ]+$/.exec(c[13].trim())?.[0].replace(/^X(?=DEPARTED)/, "") || "");
+        return {
+          flightNumber: c[2] + c[4],
+          rawScheduledTime: digits(c[6]) + digits(c[7]),
+          at: state === "cancelled" ? null : boardIso(c[8], c[9], 480),
+          done: state === "departed" || state === "arrived",
+          state,
+          gate: type === "departures" ? c[5] : null,
+          belt: type === "arrivals" ? c[18] : null,
+          terminal: /^\d$/.test(c[0]) ? c[0] : null,
+          other: c[10] || null,
+        };
+      }),
   },
 };
+const osloDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Oslo" });
+// Every airport in Norway that Avinor runs, from its one public feed (times in UTC). Avinor asks for
+// no more than a read every three minutes, and for its name to be shown and linked beside the data.
+for (const code of ["OSL", "BGO", "TRD", "SVG", "TOS", "BOO", "AES", "KRS", "HAU", "EVE", "MOL", "ALF", "KKN", "LYR", "BDU", "KSU"])
+  AIRPORT_BOARDS[code] = {
+    name: "Avinor",
+    credit: "Flight data from Avinor",
+    link: "https://www.avinor.no",
+    urls: (type) => [`https://asrv.avinor.no/XmlFeed/v1.0?airport=${code}&TimeFrom=6&TimeTo=24&direction=${type === "arrivals" ? "A" : "D"}`],
+    rows: (text, type) =>
+      text.split("<flight ").slice(1).map((x) => {
+        const get = (tag) => {
+          const i = x.indexOf(`<${tag}>`);
+          return i < 0 ? null : x.slice(i + tag.length + 2, x.indexOf("<", i + 1)) || null;
+        };
+        const st = /<status\b[^>]*>/.exec(x)?.[0] || "";
+        const how = /\bcode="(\w)"/.exec(st)?.[1];
+        const at = /\btime="([^"]+)"/.exec(st)?.[1];
+        if (get("arr_dep") !== (type === "arrivals" ? "A" : "D")) return null;
+        return {
+          flightNumber: get("flight_id"),
+          rawScheduledTime: digits(osloDay.format(Date.parse(get("schedule_time")) || 0)),
+          at: how !== "C" && at && Number.isFinite(Date.parse(at)) ? new Date(at).toISOString() : null,
+          done: how === "D" || how === "A",
+          state: { C: "cancelled", D: "departed", A: "arrived" }[how] || null,
+          gate: get("gate"),
+          belt: get("belt"),
+          other: get("airport"),
+        };
+      }).filter(Boolean),
+  };
 const BOARD_TTL_S = 180;
+
+/** How each airport board answered when last read, for /api/health. */
+async function boardHealth() {
+  const all = await Promise.all(["HYD", "DEL", "HKG", "TPE", "OSL"].flatMap((c) => ["departures", "arrivals"].map(async (t) => [`${c} ${t}`, (await cacheGet(`board/${c}/${t}/last`).catch(() => null))?.data?.how || null])));
+  return Object.fromEntries(all.filter(([, how]) => how));
+}
+
+/** "UO 0601" and "UO601" are one flight. */
+const boardNo = (v) => String(v || "").replace(/\s+/g, "").toUpperCase().replace(/^([A-Z0-9]{2})0+(?=\d)/, "$1");
 
 /** A flight's row on an airport's board: the same number, on the same local day as scheduled. */
 export function boardRow(rows, number, schedIso, tz) {
-  const no = String(number || "").replace(/\s+/g, "").toUpperCase();
-  const day = schedIso ? localDay(schedIso, tz).replace(/-/g, "") : null;
-  return (rows || []).find((r) => String(r.flightNumber || "").replace(/\s+/g, "").toUpperCase() === no && (!day || String(r.rawScheduledTime || "").startsWith(day))) || null;
+  const no = boardNo(number);
+  const day = schedIso ? digits(localDay(schedIso, tz)) : null;
+  const mine = (r) => !day || String(r.rawScheduledTime || "").startsWith(day);
+  return (rows || []).find((r) => boardNo(r.flightNumber) === no && mine(r)) || (rows || []).find((r) => (r.also || []).some((x) => boardNo(x) === no) && mine(r)) || null;
 }
 
-/** Gate (departures) or belt (arrivals) for a flight, from its airport's own board; null when the airport has none. */
+/** An airport board's answer as rows. Exported for the tests. */
+export const boardRows = (code, type, text) => AIRPORT_BOARDS[code].rows(text, type);
+
+/**
+ * A flight's line on its airport's own board: gate or belt, and its latest time and state.
+ * Null when the airport has no board we read, isn't answering, or doesn't list the flight.
+ */
 async function fromAirportBoard(ctx, code, type, number, schedIso, tz) {
   const board = AIRPORT_BOARDS[code];
   if (!board) return null;
-  const data = await cached(ctx, `board/${code}/${type}`, BOARD_TTL_S, async () => {
-    const res = await getWithRetry(board.url(type), { headers: { "User-Agent": UA, Accept: "application/json" } }, { timeout: 6000, retries: 0 });
-    if (!res.ok) throw new ApiError(502, "upstream_unavailable", `${board.name} answered ${res.status}.`);
-    return { rows: board.rows(await res.json()).map((r) => ({ flightNumber: r.flightNumber, rawScheduledTime: r.rawScheduledTime, gate: r.gate || null, belt: r.belt || null, terminal: r.terminal || null })), status: {} };
-  }).catch(() => null);
+  const name = `board/${code}/${type}`;
+  const note = (how) => caches.default.put(cacheKey(`${name}/last`), new Response(JSON.stringify({ how, at: new Date().toISOString() }), { headers: { "Cache-Control": "max-age=86400" } })).catch(() => {});
+  if (await cacheGet(`${name}/rest`).catch(() => null)) return null;
+  const data = await cached(ctx, name, BOARD_TTL_S, async () => {
+    const texts = await Promise.all(
+      board.urls(type).map(async (url) => {
+        const res = await getWithRetry(url, { headers: { "User-Agent": UA, Accept: "*/*" } }, { timeout: 6000, retries: 0 });
+        if (!res.ok) throw new ApiError(502, "upstream_unavailable", `answered ${res.status}`);
+        return res.text();
+      })
+    );
+    const rows = texts.flatMap((t) => board.rows(t, type)).map((r) => ({ flightNumber: r.flightNumber, also: r.also?.length ? r.also : undefined, rawScheduledTime: r.rawScheduledTime, at: r.at || null, done: !!r.done, state: r.state || null, gate: r.gate || null, belt: r.belt || null, terminal: r.terminal || null, other: r.other || null }));
+    await note(rows.length ? "ok" : "no flights listed");
+    return { rows };
+  }, { keepStale: false }).catch(async (err) => {
+    // Not answering, or an answer we can't read: leave it alone for ten minutes
+    await note(String(err?.message || err).slice(0, 60));
+    await caches.default.put(cacheKey(`${name}/rest`), new Response("{}", { headers: { "Cache-Control": "max-age=600" } })).catch(() => {});
+    return null;
+  });
   const row = boardRow(data?.rows, number, schedIso, tz);
   if (!row) return null;
   const clean = (v) => (v != null && /^[A-Z0-9]{1,5}$/i.test(String(v).trim()) ? String(v).trim().toUpperCase() : null);
-  return { gate: clean(row.gate), belt: clean(row.belt), terminal: clean(row.terminal), from: board.name };
+  // A time that can't be right (a day out, or "happened" in the future) isn't used
+  const at = Date.parse(row.at || "");
+  const sane = Number.isFinite(at) && Math.abs(at - Date.parse(schedIso || 0)) < 18 * 3600000 && !(row.done && at > Date.now() + 5 * 60000);
+  return { gate: clean(row.gate), belt: clean(row.belt)?.replace(/^0+(?=\d)/, "") || null, terminal: clean(row.terminal)?.replace(/^T(?=\d)/, "") || null, at: sane ? row.at : null, done: sane && row.done, state: row.state, other: row.other, from: board.name, credit: board.credit || null, link: board.link };
+}
+
+/** Both ends of a flight on their airports' own boards, for the ends that have one. */
+async function bothBoards(ctx, f) {
+  const end = (a, type) => (AIRPORT_BOARDS[a.code] && a.sched ? fromAirportBoard(ctx, a.code, type, f.number, a.sched, a.tz) : null);
+  const [dep, arr] = await Promise.all([end(f.departure, "departures"), end(f.arrival, "arrivals")]);
+  // The number can fly more than one leg in a day: the row must name this leg's other end, if it names one
+  return { dep: dep && (!dep.other || dep.other === f.arrival.code) ? dep : null, arr: arr && (!arr.other || arr.other === f.departure.code) ? arr : null };
+}
+
+/**
+ * The last known copy brought up to date from the airports' own boards, or null when they can't
+ * settle it and another source has to be asked. Nothing is worked out here: a time is only ever
+ * the airport's own. It counts as settled when
+ *   - either airport says it's cancelled;
+ *   - the arrival airport says it has landed;
+ *   - the departure airport says it has left (positions take it from there);
+ *   - before departure, the departure time hasn't moved from what we had, or the arrival airport
+ *     gives its own time too. A departure that moved, with no word on the arrival, isn't enough.
+ */
+export function settleFromBoards(old, { dep, arr }, now = Date.now()) {
+  if (!dep && !arr) return null;
+  const f = structuredClone(old);
+  const mins = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 60000) : null);
+  const done = (phase) => {
+    f.status.phase = phase;
+    f.status.reported = true;
+    f.status.servedStale = false;
+    f.status.note = null;
+    f.status.delayDep = mins(f.departure.sched, f.departure.revised) ?? f.status.delayDep ?? null;
+    f.status.delayArr = mins(f.arrival.sched, f.arrival.revised) ?? f.status.delayArr ?? null;
+    f.status.checkedAt = f.status.lastUpdated = new Date(now).toISOString();
+    f.status.boards = true;
+    f.status.fullAt = old.status.fullAt || old.status.checkedAt || null;
+    return f;
+  };
+  // Times from an earlier, finer source would now disagree with the airport's
+  const set = (end, keys, at, actual) => {
+    f[end].revised = at;
+    if (actual) f[end].actual = at;
+    if (f.times) for (const k of keys) if (f.times[k] && !f.times[k].actual) f.times[k] = { ...f.times[k], est: null };
+  };
+  if (dep?.state === "cancelled" || arr?.state === "cancelled") return done("cancelled");
+  if (arr?.state === "arrived" && arr.done) {
+    if (old.arrival.actual) return null;
+    if (dep?.done && !f.departure.actual) set("departure", ["out", "off"], dep.at, true);
+    set("arrival", ["on", "in"], arr.at, true);
+    return done("landed");
+  }
+  if (old.status.phase !== "pre") return null;
+  const moved = dep?.at ? Math.abs(Date.parse(dep.at) - Date.parse(old.departure.revised || old.departure.sched || 0)) >= 5 * 60000 : true;
+  if (dep?.state === "departed" && dep.done) {
+    set("departure", ["out", "off"], dep.at, true);
+    if (arr?.at && Date.parse(arr.at) > Math.max(now, Date.parse(dep.at))) set("arrival", ["on", "in"], arr.at);
+    return done("air");
+  }
+  // A board can sit on a time that has passed: that's no news
+  if (!dep?.at || Date.parse(dep.at) < now - 10 * 60000) return null;
+  // (an arrival time that has gone by, or comes before the departure, isn't this flight's)
+  const due = arr?.at && Date.parse(arr.at) > Math.max(now, Date.parse(dep.at)) ? arr.at : null;
+  if (moved && !due) return null;
+  // Unchanged for long, on the departure airport's word alone: have it checked properly now and then
+  if (!due && now - Date.parse(old.status.fullAt || old.status.checkedAt || 0) > 6 * 3600000) return null;
+  if (moved) set("departure", ["out", "off"], dep.at);
+  if (due && Math.abs(Date.parse(due) - Date.parse(old.arrival.revised || old.arrival.sched || 0)) >= 5 * 60000) set("arrival", ["on", "in"], due);
+  return done("pre");
 }
 
 /**
@@ -3923,6 +4170,67 @@ const shareTime = (iso, tz) => (iso ? new Intl.DateTimeFormat("en-GB", { timeZon
 const lateWords = (m) => (m == null ? "" : m < 5 ? "on time" : `${m} min late`); // nothing reported is never "on time"
 const comma = (t) => (t ? `, ${t}` : "");
 
+/* The app's own rule for a flight's times (js/util.js), so a preview never says what the app doesn't.
+   A copy, since this file is deployed on its own: tests/arrival.test.mjs checks the two agree. */
+
+/** Touchdown to gate, by the source's own estimates or timetable, in ms. Null when it gives none. */
+function taxiIn(times) {
+  for (const k of ["est", "sched"]) {
+    const ms = Date.parse(times?.in?.[k] || "") - Date.parse(times?.on?.[k] || "");
+    if (ms >= 0 && ms < 3600000) return ms;
+  }
+  return null;
+}
+
+/**
+ * A flight's arrival as every screen shows it. Touching down and reaching the gate are two times,
+ * and the timetable is for the gate, so:
+ *   time   at the gate wherever that's known (at: "gate"), else touchdown (at: "runway")
+ *   lands  touchdown on its own, when it's known
+ *   delay  how late `time` is. A touchdown can only be called late: before the timetable's gate
+ *          time it isn't "early", as nobody has said how long the taxi in is
+ *   due    landed, and not yet reported at the gate, so `time` is an estimate (soft)
+ * In the air the plane's live speed comes first, then the airline's estimate, then the timetable.
+ */
+export function flightArrival(f) {
+  const ph = f?.status?.phase;
+  const a = f?.arrival || {};
+  const t = f?.times || {};
+  const soft = ph !== "landed" && !!(a.liveEta || a.revised);
+  const runway = (lands) => {
+    const r = reportedTime(f, a.sched, lands, null);
+    return { ...r, delay: r.delay > 0 ? r.delay : null, soft, at: "runway", lands };
+  };
+  if (ph === "air" && a.liveEta) {
+    const taxi = taxiIn(t);
+    if (taxi == null) return runway(a.liveEta);
+    return { ...reportedTime(f, a.sched, new Date(Date.parse(a.liveEta) + taxi).toISOString(), null), soft, at: "gate", lands: a.liveEta };
+  }
+  if (ph === "landed") {
+    const down = a.runway || t.on?.actual || null;
+    const gate = t.in?.actual || t.in?.est || (a.revised && a.revised !== down ? a.revised : null) || (a.actual && a.actual !== down ? a.actual : null);
+    if (!gate && down) return runway(down);
+    // Down but still taxiing: its gate time is only what's expected
+    const due = !!t.in?.est && !t.in.actual;
+    return { ...reportedTime(f, a.sched, gate, f?.status?.delayArr), soft: due, due, at: "gate", lands: down };
+  }
+  return { ...reportedTime(f, a.sched, a.revised || null, f?.status?.delayArr), soft, at: "gate", lands: ph === "air" ? t.on?.est || null : null };
+}
+
+/** The same for the departure: its time, how late that is, and whether anyone has said so. */
+function flightDeparture(f) {
+  const d = f?.departure || {};
+  return reportedTime(f, d.sched, d.revised || (f?.status?.phase !== "pre" && d.actual) || null, f?.status?.delayDep);
+}
+
+/** known: someone has reported on this time. Without that it's the timetable, and never "on time". */
+function reportedTime(f, sched, moved, said) {
+  const time = moved || sched || null;
+  const known = f?.status?.reported !== false && !!time && (!!moved || Number.isFinite(said));
+  const delay = !known ? null : moved && sched ? Math.round((Date.parse(moved) - Date.parse(sched)) / 60000) : Number.isFinite(said) ? said : null;
+  return { time, delay, known };
+}
+
 /** The words a preview shows for a trip, from its live status (never a paid lookup). */
 export function shareWords(kind, data, stop) {
   if (kind === "f") {
@@ -3935,9 +4243,16 @@ export function shareWords(kind, data, stop) {
     let line;
     if (ph === "cancelled") line = "Cancelled.";
     else if (ph === "diverted") line = `Diverted: not landing in ${to} as planned.`;
-    else if (ph === "air") line = `In the air, landing in ${to} about ${shareTime(a.revised || a.sched, a.tz)}${data.status?.delayArr > 5 ? `, ${data.status.delayArr} min late` : ""}.`;
-    else if (ph === "landed") line = `Landed in ${to} at ${shareTime(a.actual || a.revised || a.sched, a.tz)}${a.belt ? `. Bags on belt ${a.belt}` : ""}.`;
-    else line = `Departs ${from} ${shareTime(d.revised || d.sched, d.tz)}${comma(lateWords(data.status?.reported === false ? null : data.status?.delayDep))}${d.gate ? `, gate ${d.gate}` : ""}. Lands ${shareTime(a.revised || a.sched, a.tz)}.`;
+    else {
+      const out = flightDeparture(data);
+      const inn = flightArrival(data);
+      const when = shareTime(inn.time, a.tz);
+      const late = inn.delay >= 5 ? `, ${inn.delay} min late` : inn.delay <= -5 ? `, ${-inn.delay} min early` : "";
+      if (ph === "air") line = inn.at === "gate" ? `In the air. At the gate in ${to} about ${when}${late}.` : `In the air, landing in ${to} about ${when}${late}.`;
+      else if (ph === "landed" && inn.due) line = `Landed in ${to}. At the gate about ${when}${late}${a.belt ? `. Bags on belt ${a.belt}` : ""}.`;
+      else if (ph === "landed") line = `${inn.at === "gate" ? "Arrived" : "Landed"} in ${to} at ${when}${late}${a.belt ? `. Bags on belt ${a.belt}` : ""}.`;
+      else line = `Departs ${from} ${shareTime(out.time, d.tz)}${comma(out.known ? lateWords(out.delay) : "")}${d.gate ? `, gate ${d.gate}` : ""}. Arrives ${when}.`;
+    }
     return { title, line };
   }
   const halts = (data.stops || []).filter((x) => x.halts);

@@ -49,9 +49,8 @@ export function renderFlight(f, ctx = {}) {
 
   const { time: depTime, delay: depDelay } = flightDeparture(f);
   // In the air, the arrival comes from the plane's live speed and distance left (free and fresh).
-  const { time: arrTime, delay: arrDelay, at: arrAt, lands } = flightArrival(f);
+  const { time: arrTime, delay: arrDelay, at: arrAt, lands, due: dueIn } = flightArrival(f); // dueIn: down, not yet at its gate
   const atGate = arrAt === "gate";
-  const dueIn = f.status.phase === "landed" && !!f.times?.in?.est && !f.times.in.actual; // down, not yet at its gate
   // When it really took off, if anyone reported it; never the timetable passed off as a take-off
   const tookOff = dep.runway || dep.actual || null;
   const takeoff = tookOff || depTime;
@@ -271,7 +270,7 @@ export function renderFlight(f, ctx = {}) {
     tone(d);
     const dc = delayChip(d);
     if (unreported) banner.append(lead(`Due in ${arrCity}`), big(timeNode(arrTime, arrTz, { shift: dayShift(arrTime, baseDate, arrTz) })), sub(`Its landing wasn't reported. It was due ${ago(arrTime)}.`));
-    else banner.append(lead(!atGate ? `Landed in ${arrCity}` : dueIn ? `Landed. Due at the gate in ${arrCity}` : `Reached the gate in ${arrCity}`), big(timeNode(arrTime, arrTz, { shift: dayShift(arrTime, baseDate, arrTz) })), sub(`${[dc?.text, ago(arrTime)].filter(Boolean).join(", ")}.`));
+    else banner.append(lead(!atGate ? `Landed in ${arrCity}` : dueIn ? `Landed. Due at the gate in ${arrCity}` : `Reached the gate in ${arrCity}`), big(timeNode(arrTime, arrTz, { shift: dayShift(arrTime, baseDate, arrTz) })), sub(`${[dc?.text, !dueIn ? ago(arrTime) : Date.parse(arrTime) - now >= 60000 ? `in ${duration(Date.parse(arrTime) - now)}` : "about now"].filter(Boolean).join(", ")}.`));
   }
   if (target) {
     banner.classList.add("go");
@@ -328,11 +327,12 @@ export function renderFlight(f, ctx = {}) {
     // Say exactly what the big time is: the gate, the runway, or just the plan
     let note;
     if (isDep) {
-      if (phase === "pre") note = !reported0 ? "Scheduled, no update yet" : known ? `Leaves the gate${vs}` : "Scheduled";
+      if (phase === "cancelled") note = "Was due to leave";
+      else if (phase === "pre") note = !reported0 ? "Scheduled, no update yet" : known ? `Leaves the gate${vs}` : "Scheduled";
       else if (f.status.inferred) note = "It's flying. The airline hasn't reported when it left";
       else note = `Left the gate${vs}${dep.runway ? ` · took off ${t12(dep.runway, tz)}` : ""}`;
     } else if (phase === "landed") note = unreported ? "Due, landing not reported" : `${atGate ? (dueIn ? "Due at the gate" : "Reached the gate") : "Landed"}${vs}${atGate && lands ? ` · landed ${t12(lands, tz)}` : ""}`;
-    else if (phase === "cancelled" || phase === "diverted") note = "Scheduled";
+    else if (phase === "cancelled" || phase === "diverted") note = "Was due";
     else if (landsOnly) note = `Lands, going by its live speed${vs}`;
     else note = !reported0 ? (m.predicted ? `Scheduled. A model estimates ${t12(m.predicted, tz)}` : "Scheduled") : known ? `Due at the gate${vs}` : "Scheduled";
     const neutral = !known || late?.cls === "ok";
@@ -413,13 +413,14 @@ export function renderFlight(f, ctx = {}) {
   }
 
   /* ---------------- gate to gate: the four times ---------------- */
-  if (f.times) {
+  // (none of them for a flight that was called off; only the leaving for one sent elsewhere)
+  if (f.times && phase !== "cancelled") {
     const rows = [
       ["out", "Leaves the gate", dep, depTz],
       ["off", "Takes off", dep, depTz],
       ["on", "Lands", arr, arrTz],
       ["in", "At the gate", arr, arrTz],
-    ];
+    ].slice(0, phase === "diverted" ? 2 : 4);
     const list = h("ol", { class: "g2g" });
     for (const [k, label, , tz] of rows) {
       // In the air, touchdown and gate are the same live times as the top of the page
@@ -453,7 +454,7 @@ export function renderFlight(f, ctx = {}) {
     const notes = [air ? `${duration(air)} in the air` : null, taxiOut ? `${duration(taxiOut)} taxiing out` : null, taxiIn ? `${duration(taxiIn)} taxiing in` : null].filter(Boolean);
     const offT = f.times.off?.actual || f.times.off?.est || f.times.off?.sched;
     const onT = f.times.on?.actual || (phase === "air" && lands) || f.times.on?.est || f.times.on?.sched;
-    const preview = offT && onT ? `${f.times.off?.actual ? "Took off" : "Takes off"} ${t12(offT, depTz)} · ${f.times.on?.actual ? "landed" : "lands"} ${t12(onT, arrTz)}` : null;
+    const preview = phase === "diverted" ? (f.times.off?.actual ? `Took off ${t12(offT, depTz)}` : null) : offT && onT ? `${f.times.off?.actual ? "Took off" : "Takes off"} ${t12(offT, depTz)} · ${f.times.on?.actual ? "landed" : "lands"} ${t12(onT, arrTz)}` : null;
     if (list.childElementCount) blocks.times = fold("times", "Gate to gate", preview, [list, notes.length ? h("p", { class: "g2g-note tn", text: notes.join(" · ") }) : null, phase === "landed" ? profile() : null]);
   }
   if (phase === "air") {
@@ -795,6 +796,8 @@ export function renderFlight(f, ctx = {}) {
     { class: "data-credit" },
     "Flight data by ",
     String(f.status.source || "").startsWith("flightaware") ? link("https://www.flightaware.com", "FlightAware") : link("https://aerodatabox.com", "AeroDataBox"),
+    // The airports whose own boards gave the gate, the belt or the latest times
+    ...(f.boards || []).filter((b) => /^https:\/\//.test(b.link || "")).flatMap((b) => [". ", /^Flight data/.test(b.name) ? link(b.link, b.name) : h("span", {}, "Gates, belts and times from ", link(b.link, b.name))]),
     ". Live positions from ",
     link("https://adsb.lol", "adsb.lol"),
     " and ",
@@ -932,7 +935,7 @@ export function renderFlight(f, ctx = {}) {
   } else if (phase === "landed") {
     island = {
       top: route,
-      main: [{ text: unreported ? "Due " : atGate ? "At the gate " : "Landed " }, timeAt(arrTime, arrTz)],
+      main: [{ text: unreported ? "Due " : dueIn ? "Due at the gate " : atGate ? "At the gate " : "Landed " }, timeAt(arrTime, arrTz)],
       chip: unreported ? { cls: "info", text: "Not reported" } : landedChip(arrDelay),
       detail: [arr.belt ? `Belt ${arr.belt}` : null, arr.terminal ? `Terminal ${arr.terminal}` : null].filter(Boolean),
       progress: 1,
@@ -1131,5 +1134,6 @@ function mineCard(f) {
 
 /** Landed, and how late when it was: the same words and colours as every other delay chip */
 function landedChip(d) {
-  return (d ?? 0) >= LATE_FROM ? { ...delayChip(d), text: `Landed ${fmtMin(d)} late` } : { cls: "ok", text: "Landed" };
+  const c = delayChip(d);
+  return c && c.cls !== "ok" ? { ...c, text: `Landed ${c.text}` } : { cls: "ok", text: "Landed" };
 }

@@ -9,7 +9,7 @@ import { passesFor } from "./passes.js";
 import { dtf, closeOnBackdrop, h, put, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion, LATE_FROM, delayTone, delayChip, dateKey, tzOffset, flightNo } from "./util.js";
 import { icons } from "./icons.js";
 import { api, ApiError } from "./api.js";
-import { get as getLive } from "./live.js";
+import { get as getLive, watchAll, liveKey } from "./live.js";
 import { statsLine } from "./stats-ui.js";
 import { flightStory, trainStory } from "./trip-story.js";
 import { tripLink } from "./links.js";
@@ -17,7 +17,7 @@ import { stationField, shortDay } from "./finder.js";
 import { stationSource } from "./stations.js";
 import { endBadge, tripFacts } from "./marks.js";
 import { zoneChip } from "./tz.js";
-import { knowBefore, describeChange } from "./know.js";
+import { knowBefore, describeChange, heldStatus } from "./know.js";
 import { createDateField } from "./datefield.js";
 import { pickRange, dayHint, dayKind } from "./dates.js";
 import { avatar, peopleBook, setPerson, personPhoto, myPhoto, canPickContact, pickContact } from "./people.js";
@@ -506,6 +506,8 @@ const withYear = (d) => (d.slice(0, 4) === todayIn(IST).slice(0, 4) ? longDate(d
 const tripMin = (j) => (j.noTimes ? null : j.schedMin) ?? (hasArrival(j) ? Math.round((Date.parse(j.arr) - Date.parse(j.dep)) / 60000) : null);
 
 const seatText = (j) => (isFlight(j) ? [j.seat ? `Seat ${j.seat}` : null] : [j.cls, j.coach, j.seat]).filter(Boolean).join(" · ");
+/** A time that's expected rather than reported wears a "~", as on Today's pass. */
+const about = (node, soft) => (soft && node.prepend(h("span", { class: "t-approx", "aria-label": "around", text: "~" })), node);
 const hasArrival = (j) => Number.isFinite(Date.parse(j.arr));
 /** "6E 6254 IndiGo", or the number alone when its name isn't known. */
 const tripNumber = (j) => [isFlight(j) ? flightNo(j.no) : j.no, j.name].filter(Boolean).join(" ");
@@ -531,10 +533,13 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
     // Got in (or past): the card shows how it really went
     const past = isPast(j) || tripStage(j) === "arrived";
     const r = j.result;
+    // While it's on, or about to be, the same times and lateness as Today and its own page show
+    const held = !r?.complete && !j.noTimes && Date.parse(j.dep) - Date.now() < 24 * 3600000 ? heldStatus(j) : null;
     // A past trip that left but was never reported getting in says so (not "on time")
-    const chip = past ? resultChip(r) || (r?.depActual && !r.arrActual ? { cls: "info", text: "Arrival not reported" } : null) : whenChip(j);
-    const dep = (past && r?.depActual) || j.dep;
-    const arr = (past && r?.arrActual) || j.arr;
+    const said = held?.chip && held.chip.cls !== "ok" ? held.chip : null; // on time, or just flying: the plain words do
+    const chip = said || (past ? resultChip(r) || (r?.depActual && !r.arrActual ? { cls: "info", text: "Arrival not reported" } : null) : whenChip(j));
+    const dep = held?.dep || (past && r?.depActual) || j.dep;
+    const arr = held?.arr || (past && r?.arrActual) || j.arr;
     const bd = boardDate(j);
     // The day you board, at the station or airport you board at (a 1 AM London flight is that day in London)
     const [wd, dd, mm] = dtf("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: tzFrom(j) })
@@ -563,14 +568,14 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
         j.noTimes
           ? null
           : arrives
-            ? h("span", { class: "jc-times" }, timeNode(dep, tzFrom(j)), h("i", { text: "→" }), timeNode(arr, tzTo(j), { shift: Math.max(0, dayShift(arr, bd, tzTo(j))) }))
+            ? h("span", { class: "jc-times" }, about(timeNode(dep, tzFrom(j)), held?.depSoft && Math.abs(Date.parse(dep) - Date.parse(j.dep)) >= 60000), h("i", { text: "→" }), about(timeNode(arr, tzTo(j), { shift: Math.max(0, dayShift(arr, bd, tzTo(j))) }), held?.arrSoft && Math.abs(Date.parse(arr) - Date.parse(j.arr)) >= 60000))
             : h("span", { class: "jc-times" }, "Leaves ", timeNode(dep, tzFrom(j))),
         h("span", { class: "jc-train" }, fl ? airlineMark(j.no, "s", j.startDate) : svg(icons.trainFront), h("span", { text: tripNumber(j) })),
         h(
           "span",
           { class: "jc-meta" },
           // A past trip shows its real times, so its real length too (the timetable's goes with planned times)
-          tripFacts({ km: j.noTimes ? j.km : null, ms: past && r?.travelMin > 0 ? r.travelMin * 60000 : tripMin(j) > 0 ? tripMin(j) * 60000 : null }),
+          tripFacts({ km: j.noTimes ? j.km : null, ms: held?.dep && held.arr ? Date.parse(held.arr) - Date.parse(held.dep) : past && r?.travelMin > 0 ? r.travelMin * 60000 : tripMin(j) > 0 ? tripMin(j) * 60000 : null }),
           bkChip ? h("span", { class: `chip small ${bkChip.cls}`, text: bkChip.text }) : null,
           seatLine ? h("span", {}, svg(icons.seat), seatLine) : null
         )
@@ -689,6 +694,14 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
       nodes.push(h("button", { type: "button", class: "wl-way jn-old-pass", on: { click: () => openAddPass({ toast, onSaved: paint, old: true }) } }, h("span", { class: "wl-way-ic" }, svg(icons.ticket)), h("span", {}, h("b", { text: "Add old boarding passes" }), h("small", { text: "Scan a card and it becomes a trip" }))));
     root.replaceChildren(...nodes.filter(Boolean));
   }
+
+  // A new copy of a trip's run, wherever it was asked for: this list says the same at once
+  let soon = 0;
+  watchAll((_, { key }) => {
+    if (root.closest("[hidden]") || !loadJourneys().some((j) => liveKey(isFlight(j) ? "flight" : "train", j.no, j.startDate) === key)) return;
+    clearTimeout(soon);
+    soon = setTimeout(() => !root.closest("[hidden]") && !root.querySelector(".jcard-wrap.open, .jcard-wrap.dragging, .jcard-wrap.going") && paint(), 300);
+  });
 
   // Tapping anywhere else closes a row left half-swiped open.
   document.addEventListener("pointerdown", (e) => {

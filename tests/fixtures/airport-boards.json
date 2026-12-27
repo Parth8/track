@@ -1,0 +1,168 @@
+{
+ "del": {
+  "departures": [
+   {
+    "CHECK_IN_COUNTER_FROM": null,
+    "CHECK_IN_COUNTER_TO": null,
+    "airlines_logo": "INDIGO AIRLINES",
+    "airline_name": "INDIGO AIRLINES",
+    "FLIGHTNUMBER": "6E 704",
+    "estimated_date_display": "2026-12-27",
+    "AIRPORT_DESCRIPTION": "Hyderabad",
+    "VIA_DESCRIPTION": "",
+    "SCHEDULED_TIME": "02:15",
+    "terminal": "T1",
+    "FLIGHT_STATUS_DESCRIPTION": "Cancelled",
+    "FLIGHTDATE": "2026-12-27",
+    "GATE_BELT": "__",
+    "CodeShareInfo": null,
+    "FDATE": "2026-12-27"
+   },
+   {
+    "CHECK_IN_COUNTER_FROM": null,
+    "CHECK_IN_COUNTER_TO": null,
+    "airlines_logo": "INDIGO AIRLINES",
+    "airline_name": "INDIGO AIRLINES",
+    "FLIGHTNUMBER": "6E 820",
+    "estimated_date_display": "2026-12-27",
+    "AIRPORT_DESCRIPTION": "Bengaluru Intl Airport",
+    "VIA_DESCRIPTION": "",
+    "SCHEDULED_TIME": "02:41",
+    "terminal": "T1",
+    "FLIGHT_STATUS_DESCRIPTION": "Departed",
+    "FLIGHTDATE": "2026-12-27",
+    "GATE_BELT": "D41",
+    "CodeShareInfo": null,
+    "FDATE": "2026-12-27"
+   },
+   {
+    "CHECK_IN_COUNTER_FROM": null,
+    "CHECK_IN_COUNTER_TO": null,
+    "airlines_logo": "AIR INDIA",
+    "airline_name": "AIR INDIA",
+    "FLIGHTNUMBER": "AI 427",
+    "estimated_date_display": "2026-12-27",
+    "AIRPORT_DESCRIPTION": "Bengaluru Intl Airport",
+    "VIA_DESCRIPTION": "",
+    "SCHEDULED_TIME": "08:25",
+    "terminal": "T3",
+    "FLIGHT_STATUS_DESCRIPTION": "On Time",
+    "FLIGHTDATE": "2026-12-27",
+    "GATE_BELT": "42A",
+    "CodeShareInfo": null,
+    "FDATE": "2026-12-27"
+   }
+  ],
+  "arrivals": [
+   {
+    "CHECK_IN_COUNTER_FROM": null,
+    "CHECK_IN_COUNTER_TO": null,
+    "airlines_logo": "INDIGO AIRLINES",
+    "airline_name": "INDIGO AIRLINES",
+    "FLIGHTNUMBER": "6E 707",
+    "estimated_date_display": "2026-12-27",
+    "AIRPORT_DESCRIPTION": "Hyderabad",
+    "VIA_DESCRIPTION": "",
+    "SCHEDULED_TIME": "08:30",
+    "terminal": "T1",
+    "FLIGHT_STATUS_DESCRIPTION": "Early",
+    "FLIGHTDATE": "2026-12-27",
+    "GATE_BELT": "06",
+    "CodeShareInfo": null,
+    "FDATE": "2026-12-27"
+   },
+   {
+    "CHECK_IN_COUNTER_FROM": null,
+    "CHECK_IN_COUNTER_TO": null,
+    "airlines_logo": "INDIGO AIRLINES",
+    "airline_name": "INDIGO AIRLINES",
+    "FLIGHTNUMBER": "6E 5057",
+    "estimated_date_display": "2026-12-27",
+    "AIRPORT_DESCRIPTION": "Hyderabad",
+    "VIA_DESCRIPTION": "",
+    "SCHEDULED_TIME": "11:55",
+    "terminal": "T3",
+    "FLIGHT_STATUS_DESCRIPTION": "Early",
+    "FLIGHTDATE": "2026-12-27",
+    "GATE_BELT": "06",
+    "CodeShareInfo": null,
+    "FDATE": "2026-12-27"
+   },
+   {
+    "CHECK_IN_COUNTER_FROM": null,
+    "CHECK_IN_COUNTER_TO": null,
+    "airlines_logo": "INDIGO AIRLINES",
+    "airline_name": "INDIGO AIRLINES",
+    "FLIGHTNUMBER": "6E 6343",
+    "estimated_date_display": "2026-12-27",
+    "AIRPORT_DESCRIPTION": "Chennai",
+    "VIA_DESCRIPTION": "",
+    "SCHEDULED_TIME": "02:21",
+    "terminal": "T1",
+    "FLIGHT_STATUS_DESCRIPTION": "Arrived",
+    "FLIGHTDATE": "2026-12-27",
+    "GATE_BELT": "01",
+    "CodeShareInfo": null,
+    "FDATE": "2026-12-27"
+   }
+  ]
+ },
+ "tpe": "1,A,Z2,\u00b5\u00e1\u00a8\u00c8\u00af\u00e8                , 128, A6,2026/12/26,00:00:00,2026/12/26,00:32:08,MNL,Manila,\u00b0\u00a8\u00a5\u00a7\u00a9\u00d4,\u00a4w\u00a8\u00ecARRIVED            ,A320-216,,,,04 ,    \n1,A,RF,\u00a5i\u00a8\u00cc\u00af\u00e8\u00aa\u00c5              , 511, C2,2026/12/27,10:30:00,2026/12/27,11:58:00,CJJ,Cheongju,\u00b2M\u00a6{,\u00ae\u00c9\u00b6\u00a1\u00a7\u00f3\u00a7\u00efSCHEDULE CHANGE,A320-200,,,,04 ,    \n2,D,JX,\u00acP\u00a6t\u00af\u00e8\u00aa\u00c5              ,  12,D13,2026/12/26,00:05:00,2026/12/26,00:21:55,SFO,San Francisco,\u00c2\u00c2\u00aa\u00f7\u00a4s,\u00a5X\u00b5oDEPARTED           ,A350-900,,,,   ,9   \n2,D,DL,\u00b9F\u00ac\u00fc\u00af\u00e8\u00aa\u00c5              ,  68,   ,2026/12/26,10:55:00,2026/12/26,10:55:00,SEA,Seattle,\u00a6\u00e8\u00b6\u00ae\u00b9\u00cf,\u00a8\u00fa\u00ae\u00f8CANCELLED          ,-       ,,,,   ,    \n1,D,ZE,\u00a9\u00f6\u00b4\u00b5\u00b9F                , 882, A5,2026/12/27,10:45:00,2026/12/27,10:45:00,ICN,Seoul/Incheon,\u00ad\u00ba\u00ba\u00b8/\u00a4\u00af\u00a4t,\u00b7\u00c7\u00ae\u00c9ON TIME            ,B737-800,,,,   ,7   ",
+ "hkg": [
+  {
+   "date": "2026-12-26",
+   "arrival": true,
+   "cargo": false,
+   "list": [
+    {
+     "time": "23:40",
+     "flight": [
+      {
+       "no": "BX 9835",
+       "airline": "ABL"
+      }
+     ],
+     "status": "At gate 00:47 (27/12/2026)",
+     "statusCode": null,
+     "origin": [
+      "ICN"
+     ],
+     "baggage": "12",
+     "hall": "B",
+     "terminal": "",
+     "stand": "N7"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-27",
+   "arrival": true,
+   "cargo": false,
+   "list": [
+    {
+     "time": "15:50",
+     "flight": [
+      {
+       "no": "UO 601",
+       "airline": "HKE"
+      },
+      {
+       "no": "CX 5601",
+       "airline": "CPA"
+      }
+     ],
+     "status": "Est at 15:41",
+     "statusCode": null,
+     "origin": [
+      "FUK"
+     ],
+     "baggage": "",
+     "hall": "",
+     "terminal": "",
+     "stand": ""
+    }
+   ]
+  }
+ ],
+ "avinor": "<flights lastUpdate=\"2026-12-27T03:08:27Z\"><flight uniqueID=\"1\"><airline>SK</airline><flight_id>SK4698</flight_id><dom_int>S</dom_int><schedule_time>2026-12-26T20:35:00Z</schedule_time><arr_dep>A</arr_dep><airport>LPA</airport><status code=\"A\" time=\"2026-12-26T20:58:00Z\"/><belt>2</belt><delayed>Y</delayed></flight><flight uniqueID=\"2\"><airline>SK</airline><flight_id>SK4631</flight_id><dom_int>S</dom_int><schedule_time>2026-12-27T04:30:00Z</schedule_time><arr_dep>D</arr_dep><airport>GVA</airport><check_in>4-7</check_in><gate>D6</gate><status code=\"E\" time=\"2026-12-27T04:50:00Z\"/></flight></flights>"
+}
