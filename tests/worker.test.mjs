@@ -4,7 +4,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import worker, { visitorAddress, findByPosition, shareWords, isPreviewBot, extractPnr, trackOf, airportDelaysOf, faPageData, faPageFlight, faPageInbound, boardRow, icaoFromSearch, cleanReg, regGuesses, tailFlights } from "../worker/worker.js";
+import worker, { livePosition, visitorAddress, findByPosition, shareWords, isPreviewBot, extractPnr, trackOf, airportDelaysOf, faPageData, faPageFlight, faPageInbound, boardRow, icaoFromSearch, cleanReg, regGuesses, tailFlights } from "../worker/worker.js";
 import { fidsAnswer, flightAnswer, MemoryKV } from "./fids.mjs";
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
@@ -228,6 +228,30 @@ test("seats: available, RAC and regret are told apart", async () => {
   const b = await get(seatsPath({ no: "12627", from: "SBC", to: "NDLS", cls: "3A" }));
   assert.deepEqual(b.body.days.map((d) => d.kind), ["regret", "regret", "waitlist", "waitlist"]);
   assert.equal(b.body.days[0].fare, null, "no fare for a regret");
+});
+
+test("seats: closed to visitors, it says so once, stops asking, and the trains page and health know", async () => {
+  serve("trains-between-station", fixture("between-ndls-hwh.json"));
+  serve("sa.railyatri.in", { success: false, message: "Invalid User Id." });
+  const asks = () => calls.filter((u) => u.includes("sa.railyatri.in")).length;
+  for (const cls of ["2A", "3A"]) {
+    const { status, body } = await get(seatsPath({ cls }));
+    assert.deepEqual([status, body.error], [503, "seats_off"]);
+  }
+  assert.equal(asks(), 1, "a closed door isn't knocked on for every visitor");
+  const { body } = await get(`/api/between?from=NDLS&to=HWH&date=${istToday()}`);
+  assert.equal(body.seats, false);
+  assert.ok(body.trains.length, "the trains themselves are unaffected");
+  assert.equal((await get("/api/health")).body.seats.how, "closed");
+  // An hour on, the next search looks again by itself, and seats come back
+  await globalThis.caches.default.put(new Request([...globalThis.caches.default.store.keys()].find((k) => k.includes("seats-state"))), new Response(JSON.stringify({ how: "closed", at: new Date(Date.now() - 2 * 3600e3).toISOString() })));
+  upstream.clear();
+  serve("trains-between-station", fixture("between-ndls-hwh.json"));
+  serve("sa.railyatri.in", fixture("seats-12306-2a.json"));
+  await get(`/api/between?from=NDLS&to=HWH&date=${istToday()}`);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(asks(), 2);
+  assert.equal((await get(`/api/between?from=NDLS&to=HWH&date=${istToday()}`)).body.seats, true);
 });
 
 test("seats: a class the train doesn't carry, or a day it doesn't run, gets a clear 404", async () => {
@@ -1249,6 +1273,20 @@ test("flights: with FlightAware refusing, the airports' own boards bring a kept 
   assert.ok(day);
 });
 
+test("live positions: a network that refuses this address is left alone for the day", async () => {
+  const day = istToday();
+  const fi = () => calls.filter((u) => u.includes("adsb.fi")).length;
+  globalThis.fetch = async (url) => (calls.push(String(url)), new Response("{}", { status: String(url).includes("adsb.fi") ? 403 : 404 }));
+  const air = (cs) => ({ callsign: cs, aircraft: {}, date: day });
+  const ctx = { waitUntil: (p) => p };
+  await livePosition(ctx, air("IGO101"));
+  const n = fi();
+  assert.ok(n >= 1);
+  await livePosition(ctx, air("IGO102"));
+  assert.equal(fi(), n);
+  assert.ok(calls.some((u) => u.includes("adsb.lol") && u.includes("IGO102")), "the other one is still asked");
+});
+
 test("live positions: the adsb.lol key goes to adsb.lol and nowhere else, and never into an answer", async () => {
   const sent = [];
   globalThis.fetch = async (url, init) => {
@@ -1909,6 +1947,19 @@ test("past flight: looked up once with its gates and real times, then kept for e
   assert.deepEqual([(await get(gone, { with: e })).body.error, (await get(gone, { with: e })).body.error], ["no_record", "no_record"]);
   assert.equal(calls.length, 2, "no record is an answer, kept too");
   assert.equal((await get(`/api/flight/past?no=6E6254&date=${addDays(istToday(), -400)}`, { with: e })).status, 400);
+});
+
+test("past flight: days on with nothing reported, it's a timetable without a record, asked for once", async () => {
+  const day = addDays(istToday(), -3);
+  const e = flightEnv();
+  const end = (iata, t, more) => ({ airport: { iata, timeZone: "Asia/Kolkata" }, scheduledTime: { utc: `${day} ${t}Z` }, ...more });
+  const row = { number: "6E 6254", status: "Unknown", airline: { name: "IndiGo", iata: "6E", icao: "IGO" }, departure: end("IXC", "17:00"), arrival: end("HYD", "19:30", { predictedTime: { utc: `${day} 19:33Z` } }) };
+  globalThis.fetch = async (url) => (calls.push(String(url)), new Response(JSON.stringify([row]), { headers: { "Content-Type": "application/json" } }));
+  for (let i = 0; i < 2; i++) {
+    const { status, body } = await get(`/api/flight/past?no=6E6254&date=${day}`, { with: e });
+    assert.deepEqual([status, body.status.phase, body.status.reported, body.arrival.predicted, body.times.in.actual], [200, "unreported", false, null, null]);
+  }
+  assert.equal(calls.length, 1);
 });
 
 test("past flight: has its own share of the month, so live tracking is never used up by it", async () => {

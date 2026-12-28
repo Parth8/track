@@ -597,7 +597,7 @@ function rail(up, down, isHere = false) {
 // Times on a later day than the train's start get "+1", as printed timetables do.
 // Projected times get a "~" and a softer look: where the train will probably be, not a promise.
 function timeCell(s, which, blank, startDate) {
-  if (blank) return h("span", { class: "tl-time" }, h("small", { text: " " }), h("b", { class: "t-none", text: "-" }));
+  if (blank) return h("span", { class: "tl-time" }, h("small", { text: " " }), h("b", { class: "t-none", text: " " }));
   const sched = s.sched[which];
   const actual = s.actual[which];
   const expected = s.expected[which];

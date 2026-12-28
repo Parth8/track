@@ -32,7 +32,7 @@ export function knockCard(list, open = null) {
       h("ul", {}, k.hits.map((x) => h("li", { class: !k.cancelled && x.minutes < 0 ? "missed" : null, text: line(k, x) })))
     )
   );
-  const inner = [h("span", { class: "pl-knock-ic", "aria-hidden": "true" }, svg(icons.route)), h("div", { class: "pl-knock-txt" }, h("small", { text: "What this changes" }), ...body)];
+  const inner = [h("span", { class: "pl-knock-ic", "aria-hidden": "true" }, svg(icons.branch)), h("div", { class: "pl-knock-txt" }, h("small", { text: "What this changes" }), ...body)];
   return open
     ? h("a", { class: "pl-knock", href: open.href, on: { click: (e) => (e.preventDefault(), open.go()) } }, ...inner)
     : h("section", { class: "pl-knock", role: "status", "aria-label": "What this changes" }, ...inner);

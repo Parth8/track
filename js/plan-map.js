@@ -302,7 +302,7 @@ function loadWorld() {
 
 /* ------------------------------------------------------------------ static art (trusted strings) */
 
-const ico = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const ico = (body) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 const MODE_ICONS = {
   train: ico('<rect x="6" y="3" width="12" height="13.5" rx="3.5"/><path d="M6 10h12M8.5 20.5l1.5-3M15.5 20.5l-1.5-3"/><path d="M9.5 13.6h.01M14.5 13.6h.01" stroke-width="2.6"/>'),
   flight: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c.9 0 1.4 1.8 1.4 3.2v4.3l7.6 4.5v2.2l-7.6-2.5v4.6l2.5 2v1.7l-3.9-1.2-3.9 1.2v-1.7l2.5-2v-4.6L3 16.2V14l7.6-4.5V5.2C10.6 3.8 11.1 2 12 2z"/></svg>',

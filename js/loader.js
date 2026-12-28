@@ -3,7 +3,7 @@ import { icons } from "./icons.js";
 
 const TRAIN = `<svg viewBox="0 0 48 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
   <path d="M4 17V8a4 4 0 0 1 4-4h26c5 0 9 4.5 10 9.5l.5 3.5H4z" fill="var(--card)"/>
-  <path d="M9 8h6v5H9zM19 8h6v5h-6z" fill="var(--tint)"/><path d="M30 8h3.5c2.5 0 4.5 2 5.2 5H30z" fill="var(--tint)"/>
+  <path d="M9 8h6v5H9zM19 8h6v5h-6z" fill="var(--well)"/><path d="M30 8h3.5c2.5 0 4.5 2 5.2 5H30z" fill="var(--well)"/>
   <circle cx="12" cy="19.5" r="2" fill="var(--card)"/><circle cx="34" cy="19.5" r="2" fill="var(--card)"/></g>
   <circle class="lamp" cx="42.5" cy="15" r="1.3" fill="#FFD98A"/></svg>`;
 

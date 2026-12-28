@@ -145,7 +145,7 @@ export function splitBar(parts, { unit = "" } = {}) {
   return h(
     "div",
     { class: "split" },
-    h(
+    parts.length > 1 && h(
       "div",
       { class: "split-bar", role: "img", "aria-label": parts.map((p) => `${p.label} ${p.value}${unit}`).join(", ") },
       parts.filter((p) => p.value > 0).map((p) => h("i", { class: `k-${p.kind}`, vars: { "--w": `${(p.value / total) * 100}%` } }))

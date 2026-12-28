@@ -603,10 +603,10 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     sheet.title.textContent = editing ? `Edit ${NOUN[mode]}` : stay ? "Where you're staying" : "Add a leg";
     const err = h("p", { class: "field-error", role: "alert", hidden: true });
 
-    const seg = h("div", { class: "segmented pl-seg", role: "radiogroup", "aria-label": "How" });
+    const seg = h("div", { class: "pl-seg", role: "radiogroup", "aria-label": "How" });
     const paintSeg = () =>
       seg.replaceChildren(
-        ...LOCAL_MODES.map((m) => h("button", { type: "button", role: "radio", "aria-checked": String(m === mode), on: { click: () => ((mode = m), paintSeg(), (line.placeholder = LINE_HINT[m]), (lineWrap.hidden = m === "walk")) } }, svg(modeIcon(m)), h("span", { text: MODE_NAME[m].split(" ")[0] })))
+        ...LOCAL_MODES.map((m) => h("button", { type: "button", role: "radio", class: "time-chip", "aria-checked": String(m === mode), on: { click: () => ((mode = m), paintSeg(), (line.placeholder = LINE_HINT[m]), (lineWrap.hidden = m === "walk")) } }, svg(modeIcon(m)), h("span", { text: MODE_NAME[m].split(" ")[0] })))
       );
     paintSeg();
 

@@ -18,7 +18,7 @@ export const endBadge = (dir) => h("span", { class: `end-badge ${dir}`, "aria-hi
 export function tripFacts({ ms = null, km = null, overnight = false, lead = null } = {}) {
   const parts = [];
   if (lead) parts.push(h("span", { text: lead }));
-  if (ms > 0) parts.push(h("span", {}, svg(icons.clock), duration(ms)));
+  if (ms > 0) parts.push(h("span", {}, svg(icons.timer), duration(ms)));
   if (km) parts.push(h("span", { text: `${Math.round(km).toLocaleString("en-IN")} km` }));
   if (overnight) parts.push(h("span", { class: "tf-night" }, svg(icons.moon), "Overnight"));
   if (!parts.length) return null;

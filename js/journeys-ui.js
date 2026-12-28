@@ -270,7 +270,7 @@ function passengersBlock(b, { travellers = {}, onSave } = {}) {
       const id = (k) => `jn-pax-${p.n}-${k}`;
       const name = h("input", { class: "jn-input", id: id("name"), value: t?.name || "", maxLength: 40, autocomplete: "off", placeholder: "Name" });
       const age = h("input", { class: "jn-input", id: id("age"), value: t?.age || "", inputMode: "numeric", maxLength: 3, autocomplete: "off", placeholder: "Age" });
-      const gender = h("select", { class: "jn-input", id: id("gender") }, h("option", { value: "", text: "—" }), Object.entries(GENDERS).map(([k, v]) => h("option", { value: k, text: v, selected: t?.gender === k })));
+      const gender = h("select", { class: "jn-input", id: id("gender") }, h("option", { value: "", text: "Gender" }), Object.entries(GENDERS).map(([k, v]) => h("option", { value: k, text: v, selected: t?.gender === k })));
       age.addEventListener("input", () => (age.value = age.value.replace(/\D/g, "").slice(0, 3)));
       const save = () => {
         const next = { name: name.value.trim().replace(/\s+/g, " "), age: age.value ? Number(age.value) : null, gender: gender.value || null };
@@ -1456,7 +1456,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     /** "How sure?": the evidence, folded away until asked for. */
     const sure = (...lines) => {
       const body = lines.flat().filter(Boolean);
-      return body.length ? h("details", { class: "jn-sure" }, h("summary", {}, "How sure?"), body.map((t) => (typeof t === "string" ? h("p", { text: t }) : t))) : null;
+      return body.length ? h("details", { class: "jn-sure more" }, h("summary", {}, "How sure?"), body.map((t) => (typeof t === "string" ? h("p", { text: t }) : t))) : null;
     };
 
     function paintPicker() {

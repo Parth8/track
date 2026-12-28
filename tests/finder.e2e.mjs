@@ -345,6 +345,21 @@ await test("seats: one train open at a time, clear messages, cached repeats, foc
   assert.deepEqual(p.errors, []);
 });
 
+await test("seats closed at the source: said once, then the classes are facts with a way to IRCTC", async () => {
+  const p = await page();
+  const url = `${SITE}?m=train&from=NDLS&to=HWH&d=${addDays(istToday(), 4)}`;
+  await p.context().route(`${API}/api/seats**`, (route) => route.fulfill({ status: 503, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify({ error: "seats_off", message: "RailYatri has closed seat look-ups." }) }));
+  await p.goto(url);
+  await settle(p, 900);
+  await p.locator('li[data-no="12314"] .seat-cls[data-cls="2A"]').click();
+  await p.locator('li[data-no="12314"] .tc-classes').waitFor();
+  assert.equal(await p.locator(".seat-cls, .seat-error").count(), 0, "no button left that only fails");
+  assert.match(await p.locator('li[data-no="12314"] .tc-classes').textContent(), /3A · 2A · 1A.*IRCTC/);
+  const hit = await p.locator('li[data-no="12314"] .tc-irctc').evaluate((a) => (a.scrollIntoView({ block: "center" }), ((r) => document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === a)(a.getBoundingClientRect())));
+  assert.ok(hit, "the link is above the card's own");
+  assert.deepEqual(p.errors.filter((e) => !/503/.test(e)), []);
+});
+
 await test("Tatkal is offered for tomorrow only; past days have no seat buttons", async () => {
   const p = await page();
   await p.goto(`${SITE}?m=train&from=NDLS&to=HWH&d=${addDays(istToday(), 1)}`);

@@ -280,10 +280,9 @@ export function pointAtKm(stations, km) {
 
 export const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** True when the page is showing its dark palette (explicit choice or matching the device). */
+/** True when the page is showing its dark palette (chosen, or the device's: see theme.js). */
 export function isDarkTheme() {
-  const t = document.documentElement.dataset.theme;
-  return t === "dark" || (t === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  return document.documentElement.dataset.theme === "dark";
 }
 
 /** Initial compass bearing in degrees from a to b ([lon, lat]). */

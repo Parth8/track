@@ -1,7 +1,7 @@
 // Static, trusted markup only. Never interpolate data into these strings.
 import { platformIcons } from "./icons-platform.js";
 const s = (body, vb = "0 0 24 24") =>
-  `<svg viewBox="${vb}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  `<svg class="ic" viewBox="${vb}" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 export const icons = {
   back: s('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
@@ -73,11 +73,11 @@ export const art = {
     <path class="art-cloud two" d="M6 46a5 5 0 0 1 9-3a4 4 0 0 1 8 3h-17" fill="var(--card)" stroke="currentColor" stroke-width="2.2"/>
     <path class="art-plane" d="M36 8c2.4 0 3 4 3 7v10l19 11v5l-19-6v11l6 5v4l-9-3-9 3v-4l6-5V30l-19 6v-5l19-11V15c0-3 .6-7 3-7z" fill="var(--card)" stroke="currentColor" stroke-width="2.2"/></svg>`,
   empty: `<svg viewBox="0 0 200 150" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <circle cx="100" cy="62" r="54" fill="var(--tint)"/>
+    <circle cx="100" cy="62" r="54" fill="var(--well)"/>
     <path d="M84 26h32a10 10 0 0 1 10 10v38H74V36a10 10 0 0 1 10-10z" fill="var(--card)" stroke="var(--accent)" stroke-width="3"/>
-    <rect x="82" y="34" width="36" height="16" rx="5" fill="var(--tint)" stroke="var(--accent)" stroke-width="3"/>
+    <rect x="82" y="34" width="36" height="16" rx="5" fill="var(--well)" stroke="var(--accent)" stroke-width="3"/>
     <path d="M80 74l-22 60M120 74l22 60M40 134h120M66 112h68M72 94h56" stroke="var(--line)" stroke-width="3"/></svg>`,
-  slow: `<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14" fill="none" stroke="var(--tint)" stroke-width="4"/><path class="arc" d="M18 4a14 14 0 0 1 14 14" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/></svg>`,
+  slow: `<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14" fill="none" stroke="var(--well)" stroke-width="4"/><path class="arc" d="M18 4a14 14 0 0 1 14 14" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/></svg>`,
 };
 
 /** WMO weather code to label and icon. */
@@ -96,7 +96,7 @@ export function weatherLook(code, isDay = true) {
 }
 
 const t = (body) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 Object.assign(icons, {
   themeLight: t('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/>'),
@@ -114,6 +114,12 @@ Object.assign(icons, {
   offline: t('<path d="M2 8.8a15 15 0 0 1 4.2-2.6M9.3 5.3A15 15 0 0 1 22 8.8M5 12.4a10 10 0 0 1 4-2.1M15 10.4a10 10 0 0 1 4 2M8.5 16a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/>'),
   signal: t('<path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01M2 9a15 15 0 0 1 20 0"/>'),
   tap: t('<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11M12 10.5V9a1.5 1.5 0 0 1 3 0v2M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.9-2.6L4 14.8a1.5 1.5 0 0 1 2.4-1.8L9 15"/>'),
+  pushpin: t('<path d="M9 4h6l-1 6 3 3v2H7v-2l3-3-1-6zM12 15v6"/>'),
+  send: t('<path d="M12 19V5M6 11l6-6 6 6"/>'),
+  ends: t('<circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 12h9"/>'),
+  distance: t('<path d="M4 7v10M20 7v10M4 12h16"/>'),
+  branch: t('<path d="M3 12h5c5 0 4-6 9-6h4M8 12c5 0 4 6 9 6h4M18.5 3.5 21 6l-2.5 2.5M18.5 15.5 21 18l-2.5 2.5"/>'),
+  link: t('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
   heart: t('<path d="M12 20s-7.5-4.6-7.5-10.1A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>'),
 });
 
@@ -134,7 +140,7 @@ export const buddy = () =>
 
 // Filled tab icons in Apple's style, for the selected tab on iPhone, iPad and Mac. Drawn for
 // Track: Apple's SF Symbols are licensed for apps on Apple platforms only, not the web.
-const fill = (body) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${body}</svg>`;
+const fill = (body) => `<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${body}</svg>`;
 const appleIcons = {
   homeFill: fill('<path d="M11.1 3.4a1.4 1.4 0 0 1 1.8 0l7.6 6.3c.32.27.5.66.5 1.08V19.5A1.5 1.5 0 0 1 19.5 21H15v-5.5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1V21H4.5A1.5 1.5 0 0 1 3 19.5v-8.72c0-.42.18-.81.5-1.08z"/>'),
   ticketFill: fill('<path d="M5.5 4.5h13A2.5 2.5 0 0 1 21 7v2.2a.6.6 0 0 1-.45.58 2.3 2.3 0 0 0 0 4.44.6.6 0 0 1 .45.58V17a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17v-2.2a.6.6 0 0 1 .45-.58 2.3 2.3 0 0 0 0-4.44A.6.6 0 0 1 3 9.2V7a2.5 2.5 0 0 1 2.5-2.5zm9 2.2v1.6a.75.75 0 0 0 1.5 0V6.7a.75.75 0 0 0-1.5 0zm0 4.5v1.6a.75.75 0 0 0 1.5 0v-1.6a.75.75 0 0 0-1.5 0zm0 4.5v1.6a.75.75 0 0 0 1.5 0v-1.6a.75.75 0 0 0-1.5 0z"/>'),
@@ -144,7 +150,7 @@ const appleIcons = {
 };
 
 // The device's own icon set, chosen before anything is drawn (theme.js sets the platform).
-const platform = typeof document !== "undefined" ? document.documentElement.dataset.platform : "";
+const platform = typeof document !== "undefined" ? document.documentElement?.dataset.platform : "";
 if (platform === "android" || platform === "windows") Object.assign(icons, platformIcons[platform]);
 else Object.assign(icons, appleIcons);
 

@@ -647,7 +647,7 @@ export function renderFlight(f, ctx = {}) {
     if (m.delays && (phase === "pre" || (phase === "air" && m === arr)))
       wide.unshift(tile(icons.clock, "warm", `Delays at ${m.code}`, m.delays.minutes ? `About ${fmtMin(m.delays.minutes)} on ${when}` : `Some ${when} delayed`, m.delays.reasons.join(". ") || null, true));
   }
-  if (f.codeshares?.length) wide.push(tile(icons.route, "lav", "Also sold as", f.codeshares.join(", "), "The same plane under partner airlines' numbers", true));
+  if (f.codeshares?.length) wide.push(tile(icons.ticket, "lav", "Also sold as", f.codeshares.join(", "), "The same plane under partner airlines' numbers", true));
   const refTime = new Date(arrTime || now);
   const diff = tzOffset(arrTz, refTime) - tzOffset(depTz, refTime);
   if (diff && arrTime) {

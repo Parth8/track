@@ -7,24 +7,15 @@
    Loaded last. A .col or .st-col holds one column's blocks. On a phone it isn't there at all, so
    its blocks follow one another as written.
    ========================================================================== */
-:root {
-  --nav-w: 0px; /* what the rail takes from the left */
-}
 .col,
 .st-col {
   display: contents;
-}
-main {
-  padding-left: var(--nav-w);
 }
 :root[data-platform] :is(.island, .toast, .jump, .ask-bar) {
   left: calc(50% + var(--nav-w) / 2);
 }
 #view-ask {
   max-width: 640px;
-}
-.ask-bar {
-  max-width: 600px;
 }
 
 /* ---------- The bar: as wide as five tabs need, in the middle ---------- */

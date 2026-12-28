@@ -42,7 +42,7 @@ function palette() {
     border: dark ? "#a57956" : "#a57956",
     done: v("--accent", dark ? "#e3bd90" : "#3c4d3a"),
     ahead: dark ? "#ded3b5" : "#675547",
-    deep: v("--deep", dark ? "#eee8dc" : "#302e2d"),
+    deep: v("--ink", dark ? "#eee8dc" : "#302e2d"),
   };
 }
 

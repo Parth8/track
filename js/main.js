@@ -20,7 +20,7 @@ import { travelInsights } from "./insights.js";
 import { answer } from "./ask.js";
 import { arrivalPlace, arrivalWeather, liveStatus, describeChange, forgetLive, sharedRun } from "./know.js";
 import { get as getLive, forgetErrors, peek as peekLive, put as putLive, watch as watchLive, watchAll as watchAllLive, liveKey, resetLive } from "./live.js";
-import { statsCard, travelFacts } from "./stats-ui.js";
+import { stampStrip, statsCard, travelFacts } from "./stats-ui.js";
 import { planAhead, flightFromRecord } from "./plan-day.js";
 import { monthBars, splitBar } from "./charts.js";
 import { installWay, installPlace, appleGuide, canOpenSafari, onInstallChange, promptInstall } from "./install.js";
@@ -607,7 +607,7 @@ function paintMe() {
       h("label", { class: "cta secondary people-cta", for: "people-vcf" }, vcf, svg(icons.plus), "Import from Contacts"),
       h(
         "details",
-        { class: "people-how" },
+        { class: "people-how more" },
         h("summary", { text: "How to import on iPhone" }),
         h(
           "ol",
@@ -830,6 +830,7 @@ function paintProfile() {
       ? statsCard(st, { upcoming: up, brief: !!st.count && t.past === st.count })
       : h("div", { class: "p-empty" }, h("strong", { text: "Your travel, added up" }), h("span", { text: "Save trips in Trips and they'll count here: kilometres, flights, and how often you arrived within 15 minutes." }))
   );
+  put($("#profile-stamps"), stampStrip(sortedJourneys("past").filter(mine)));
   // The year at a glance: trips by month, distance by train and air, and what stands out
   const year = t.months.reduce((n, m) => n + m.train + m.flight, 0);
   put($("#profile-year"),
@@ -838,7 +839,7 @@ function paintProfile() {
           kicker: "Your last 12 months",
           title: `${year} trip${year === 1 ? "" : "s"}`,
           sub: t.recorded ? `${t.onTime} of ${t.recorded} arrived within 15 min of plan` : null,
-          chart: h("div", { class: "p-year" }, monthBars(t.months, { label: `Trips by month: ${t.months.map((m) => `${m.label} ${m.train + m.flight}`).join(", ")}` }), t.kmTrain + t.kmAir ? splitBar([{ label: "by train", value: t.kmTrain, kind: "train" }, { label: "flown", value: t.kmAir, kind: "flight" }], { unit: " km" }) : null),
+          chart: h("div", { class: "p-year" }, monthBars(t.months, { label: `Trips by month: ${t.months.map((m) => `${m.label} ${m.train + m.flight}`).join(", ")}` }), t.kmTrain + t.kmAir ? splitBar([{ label: "by train", value: t.kmTrain, kind: "train" }, { label: "flown", value: t.kmAir, kind: "flight" }].filter((x) => x.value > 0), { unit: " km" }) : null),
           points: t.points,
           basis: "From the trips saved on this phone",
         })
@@ -1235,7 +1236,7 @@ function paintHomeJourney(opts = {}) {
         box.querySelector("small").textContent = label;
         if (b.textContent !== String(v)) {
           b.textContent = v;
-          box.classList.add("fresh");
+          box.classList.add("changed");
         }
       };
       if (st?.stage === "Landed") (setField("Gate", st.belt || "Later", "Belt"), st.arrTerminal ? setField("Terminal", st.arrTerminal) : slot.querySelector('.hj-field[data-k="Terminal"]')?.remove()); // the one you left from is no use now
@@ -2246,7 +2247,7 @@ if (window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 1200px
   // Each one says hello once, chai first, and only if nobody has touched either yet.
   const peek = (f, delay) =>
     setTimeout(() => {
-      if (document.hidden || getComputedStyle(f).display === "none" || floats.some((o) => o.dataset.touched || o.classList.contains("open"))) return;
+      if (document.hidden || document.querySelector('[role="alert"].empty') || getComputedStyle(f).display === "none" || floats.some((o) => o.dataset.touched || o.classList.contains("open"))) return;
       f.set(true);
       setTimeout(() => !f.dataset.touched && f.set(false, { slow: true }), 6000);
     }, delay);
@@ -2280,7 +2281,7 @@ function setupTheme() {
     b.addEventListener("click", () => setTheme(b.dataset.theme));
   }
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-    if (document.documentElement.dataset.theme === "auto") themeChanged();
+    if (document.documentElement.dataset.themeChoice === "auto") themeChanged();
   });
   syncThemeUI();
 }
@@ -2309,7 +2310,7 @@ function setupClock() {
 }
 
 function setTheme(choice) {
-  document.documentElement.dataset.theme = choice;
+  document.documentElement.dataset.themeChoice = choice;
   try {
     localStorage.setItem("theme", choice);
   } catch {
@@ -2319,6 +2320,8 @@ function setTheme(choice) {
 }
 
 function themeChanged() {
+  const root = document.documentElement.dataset;
+  root.theme = root.themeChoice === "dark" || (root.themeChoice === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
   syncThemeUI();
   // Map colours are baked in when it loads, so redraw an open map.
   if (session?.data && session.mapCtl) {
@@ -2330,7 +2333,7 @@ function themeChanged() {
 }
 
 function syncThemeUI() {
-  const c = document.documentElement.dataset.theme || "light";
+  const c = document.documentElement.dataset.themeChoice;
   for (const b of document.querySelectorAll(".theme-seg button")) b.setAttribute("aria-checked", String(b.dataset.theme === c));
   $('meta[name="theme-color"]').setAttribute("content", isDarkTheme() ? "#302e2d" : "#eee8dc");
 }

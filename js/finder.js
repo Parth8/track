@@ -646,7 +646,12 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
   // Tatkal opens the day before a train leaves, so it's only worth offering for today and tomorrow.
   const tatkalOk = (r) => r.date <= addDays(today(), 1);
 
+  const irctc = (text) => h("a", { class: "tc-irctc", href: "https://www.irctc.co.in/nget/train-search", target: "_blank", rel: "noopener noreferrer", text });
+
   function seatSection(t, r) {
+    // Nobody will tell Track the seats just now: the classes as facts, not as buttons that only fail
+    if (current.data?.seats === false)
+      return h("p", { class: "tc-classes" }, h("span", { class: "sr-only", text: "Classes: " }), h("span", { text: t.classes.join(" · ") }), irctc("Seats on IRCTC"));
     const open = current.seat?.no === t.number ? current.seat : null;
     const panelId = `seats-${t.number}`;
     return h(
@@ -719,6 +724,14 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
           .then((data) => seatMemo.set(key, { data }))
           .catch((err) => seatMemo.set(key, { err: err instanceof ApiError ? err : new ApiError("network", "Could not reach live data.") }))
           .then(() => {
+            // Closed to everyone, not just this train: every card stops offering it
+            if (seatMemo.get(key).err?.code === "seats_off" && current.data) {
+              current.data.seats = false;
+              current.seat = null;
+              seatMemo.delete(key);
+              for (const no of cards.keys()) redrawCard(no);
+              return toast("Seat look-ups are closed right now. IRCTC has them.");
+            }
             if (current.seat?.no === t.number && current.seat.cls === s.cls && current.seat.quota === s.quota) redrawCard(t.number);
           });
         seatMemo.set(key, { pending });
@@ -734,7 +747,7 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
     const quotaSwitch = tatkalOk(r)
       ? h(
           "div",
-          { class: "seat-quota", role: "radiogroup", "aria-label": "Quota" },
+          { class: "segmented seat-quota", role: "radiogroup", "aria-label": "Quota" },
           [["GN", "General"], ["TQ", "Tatkal"]].map(([q, name]) =>
             h("button", {
               type: "button",
@@ -814,7 +827,7 @@ export function createResults({ root, title, sub, navigate, toast, footer, onSav
         "p",
         { class: "seat-src" },
         `${data.source}, checked ${ago(data.updatedAt)}. `,
-        h("a", { href: "https://www.irctc.co.in/nget/train-search", target: "_blank", rel: "noopener noreferrer", text: "Book on IRCTC" })
+        irctc("Book on IRCTC")
       )
     );
   }

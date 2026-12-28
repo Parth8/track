@@ -137,13 +137,19 @@ Rules:
 
 ## 4. Shape: radius and height
 
+Every value in the design is written once, in **`tokens.css`**: colours, lines, corners, shadows, text,
+icons, heights and motion. The other stylesheets only use names from it. `tests/tokens.test.mjs` fails
+on a raw colour, a hand-written border, corner, shadow, duration or icon size, and on a name that is
+used but not defined, or defined but not used.
+
 | Token | Value | Use |
 |---|---|---|
 | `--r-sheet` | 32px | Sheets and the opened island |
 | `--r-card` | 24px | Every card on a page, the stats card, the map card |
 | `--r-nest` | 16px | Tiles, rows, main buttons: a rounded thing on the page or in a sheet |
 | capsule | 999px | Anything you tap that's smaller than a main button (pills), the island |
-| `--r-tag` | 6px | A status (tag): "37m late", "On time", "Boarding" |
+| `--r-tag` | 8px | A status (tag): "37m late", "On time"; and a part nested in a card |
+| `--r-bar` | 2px | A bar in a chart |
 | nested | outer − gap | Anything sitting in a rounded parent's corner (see below) |
 
 **Shape says what it is.** A capsule can be tapped. A tag is a status and can't be. A card holds
@@ -156,11 +162,10 @@ written with the tokens, so it stays right if a token changes:
 | Outer | Gap | Inner |
 |---|---|---|
 | Card, 24 | 16 | 8: a trip card's date block, a search card's icon |
-| Card, 24 | 14 | 10: the pass's mode icon |
-| Tile, 16 | 12 | 4: a tile's icon box |
-| Segmented control, 16 | 4 | 12: its thumb |
+| Card, 24 | 8 to 12 | 16: a row or a list inside it |
+| Capsule | any | Capsule: a segmented control and its raised part |
 
-The only other corners allowed are 2, 4, 8 and 12px for nested parts, and a full circle. Every card has
+There are no other corners, except a full circle. Every card has
 the same single edge, `--shadow` (see Lines), and 16px inside.
 
 **Which corner:** a card alone across the page is 24. A tile (two to a row), a row, a field, and
@@ -183,10 +188,11 @@ A line says one of four things. If it says none of them, use space instead.
 
 | Line | Token | Means |
 |---|---|---|
-| Hairline, 1px | `--hair` (`--hair-on-ink` on a dark fill) | An edge or a divider: something to read |
-| Control line, 1px | `--control` | Something to touch: a field, a pill, a secondary button. 3:1 against the card, the least that WCAG 1.4.11 asks of a control's edge |
-| Focus line, 2px | `--focus-ring` | Where you are: the field you're typing in, the button the keyboard is on |
-| Drawn line, 2px or 3px | the route's own colour | A route, a rail, a stop's ring |
+| Hairline, 1px | `--bd-read` (`--bd-on-ink` on a dark fill) | An edge or a divider: something to read |
+| Control line, 1px | `--bd-touch` | Something to touch: a field, a pill, a secondary button. 3:1 against the card, the least that WCAG 1.4.11 asks of a control's edge |
+| Focus line, 2px | `--bd-focus` | Where you are: the field you're typing in, the button the keyboard is on |
+| Drawn line, 2px or 3px | `--bd-rail`, `--bd-route`, `--bd-stop`, `--bd-ring`, `--bd-mark` | A rail, a stretch ahead, a stop, a ring |
+| Dashed | `--bd-empty`, `--bd-tear` | A gap to fill; a ticket's tear |
 
 - **Solid divides. Dashed is not there yet:** a stretch not travelled, a train that doesn't run that day,
   a gap to fill. The one other dashed line is a ticket's tear.
@@ -196,7 +202,7 @@ A line says one of four things. If it says none of them, use space instead.
   is a capsule). It's one rule at the end of `theme.css`, "What you touch". Never style a field in
   its own component.
 
-`tests/lines.test.mjs` holds the widths and shadows. The browser suites fail on a field without the
+`tests/tokens.test.mjs` holds the widths and shadows. The browser suites fail on a field without the
 control line, and on a card or pill that has no line at all.
 
 ---
@@ -325,6 +331,10 @@ Depth is barely there, and there are only three levels:
 | On the page | `--shadow` | A card: its hairline, no blur |
 | Over the page | `--shadow-float` | What covers something else: a toast, a menu, a list of suggestions, the pass deck |
 
+Three more names draw an edge without taking space: `--shadow-touch` and `--shadow-focus` (a control's
+line and its focused state) and `--shadow-cut` / `--shadow-halo` (the gap round a face or a dot that
+overlaps something).
+
 Inside a card, separate with space or a hairline, never with a second shadow. Never write a shadow by
 hand.
 
@@ -428,6 +438,19 @@ on the row below ("NDLS · 17h 05m · HWH"). The duration is centred under the l
 it: two times on an overnight train fill the row. The times scale with the card (30px down to
 20px), so the widest pair always fits.
 
+**Segmented control** (`.segmented`, and Train or Flight). One control, the same on every platform: a
+capsule groove (`--track`) with the chosen part raised out of it (`--knob`). The groove and the raised
+part are always a shade apart, in light and in dark.
+
+**More** (`.more > summary`). Anything that opens in place ("How sure?") is an underlined line of text
+with an arrow that turns. Never a box, never a second button style.
+
+**Main buttons on a wide screen** stop at 420px and sit in the middle.
+
+**Icons** (`icons.js`, and `icons-platform.js` for each platform's own set). Four sizes, `--ic-s` 12,
+`--ic-m` 16, `--ic-l` 20, `--ic-xl` 24, and one line weight, 1.5px, whatever the size. One icon has one
+meaning: a pin on a map is a place, a pushpin is "keep on top", an up arrow sends.
+
 Icons on buttons follow one rule:
 - **Every action shows what it does with one leading icon:** + Add, share, edit, refresh, calendar,
   copy, trash.
@@ -454,7 +477,12 @@ opened from a sheet replaces it in history (Back goes to the page, not through e
 Undo where it can be undone.
 
 **Empty state.** An icon, one heading saying what's missing, one sentence on what will appear and
-how, and the one action that fixes it.
+how, and the one action that fixes it. Never a button that is known to fail: if a source is closed,
+show what is known as plain text and link to where the answer is. Nothing asks for anything (a chai,
+an install) over a screen that says something went wrong.
+
+**Postmarks** (`stampStrip` in `stats-ui.js`). Each place you've been is a round stamp on You, with its
+code and the month you first went. Only from trips that really ended; none until there is one.
 
 **Loading.** A skeleton in the shape of what's coming, never a lone spinner on a blank page. The
 first live load may play the train or plane loader. A refresh shows "Checking…" on its button and
@@ -483,13 +511,16 @@ about, in words that say how to fix it. The date picker is the same everywhere.
 | `--dur-fast` | 180ms | A chip or a value changing |
 | `--dur-base` | 280ms | A sheet, a fold, a tab |
 | `--dur-slow` | 440ms | An entrance, the flip |
-| `--ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | Things arriving |
+| `--dur-grow` | 900ms | A bar or a line drawing itself once |
+| `--dur-pulse` | 2200ms | The live dot |
+| `--stagger` | 40ms | One row to the next |
+| `--ease-out` | `cubic-bezier(0.32, 0.72, 0, 1)` | Things arriving |
 | `--ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | Things moving across |
 | `--spring` | `linear(...)` | Sheets and the pass: one small overshoot, then rest |
 
 Rules:
 
-- **Entrances play once.** Rows and tiles stagger in, about 45ms apart (search results stop
+- **Entrances play once.** Rows and tiles stagger in, 40ms apart (search results stop
   adding delay after 8), on a screen's first paint. A refresh, a fold or a picked stop updates in place (`.settled`), with no replay.
 - **Motion follows the finger.** A sheet tracks a swipe, and the pass flips as far as you drag it.
   When you let go, it finishes or springs back with the way your swipe was going.
@@ -677,11 +708,11 @@ It never changes:
 
 These are known gaps, to be closed as the code is touched. They're listed here so nobody copies them.
 
-- The look is still spread over five stylesheets. Rules that never took effect are gone, but `theme.css`
-  still has about 260 `!important`s that win over a different selector in `styles.css`. When you touch a
-  component, bring it together in one place and remove the pair.
+- The look is still spread over six stylesheets beside `tokens.css`, with about 270 `!important`s
+  that win over a different selector in `styles.css`. When you touch a component, bring it together in
+  one place and remove the pair.
 - Some colours, such as dark mode's `#3b3b3b` cards, are mixes rather than palette hexes.
-  They're derived from the palette and must stay that way.
+  They're derived from the palette, written in `tokens.css`, and must stay that way.
 - The search form still fills a date readout that's hidden. It's left from the old date picker;
   remove it when that code is next touched.
 - `js/main.js` (about 3,700 lines), `renderFlight` and `worker/worker.js` are large. New features

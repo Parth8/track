@@ -115,7 +115,7 @@ export default {
         if (Date.now() - storeSeen.at > 60000) storeSeen = { at: Date.now(), how: env.QUOTA?.get ? await env.QUOTA.get("health").then(() => "ok", () => "not answering") : "not set up" };
         const store = storeSeen.how;
         const ok = store !== "not answering";
-        return reply({ ok, time: new Date().toISOString(), store, flights: !!(env.ADB_KEY || env.FA_KEY), share: true, flightPage: last || { how: "not read yet" }, boards: await boardHealth() }, ok ? 200 : 503, cors, 0, env);
+        return reply({ ok, time: new Date().toISOString(), store, flights: !!(env.ADB_KEY || env.FA_KEY), share: true, flightPage: last || { how: "not read yet" }, boards: await boardHealth(), seats: (await idGet(SEATS_STATE).catch(() => null)) || { how: "not asked yet" } }, ok ? 200 : 503, cors, 0, env);
       }
 
       // Share links: a page link previews read (WhatsApp, iMessage, Slack), with the trip's live
@@ -149,7 +149,7 @@ export default {
         case "/api/airwx":
           return reply(await airWeatherRoute(url, ctx), 200, cors, 600, env);
         case "/api/between":
-          return reply(await betweenRoute(url, ctx), 200, cors, TTL.between, env);
+          return reply(await withSeatState(ctx, await betweenRoute(url, ctx)), 200, cors, TTL.between, env);
         case "/api/flights":
           return reply(await flightsBetweenRoute(url, env, ctx, request), 200, cors, 300, env);
         case "/api/seats":
@@ -841,8 +841,15 @@ async function askPast(env, ctx, request, { raw, date, from, to, key, none }) {
     in: { sched: a.sched, actual: landed ? a.revised : null },
   };
   flight.position = null;
-  // A flight that ended yesterday may still be being written up: ask again tomorrow if it isn't done
-  const done = landed || ["cancelled", "diverted"].includes(flight.status.phase);
+  let done = landed || ["cancelled", "diverted"].includes(flight.status.phase);
+  // A flight that ended yesterday may still be being written up: ask again tomorrow. Two days on, nobody
+  // is going to report it: it's a timetable with no record, not a flight still to leave, and a model's
+  // guess at its landing is no fact about it. Kept for good, so the same silence isn't paid for daily.
+  if (!done && date <= addDays(istToday(), -2)) {
+    done = true;
+    flight.status = { ...flight.status, phase: "unreported", reported: false };
+    a.predicted = d.predicted = null;
+  }
   // Asked for by number alone: kept under its leg too, for the trip that asks by leg
   for (const k of new Set([key, `past/${raw}/${date}/${d.code}${a.code}`])) await env.QUOTA.put(k, JSON.stringify(flight), { expirationTtl: done ? 400 * 86400 : 86400 });
   return flight;
@@ -2620,7 +2627,7 @@ const ADSB = [
  * Ask several community receiver networks at once, by transponder code first
  * (most reliable), then registration, then callsign. First good answer wins.
  */
-async function livePosition(ctx, flight) {
+export async function livePosition(ctx, flight) {
   const hex = flight.aircraft?.hex;
   const reg = flight.aircraft?.reg?.replace(/[^A-Z0-9-]/gi, "");
   const cs = /^[A-Z0-9]{3,8}$/.test(flight.callsign || "") ? flight.callsign : null;
@@ -2634,6 +2641,7 @@ async function livePosition(ctx, flight) {
 
   const attempts = [];
   for (const p of ADSB) {
+    if (await idGet(`refused/${p.name}`)) continue; // it doesn't serve this address: left alone for a day
     if (hex) attempts.push(lookup(p, p.hex, hex));
     else if (reg) attempts.push(lookup(p, p.reg, reg));
     if (cs) attempts.push(lookup(p, p.cs, cs));
@@ -2725,6 +2733,7 @@ async function lookup(provider, path, value) {
     headers: adsbHeaders(provider.name),
     signal: AbortSignal.timeout(3500),
   });
+  if (res.status === 403) await idPut(`refused/${provider.name}`, { at: new Date().toISOString() }, 86400).catch(() => {});
   if (!res.ok) throw new Error(`${provider.name} ${res.status}`);
   const data = await res.json();
   const list = data.ac || data.aircraft || [];
@@ -2912,6 +2921,24 @@ const SEAT_CLASSES = {
 };
 const SEAT_QUOTAS = { GN: "General", TQ: "Tatkal" };
 
+// RailYatri can close seat look-ups to anyone without an account ("Invalid User Id."). Then Track says so
+// and stops offering them, and looks again once an hour in case they open.
+const SEATS_STATE = "seats-state";
+const seatsOff = () => new ApiError(503, "seats_off", "RailYatri has closed seat look-ups. IRCTC has them.");
+const noteSeats = (how) => idPut(SEATS_STATE, { how, at: new Date().toISOString() }, 30 * 86400);
+
+/** A route's trains, with whether their seats can be looked up at all: no button that only ever fails. */
+async function withSeatState(ctx, data) {
+  const was = await idGet(SEATS_STATE).catch(() => null);
+  const train = was?.how === "closed" && Date.now() - Date.parse(was.at) > 3600e3 && data.trains.find((t) => t.classes?.length);
+  if (train) {
+    await noteSeats("closed").catch(() => {}); // one look an hour, however many are searching
+    const q = { no: train.number, from: train.from.code, to: train.to.code, date: train.startDate || data.date, cls: train.classes[0], quota: "GN" };
+    ctx.waitUntil(askSeats(q).catch(() => {}));
+  }
+  return { ...data, seats: was?.how !== "closed" };
+}
+
 /**
  * Live seat availability (IRCTC, via RailYatri) for one train, class and quota,
  * for the day you board and the next few runs. Cached for 10 minutes: it moves, but
@@ -2933,33 +2960,43 @@ async function seatsRoute(url, ctx) {
   const today = istToday();
   const date = validDate(url.searchParams.get("date") || today, today, addDays(today, 120));
 
-  return cached(ctx, `seats/${no}/${from}/${to}/${date}/${cls}/${quota}`, TTL.seats, async () => {
-    const q = new URLSearchParams({
-      device_type_id: "6",
-      src: "ttb_landing",
-      utm_source: "",
-      is_update: "true",
-      update_duration: "0",
-      d_day: "0",
-      train_source: from,
-      train_destination: to,
-      v_code: "",
-    });
-    const slow = () => new ApiError(502, "upstream_unavailable", "Seat availability is slow right now. Try again shortly.");
-    let res;
-    try {
-      res = await getWithRetry(`https://sa.railyatri.in/api/seat/enquiry/${no}/${date}/${from}/${to}/${cls}/${quota}.json?${q}`, {
-        headers: { "User-Agent": UA, Accept: "application/json", Referer: "https://www.railyatri.in/" },
-      }, { timeout: 12000, retries: 1 });
-    } catch (err) {
-      log("warn", "seats failed", no, from, to, date, cls, quota, String(err && err.message));
-      throw slow();
-    }
-    if (!res.ok) throw slow();
-    const body = await res.json().catch(() => null);
-    if (!body || body.success !== true) throw slow();
-    return normaliseSeats({ no, from, to, date, cls, quota }, body);
+  const state = await idGet(SEATS_STATE).catch(() => null);
+  if (state?.how === "closed" && Date.now() - Date.parse(state.at) < 3600e3) throw seatsOff();
+  return cached(ctx, `seats/${no}/${from}/${to}/${date}/${cls}/${quota}`, TTL.seats, () => askSeats({ no, from, to, date, cls, quota }));
+}
+
+async function askSeats({ no, from, to, date, cls, quota }) {
+  const q = new URLSearchParams({
+    device_type_id: "6",
+    src: "ttb_landing",
+    utm_source: "",
+    is_update: "true",
+    update_duration: "0",
+    d_day: "0",
+    train_source: from,
+    train_destination: to,
+    v_code: "",
   });
+  const slow = () => new ApiError(502, "upstream_unavailable", "Seat availability is slow right now. Try again shortly.");
+  let res;
+  try {
+    res = await getWithRetry(`https://sa.railyatri.in/api/seat/enquiry/${no}/${date}/${from}/${to}/${cls}/${quota}.json?${q}`, {
+      headers: { "User-Agent": UA, Accept: "application/json", Referer: "https://www.railyatri.in/" },
+    }, { timeout: 12000, retries: 1 });
+  } catch (err) {
+    log("warn", "seats failed", no, from, to, date, cls, quota, String(err && err.message));
+    throw slow();
+  }
+  if (!res.ok) throw slow();
+  const body = await res.json().catch(() => null);
+  if (/invalid user|unauthori[sz]ed|log ?in/i.test(String(body?.message || body?.error || ""))) {
+    log("warn", "seats closed", String(body.message || body.error).slice(0, 80));
+    await noteSeats("closed").catch(() => {});
+    throw seatsOff();
+  }
+  if (!body || body.success !== true) throw slow();
+  await noteSeats("ok").catch(() => {});
+  return normaliseSeats({ no, from, to, date, cls, quota }, body);
 }
 
 /** "AVAILABLE-0048", "RAC  87/RAC  78", "GNWL119/WL47", "REGRET" → what it means now. */

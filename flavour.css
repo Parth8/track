@@ -15,7 +15,9 @@
   position: relative;
   padding-left: 24px;
   border: 0;
-  border-radius: 8px 999px 999px 8px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow);
 }
 :root[data-platform] .omni-hint span::before {
   content: "";
@@ -26,7 +28,8 @@
   height: 6px;
   margin-top: -3px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--deep) 45%, transparent);
+  box-shadow: var(--shadow-touch);
+  display: none;
 }
 
 /* Train and Flight: the illustrated cards are back, in their own colours */
@@ -55,11 +58,18 @@
   display: grid;
   gap: 12px;
   padding: 16px 16px 16px;
-  border-radius: var(--r-card) var(--r-card) 0 0;
   background: var(--pass);
-  color: #fff;
+  color: var(--chalk);
   position: relative;
   overflow: hidden;
+  border-bottom: var(--bd-stop);
+  border-bottom-color: var(--signal);
+  -webkit-mask:
+    radial-gradient(circle 10px at 0 100%, #0000 9.5px, #000 10px) left / 51% 100% no-repeat,
+    radial-gradient(circle 10px at 100% 100%, #0000 9.5px, #000 10px) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 10px at 0 100%, #0000 9.5px, #000 10px) left / 51% 100% no-repeat,
+    radial-gradient(circle 10px at 100% 100%, #0000 9.5px, #000 10px) right / 51% 100% no-repeat;
 }
 :root[data-platform] .home-jn.hero .hj-pass::after {
   /* a dashed flight path or a rail line, drawn faintly across */
@@ -70,39 +80,57 @@
   width: 180px;
   height: 120px;
   border-radius: 50%;
-  border: 2px dashed rgba(255, 255, 255, 0.16);
+  border: var(--bd-tear);
+  border-color: var(--hair-on-ink);
   pointer-events: none;
+  display: none;
 }
 
 :root[data-platform] .home-jn.hero .home-jn-icon {
-  color: #fff !important;
+  color: var(--chalk) !important;
+  background: var(--hair-on-ink) !important;
 }
 :root[data-platform] .home-jn.hero .hj-label {
-  color: rgba(255, 255, 255, 0.86);
-}
-:root[data-platform] .home-jn.hero .hj-code {
-  font-size: var(--t-hero);
+  color: var(--muted-on-ink);
 }
 :root[data-platform] .home-jn.hero .hj-city {
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--muted-on-ink);
 }
 :root[data-platform] .home-jn.hero .hj-time {
-  color: #fff;
+  color: var(--chalk);
 }
 :root[data-platform] .home-jn.hero .hj-mid small {
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--muted-on-ink);
 }
 :root[data-platform] .home-jn.hero .hj-mid i {
-  border-top-color: rgba(255, 255, 255, 0.55);
+  border-top-color: var(--muted-on-ink);
 }
 :root[data-platform] .home-jn.hero .hj-mid i::after {
-  background: #fff;
+  background: var(--chalk);
 }
 /* the tear line, with a notch on each side */
 :root[data-platform] .home-jn.hero .hj-foot {
   position: relative;
   padding: 12px 16px 16px;
   color: var(--ink-soft);
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--card);
+  border-radius: 0 0 var(--r-card) var(--r-card);
+  border-top: 0;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--ink) 16%, transparent) 50%, transparent 0);
+  background-size: 10px 2px;
+  background-repeat: repeat-x;
+  background-position: 0 0;
+  background-origin: border-box;
+  -webkit-mask:
+    radial-gradient(circle 10px at 0 0, #0000 9.5px, #000 10px) left / 51% 100% no-repeat,
+    radial-gradient(circle 10px at 100% 0, #0000 9.5px, #000 10px) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 10px at 0 0, #0000 9.5px, #000 10px) left / 51% 100% no-repeat,
+    radial-gradient(circle 10px at 100% 0, #0000 9.5px, #000 10px) right / 51% 100% no-repeat;
+  background-color: var(--card);
 }
 :root[data-platform] .home-jn.hero .hj-foot::before,
 :root[data-platform] .home-jn.hero .hj-foot::after {
@@ -112,6 +140,8 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
+  background: var(--paper);
+  display: none !important;
 }
 :root[data-platform] .home-jn.hero .hj-foot::before {
   left: -10px;
@@ -140,15 +170,10 @@
   top: 0;
   bottom: 0;
   width: 6px;
+  background: var(--signal);
 }
 :root[data-platform] .hu-row + .hu-row::before {
   display: none;
-}
-
-/* Ask Track, on Today: a postcard from your travel buddy */
-:root[data-platform] .ask-entry strong {
-  font-family: var(--font-display);
-  font-weight: 400;
 }
 
 /* ---------- Track's mark as the buddy's face ---------- */
@@ -157,29 +182,11 @@
 #view-ask .ask-log {
   gap: 16px;
 }
-.ask-msg.you p {
-  border-radius: var(--r-card) var(--r-card) var(--r-tag) var(--r-card);
-}
-.ask-body {
-  border-radius: var(--r-card) var(--r-card) var(--r-card) var(--r-tag);
-}
 .ask-body > p:first-child {
   font-size: var(--t-body);
 }
 /* Follow-ups, like luggage tags */
-.ask-chip {
-  position: relative;
-}
 .ask-chip::before {
-  content: "";
-  position: absolute;
-  left: 9px;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  margin-top: -3px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px currentColor;
   opacity: 0.6;
 }
 /* Thinking: a little train along a dotted track */
@@ -195,10 +202,7 @@
   left: 0;
   right: 0;
   top: 13px;
-  border-top: 2px dotted color-mix(in srgb, var(--ink) 30%, transparent);
-}
-.dots i {
-  display: none;
+  border-top: var(--bd-route);
 }
 .dots::after {
   content: "";
@@ -207,8 +211,10 @@
   left: 0;
   width: 22px;
   height: 12px;
-  border-radius: 4px 8px 2px 2px;
-  animation: chugAlong 1.4s var(--ease-in-out) infinite alternate;
+  border-radius: var(--r-tag) var(--r-tag) var(--r-bar) var(--r-bar);
+  animation: chugAlong var(--dur-pulse) var(--ease-in-out) infinite alternate;
+  background: var(--signal);
+  box-shadow: none;
 }
 @keyframes chugAlong {
   to {
@@ -217,25 +223,6 @@
 }
 
 /* ---------- Insights: a note from Track, not a dashboard ---------- */
-.insight {
-  position: relative;
-  border-radius: var(--r-card);
-}
-.in-title {
-  font-size: var(--t-title);
-  line-height: 1.25;
-}
-.in-chart {
-  border-radius: var(--r-card);
-}
-.in-mark {
-  border-radius: 50%;
-}
-:root[data-platform="android"] .insight {
-  background:
-    repeating-linear-gradient(180deg, transparent 0 27px, color-mix(in srgb, var(--accent) 7%, transparent) 27px 28px),
-    var(--m-container);
-}
 
 /* ---------- Search: the My trips ticket, as before ---------- */
 
@@ -248,10 +235,6 @@
 }
 
 /* ---------- The boarding pass: fields, then the train or flight and the way in ---------- */
-:root[data-platform] .home-jn.hero .hj-foot {
-  display: grid;
-  gap: 8px;
-}
 .hj-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
@@ -294,7 +277,7 @@
 }
 .hj-fields + .hj-foot-row {
   padding-top: 8px;
-  border-top: 1px solid var(--hair);
+  border-top: var(--bd-read);
   font-size: var(--t-foot);
   color: var(--muted);
 }
@@ -309,35 +292,47 @@
 }
 .kn-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
   gap: var(--gap-card);
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
 }
 .kn-tile {
   display: grid;
   gap: 2px;
-  padding: 12px;
+  padding: var(--pad-card);
   border-radius: var(--r-card);
   background: var(--card);
   animation: riseIn var(--dur-slow) var(--ease-out) both;
 }
-.kn-tile:nth-child(2) { animation-delay: 40ms; }
-.kn-tile:nth-child(3) { animation-delay: 80ms; }
-.kn-tile:nth-child(4) { animation-delay: 120ms; }
-.kn-tile:nth-child(n + 5) { animation-delay: 160ms; }
+.kn-tile:nth-child(2) {
+  animation-delay: calc(1 * var(--stagger));
+}
+.kn-tile:nth-child(3) {
+  animation-delay: calc(2 * var(--stagger));
+}
+.kn-tile:nth-child(4) {
+  animation-delay: calc(3 * var(--stagger));
+}
+.kn-tile:nth-child(n + 5) {
+  animation-delay: calc(4 * var(--stagger));
+}
 .kn-ic {
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: var(--r-tag);
   display: grid;
   place-items: center;
   margin-bottom: 6px;
 }
 .kn-ic svg {
-  width: 17px;
-  height: 17px;
+  width: var(--ic-m);
+  height: var(--ic-m);
 }
 .kn-tile b {
   line-height: 1.1;
+  white-space: normal !important;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  font-size: var(--t-lead) !important;
 }
 .kn-tile small {
   font-size: var(--t-label);
@@ -383,9 +378,10 @@
 }
 .kn-line svg {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: var(--ic-l);
+  height: var(--ic-l);
   margin-top: 2px;
+  color: var(--ink);
 }
 .kn-route {
   display: flex;
@@ -396,13 +392,12 @@
   flex: none;
   width: 34px;
   height: 34px;
-  border-radius: 8px;
   display: grid;
   place-items: center;
 }
 .kn-route-ic svg {
-  width: 18px;
-  height: 18px;
+  width: var(--ic-l);
+  height: var(--ic-l);
 }
 .kn-route-lines {
   display: grid;
@@ -430,7 +425,7 @@
   height: 40px;
 }
 .kn-wx b {
-  font-family: var(--font-display);
+  font-family: var(--font);
   font-size: var(--t-title);
   font-weight: 700;
 }

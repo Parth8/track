@@ -71,8 +71,8 @@ export function tripNuggets(j) {
   const mins = j.schedMin ?? (j.arr ? Math.round((Date.parse(j.arr) - Date.parse(j.dep)) / 60000) : null);
   const km = j.km || null;
   const out = [];
-  if (km) out.push({ icon: "route", value: `${Math.round(km).toLocaleString("en-IN")} km`, label: fl ? "in a straight line" : "by rail" });
-  if (mins) out.push({ icon: "clock", value: duration(mins * 60000), label: fl ? "gate to gate" : "on the move" });
+  if (km) out.push({ icon: "distance", value: `${Math.round(km).toLocaleString("en-IN")} km`, label: fl ? "in a straight line" : "by rail" });
+  if (mins) out.push({ icon: "timer", value: duration(mins * 60000), label: fl ? "gate to gate" : "on the move" });
   if (km && mins && !fl) out.push({ icon: "timer", value: `${Math.round(km / (mins / 60))} km/h`, label: "average, halts included" });
   out.push({ icon: fl ? "sun" : "trainFront", value: partOfDay(j.dep, tzA), label: "when you leave" });
   if (fl && j.arr) {
@@ -247,7 +247,7 @@ function routeCard(f, j) {
     f.fromPf ? h("span", {}, "Usually leaves ", j.from.name.replace(/\s*\(.*\)$/, ""), " from ", h("b", { text: `platform ${f.fromPf}` })) : null,
     f.toPf ? h("span", {}, "Usually arrives on ", h("b", { text: `platform ${f.toPf}` })) : null,
   ].filter(Boolean);
-  return h("div", { class: "kn-card kn-route" }, h("span", { class: "kn-route-ic" }, svg(icons.route)), h("div", { class: "kn-route-lines" }, bits));
+  return h("div", { class: "kn-card kn-route" }, h("span", { class: "kn-route-ic" }, svg(icons.ends)), h("div", { class: "kn-route-lines" }, bits));
 }
 
 async function flightPart(j, add, say) {

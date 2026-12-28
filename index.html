@@ -7,7 +7,7 @@
   <!-- 1. Your Worker address. Edit here AND in connect-src below if it changes. -->
   <meta name="api-base" content="https://journey-api.8parthaggarwal1999.workers.dev">
   <!-- Must match js/version.js: a page and code from two releases notice it and reload once -->
-  <meta name="app-version" content="2026.12.28.1">
+  <meta name="app-version" content="2026.12.28.2">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://t.plnspttrs.net; font-src 'self'; connect-src 'self' https://journey-api.8parthaggarwal1999.workers.dev https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="no-referrer">
 
@@ -42,6 +42,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <link rel="preload" href="fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
   <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="platforms.css">
   <link rel="stylesheet" href="flavour.css">
@@ -157,7 +158,7 @@
       <form class="ask-bar" id="ask-form" novalidate>
         <label class="sr-only" for="ask-q">Ask about a trip, a train, a flight or a PNR</label>
         <input class="ask-input" id="ask-q" autocomplete="off" enterkeyhint="send" maxlength="300" placeholder="Ask about a trip, train or flight">
-        <button type="submit" class="ask-send" aria-label="Send" data-icon="up"></button>
+        <button type="submit" class="ask-send" aria-label="Send" data-icon="send"></button>
       </form>
     </section>
 
@@ -170,6 +171,7 @@
       <div class="col">
         <div class="me-card" id="me-card"></div>
         <div id="profile-stats"></div>
+        <div id="profile-stamps"></div>
         <div class="card me-year">
           <div id="profile-year"></div>
           <div id="profile-facts"></div>
@@ -218,10 +220,9 @@
       <div class="topbar">
         <a class="icon-btn" id="search-back" href="./" aria-label="Back" data-icon="back"></a>
       </div>
+      <h1 class="display" id="search-title" tabindex="-1" data-focus>Which train?</h1>
       <div class="col">
       <form id="search-form" class="search-form" novalidate>
-        <h1 class="display" id="search-title" tabindex="-1" data-focus>Which train?</h1>
-
         <div class="mode-switch" id="mode-switch" role="tablist" aria-label="Train or flight">
           <a class="ms-tab" role="tab" href="?m=train" data-mode="train"><span data-icon="trainFront"></span>Train</a>
           <a class="ms-tab" role="tab" href="?m=flight" data-mode="flight"><span data-icon="plane"></span>Flight</a>
@@ -229,7 +230,7 @@
 
         <div class="by-toggle" id="by-toggle" role="radiogroup" aria-label="Find your train by" data-by="number" hidden>
           <button type="button" role="radio" data-by="number" aria-checked="true"><span data-icon="hash"></span><span id="by-number-label">Train number</span></button>
-          <button type="button" role="radio" data-by="route" aria-checked="false"><span data-icon="route"></span>From and to</button>
+          <button type="button" role="radio" data-by="route" aria-checked="false"><span data-icon="ends"></span>From and to</button>
         </div>
 
         <div class="by-panel" id="panel-number">
@@ -344,7 +345,7 @@
           <span id="status-sub"></span>
         </div>
         <span class="tb-group">
-          <button type="button" class="icon-btn pin-btn" id="status-pin" aria-pressed="false" aria-label="Pin to the top, even after closing the app" data-icon="pin"></button>
+          <button type="button" class="icon-btn pin-btn" id="status-pin" aria-pressed="false" aria-label="Pin to the top, even after closing the app" data-icon="pushpin"></button>
           <button type="button" class="icon-btn" id="status-share" aria-label="Share this page" data-icon="share"></button>
           <button type="button" class="icon-btn" id="status-refresh" aria-label="Refresh now" data-icon="refresh"></button>
         </span>
@@ -377,7 +378,7 @@
       <div class="share-actions">
         <button type="button" class="cta" id="share-copy-img" data-icon="copy">Copy picture</button>
         <button type="button" class="cta secondary" id="share-download" data-icon="download">Save picture</button>
-        <button type="button" class="cta secondary" id="share-copy-link" data-icon="share">Copy link</button>
+        <button type="button" class="cta secondary" id="share-copy-link" data-icon="link">Copy link</button>
       </div>
     </div>
   </dialog>

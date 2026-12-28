@@ -34,7 +34,10 @@
     else if (/Mac/.test(p) || /Macintosh/.test(ua)) platform = "macos";
     else platform = "track";
   }
-  document.documentElement.dataset.theme = choice;
+  // What you chose, and what that is right now: the stylesheets only ever read the second
+  var dark = choice === "dark" || (choice === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.themeChoice = choice;
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
   document.documentElement.dataset.clock = clock;
   document.documentElement.dataset.platform = platform;
   document.documentElement.dataset.look = look;
