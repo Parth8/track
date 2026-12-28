@@ -1,5 +1,5 @@
 import { airlineMark } from "./airline.js";
-import { leftText, countdown, h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, isLateTone, delayTone, fmtMin, LATE_FROM, flightArrival, flightDeparture, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
+import { atLocal, leftText, countdown, h, svg, clock, dayLabel, dateKey, duration, ago, delayChip, isLateTone, delayTone, fmtMin, LATE_FROM, flightArrival, flightDeparture, tzOffset, greatCircle, bearing, timeNode, dayShift } from "./util.js";
 import { heightChart } from "./charts.js";
 import { icons, weatherLook } from "./icons.js";
 import { endBadge, tripFacts } from "./marks.js";
@@ -669,7 +669,6 @@ export function renderFlight(f, ctx = {}) {
   }
   paint();
 
-  const atLocal = (w, s) => Date.parse(`${s}:00Z`) - (w.offsetSec || 0) * 1000;
   function nearest(w, t) {
     let best = -1;
     let gap = Infinity;

@@ -9,16 +9,9 @@
 // the gate at or after our departure time is a fact (it can't leave on time); within the hour
 // before it, the minutes are said as they are.
 
-import { taxiIn } from "./util.js";
+import { median, taxiIn } from "./util.js";
 
 export const ON_TIME_MIN = 15;
-
-const median = (xs) => {
-  const s = [...xs].sort((a, b) => a - b);
-  if (!s.length) return null;
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
-};
 
 /** { days, onTime, cancelled, typical, text, bars } from the recent days of this flight, or null. */
 export function historySummary(rows) {

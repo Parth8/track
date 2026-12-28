@@ -11,7 +11,7 @@
 // Flights more than two days off are read from today's run of the same number: that comes
 // from the free FlightAware page and never spends the paid flight-data quota.
 
-import { dtf, h, svg, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip, cancelNotice } from "./util.js";
+import { atLocal, hm, median, dtf, h, svg, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip, cancelNotice } from "./util.js";
 import { icons, weatherLook } from "./icons.js";
 import { weatherAt } from "./api.js";
 import { stopOf, isFlight, recordFlight, recordRun, isPast } from "./journeys.js";
@@ -54,7 +54,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 /* ---------------- what the trip itself says ---------------- */
 
 function partOfDay(iso, tz) {
-  const hr = Number(dtf("en-GB", { hour: "numeric", hour12: false, timeZone: tz }).format(new Date(iso)));
+  const hr = Number(dtf("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date(iso)));
   return hr < 5 ? "Night" : hr < 8 ? "Early morning" : hr < 12 ? "Morning" : hr < 17 ? "Afternoon" : hr < 20 ? "Evening" : "Night";
 }
 function offsetMin(iso, tz) {
@@ -72,7 +72,7 @@ export function tripNuggets(j) {
   const km = j.km || null;
   const out = [];
   if (km) out.push({ icon: "distance", value: `${Math.round(km).toLocaleString("en-IN")} km`, label: fl ? "in a straight line" : "by rail" });
-  if (mins) out.push({ icon: "timer", value: duration(mins * 60000), label: fl ? "gate to gate" : "on the move" });
+  if (mins) out.push({ icon: "timer", value: duration(mins * 60000), label: fl ? "gate to gate" : "by the timetable" });
   if (km && mins && !fl) out.push({ icon: "timer", value: `${Math.round(km / (mins / 60))} km/h`, label: "average, halts included" });
   out.push({ icon: fl ? "sun" : "trainFront", value: partOfDay(j.dep, tzA), label: "when you leave" });
   if (fl && j.arr) {
@@ -145,13 +145,14 @@ export async function arrivalWeather(lat, lon, arrIso) {
   if (lat == null || lon == null || !arrIso) return null;
   const w = await weatherAt(lat, lon);
   const tz = w.tz || IST;
-  const local = dtf("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false }).format(new Date(arrIso)).replace(", ", "T").replace(/T(\d{2}).*$/, "T$1:00");
+  const local = dtf("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).format(new Date(arrIso)).replace(", ", "T").replace(/T(\d{2}).*$/, "T$1:00");
   const i = w.hourly?.time?.indexOf(local);
   if (i == null || i < 0) return null;
   const di = w.daily?.date?.indexOf(local.slice(0, 10)) ?? -1;
   const sunrise = di >= 0 ? w.daily.sunrise[di] : null;
   const sunset = di >= 0 ? w.daily.sunset[di] : null;
-  const dark = sunrise && sunset ? local < sunrise.slice(0, 13) + ":00" || local >= sunset.slice(0, 13) + ":00" : false;
+  const at = Date.parse(arrIso);
+  const dark = sunrise && sunset ? at < atLocal(w, sunrise) || at >= atLocal(w, sunset) : false;
   const look = weatherLook(w.hourly.code[i], !dark);
   return { temp: Math.round(w.hourly.temp[i]), label: look.label, icon: look.icon, dark, sunrise, sunset };
 }
@@ -178,9 +179,10 @@ async function weatherBlock(lat, lon, arrIso, placeName) {
   const x = await arrivalWeather(lat, lon, arrIso);
   if (!x) return null;
   const { dark, sunrise, sunset } = x;
+  const wall = (t) => hm(t.slice(11)); // already the place's own time, in the clock you chose
   const look = { icon: x.icon, label: x.label };
   const temp = x.temp;
-  const light = sunrise && sunset ? (dark ? `It'll be dark: sunrise ${sunrise.slice(11)}, sunset ${sunset.slice(11)}.` : `Daylight: the sun sets at ${sunset.slice(11)}.`) : "";
+  const light = sunrise && sunset ? (dark ? `It'll be dark: sunrise ${wall(sunrise)}, sunset ${wall(sunset)}.` : `Daylight: the sun sets at ${wall(sunset)}.`) : "";
   return h(
     "div",
     { class: `kn-card kn-wx ${dark ? "night" : "day"}` },
@@ -214,14 +216,13 @@ async function trainPart(j, add, say) {
     .reverse();
   if (rows.length) {
     const wd = (iso) => dtf("en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
-    const vals = rows.map((x) => x.d.delay).sort((a, b) => a - b);
-    const usual = vals[Math.floor(vals.length / 2)];
+    const usual = median(rows.map((x) => x.d.delay));
     const readout = h("p", { class: "in-readout", text: "Tap a day to see it." });
     add(
       h(
         "div",
         { class: "kn-card kn-chart" },
-        h("b", { text: `Recent runs: usually ${lateText(usual)}` }),
+        h("b", { text: rows.length === 1 ? `Last run: ${lateText(usual)}` : `Recent runs: usually ${lateText(usual)}` }),
         h("small", { text: rows.every((x) => x.d.mine) ? `At ${stopOf(j).name}, the last ${rows.length} days` : `At ${stopOf(j).name} where reported, else the last station reported that day` }),
         delayBars(
           rows.map((x) => ({ label: wd(x.r.date), value: x.d.delay, spoken: `${wd(x.r.date)}: ${lateText(x.d.delay)} at ${x.d.where}` })),
@@ -319,17 +320,16 @@ export function recentRunsCard({ no, date, stopCode, stopName }) {
     if (!rows.length) return node.remove();
     const wd = (iso) => dtf("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
     const long = (iso) => dtf("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
-    const vals = rows.map((x) => x.delay).sort((a, b) => a - b);
-    const usual = vals[Math.floor(vals.length / 2)];
+    const usual = median(rows.map((x) => x.delay));
     const shown = rows.slice(-7); // a bar each, wide enough to tap
     const readout = h("p", { class: "in-readout", text: "Tap a day to see it." });
     const sub = own
       ? `${rows.length} runs Track has read on this phone since ${long(rows[0].date)}`
       : rows.every((x) => x.mine)
-        ? `${rows.length === 1 ? "The last run" : `The last ${rows.length} runs`}, read from the live source`
+        ? rows.length === 1 ? "Read from the live source" : `The last ${rows.length} runs, read from the live source`
         : "Where a day's run didn't report your station, its last reported stop is used";
     body.replaceChildren(
-      h("h3", { class: "in-title", text: `Usually ${lateText(usual)} at ${at}` }),
+      h("h3", { class: "in-title", text: rows.length === 1 ? `Last run: ${lateText(usual)} at ${rows[0].where}` : `Usually ${lateText(usual)} at ${at}` }),
       h("p", { class: "in-sub", text: sub }),
       h("div", { class: "in-chart" }, delayBars(shown.map((x) => ({ label: wd(x.date), value: x.delay, spoken: `${wd(x.date)}: ${lateText(x.delay)} at ${x.where}` })), { usual, height: 96, label: `Recent runs at ${stopName}`, onPick: (row) => (readout.textContent = row.spoken) })),
       readout

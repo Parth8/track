@@ -2067,3 +2067,34 @@ test("a booking's cached copy doesn't name the PNR, and the answer still does", 
   assert.match(src, /pnr: undefined \}\)/);
   assert.match(src, /return \{ \.\.\.got, pnr \}/);
 });
+
+test("a finished train keeps the time it really got in, which the feed gives outside its list of stops", async () => {
+  // The feed's own shape for 12786 that left on 27 Dec 2026 (fields we read, values as sent)
+  const lts = {
+    success: true, train_number: "12786", train_name: "Ashokapuram - Kacheguda SF Express", train_start_date: "2026-12-27", at_src: false, at_dstn: true, at_src_dstn: true,
+    delay: 12, actual_arrival_time: "28-12-2026 05:52", update_time: "2026-12-28 05:52:00 +0530", new_message: "Train has reached destination.", current_station_code: "KCG", current_station_name: "KACHEGUDA~",
+    distance_from_source: 769, total_distance: 769, ahead_distance: 0, status: "A", upcoming_stations: [],
+    previous_stations: [{ station_code: "SBC", eta: "17:51", etd: "18:01", arrival_delay: 6, a_day: 0 }],
+  };
+  const route = [
+    { station_code: "AP", station_name: "ASHOKAPURAM", distance_from_source: "0", sta: 895, std_min: 895, stop: true, day: 1 },
+    { station_code: "SBC", station_name: "KSR BENGALURU", distance_from_source: "145", sta: 1065, std_min: 1080, stop: true, day: 1 },
+    { station_code: "KCG", station_name: "KACHEGUDA", distance_from_source: "769", sta: 1780, std_min: 1780, stop: true, day: 2 },
+  ];
+  const RealDate = Date;
+  const at = RealDate.parse("2026-12-28T04:00:00Z");
+  globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [at])); } static now() { return at; } };
+  try {
+    upstream.set("railyatri.in/live-train-status/", () => new Response('<script id="__NEXT_DATA__">{"buildId":"TEST"}</script>'));
+    upstream.set("/_next/data/", () => new Response(JSON.stringify({ pageProps: { ltsData: lts, timeTableData: [{ train_name: lts.train_name, route }] } })));
+    const { body } = await get("/api/train?no=12786&date=2026-12-27");
+    assert.ok(body.stops, JSON.stringify(body));
+    const end = body.stops.at(-1);
+    assert.equal(body.status.phase, "arrived");
+    assert.equal(end.actual.arr, "2026-12-28T05:52:00+05:30");
+    assert.equal(end.delay.arr, 12);
+    assert.equal(end.passed, true);
+  } finally {
+    globalThis.Date = RealDate;
+  }
+});

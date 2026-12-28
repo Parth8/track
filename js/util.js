@@ -63,6 +63,16 @@ export function addDays(iso, n) {
 /** True unless the person chose a 24-hour clock (set on <html> by theme.js). */
 export const twelveHour = () => typeof document === "undefined" || document.documentElement.dataset.clock !== "24";
 
+/** A weather table's own local time ("2026-12-29T06:51") as an instant. */
+export const atLocal = (w, local) => Date.parse(`${local}:00Z`) - (w.offsetSec || 0) * 1000;
+
+/** The middle value ("usually"), rounded: halfway between the middle two when there's an even number. */
+export function median(xs) {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return !s.length ? null : s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
+}
+
 export function clock(iso, tz = IST, twelve = twelveHour()) {
   if (!iso) return "";
   return dtf("en-GB", {

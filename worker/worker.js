@@ -505,6 +505,13 @@ function normaliseRailYatri(no, date, lts, tt) {
   };
   prev.forEach((s) => apply(s, true));
   next.forEach((s) => apply(s, false));
+  // A finished run leaves its last stop out of the list: when it got in is a field of its own
+  const got = lts.at_dstn && /^(\d{2})-(\d{2})-(\d{4}) (\d{2}:\d{2})$/.exec(lts.actual_arrival_time || "");
+  if (got) {
+    const end = stops.at(-1);
+    end.actual.arr = `${got[3]}-${got[2]}-${got[1]}T${got[4]}:00+05:30`;
+    end.delay.arr = end.sched.arr ? Math.round((Date.parse(end.actual.arr) - Date.parse(end.sched.arr)) / 60000) : null;
+  }
 
   const total = lts.total_distance || stops[stops.length - 1].km;
   let kmDone = Number.isFinite(lts.distance_from_source) ? lts.distance_from_source : 0;
@@ -530,7 +537,7 @@ function normaliseRailYatri(no, date, lts, tt) {
       phase,
       delayMin: Number.isFinite(lts.delay) ? lts.delay : null,
       lastUpdated,
-      message: phase === "not_started" ? lts.new_message || null : null,
+      message: phase === "not_started" && !/^train hasn.t started yet\. but all looks good\.?$/i.test((lts.new_message || "").trim()) ? lts.new_message || null : null, // its stock line says nothing the phase doesn't
     },
     position: {
       kmDone: Math.round(kmDone),

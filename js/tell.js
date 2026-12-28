@@ -11,7 +11,7 @@ import { icons } from "./icons.js";
 import { tellArrival, tellSeen } from "./run-end.js";
 
 const MIN = 60000;
-const hm = (iso) => new Intl.DateTimeFormat("en-GB", { timeZone: IST, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+const hm = (iso) => new Intl.DateTimeFormat("en-GB", { timeZone: IST, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 
 /**
  * The time someone means by "14:05", given the time it was expected: on that day, unless that

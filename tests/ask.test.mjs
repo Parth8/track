@@ -157,3 +157,18 @@ test("a flight that's down but still taxiing: landed, and due at the gate; never
   const there = await answer("where's 6E 6254 now?", { ...deps(), flight: landed("2026-12-07T07:59:00Z") });
   assert.match(there.text, /^6E 6254 reached the gate in Hyderabad at 1:29 PM\. Bags on belt 6\./);
 });
+
+test("on a train now: when do I get there is its live time, and the next trip is the one after", async () => {
+  const now = Date.parse("2026-12-28T09:30:00Z");
+  const on = { id: "a", kind: "train", no: "12627", name: "Karnataka SF Express", from: { code: "SBC", name: "KSR Bengaluru" }, to: { code: "BPL", name: "Bhopal Jn" }, dep: "2026-12-27T13:50:00Z", arr: "2026-12-28T17:30:00Z", startDate: "2026-12-27" };
+  const after = { ...on, id: "b", no: "12951", name: "Rajdhani", from: { code: "MMCT", name: "Mumbai Central" }, to: { code: "NDLS", name: "New Delhi" }, dep: "2026-12-29T11:30:00Z", arr: "2026-12-30T03:02:00Z", startDate: "2026-12-29" };
+  const live = async (no, date) => ({
+    number: no, name: "Karnataka SF Express", date,
+    status: { phase: "running", delayMin: 46 }, position: { stationName: "Yeola", state: "passed", kmDone: 1085, kmTotal: 2395 },
+    stops: [{ code: "BPL", name: "Bhopal Jn", halts: true, passed: false, sched: { arr: "2026-12-28T17:30:00Z" }, expected: { arr: "2026-12-28T17:55:00Z" } }],
+  });
+  const d = { journeys: [on, after], now, today: "2026-12-28", memory: {}, train: live, flight };
+  assert.match((await answer("when do I reach Bhopal", d)).text, /running 46 min late.*should reach Bhopal Jn about 11:25 PM/);
+  const next = await answer("when is my next trip", d);
+  assert.match(next.text, /^Your train now is 12627 .*due out at 7:20 PM on Sunday 27 December\. Next is 12951 Rajdhani, Mumbai Central to New Delhi, on Tuesday 29 December at 5:00 PM: in 26 hours/);
+});

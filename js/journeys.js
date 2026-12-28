@@ -4,7 +4,7 @@
 // tracker while it can still see that run (the tracker covers the last 4 days).
 
 import { rememberStations } from "./plans.js";
-import { dtf, addDays, todayIn, IST, flightNo, isZone, flightArrival, flightDeparture } from "./util.js";
+import { dtf, median, addDays, todayIn, IST, flightNo, isZone, flightArrival, flightDeparture } from "./util.js";
 import { calendar } from "./ics.js";
 import { logRun } from "./run-log.js";
 import { keepRunRecord, distilFlight } from "./trip-record.js";
@@ -487,7 +487,7 @@ export function pastStats(keep = () => true) {
     flights: past.filter(isFlight).length,
     recorded: delays.length,
     onTime,
-    medianDelay: delays.length ? delays.sort((a, b) => a - b)[Math.floor(delays.length / 2)] : null,
+    medianDelay: median(delays),
     // Time on board: as it ran when recorded, else the timetable's length
     minutes: past.reduce((n, j) => n + (Number.isFinite(j.result?.travelMin) && j.result.travelMin > 0 ? j.result.travelMin : j.schedMin > 0 ? j.schedMin : 0), 0),
     // Different stations and airports you set off from or arrived at

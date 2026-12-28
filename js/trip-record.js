@@ -6,6 +6,8 @@
 // Size: about 1-2 KB a run (the path is cut to 60 points), kept under its own key so the trips
 // list, read on every repaint, stays small. The newest 400 runs are kept.
 
+import { median } from "./util.js";
+
 const KEY = "run-records";
 const MAX = 400;
 let memo = null;
@@ -59,8 +61,7 @@ export function cutTrack(track, max = 60) {
 export function historyOf(list) {
   const days = (Array.isArray(list) ? list : []).filter((d) => !d.cancelled && Number.isFinite(d.arrDelay));
   if (days.length < 3) return null;
-  const sorted = days.map((d) => d.arrDelay).sort((a, b) => a - b);
-  return { n: days.length, within15: days.filter((d) => d.arrDelay <= 15).length, median: sorted[Math.floor(sorted.length / 2)], cancelled: list.filter((d) => d.cancelled).length };
+  return { n: days.length, within15: days.filter((d) => d.arrDelay <= 15).length, median: median(days.map((d) => d.arrDelay)), cancelled: list.filter((d) => d.cancelled).length };
 }
 
 /** The parts of a live flight reply worth keeping for later. */

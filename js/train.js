@@ -2,7 +2,7 @@ import { onboardCard } from "./onboard.js";
 import { followedFor } from "./ride.js";
 import { trainInsightCard } from "./insight-ui.js";
 import { recentRunsCard } from "./know.js";
-import { h, svg, clock, clockDay, dayLabel, dateKey, duration, ago, delayChip, cancelNotice, isLateTone, fmtMin, pointAtKm, timeNode, dayShift, IST, LATE_FROM } from "./util.js";
+import { atLocal, h, svg, clock, clockDay, dayLabel, dateKey, duration, ago, delayChip, cancelNotice, isLateTone, fmtMin, pointAtKm, timeNode, dayShift, IST, LATE_FROM } from "./util.js";
 import { runEnd, ASK_AFTER_MIN } from "./run-end.js";
 import { tellCard } from "./tell.js";
 import { icons, weatherLook } from "./icons.js";
@@ -200,9 +200,9 @@ export function renderTrain(run, ctx) {
     now.append(lead("Not started yet"), text("Leaves ", b(origin.name), " at ", b(clock(bestDep(origin))), "."));
     // The railway's own notice for this run (rescheduled, cancelled, diverted), word for word
     const notice = String(j.status?.message || "").trim();
-    if (notice) now.append(text("The railway says: ", b(notice.slice(0, 280))));
+    if (notice) now.append(text(`${j.source === "crowd" ? "RailYatri" : "The railway"} says: `, b(notice.slice(0, 280))));
   } else if (phase === "arrived") {
-    now.append(lead("Journey complete"), text("Reached ", b(dest.name), " at ", b(clockDay(bestArr(dest))), byYou ? `, as ${who(ctx) ? `${who(ctx)} told` : "you told"} Track.` : "."));
+    now.append(lead("Journey complete"), text("Reached ", b(dest.name), ...(dest.actual?.arr ? [" at ", b(clockDay(dest.actual.arr))] : []), byYou ? `, as ${who(ctx) ? `${who(ctx)} told` : "you told"} Track.` : "."));
   } else if (atStop && !atStop.actual.dep) {
     now.append(
       lead("Now"),
@@ -448,7 +448,6 @@ export function renderTrain(run, ctx) {
     if (!w || !w.hourly) return;
     const extra = [];
     const target = mine.passed ? null : mineArr;
-    const atLocal = (localStr) => Date.parse(`${localStr}:00Z`) - (w.offsetSec || 0) * 1000;
     let temp = w.current.temp;
     let code = w.current.code;
     let isDay = w.current.isDay;
@@ -458,7 +457,7 @@ export function renderTrain(run, ctx) {
       let best = -1;
       let bestGap = Infinity;
       w.hourly.time.forEach((ts, k) => {
-        const gap = Math.abs(atLocal(ts) - t);
+        const gap = Math.abs(atLocal(w, ts) - t);
         if (gap < bestGap) {
           bestGap = gap;
           best = k;
@@ -470,8 +469,8 @@ export function renderTrain(run, ctx) {
         when = `around ${clock(target)}`;
         const d = w.daily.date.indexOf(dateKey(target));
         if (d >= 0) {
-          const rise = atLocal(w.daily.sunrise[d]);
-          const set = atLocal(w.daily.sunset[d]);
+          const rise = atLocal(w, w.daily.sunrise[d]);
+          const set = atLocal(w, w.daily.sunset[d]);
           isDay = t > rise && t < set;
           if (t < rise) extra.push(gtkItem(icons.sunset, "warm", "Reaching before sunrise", `Sunrise in ${mine.name} is at ${clock(new Date(rise).toISOString())}.`));
           else if (t > set) extra.push(gtkItem(icons.sunset, "warm", "Reaching after dark", `Sunset in ${mine.name} is at ${clock(new Date(set).toISOString())}.`));
