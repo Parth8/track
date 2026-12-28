@@ -26,7 +26,7 @@
   height: 6px;
   margin-top: -3px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--deep) 45%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--deep) 45%, transparent);
 }
 
 /* Train and Flight: the illustrated cards are back, in their own colours */
@@ -129,7 +129,7 @@
 :root[data-platform] .hu-row {
   background: var(--card);
   border-radius: var(--r-nest) !important;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent), 0 6px 16px -12px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow);
   overflow: hidden;
   padding-left: 16px;
 }
@@ -159,7 +159,6 @@
 }
 .ask-msg.you p {
   border-radius: var(--r-card) var(--r-card) var(--r-tag) var(--r-card);
-  box-shadow: 0 8px 18px -14px color-mix(in srgb, var(--deep) 80%, transparent);
 }
 .ask-body {
   border-radius: var(--r-card) var(--r-card) var(--r-card) var(--r-tag);
@@ -170,7 +169,6 @@
 /* Follow-ups, like luggage tags */
 .ask-chip {
   position: relative;
-  border: 0;
 }
 .ask-chip::before {
   content: "";
@@ -181,7 +179,7 @@
   height: 6px;
   margin-top: -3px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
   opacity: 0.6;
 }
 /* Thinking: a little train along a dotted track */
@@ -228,7 +226,6 @@
   line-height: 1.25;
 }
 .in-chart {
-  background: color-mix(in srgb, var(--world) 70%, var(--card));
   border-radius: var(--r-card);
 }
 .in-mark {
@@ -307,13 +304,13 @@
    ================================================================ */
 .know {
   display: grid;
-  gap: 8px;
-  margin: 6px 0 4px;
+  gap: 12px;
+  margin: 12px 0 0;
 }
 .kn-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-  gap: 8px;
+  gap: var(--gap-card);
 }
 .kn-tile {
   display: grid;
@@ -349,7 +346,7 @@
 }
 .kn-more {
   display: grid;
-  gap: 8px;
+  gap: var(--gap-card);
 }
 .kn-more:empty {
   display: none;

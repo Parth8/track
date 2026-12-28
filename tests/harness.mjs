@@ -320,6 +320,8 @@ export async function pick(p, field, text) {
 // pill component; a status is a tag, not a capsule; main buttons show what they do; heights are
 // the tokens; targets are 44px; nested corners run parallel; no text under 12px.
 export async function designAudit(p, where) {
+  // (a short link lands on the live site: that release was checked when it shipped, this copy is what's being checked)
+  if (new URL(p.url()).origin !== new URL(SITE).origin) return [];
   return p.evaluate((where) => {
     const out = [];
     const seen = new Set();
@@ -354,6 +356,10 @@ export async function designAudit(p, where) {
     // The radius as drawn: 999px on a 44px box is a 22px curve (a capsule in a capsule is
     // concentric by construction)
     const rad = (e) => { const r = e.getBoundingClientRect(); return Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0, r.height / 2, r.width / 2); };
+    // docs/DESIGN.md, "Lines": what you touch has the control line, a card has the hairline
+    const probe = document.body.appendChild(Object.assign(document.createElement("i"), { style: "position:fixed;color:var(--control);background:var(--card)" }));
+    const { color: CONTROL, backgroundColor: CARD } = getComputedStyle(probe);
+    probe.remove();
     // Words that were never meant to be read: a value that wasn't there, or the bits around it.
     // Checked everywhere on the page, in what's shown and in what a screen reader says.
     const DEAD = /\b(null|undefined|NaN)\b|\[object |Invalid Date|\$\{|Infinity/;
@@ -380,6 +386,10 @@ export async function designAudit(p, where) {
       const ownText = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
       if (ownText && parseFloat(cs.fontSize) < 11.5) add("text under 12px", e, `${cs.fontSize} in .${String(e.parentElement?.className?.baseVal ?? e.parentElement?.className ?? "").split(" ")[0]}`);
       if (e instanceof SVGElement) continue;
+      const line = cs.boxShadow !== "none" || cs.borderTopWidth !== "0px";
+      // (a field inside a bigger one, on ink, or being typed in has that one's look)
+      if (e.matches("input:not([type=file], [type=date], [type=checkbox], .omni-input, .jf-input, .ask-input, .df-native), textarea, select") && !e.closest(".tell, .me-card") && document.activeElement !== e && e.getAttribute("aria-invalid") !== "true" && cs.borderTopColor !== CONTROL) add("a field without the control line", e, cs.borderTopColor);
+      if (cs.backgroundColor === CARD && !line && getComputedStyle(e.parentElement).boxShadow === "none" && ((tappable(e) && r.height <= 56 && !e.matches(".segmented *, .mode-switch *")) || (rad(e) >= 23 && r.width > 200 && r.height > 56))) add("on the card colour with no line round it", e);
       const capsule = rad(e) >= r.height / 2 - 1 && r.width > r.height + 4 && r.height >= 16 && r.height <= 56;
       const pill = getComputedStyle(e).getPropertyValue("--pill-h").trim();
       // The close cross hidden on touch (a 1px box for screen readers) is deliberate
@@ -387,6 +397,8 @@ export async function designAudit(p, where) {
       if (tappable(e) && !inSentence(e)) {
         // A tappable capsule is the pill component
         // (a main button, a segment or a tab is its own component, whatever its look's shape)
+        // ...and a small button is a capsule: a tag's corner says "read me", not "tap me"
+        if (e.matches("button, a") && r.height > 0 && r.height <= 36 && e.textContent.trim() && painted(e) && parseFloat(cs.borderTopLeftRadius) < r.height / 2 - 1 && parseFloat(cs.borderTopLeftRadius) <= 6) add("a small button with a tag's corner", e, cs.borderTopLeftRadius);
         if (capsule && painted(e) && !pill && !e.matches(".island, .island *, .cta, .tell-save, .segmented > *, .ms-tab, .tab")) add("capsule not on the pill component", e, `${Math.round(r.height)}px`);
         // Heights from the tokens (or a row or card, 44 and up)
         const hgt = Math.round(r.height);

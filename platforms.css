@@ -33,7 +33,6 @@
   --glass-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.06);
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 46%),
     radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, 0.35), transparent 60%);
-  --shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.04);
   --shadow-float: 0 12px 36px -14px rgba(0, 0, 0, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
 }
 :root[data-platform="ios"][data-theme="dark"],
@@ -45,7 +44,6 @@
   --glass-filter: blur(14px) saturate(1.6) brightness(0.92);
   --glass-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.6);
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 46%);
-  --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
 }
 @media (prefers-color-scheme: dark) {
   :root[data-platform="ios"][data-theme="auto"],
@@ -64,7 +62,6 @@
     --glass-filter: blur(14px) saturate(1.6) brightness(0.92);
     --glass-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.6);
     --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 46%);
-    --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
   }
 }
 
@@ -216,7 +213,6 @@
 [data-platform="macos"] .p-stat,
 [data-platform="macos"] .x-card {
   border-radius: var(--r-card);
-  box-shadow: none;
 }
 [data-platform="ios"] .x-row + .x-row::before,
 [data-platform="ios"] .hu-row + .hu-row::before {
@@ -237,10 +233,6 @@
   background: color-mix(in srgb, var(--ink) 6%, var(--card));
   min-height: 52px;
   padding-left: 16px;
-}
-[data-platform="ios"] .omni:focus-within,
-[data-platform="macos"] .omni:focus-within {
-  box-shadow: 0 0 0 2px var(--tint-apple);
 }
 [data-platform="ios"] .omni-input,
 [data-platform="macos"] .omni-input {
@@ -271,7 +263,6 @@
 [data-platform="macos"] body[data-mode] .cta:not(.secondary) {
   background: var(--tint-apple);
   color: #fff;
-  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.35), 0 8px 20px -12px var(--tint-apple);
 }
 [data-platform="ios"] .x-go,
 [data-platform="macos"] .x-go {
@@ -361,7 +352,7 @@
   [data-platform="macos"] .topbar .icon-btn,
   [data-platform="macos"] .tb-group {
     background: var(--card);
-    box-shadow: 0 0 0 1.5px var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
   }
 }
 
@@ -387,7 +378,6 @@
   --radius-xl: 28px; /* extra large */
   --radius-md: 16px;
   --radius-sm: 12px;
-  --shadow: none;
   --shadow-float: 0 1px 3px rgba(0, 0, 0, 0.12), 0 4px 8px 3px rgba(0, 0, 0, 0.08);
   /* Expressive motion: springy for space, smooth for effects */
   --spring-soft: cubic-bezier(0.38, 1.21, 0.22, 1);
@@ -513,7 +503,6 @@
 [data-platform="android"] .x-card,
 [data-platform="android"] .mode-card {
   background: var(--m-container) !important;
-  box-shadow: none !important;
   border-radius: var(--r-card);
 }
 [data-platform="android"] .x-list,
@@ -567,9 +556,6 @@
   background: var(--m-container-high);
   box-shadow: none;
   min-height: 56px;
-}
-[data-platform="android"] .omni:focus-within {
-  box-shadow: 0 0 0 2px var(--m-primary);
 }
 [data-platform="android"] .omni-go,
 [data-platform="android"] .x-go {
@@ -713,7 +699,6 @@
   --radius-xl: 8px;
   --radius-md: 4px;
   --radius-sm: 4px;
-  --shadow: 0 0 0 1px var(--w-stroke), 0 2px 4px rgba(0, 0, 0, 0.04);
   --shadow-float: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 8px 16px rgba(0, 0, 0, 0.14);
   --ease-out: cubic-bezier(0, 0, 0, 1); /* Fluent's fast-out */
 }
@@ -721,7 +706,6 @@
   --w-accent: #60cdff;
   --w-accent-text: #000000;
   --w-stroke: rgba(255, 255, 255, 0.0605);
-  --shadow: 0 0 0 1px var(--w-stroke), 0 2px 4px rgba(0, 0, 0, 0.26);
 }
 @media (prefers-color-scheme: dark) {
   :root[data-platform="windows"][data-theme="auto"] {
@@ -735,7 +719,6 @@
     --w-accent: #60cdff;
     --w-accent-text: #000000;
     --w-stroke: rgba(255, 255, 255, 0.0605);
-    --shadow: 0 0 0 1px var(--w-stroke), 0 2px 4px rgba(0, 0, 0, 0.26);
   }
 }
 [data-platform="windows"] .home-head h1,
@@ -824,18 +807,6 @@
   border-radius: 4px;
 }
 /* Text boxes: the accent underline when focused */
-[data-platform="windows"] .omni,
-[data-platform="windows"] .x-input,
-[data-platform="windows"] .q-input {
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 1px var(--w-stroke), inset 0 -1px 0 rgba(0, 0, 0, 0.45);
-  background: var(--card);
-}
-[data-platform="windows"] .omni:focus-within,
-[data-platform="windows"] .x-input:focus,
-[data-platform="windows"] .q-input:focus {
-  box-shadow: inset 0 0 0 1px var(--w-stroke), inset 0 -2px 0 var(--w-accent);
-}
 [data-platform="windows"] .omni-go,
 [data-platform="windows"] .x-go {
   border-radius: 4px;
@@ -858,7 +829,6 @@
 [data-platform="windows"] body[data-mode] .cta:not(.secondary) {
   background: var(--w-accent);
   color: var(--w-accent-text);
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2);
 }
 [data-platform="windows"] .cta:active {
   transform: none;

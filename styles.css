@@ -208,6 +208,7 @@ sup.plus {
   background: var(--card);
   padding: 12px 16px;
   border-radius: 12px;
+  box-shadow: var(--shadow-float);
   z-index: 50;
 }
 .skip:focus {
@@ -422,12 +423,6 @@ sup.plus {
   color: color-mix(in srgb, var(--muted) 50%, transparent);
   letter-spacing: 0.08em;
 }
-.q-input:focus {
-  border-color: var(--accent);
-}
-.q-input[aria-invalid="true"] {
-  border-color: var(--apricot-ink);
-}
 .field-hint {
   font-size: var(--t-foot);
   color: var(--muted);
@@ -439,7 +434,7 @@ sup.plus {
 }
 .date-set {
   border: 0;
-  margin: 8px 0 0;
+  margin: 4px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -509,15 +504,13 @@ sup.plus {
   height: 16px;
 }
 .pill-btn {
-  border: 0;
-  background: var(--world);
-  color: var(--deep);
   font-size: var(--t-label);
   font-weight: 700;
   padding: 0 16px;
   min-height: 36px;
   border-radius: 999px;
   cursor: pointer;
+  border: 0;
 }
 .hero-place {
   font-size: var(--t-num);
@@ -669,7 +662,7 @@ sup.plus {
 }
 .map-box {
   height: 300px;
-  background: color-mix(in srgb, var(--tint) 60%, var(--card));
+  background: var(--well);
 }
 .map-box.tall {
   height: 340px;
@@ -938,7 +931,7 @@ sup.plus {
   gap: 8px;
   flex: 1;
   border: 0;
-  background: color-mix(in srgb, var(--tint) 40%, var(--card));
+  background: var(--well);
   border-radius: var(--r-nest);
   padding: 12px 16px;
   text-align: left;
@@ -1041,9 +1034,10 @@ sup.plus {
 /* ---------- flight specific ---------- */
 .phase-banner {
   border-radius: var(--r-card);
-  padding: 16px 20px;
-  background: var(--tint);
+  padding: 16px;
+  background: var(--card);
   color: var(--deep);
+  box-shadow: var(--shadow);
 }
 .phase-banner.good {
   background: var(--mint-tint);
@@ -1159,7 +1153,7 @@ sup.plus {
 }
 .leg-mid > i {
   flex: 1;
-  border-top: 1.5px dashed color-mix(in srgb, var(--line) 60%, var(--hair));
+  border-top: 1px dashed color-mix(in srgb, var(--line) 60%, var(--hair));
 }
 .belt-hero {
   display: flex;
@@ -1638,7 +1632,7 @@ sup.plus {
   border-radius: var(--r-card);
   background: var(--card);
   color: var(--ink);
-  box-shadow: 0 2px 6px rgba(20, 22, 28, 0.08), 0 24px 60px rgba(20, 22, 28, 0.22);
+  box-shadow: var(--shadow-float);
   transform-origin: top right;
 }
 .menu[open] {
@@ -1707,10 +1701,10 @@ sup.plus {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 2px 12px 8px;
+  margin: 0 0 8px;
   padding: 12px;
   border-radius: var(--r-nest);
-  background: color-mix(in srgb, var(--tint) 45%, var(--card));
+  background: var(--well);
   font-size: var(--t-foot);
   font-weight: 600;
   color: var(--deep);
@@ -1724,7 +1718,7 @@ sup.plus {
   animation: nudgeHint 0.9s var(--spring) 2;
 }
 .timeline.picking .tl-row:not(.mine) {
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
   transition: box-shadow 0.3s;
 }
 @keyframes nudgeHint {
@@ -1842,7 +1836,7 @@ sup.plus {
   text-align: center;
   padding: 16px 12px 8px;
   margin-top: 6px;
-  border-top: 1px dashed var(--hair);
+  border-top: 1px solid var(--hair);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2017,7 +2011,7 @@ sup.plus {
 .bubble.open .bubble-btn { animation: none; box-shadow: 0 6px 18px var(--glow-soft); }
 .bubble-panel {
   position: relative; width: 300px; padding: 16px 16px 16px; border-radius: var(--r-card);
-  background: var(--card); box-shadow: var(--shadow), 0 20px 40px rgba(42, 45, 58, 0.14);
+  background: var(--card); box-shadow: var(--shadow-float);
   text-align: left; transform-origin: bottom right;
   opacity: 0; transform: translateY(10px) scale(0.9); visibility: hidden; pointer-events: none;
   transition: opacity 0.3s var(--ease-out), transform 0.45s var(--spring), visibility 0s 0.45s;
@@ -2192,16 +2186,9 @@ sup.plus {
 /* From and To, joined by a dotted line like a ticket */
 .journey {
   position: relative;
-  background: var(--card);
   border-radius: var(--r-card);
-  box-shadow: var(--shadow);
-  border: 2px solid color-mix(in srgb, var(--accent) 28%, transparent);
   padding: 4px 72px 4px 48px;
   transition: border-color 0.2s, box-shadow 0.2s;
-}
-.journey:focus-within {
-  border-color: var(--accent);
-  box-shadow: var(--shadow), 0 0 0 5px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .journey::before {
   content: "";
@@ -2334,7 +2321,7 @@ sup.plus {
   list-style: none;
   background: var(--card);
   border-radius: var(--r-card);
-  box-shadow: var(--shadow), 0 18px 44px rgba(42, 45, 58, 0.18);
+  box-shadow: var(--shadow-float);
   max-height: min(340px, 52vh);
   overflow: auto;
   overscroll-behavior: contain;
@@ -2400,7 +2387,7 @@ sup.plus {
   letter-spacing: 0.08em;
   color: var(--deep);
   padding: 2px 8px;
-  border: 1.5px solid var(--hair);
+  border: 1px solid var(--hair);
   border-radius: 8px;
 }
 .st-empty {
@@ -2415,7 +2402,7 @@ sup.plus {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  border: 2.5px solid var(--tint);
+  border: 2px solid var(--tint);
   border-top-color: var(--accent);
   animation: spin 0.8s linear infinite;
 }
@@ -2442,11 +2429,6 @@ sup.plus {
   font-variant-numeric: tabular-nums;
   color-scheme: inherit;
 }
-.time-input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
-}
 .time-chips {
   display: flex;
   gap: 8px;
@@ -2462,15 +2444,12 @@ sup.plus {
   flex: none;
   min-height: 40px;
   padding: 0 16px;
-  border: 0;
   border-radius: 999px;
-  background: var(--card);
-  box-shadow: var(--shadow);
   font-size: var(--t-foot);
   font-weight: 700;
-  color: var(--ink-soft);
   cursor: pointer;
   transition: background 0.2s, color 0.2s, transform 0.35s var(--spring);
+  border: 0;
 }
 .time-chip:active {
   transform: scale(0.94);
@@ -2544,7 +2523,7 @@ sup.plus {
   gap: 8px;
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px dashed var(--hair);
+  border-top: 1px solid var(--hair);
 }
 .rc-when {
   display: flex;
@@ -2567,10 +2546,7 @@ sup.plus {
   min-height: 42px;
   min-width: 64px;
   padding: 0 12px;
-  border: 0;
   border-radius: var(--r-nest);
-  background: var(--tint);
-  color: var(--deep);
   font-size: var(--t-foot);
   font-weight: 700;
   display: flex;
@@ -2579,6 +2555,7 @@ sup.plus {
   gap: 4px;
   cursor: pointer;
   transition: transform 0.35s var(--spring), opacity 0.2s;
+  border: 0;
 }
 .day-step:active:not(:disabled) {
   transform: scale(0.94);
@@ -2642,7 +2619,7 @@ sup.plus {
   transition: transform 0.35s var(--spring), box-shadow 0.25s;
 }
 .tcard.linked:hover {
-  box-shadow: var(--shadow), 0 12px 30px rgba(42, 45, 58, 0.09);
+  box-shadow: var(--shadow-float);
 }
 .tcard.settled {
   animation: none; /* redrawn in place (seats opened): don't replay the entrance */
@@ -2668,7 +2645,7 @@ sup.plus {
 .tcard.muted {
   background: color-mix(in srgb, var(--card) 55%, transparent);
   box-shadow: none;
-  border: 1.5px dashed var(--hair);
+  border: 1px dashed var(--hair);
 }
 .tcard.skel-card {
   gap: 12px;
@@ -2735,7 +2712,7 @@ sup.plus {
   align-items: center;
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px dashed var(--hair);
+  border-top: 1px solid var(--hair);
   font-size: var(--t-foot);
   font-weight: 700;
 }
@@ -2776,7 +2753,7 @@ sup.plus {
 .fold-btn {
   width: 100%;
   min-height: 52px;
-  border: 1.5px dashed color-mix(in srgb, var(--accent) 40%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--accent) 40%, transparent);
   border-radius: var(--r-nest);
   background: color-mix(in srgb, var(--tint) 45%, transparent);
   color: var(--deep);
@@ -2799,7 +2776,7 @@ sup.plus {
   padding: 12px 12px 12px 16px;
   border-radius: var(--r-nest);
   background: color-mix(in srgb, var(--card) 60%, transparent);
-  border: 1.5px dashed var(--hair);
+  border: 1px dashed var(--hair);
   animation: rowIn 0.45s var(--ease-out) both;
   animation-delay: calc(min(var(--i, 0), 8) * 45ms + 120ms);
 }
@@ -2825,16 +2802,14 @@ sup.plus {
   flex: none;
   min-height: 42px;
   padding: 0 12px;
-  border: 0;
   border-radius: var(--r-nest);
-  background: var(--tint);
-  color: var(--deep);
   font-size: var(--t-foot);
   font-weight: 700;
   display: flex;
   align-items: center;
   gap: 4px;
   cursor: pointer;
+  border: 0;
 }
 .oc-next svg {
   width: 15px;
@@ -2940,22 +2915,18 @@ sup.plus {
   gap: 6px;
 }
 .seat-cls {
+  --pill-h: var(--h-pill);
   min-width: 44px;
   min-height: 36px;
   padding: 0 12px;
-  border: 1.5px solid var(--hair);
-  border-radius: 12px;
-  background: var(--card);
-  color: var(--ink);
+  border-radius: 999px;
   font: inherit;
   font-size: var(--t-foot);
   font-weight: 800;
   letter-spacing: 0;
   cursor: pointer;
   transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.35s var(--spring);
-}
-.seat-cls:hover {
-  border-color: var(--line);
+  border: 0;
 }
 .seat-cls:active {
   transform: scale(0.94);
@@ -2969,7 +2940,7 @@ sup.plus {
   margin-top: 8px;
   padding: 12px;
   border-radius: var(--r-nest);
-  background: color-mix(in srgb, var(--tint) 45%, var(--card));
+  background: var(--well);
   animation: seatOpen 0.35s var(--ease-out) both;
   transform-origin: top center;
 }
@@ -3036,7 +3007,7 @@ sup.plus {
   height: 12px;
   border-radius: 50%;
   background: var(--s-ink);
-  box-shadow: 0 0 0 5px var(--s-bg);
+  box-shadow: 0 0 0 4px var(--s-bg);
   margin: 0 4px;
 }
 .seat-what strong {
@@ -3671,15 +3642,13 @@ body.island-pinned .view {
 .fresh-why {
   display: inline-block;
   margin-left: 2px;
-  border: 0;
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--hair);
-  color: var(--ink-soft);
   font: inherit;
   font-size: var(--t-label);
   font-weight: 800;
   cursor: pointer;
+  border: 0;
 }
 .fresh-why[aria-expanded="true"] {
   background: var(--tint);
@@ -3689,7 +3658,7 @@ body.island-pinned .view {
   margin-top: 8px;
   padding: 12px;
   border-radius: var(--r-nest);
-  background: color-mix(in srgb, var(--tint) 45%, var(--card));
+  background: var(--well);
   font-size: var(--t-foot);
   line-height: 1.5;
   color: var(--ink-soft);
@@ -3705,15 +3674,8 @@ body.island-pinned .view {
   --spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.01 76%, 1.003 86.4%, 1);
   --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
   /* depth from a hairline edge and soft layered light, not one heavy blur */
-  --shadow-lift: 0 0 0 1px rgba(42, 45, 58, 0.05), 0 2px 4px rgba(42, 45, 58, 0.05), 0 12px 28px -8px rgba(42, 45, 58, 0.12), 0 32px 60px -24px rgba(42, 45, 58, 0.16);
-}
-:root[data-theme="dark"] {
-  --shadow-lift: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 2px 4px rgba(0, 0, 0, 0.35), 0 18px 40px -12px rgba(0, 0, 0, 0.55);
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-theme="auto"] {
-    --shadow-lift: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 2px 4px rgba(0, 0, 0, 0.35), 0 18px 40px -12px rgba(0, 0, 0, 0.55);
-  }
 }
 
 /* Type: balanced headings, no lonely last words, steadier numbers */
@@ -3740,7 +3702,7 @@ p,
   }
   .tcard.linked:hover,
   .mode-card:hover {
-    box-shadow: var(--shadow-lift);
+    box-shadow: var(--shadow-float);
     transform: translateY(-2px);
   }
 }
@@ -3763,7 +3725,7 @@ p,
   backdrop-filter: blur(16px) saturate(1.4);
   padding: 12px 16px;
   font-weight: 600;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 30px -10px rgba(5, 6, 8, 0.45);
+  box-shadow: var(--shadow-float);
 }
 
 /* Chips and the segmented controls sit a touch more precisely */
@@ -3798,7 +3760,7 @@ p,
 }
 .install .support-btn.quiet {
   background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--mint-tint);
+  box-shadow: inset 0 0 0 1px var(--mint-tint);
   color: var(--mint-deep);
 }
 .install-alt {
@@ -3979,7 +3941,6 @@ p,
   min-width: 0;
 }
 .jc-meta .trip-facts {
-  margin: 0;
   font-size: inherit;
 }
 .jc-meta svg {
@@ -4055,7 +4016,7 @@ p,
   padding: 16px;
   border-radius: var(--r-nest);
   background: var(--card);
-  box-shadow: var(--card-edge);
+  box-shadow: var(--shadow);
 }
 .jn-leg {
   position: relative;
@@ -4180,7 +4141,7 @@ p,
   display: grid;
   border-radius: var(--r-nest);
   background: var(--card);
-  box-shadow: var(--card-edge);
+  box-shadow: var(--shadow);
   padding: 4px 16px;
 }
 .jn-row {
@@ -4216,13 +4177,11 @@ p,
   align-items: center;
   gap: 8px;
   padding: 4px 12px;
-  border: 0;
   border-radius: 999px;
-  background: var(--tint);
-  color: var(--deep);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
+  border: 0;
 }
 .jn-copy svg {
   width: 15px;
@@ -4274,9 +4233,7 @@ p,
   width: 100%;
   min-height: 48px;
   padding: 12px 16px;
-  border: 1.5px solid var(--hair);
   border-radius: var(--r-nest);
-  background: var(--card);
   color: var(--ink);
   font: inherit;
   font-size: var(--t-body);
@@ -4286,11 +4243,6 @@ textarea.jn-input {
   resize: vertical;
   min-height: 64px;
   line-height: 1.5;
-}
-.jn-input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .jn-two {
   display: grid;
@@ -4316,7 +4268,7 @@ textarea.jn-input {
   gap: 2px;
   width: 100%;
   padding: 12px 16px;
-  border: 1.5px solid var(--hair);
+  border: 1px solid var(--hair);
   border-radius: var(--r-nest);
   background: var(--card);
   color: inherit;
@@ -4358,7 +4310,7 @@ textarea.jn-input {
   gap: 2px;
   padding: 16px;
   border-radius: var(--r-nest);
-  background: color-mix(in srgb, var(--tint) 45%, var(--card));
+  background: var(--well);
 }
 .jn-summary .pill-btn {
   justify-self: start;
@@ -4467,15 +4419,13 @@ textarea.jn-input {
   gap: 6px;
   min-height: 34px;
   padding: 0 12px;
-  border: 0;
   border-radius: 999px;
-  background: var(--hair);
-  color: var(--ink-soft);
   font: inherit;
   font-size: var(--t-foot);
   font-weight: 800;
   cursor: pointer;
   transition: background 0.2s, color 0.2s, transform 0.25s var(--ease-out);
+  border: 0;
 }
 .tc-save:active {
   transform: scale(0.94);
@@ -4536,7 +4486,7 @@ textarea.jn-input {
 .jn-sheet .jn-when {
   font-size: var(--t-foot);
   color: var(--ink-soft);
-  margin: 2px 0;
+  margin: 0;
 }
 .jn-sheet .jn-fine {
   margin: 0;
@@ -4706,7 +4656,7 @@ textarea.jn-input {
 .jn-plat {
   display: grid;
   grid-template-columns: minmax(0, 1fr); /* the coach strip scrolls; it never widens the sheet */
-  gap: 8px;
+  gap: var(--gap-card);
 }
 .jn-card {
   display: grid;
@@ -4779,9 +4729,9 @@ textarea.jn-input {
   min-width: 48px;
   height: 52px;
   padding: 0 8px;
-  border: 1.5px solid var(--hair);
+  border: 1px solid var(--control);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--tint) 30%, var(--card));
+  background: var(--well);
   color: var(--ink-soft);
   font: inherit;
   font-size: var(--t-foot);
@@ -4868,8 +4818,8 @@ textarea.jn-input {
   align-items: baseline;
   padding: 8px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--tint) 35%, var(--card));
-  border: 1.5px solid var(--hair);
+  background: var(--well);
+  border: 1px solid var(--hair);
   font-variant-numeric: tabular-nums;
 }
 .jn-b b {
@@ -5089,7 +5039,7 @@ textarea.jn-input {
   padding: 12px 16px;
   border-radius: var(--r-nest);
   background: color-mix(in srgb, var(--accent) 9%, var(--card));
-  border: 1.5px solid color-mix(in srgb, var(--accent) 28%, var(--hair));
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--hair));
 }
 .jn-today-t {
   display: flex;
@@ -5175,7 +5125,7 @@ textarea.jn-input {
   width: 100%;
   margin: 8px 0 4px;
   padding: 12px 16px;
-  border: 1.5px solid color-mix(in srgb, var(--accent) 30%, var(--hair));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--hair));
   border-radius: var(--r-nest);
   background: color-mix(in srgb, var(--accent) 8%, var(--card));
   color: var(--ink);
@@ -5221,7 +5171,7 @@ textarea.jn-input {
   min-width: 0;
 }
 .jn-pass-tile + .jn-pass-tile {
-  border-left: 1.5px dashed color-mix(in srgb, var(--on-fill) 28%, transparent);
+  border-left: 1px dashed color-mix(in srgb, var(--on-fill) 28%, transparent);
 }
 .jn-pass-tile small {
   font-size: var(--t-label);
@@ -5385,7 +5335,7 @@ textarea.jn-input {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  box-shadow: var(--card-edge);
+  box-shadow: var(--shadow);
 }
 .jn-live-ico {
   position: relative;
@@ -5395,7 +5345,7 @@ textarea.jn-input {
   width: 40px;
   height: 40px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  background: var(--well);
 }
 .jn-live-ico svg {
   width: 22px;
@@ -5422,8 +5372,8 @@ textarea.jn-input {
   width: 10px;
   height: 10px;
   margin-right: 4px;
-  border-right: 2.5px solid currentColor;
-  border-bottom: 2.5px solid currentColor;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
   transform: rotate(45deg) translate(-2px, -2px);
   transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -5497,8 +5447,8 @@ textarea.jn-input {
   width: 9px;
   height: 9px;
   margin-right: 4px;
-  border-right: 2.5px solid var(--deep);
-  border-bottom: 2.5px solid var(--deep);
+  border-right: 2px solid var(--deep);
+  border-bottom: 2px solid var(--deep);
   transform: rotate(45deg) translate(-2px, -2px);
   transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -5507,7 +5457,7 @@ textarea.jn-input {
 }
 .tl-fold.later.open button {
   background: transparent;
-  border: 1.5px dashed var(--hair);
+  border: 1px dashed var(--hair);
 }
 
 /* ---------- live status in a booking: when it was checked, and a way to check now ---------- */
@@ -5519,7 +5469,7 @@ textarea.jn-input {
   margin: 0 0 12px;
   padding: 12px 12px 12px 16px;
   border-radius: var(--r-nest);
-  background: color-mix(in srgb, var(--tint) 45%, var(--card));
+  background: var(--well);
 }
 .jn-live-fresh p {
   margin: 0;
@@ -5600,7 +5550,7 @@ textarea.jn-input {
   height: 12px;
   margin-top: 4px;
   border-radius: 50%;
-  border: 2.5px solid var(--line);
+  border: 2px solid var(--line);
   background: var(--card);
   position: relative;
   z-index: 1;
@@ -5615,7 +5565,7 @@ textarea.jn-input {
   left: 5.5px;
   top: 22px;
   bottom: -8px;
-  border-left: 1.5px dashed color-mix(in srgb, var(--line) 70%, var(--hair));
+  border-left: 1px dashed color-mix(in srgb, var(--line) 70%, var(--hair));
 }
 .g2g-label {
   font-size: var(--t-body);
@@ -5784,7 +5734,7 @@ textarea.jn-input {
 }
 .map-plane.inbound {
   background: color-mix(in srgb, var(--card) 85%, transparent);
-  box-shadow: 0 0 0 1.5px var(--line);
+  box-shadow: 0 0 0 1px var(--line);
 }
 .map-plane.inbound svg {
   color: var(--ink-soft);
@@ -5896,7 +5846,7 @@ textarea.jn-input {
   margin-left: -5px;
   border-radius: 50%;
   background: var(--card);
-  border: 2.5px solid var(--line);
+  border: 2px solid var(--line);
   z-index: 1;
 }
 .ib-chain li:not(:last-child)::after {
@@ -5994,7 +5944,7 @@ textarea.jn-input {
   margin: -5px 0 0 -5px;
   border-radius: 50%;
   background: var(--card);
-  border: 2.5px solid var(--deep);
+  border: 2px solid var(--deep);
   pointer-events: none;
 }
 .prof-read {
@@ -6113,8 +6063,6 @@ textarea.jn-input {
   min-height: 118px;
   padding: 16px;
   border-radius: var(--r-card);
-  border: 2px solid var(--accent);
-  background: var(--card);
   color: var(--ink);
   font: inherit;
   font-size: var(--t-title);
@@ -6269,7 +6217,7 @@ textarea.jn-input {
   height: 15px;
 }
 .jn-kind {
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 .jn-kind button {
   display: inline-flex;
@@ -6311,8 +6259,6 @@ textarea.jn-input {
   font-weight: 800;
   letter-spacing: 0;
   vertical-align: 0.35em;
-  background: var(--lav-tint);
-  color: var(--lav-ink);
   line-height: 1.35;
 }
 .tz-chip:active {
@@ -6447,10 +6393,8 @@ textarea.jn-input {
 .tz-chip svg {
   width: 12px;
   height: 12px;
-  margin-right: 4px;
 }
 .tz-chip .tz-go {
-  margin-left: 4px;
   font-weight: 700;
   opacity: 0.75;
 }
@@ -6461,8 +6405,8 @@ textarea.jn-input {
   margin: 12px 0 0;
   padding: 8px 12px;
   border-radius: 12px;
-  background: var(--lav-tint);
-  color: var(--lav-ink);
+  background: var(--well);
+  color: var(--ink);
   font-size: var(--t-foot);
   line-height: 1.35;
 }
@@ -6694,7 +6638,7 @@ time,
   position: sticky;
   top: var(--bar-top, 0px); /* below the pinned island, when there is one (theme.css) */
   z-index: 15;
-  margin: -12px calc(var(--gutter) * -1) 0;
+  margin: -12px calc(var(--gutter) * -1) 6px;
   padding: calc(env(safe-area-inset-top, 0px) + 6px) 10px 6px;
   min-height: 56px;
   gap: 2px;
@@ -6761,7 +6705,6 @@ time,
 .cta:not(.secondary) {
   background: var(--ink);
   color: var(--paper);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 10px 24px -14px rgba(17, 19, 24, 0.6);
 }
 body[data-mode="train"] .cta:not(.secondary),
 body[data-mode="flight"] .cta:not(.secondary) {
@@ -6775,10 +6718,9 @@ body[data-mode="flight"] .cta:not(.secondary) {
 .cta.secondary {
   background: var(--card);
   color: var(--ink);
-  box-shadow: var(--shadow);
 }
 :focus-visible {
-  outline: 2.5px solid var(--accent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -6799,7 +6741,7 @@ body[data-mode="flight"] .cta:not(.secondary) {
    Today
    ================================================================ */
 .home-head {
-  padding: calc(env(safe-area-inset-top, 0px) + 28px) 4px 4px;
+  padding: calc(env(safe-area-inset-top, 0px) + 28px) 4px 8px;
 }
 .greet {
   font-size: var(--t-foot);
@@ -6823,16 +6765,10 @@ body[data-mode="flight"] .cta:not(.secondary) {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-top: 6px;
   min-height: 60px;
   padding: 0 8px 0 16px;
-  background: var(--card);
   border-radius: var(--r-card);
-  box-shadow: var(--shadow);
   transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
-}
-.omni:focus-within {
-  box-shadow: 0 0 0 2px var(--ink), 0 14px 30px -18px rgba(17, 19, 24, 0.45);
 }
 .omni-icon svg {
   width: 22px;
@@ -6956,13 +6892,6 @@ body[data-mode="flight"] .cta:not(.secondary) {
   border-radius: 12px;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-}
-.x-icon.train {
-  background: var(--mint-tint);
-}
-.x-icon.flight {
-  background: var(--blue-tint);
 }
 .x-icon svg {
   width: 20px;
@@ -6990,18 +6919,13 @@ body[data-mode="flight"] .cta:not(.secondary) {
   flex: 1;
   min-width: 0;
   min-height: 48px;
-  border: 0;
   border-radius: var(--r-nest);
   padding: 0 16px;
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
   font-size: var(--t-lead);
   font-weight: 600;
   letter-spacing: 0.08em;
   outline: none;
   transition: box-shadow var(--dur-fast);
-}
-.x-input:focus {
-  box-shadow: 0 0 0 2px var(--ink);
 }
 .x-go {
   flex: none;
@@ -7117,7 +7041,7 @@ body[data-mode="flight"] .cta:not(.secondary) {
 .p-empty {
   padding: 20px;
   border-radius: var(--r-card);
-  border: 1.5px dashed var(--hair);
+  border: 1px dashed var(--hair);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -7361,7 +7285,7 @@ dialog::backdrop {
 .search-form h1 {
   font-size: var(--t-display);
   color: var(--ink);
-  margin: 6px 0 2px;
+  margin: 6px 0 8px;
 }
 #view-search .topbar #search-back {
   visibility: hidden; /* Search is a tab now; the tab bar takes you anywhere */
@@ -7383,7 +7307,7 @@ dialog::backdrop {
   width: calc(50% - 4px);
   border-radius: 12px;
   background: var(--card);
-  box-shadow: 0 1px 2px rgba(17, 19, 24, 0.08), 0 4px 12px -6px rgba(17, 19, 24, 0.18);
+  box-shadow: var(--shadow);
   transition: transform var(--dur-slow) var(--spring-soft);
 }
 .mode-switch[data-on="flight"]::before {
@@ -7457,12 +7381,6 @@ dialog::backdrop {
   font-size: var(--t-num);
   color: var(--ink);
   letter-spacing: 0.08em;
-}
-.q-input:focus {
-  box-shadow: 0 0 0 2px var(--ink), 0 12px 28px -18px rgba(17, 19, 24, 0.45);
-}
-.q-input[aria-invalid="true"] {
-  box-shadow: 0 0 0 2px var(--late);
 }
 .jf-box {
   border-radius: var(--r-nest) !important;
@@ -7590,7 +7508,7 @@ dialog::backdrop {
   display: block;
   width: 100%;
   height: 0;
-  border-top: 1.5px dashed color-mix(in srgb, var(--ink) 25%, transparent);
+  border-top: 1px dashed color-mix(in srgb, var(--ink) 25%, transparent);
   position: relative;
 }
 .hj-mid i::after {
@@ -7892,7 +7810,6 @@ body:has(dialog[open]) .toast {
 }
 .in-chart {
   padding: 12px 4px 2px;
-  background: color-mix(in srgb, var(--paper) 55%, transparent);
 }
 .in-readout {
   margin-top: -6px;
@@ -8176,7 +8093,6 @@ body:not([data-view="ask"]) .ask-bar {
 }
 [data-platform="android"] .ask-body {
   background: var(--m-container);
-  box-shadow: none;
 }
 [data-platform="windows"] .ask-bar {
   border-radius: 8px;

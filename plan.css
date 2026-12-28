@@ -625,7 +625,7 @@
 }
 .pl-actions {
   display: grid;
-  margin-top: 16px;
+  margin-top: 12px;
 }
 .pl-sheet-acts {
   margin-top: 12px;
@@ -693,7 +693,7 @@
 }
 .pl-map {
   height: min(52vh, 380px);
-  margin-top: 8px;
+  margin-top: var(--gap-card);
 }
 .pl-map-foot {
   display: flex;
@@ -706,14 +706,12 @@
   gap: 6px;
   min-height: 40px;
   padding: 0 16px;
-  border: 1px solid var(--hair);
   border-radius: 999px;
-  background: var(--card);
-  color: var(--ink);
   font: inherit;
   font-size: var(--t-foot);
   font-weight: 700;
   cursor: pointer;
+  border: 0;
 }
 .pl-follow svg {
   width: 16px;
@@ -736,8 +734,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 12px;
-  padding: 12px 16px;
+  margin-top: 0;
+  padding: var(--pad-card);
   border-radius: var(--r-card);
   background: var(--card);
   box-shadow: var(--shadow);
@@ -892,7 +890,7 @@
 }
 .pl-between.gap {
   padding: 8px 12px;
-  border: 1.5px dashed color-mix(in srgb, #a57956 55%, transparent);
+  border: 1px dashed color-mix(in srgb, #a57956 55%, transparent);
   border-radius: var(--r-nest);
   color: var(--ink-soft);
 }
@@ -925,9 +923,7 @@
   gap: 8px;
   min-height: 48px;
   padding: 8px 12px;
-  border: 1px solid var(--hair);
   border-radius: var(--r-nest);
-  background: var(--card);
   color: var(--ink);
   font: inherit;
   text-align: left;
@@ -1143,7 +1139,7 @@
 .pl-knock {
   display: flex;
   gap: 12px;
-  margin: var(--gap-card) 0;
+  margin: 0;
   background: color-mix(in srgb, #e3bd90 34%, var(--card));
   box-shadow: var(--shadow);
   color: var(--ink);
@@ -1274,8 +1270,8 @@ html:root[data-platform] #omni-hint .hint-pill[hidden] {
 }
 .wl-ticket .wl-body {
   border-radius: 0 0 var(--r-card) var(--r-card);
-  border: 1px solid #ded3b5;
-  border-top: 2px dashed #ded3b5;
+  border: 1px solid var(--hair);
+  border-top: 2px dashed var(--hair);
 }
 .wl-ticket .wl-body::before,
 .wl-ticket .wl-body::after {
@@ -1327,14 +1323,12 @@ html:root[data-platform] #omni-hint .hint-pill[hidden] {
   justify-items: center;
   min-height: 52px;
   padding: 4px;
-  border: 1px solid var(--hair);
   border-radius: var(--r-nest);
-  background: var(--card, #fbfbf9);
-  color: var(--ink, #302e2d);
   font: inherit;
   font-size: var(--t-foot);
   font-weight: 700;
   cursor: pointer;
+  border: 0;
 }
 .wl-year-chip b {
   font-size: var(--t-lead);

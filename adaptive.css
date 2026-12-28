@@ -176,7 +176,7 @@ main {
     position: static;
     width: var(--h-icon);
     height: var(--h-icon);
-    box-shadow: none;
+    box-shadow: var(--shadow);
   }
   :root[data-platform] :is(.toast, .jump, .ask-bar) {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);

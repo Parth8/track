@@ -36,6 +36,25 @@ on a bad network, and may be anxious. Eight rules follow from that.
 
 ---
 
+### Knowing what to do without being told
+
+Two books settle most arguments about a screen: Don Norman's *The Design of Everyday Things* and Steve
+Krug's *Don't Make Me Think*. What they mean in Track:
+
+| Idea | In Track |
+|---|---|
+| **Signifiers** (Norman): what you can do should be visible | Anything you can tap or type in has the darker line, a filled colour, or an arrow. Anything you only read has none of them |
+| **Mapping**: a control sits by what it changes | The zone pill is beside its time. Coaches are drawn in the order they stand on the platform |
+| **Feedback**: every action answers at once | A press tints, a button says "Checking…", a toast says what happened |
+| **Constraints**: make the wrong thing impossible | Days with no data can't be picked. A main button waits until it can work, and says why |
+| **Errors are the design's fault** | Undo rather than "Are you sure?". A mistyped number is looked up both ways first |
+| **Self-evident** (Krug): no thinking needed | One name per thing. If a control needs a sentence to explain it, change the control |
+| **People scan, they don't read** | The answer is the biggest thing on the screen. Related things sit 12px apart, sections 24px |
+| **Conventions beat cleverness** | A search box is a capsule with a magnifier. Selected is filled. A dashed box is an empty place |
+| **Omit needless words** | Halve the sentence, then look again |
+
+---
+
 ## 2. Information architecture
 
 ### Tabs (bottom bar, always five)
@@ -96,10 +115,12 @@ Material's 8dp layout grid with 4dp for small parts; tests/spacing.test.mjs hold
 | Token | Value | Use |
 |---|---|---|
 | side gutter | 20px | Page titles and content on phone widths |
+| title to content | 20px | Under a screen's title |
 | `--pad-card` | 16px | Inside every card and tile |
 | `--gap-card` | 12px | Between cards in a group, between tiles |
 | section gap | 24px | Between sections (a label and its content belong to the section below) |
 | label to content | 12px | Under a section or sheet label |
+| field group | 16px / 8px | Between two fields in a form, and from a field's label to its box |
 | tight | 4px / 8px | Inside a row: an icon and its text, a value and its unit |
 
 Rules:
@@ -140,7 +161,11 @@ written with the tokens, so it stays right if a token changes:
 | Segmented control, 16 | 4 | 12: its thumb |
 
 The only other corners allowed are 2, 4, 8 and 12px for nested parts, and a full circle. Every card has
-the same single edge, `--card-edge`, and 16px inside.
+the same single edge, `--shadow` (see Lines), and 16px inside.
+
+**Which corner:** a card alone across the page is 24. A tile (two to a row), a row, a field, and
+any card inside a sheet are 16. The date picker and the From and To box keep 24 in a sheet too: they're
+the same part on both.
 
 A circle (a face, a round icon button) is exempt. Anything layered behind a card (the delete
 colour revealed by a swipe) takes the card's own radius.
@@ -151,6 +176,28 @@ colour revealed by a swipe) takes the card's own radius.
 | `--h-pill` | 36px | Filter pills, small actions in a row ("Paste", "Why?") |
 | `--h-icon` | 44px | Round icon buttons (back, add, refresh); the minimum hit area for anything |
 | `--h-cta` | 52px | Main buttons (`.cta` and `.cta.secondary`), full width in sheets |
+
+### Lines
+
+A line says one of four things. If it says none of them, use space instead.
+
+| Line | Token | Means |
+|---|---|---|
+| Hairline, 1px | `--hair` (`--hair-on-ink` on a dark fill) | An edge or a divider: something to read |
+| Control line, 1px | `--control` | Something to touch: a field, a pill, a secondary button. 3:1 against the card, the least that WCAG 1.4.11 asks of a control's edge |
+| Focus line, 2px | `--focus-ring` | Where you are: the field you're typing in, the button the keyboard is on |
+| Drawn line, 2px or 3px | the route's own colour | A route, a rail, a stop's ring |
+
+- **Solid divides. Dashed is not there yet:** a stretch not travelled, a train that doesn't run that day,
+  a gap to fill. The one other dashed line is a ticket's tear.
+- **A pill is a capsule with the control line; a tag has a small corner and a fill.** "Save" and "In 3 days" can sit side by side and
+  nobody taps the wrong one. The selected pill in a set is filled, with no line.
+- **Every field looks the same**, wherever it is: card colour, control line, 16px corner (a search box
+  is a capsule). It's one rule at the end of `theme.css`, "What you touch". Never style a field in
+  its own component.
+
+`tests/lines.test.mjs` holds the widths and shadows. The browser suites fail on a field without the
+control line, and on a card or pill that has no line at all.
 
 ---
 
@@ -270,9 +317,16 @@ off something.
 
 ## 7. Depth
 
-Depth is barely there. A card is separated from the paper by a 1px hairline ring and, where it
-lifts (the pass, the island, sheets), a soft shadow. Inside a card, separate with space or a
-Neutral hairline, never with a second shadow.
+Depth is barely there, and there are only three levels:
+
+| Level | Token | For |
+|---|---|---|
+| Inside | `--well` | The one quiet fill inside a card: a date block, an icon's box, a chart, a hint. Warm, from Neutral; never a grey mixed from ink |
+| On the page | `--shadow` | A card: its hairline, no blur |
+| Over the page | `--shadow-float` | What covers something else: a toast, a menu, a list of suggestions, the pass deck |
+
+Inside a card, separate with space or a hairline, never with a second shadow. Never write a shadow by
+hand.
 
 ---
 
@@ -299,7 +353,7 @@ Trips tab's count) stays round, by convention.
 
 **Pill.** Something to tap that's smaller than a main button: a filter ("Everyone · Mine · Asha"),
 a time choice, "All my trips", "Add boarding pass", the zone chip beside a time. One component for
-all of them (`theme.css`, "Pills"). Its geometry comes from its height and its label, never typed
+all of them (`theme.css`, "Pills"), on the card colour with the control line. Its geometry comes from its height and its label, never typed
 in per pill:
 
 | Part | Rule | Why |
@@ -358,7 +412,7 @@ Two per row.
 All). Counts sit inside as small chips.
 
 **Main button** (`.cta`, 52px, 16px radius, 17px/700). The primary one is Lunar Green on Card. The
-secondary one is Card with a hairline. There's at most one primary per screen. Delete is a plain
+secondary one is Card with the control line. There's at most one primary per screen. Delete is a plain
 red text button, last.
 
 A main button has its own side padding, whether it's full width or sized to its label: 24px at
@@ -549,15 +603,16 @@ It never changes:
 
 1. Is every number on screen from a source or the traveller? Remove anything guessed.
 2. Does it read the shared copy (`live.js`) and say the same as every other screen?
-3. Are all sizes from the tokens: 4px grid, 24/16 radius, 24/36/44/52 heights, 12/13.5/15.5 and up?
-4. Palette only? Light and dark?
-5. Does it work at 320px wide, offline, with a long station name and with no data?
-6. Does an entrance replay on refresh? It shouldn't.
-7. Does a section show when it's empty? It shouldn't.
-8. Is each fact and each way in on the screen once (section 2)?
-9. Unit tests (`node --test tests/*.test.mjs`) and the browser suite (`tests/finder.e2e.mjs`) pass.
+3. Can you tell what taps with the words covered? Lines and fills from section 4, no one-offs?
+4. Are all sizes from the tokens: 4px grid, 24/16 radius, 24/36/44/52 heights, 12/13.5/15.5 and up?
+5. Palette only? Light and dark?
+6. Does it work at 320px wide, offline, with a long station name and with no data?
+7. Does an entrance replay on refresh? It shouldn't.
+8. Does a section show when it's empty? It shouldn't.
+9. Is each fact and each way in on the screen once (section 2)?
+10. Unit tests (`node --test tests/*.test.mjs`) and the browser suite (`tests/finder.e2e.mjs`) pass.
    `scale.test.mjs` holds every stylesheet to one scale of sizes, weights and corners.
-   `cascade.test.mjs` fails when a selector sets a property that it sets again further on.
+   `lines.test.mjs` holds line widths and shadows. `cascade.test.mjs` fails when a selector sets a property that it sets again further on.
    The suite's "design rules hold on every screen and sheet" test opens every screen and sheet
    and fails on:
    - text under 12px;

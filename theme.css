@@ -90,8 +90,8 @@
   --c-grid: rgba(48, 46, 45, 0.09);
   --c-text: #5b5545;
 
-  --shadow: 0 0 0 1px rgba(48, 46, 45, 0.07), 0 1px 2px rgba(48, 46, 45, 0.04);
-  --shadow-float: 0 0 0 1px rgba(48, 46, 45, 0.07), 0 16px 36px -18px rgba(48, 46, 45, 0.35);
+  --shadow: 0 0 0 1px var(--hair);
+  --shadow-float: 0 0 0 1px var(--hair), 0 16px 36px -18px rgba(48, 46, 45, 0.35);
   --glass: rgba(251, 251, 249, 0.95);
   --glass-fill: rgba(251, 251, 249, 0.74);
 
@@ -156,8 +156,8 @@
   --c-flight: #e3bd90;
   --c-grid: rgba(248, 247, 243, 0.09);
   --c-text: #bcb3a6;
-  --shadow: 0 0 0 1px rgba(248, 247, 243, 0.07);
-  --shadow-float: 0 0 0 1px rgba(248, 247, 243, 0.08), 0 16px 36px -16px rgba(0, 0, 0, 0.7);
+  --shadow: 0 0 0 1px var(--hair);
+  --shadow-float: 0 0 0 1px var(--hair), 0 16px 36px -16px rgba(0, 0, 0, 0.7);
   --glass: rgba(48, 46, 45, 0.95);
   --glass-fill: rgba(69, 66, 62, 0.74);
   --m-container: #3b3b3b;
@@ -218,8 +218,8 @@
     --c-flight: #e3bd90;
     --c-grid: rgba(248, 247, 243, 0.09);
     --c-text: #bcb3a6;
-    --shadow: 0 0 0 1px rgba(248, 247, 243, 0.07);
-    --shadow-float: 0 0 0 1px rgba(248, 247, 243, 0.08), 0 16px 36px -16px rgba(0, 0, 0, 0.7);
+    --shadow: 0 0 0 1px var(--hair);
+    --shadow-float: 0 0 0 1px var(--hair), 0 16px 36px -16px rgba(0, 0, 0, 0.7);
     --glass: rgba(48, 46, 45, 0.95);
     --glass-fill: rgba(69, 66, 62, 0.74);
     --m-container: #3b3b3b;
@@ -240,7 +240,7 @@
 :root body[data-mode="flight"],
 :root body[data-mode="home"] {
   --world: var(--paper);
-  --tint: color-mix(in srgb, var(--ink) 7%, var(--card));
+  --tint: var(--well);
   --accent: #3c4d3a;
   --deep: var(--ink);
   --line: color-mix(in srgb, var(--ink) 25%, transparent);
@@ -370,7 +370,6 @@ body {
 :root[data-platform] .cta.secondary {
   background: var(--card);
   color: var(--ink);
-  box-shadow: var(--card-edge);
 }
 
 /* ---------- Tab bar: the selected tab sits on a yellow plate ---------- */
@@ -398,17 +397,10 @@ body {
 }
 
 /* ---------- Today ---------- */
-:root[data-platform] .omni {
-  background: var(--card);
-  box-shadow: 0 0 0 1.5px var(--hair);
-}
-:root[data-platform] .omni:focus-within {
-  box-shadow: 0 0 0 2px var(--ink);
-}
 :root[data-platform] .omni-hint span {
   background: var(--card);
   color: var(--ink);
-  box-shadow: var(--card-edge);
+  box-shadow: var(--shadow);
 }
 :root[data-platform] .omni-hint span::before {
   display: none;
@@ -457,7 +449,7 @@ body {
 :root[data-platform] .mode-card.flight {
   background: var(--card) !important;
   color: var(--ink) !important;
-  box-shadow: var(--card-edge) !important;
+  box-shadow: var(--shadow) !important;
 }
 
 /* Ask Track */
@@ -512,14 +504,12 @@ body {
 }
 .ask-body {
   background: var(--card);
-  box-shadow: var(--card-edge);
+  box-shadow: var(--shadow);
 }
 .ask-chip {
-  background: var(--card);
-  color: var(--ink);
-  box-shadow: var(--card-edge);
   border-radius: var(--r-tag);
   padding-left: 12px;
+  border: 0;
 }
 .ask-chip::before {
   display: none;
@@ -532,14 +522,14 @@ body {
 /* Insights and Know before you go: plain cards; colour only in the data */
 .insight {
   background: var(--card) !important;
-  box-shadow: var(--card-edge) !important;
+  box-shadow: var(--shadow) !important;
 }
 .in-chart {
-  background: color-mix(in srgb, var(--ink) 3%, var(--card));
+  background: var(--well);
 }
 .kn-tile,
 .kn-card {
-  box-shadow: var(--card-edge);
+  box-shadow: var(--shadow);
 }
 .kn-ic,
 .know .kn-tile .kn-ic,
@@ -571,7 +561,7 @@ body {
 .x-icon,
 .x-icon.train,
 .x-icon.flight {
-  background: color-mix(in srgb, var(--ink) 7%, var(--card));
+  background: var(--well);
   color: var(--ink);
 }
 :root[data-platform] .x-card.x-plane {
@@ -799,7 +789,7 @@ dialog::backdrop {
   padding: 16px 16px 16px;
   border-radius: var(--r-card);
   background: var(--card);
-  box-shadow: var(--card-edge), 0 10px 24px -20px rgba(48, 46, 45, 0.35);
+  box-shadow: var(--shadow);
 }
 .df-top {
   display: flex;
@@ -825,7 +815,7 @@ dialog::backdrop {
   justify-self: start;
   padding: 4px 12px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 7%, var(--card));
+  background: var(--well);
   color: var(--ink-soft, #5b5545);
   font-size: var(--t-label);
   font-weight: 800;
@@ -960,7 +950,7 @@ dialog::backdrop {
   font-size: var(--t-foot);
   font-weight: 600;
   line-height: 1.35;
-  background: color-mix(in srgb, var(--c-good) 10%, var(--card));
+  background: var(--well);
   color: var(--ink);
 }
 .df-hint[hidden] {
@@ -1011,7 +1001,7 @@ dialog::backdrop {
 .flips {
   display: block !important;
   grid-template-columns: none !important;
-  margin-top: 4px !important;
+  margin-top: 8px !important;
 }
 .banner.planned {
   background: color-mix(in srgb, var(--signal) 28%, var(--card));
@@ -1036,11 +1026,8 @@ dialog::backdrop {
 /* Leaving after: the time field matches the date field */
 .time-input {
   min-height: 48px;
-  border: 0;
   border-radius: var(--r-nest);
   padding: 0 16px;
-  background: var(--card);
-  box-shadow: var(--card-edge);
   color: var(--ink);
   font: inherit;
   font-weight: 700;
@@ -1065,7 +1052,7 @@ dialog::backdrop {
   border-radius: 0 0 var(--r-card) var(--r-card) !important;
   color: #fbfbf9;
   text-decoration: none;
-  box-shadow: 0 10px 18px -14px rgba(48, 46, 45, 0.7) !important;
+  box-shadow: var(--shadow-float) !important;
   position: relative;
   z-index: calc(10 - var(--k, 0));
   transform: scale(calc(1 - var(--k, 0) * 0.04));
@@ -1106,7 +1093,7 @@ dialog::backdrop {
 .pm-route i {
   flex: 1;
   max-width: 48px;
-  border-top: 1.5px dashed rgba(248, 247, 243, 0.5);
+  border-top: 1px dashed rgba(248, 247, 243, 0.5);
 }
 .pm-when {
   text-align: right;
@@ -1136,7 +1123,6 @@ dialog::backdrop {
   border-radius: var(--r-card);
   background: #3c4d3a;
   color: #fbfbf9;
-  box-shadow: 0 14px 28px -20px rgba(48, 46, 45, 0.6);
 }
 .me-text {
   display: grid;
@@ -1155,7 +1141,7 @@ dialog::backdrop {
   letter-spacing: -0.01em;
   padding: 2px 0;
   outline: none;
-  border-bottom: 1.5px dashed rgba(248, 247, 243, 0.35);
+  border-bottom: 1px solid rgba(248, 247, 243, 0.5);
 }
 .me-input::placeholder {
   color: rgba(248, 247, 243, 0.6);
@@ -1201,7 +1187,6 @@ label.x-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 8px;
   padding: 12px 16px;
   border-radius: var(--r-nest);
   background: color-mix(in srgb, var(--signal) 22%, var(--card));
@@ -1359,7 +1344,6 @@ label.x-row {
   gap: 12px !important;
 }
 .x-more {
-  margin-top: 12px;
 }
 /* Trips footer: one quiet block, aligned with the cards, icon beside the first line */
 #journeys-root > .jn-device {
@@ -1409,8 +1393,8 @@ label.x-row {
 .run-detail {
   margin-top: 12px;
   border-radius: var(--r-card);
-  background: color-mix(in srgb, var(--tint) 40%, var(--card));
-  box-shadow: var(--card-edge);
+  background: var(--well);
+  box-shadow: var(--shadow);
   overflow: hidden;
 }
 .run-detail > summary {
@@ -1730,14 +1714,11 @@ label.x-row {
   min-height: 36px;
   padding: 0 16px 0 8px;
   border-radius: 999px;
-  border: 0;
-  background: var(--card);
-  color: var(--ink);
-  box-shadow: var(--card-edge);
   font: inherit;
   font-size: var(--t-foot);
   font-weight: 700;
   cursor: pointer;
+  border: 0;
 }
 .who-chip:not(:has(.face, svg)) {
   padding-left: 16px;
@@ -1867,7 +1848,7 @@ label.x-row {
 .people-add {
   border-radius: var(--r-card);
   background: var(--card);
-  box-shadow: var(--card-edge);
+  box-shadow: var(--shadow);
 }
 .people-add > summary {
   display: flex;
@@ -1906,11 +1887,7 @@ label.x-row {
   width: 100%;
   min-height: 46px;
   padding: 0 16px;
-  border-radius: 999px;
-  border: 0;
-  background: var(--paper);
   color: var(--ink);
-  box-shadow: var(--card-edge);
   font: inherit;
   font-size: var(--t-body);
 }
@@ -2015,7 +1992,7 @@ label.x-row {
   display: flex;
   justify-content: center;
   gap: 6px;
-  margin: 12px 0 0;
+  margin: 6px 0 0;
 }
 .deck-dots i {
   width: 6px;
@@ -2040,9 +2017,6 @@ label.x-row {
   margin: 12px auto 0 !important;
   padding: 0 20px !important;
   border-radius: 999px !important;
-  background: var(--card) !important;
-  color: var(--ink) !important;
-  box-shadow: var(--card-edge) !important;
   font-size: var(--t-foot) !important;
   font-weight: 800 !important;
   text-decoration: none !important;
@@ -2091,7 +2065,7 @@ label.x-row {
   padding: 16px;
   border-radius: var(--r-card);
   background: color-mix(in srgb, #e3bd90 32%, var(--card));
-  box-shadow: 0 0 0 1px color-mix(in srgb, #a57956 25%, transparent);
+  box-shadow: var(--shadow);
 }
 .shared-kicker {
   display: flex;
@@ -2273,7 +2247,7 @@ body {
   border-radius: 50%;
   object-fit: cover;
   display: block;
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 18%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
   transition: box-shadow 0.25s;
 }
 .tab[aria-current="page"] .tab-photo {
@@ -2329,7 +2303,7 @@ body {
   border-radius: var(--r-card);
   background: #302e2d;
   color: #eee8dc;
-  box-shadow: 0 18px 40px -22px rgba(48, 46, 45, 0.7);
+  box-shadow: var(--shadow-float);
   position: relative;
   overflow: hidden;
 }
@@ -2401,7 +2375,7 @@ body {
   width: 100%;
   padding: 16px;
   border-radius: var(--r-card);
-  border: 1px solid rgba(238, 232, 220, 0.12);
+  border: 1px solid var(--hair-on-ink);
   background: rgba(238, 232, 220, 0.06);
   color: #eee8dc;
   font: inherit;
@@ -2496,7 +2470,7 @@ body {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  border: 1px solid rgba(238, 232, 220, 0.14);
+  border: 1px solid var(--hair-on-ink);
   background: transparent;
   color: #eee8dc;
   font: inherit;
@@ -2514,7 +2488,7 @@ body {
   margin-top: 8px;
 }
 .tell .tell-quick {
-  border: 1px solid rgba(238, 232, 220, 0.16);
+  border: 1px solid var(--hair-on-ink);
   background: transparent;
   color: #eee8dc;
   font: inherit;
@@ -2567,7 +2541,7 @@ body {
   min-width: 0;
   text-align: center;
   border-radius: 12px;
-  border: 1px solid rgba(238, 232, 220, 0.14);
+  border: 1px solid var(--hair-on-ink);
   background: transparent;
   color: #eee8dc;
   font: inherit;
@@ -2592,7 +2566,7 @@ body {
   gap: 12px;
   padding: 12px 16px;
   border-radius: var(--r-nest);
-  border: 1px solid rgba(238, 232, 220, 0.1);
+  border: 1px solid var(--hair-on-ink);
   background: rgba(238, 232, 220, 0.05);
   color: #eee8dc;
   font: inherit;
@@ -3014,13 +2988,11 @@ body {
   height: 38px;
   padding: 0 16px;
   border-radius: 999px;
-  border: 1px solid var(--hair);
-  background: var(--card, #fbfbf9);
-  color: var(--ink, #302e2d);
   font: inherit;
   font-size: var(--t-foot);
   font-weight: 700;
   cursor: pointer;
+  border: 0;
 }
 .wl-who-chip[aria-checked="true"] {
   background: #302e2d;
@@ -3166,7 +3138,7 @@ dialog.wallet::backdrop {
   justify-content: space-between;
 }
 .wl-fields.head {
-  border-top: 1px solid rgba(248, 247, 243, 0.14);
+  border-top: 1px solid var(--hair-on-ink);
 }
 .wl-field {
   display: grid;
@@ -3195,7 +3167,7 @@ dialog.wallet::backdrop {
   border-radius: 0 0 var(--r-card) var(--r-card);
   background: #fbfbf9;
   color: #302e2d;
-  border-top: 2px dashed #ded3b5;
+  border-top: 2px dashed var(--hair);
 }
 .wl-body::before,
 .wl-body::after {
@@ -3219,7 +3191,7 @@ dialog.wallet::backdrop {
   place-items: center;
   border-radius: var(--r-card);
   background: #fff;
-  border: 1px solid #ded3b5;
+  border: 1px solid var(--hair);
 }
 .wl-code img {
   width: min(260px, 70vw);
@@ -3294,9 +3266,7 @@ dialog.wallet::backdrop {
   color: #e3bd90;
 }
 .home-pass-btn.add {
-  background: var(--card, #fbfbf9);
-  color: var(--ink, #302e2d);
-  border: 1px solid var(--hair);
+  border: 0;
 }
 .home-pass-btn.add svg {
   color: #a57956;
@@ -3540,7 +3510,7 @@ button.jn-pass .x-chev {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 8px 2px 0;
+  margin: 8px 0 0;
   color: var(--muted);
   font-size: var(--t-foot);
   font-weight: 700;
@@ -3593,7 +3563,10 @@ button.jn-pass .x-chev {
 /*   buttons 52 high, 17/700; round icon buttons 44; page gutter 20        */
 /* ==================================================================== */
 :root {
-  --card-edge: 0 0 0 1px var(--hair); /* the one line round a card */
+  --control: color-mix(in srgb, #675547 58%, #ded3b5); /* 3:1 on a card: the edge of anything you touch */
+  --hair-on-ink: rgba(238, 232, 220, 0.14); /* the hairline, on the ink and pass colours */
+  --well: color-mix(in srgb, var(--hair) 34%, var(--card)); /* the one quiet fill inside a card */
+  /* Lines (docs/DESIGN.md, "Lines"): what you read has the hairline, what you touch the darker one */
   --r-sheet: 32px; /* a sheet, and the island opened out */
   --r-card: 24px;
   --r-nest: 16px;
@@ -3624,8 +3597,8 @@ button.jn-pass .x-chev {
 :root[data-platform] .hj-pass,
 :root[data-platform] .x-card,
 :root[data-platform] .x-list,
-:root[data-platform] .p-stat,
 :root[data-platform] .insight,
+:root[data-platform] .pl-now,
 :root[data-platform] .me-card,
 :root[data-platform] .ask-body,
 :root[data-platform] #ask-entry,
@@ -3642,7 +3615,8 @@ button.jn-pass .x-chev {
 :root[data-platform] .kn-tile,
 :root[data-platform] .in-chart,
 :root[data-platform] .pl-leg-main,
-:root[data-platform] .pl-now {
+:root[data-platform] .p-stat,
+:root[data-platform] .jn-sheet :is(.kn-card, .st-map) {
   border-radius: var(--r-nest) !important;
 }
 /* One inner padding */
@@ -3794,17 +3768,13 @@ button.jn-pass .x-chev {
 .home-pass-row {
   align-items: center;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 6px;
 }
 :root[data-platform] .home-pass-row > .home-jn-all,
 :root[data-platform] .home-pass-row > .home-pass-btn {
   margin: 0 !important;
   font-size: var(--t-body) !important;
   font-weight: 800 !important;
-}
-:root[data-platform] .home-pass-row > .home-jn-all {
-  box-shadow: none !important;
-  border: 1px solid var(--hair);
 }
 /* A heading that takes focus when a sheet opens (for screen readers) shows no ring */
 .sheet h2[tabindex="-1"]:focus,
@@ -4011,10 +3981,12 @@ button.jn-pass .x-chev {
 }
 :root[data-theme="dark"] {
   --focus-ring: #e3bd90;
+  --control: color-mix(in srgb, #ded3b5 52%, #3b3b3b);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --focus-ring: #e3bd90;
+    --control: color-mix(in srgb, #ded3b5 52%, #3b3b3b);
   }
 }
 :focus-visible {
@@ -4091,7 +4063,7 @@ button.jn-pass .x-chev {
    The design sweep (tests: "design rules hold on every screen and sheet")
    ========================================================================== */
 /* Pills that are a different size by role: the map's Fit, the zone-style small actions */
-:root[data-platform] :is(.fm-paste) {
+:root[data-platform] .chip.fm-paste {
   --pill-h: var(--h-chip);
   border-radius: 999px !important; /* tappable: a capsule, not a status tag */
   position: relative;
@@ -4369,9 +4341,6 @@ button.jn-pass .x-chev {
   border-radius: var(--r-tag) !important;
 }
 /* The tracker's "Tap a station" hint sits 12px inside a 20px card: its corners follow, 8px */
-:root[data-platform] .tl-hint {
-  border-radius: 8px;
-}
 /* The island's details ("Terminal 3", "Belt 7") are statuses: tags, 24px */
 :root[data-platform] .isl-detail span {
   display: inline-flex;
@@ -4470,7 +4439,7 @@ button.jn-pass .x-chev {
   border-radius: max(4px, calc(20px - 14px));
 }
 :root[data-platform] .tl-hint {
-  border-radius: max(4px, calc(var(--r-card) - 12px));
+  border-radius: calc(var(--r-card) - 16px); /* 16px in from the card's corner */
 }
 :root[data-platform] .map-badge {
   left: 16px;
@@ -4608,7 +4577,7 @@ button.jn-pass .x-chev {
   margin: -8px 0 12px;
 }
 :root[data-platform] .rc-count {
-  margin: 16px 0 8px;
+  margin: 24px 0 12px;
   padding: 0;
 }
 :root[data-platform] .flight-head {
@@ -4897,4 +4866,42 @@ button.home-plan {
   .rc-when strong {
     font-size: var(--t-foot) !important;
   }
+}
+
+/* ==========================================================================
+   What you touch (docs/DESIGN.md, "Lines"). Everything you can tap or type in
+   has the darker line, on the card colour. Everything you only read has the
+   hairline, or none. So a pill that says "Save" can't be mistaken for a tag that
+   says "In 3 days", and every box you can type in looks like the others.
+   ========================================================================== */
+:root[data-platform] :is(.journey, .omni, .jn-input, .x-input, .q-input, .fm-input, .time-input, .people-name, .pl-pick, .pl-modebtn) {
+  border: 1px solid var(--control);
+  background: var(--card);
+  box-shadow: none;
+}
+:root[data-platform] :is(.jn-input, .x-input, .q-input, .fm-input, .time-input, .people-name, .pl-pick, .pl-modebtn) {
+  border-radius: var(--r-nest);
+}
+/* The line doubles to 2px where you're typing. Drawn as a ring, so nothing moves. */
+:root[data-platform] :is(.journey, .omni):focus-within,
+:root[data-platform] :is(.jn-input, .x-input, .q-input, .fm-input, .time-input, .people-name):focus {
+  outline: none;
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 1px var(--focus-ring);
+}
+:root[data-platform] :is(.jn-input, .x-input, .q-input, .fm-input, .people-name)[aria-invalid="true"] {
+  border-color: var(--c-bad);
+  box-shadow: 0 0 0 1px var(--c-bad);
+}
+:root[data-platform] :is(.who-chip, .time-chip, .ask-chip, .jn-copy, .pl-follow, .home-pass-btn.add, .home-jn-all, .tz-chip, .pill-btn, .fresh-why, .tc-save, .hint-pill, .day-step, .oc-next, .wl-who-chip, .wl-year-chip, .fm-trip, .fm-paste, .seat-cls, .cta.secondary) {
+  background-color: var(--card);
+  box-shadow: inset 0 0 0 1px var(--control);
+  color: var(--ink);
+}
+:root[data-platform] :is(.who-chip.on, .seat-cls.on, .pill-btn.primary),
+:root[data-platform] :is(.time-chip, .pl-follow)[aria-pressed="true"],
+:root[data-platform] :is(.wl-who-chip, .wl-year-chip, .pill-btn)[aria-checked="true"] {
+  background-color: var(--fill);
+  box-shadow: none;
+  color: var(--on-fill);
 }

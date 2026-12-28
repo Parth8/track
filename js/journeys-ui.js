@@ -506,6 +506,10 @@ const withYear = (d) => (d.slice(0, 4) === todayIn(IST).slice(0, 4) ? longDate(d
 const tripMin = (j) => (j.noTimes ? null : j.schedMin) ?? (hasArrival(j) ? Math.round((Date.parse(j.arr) - Date.parse(j.dep)) / 60000) : null);
 
 const seatText = (j) => (isFlight(j) ? [j.seat ? `Seat ${j.seat}` : null] : [j.cls, j.coach, j.seat]).filter(Boolean).join(" · ");
+/** How it really went: from the minute the record is complete, not only once the trip counts as past. */
+const recordOf = (j) => (isPast(j) || j.result?.complete ? j.result : null);
+/** While a trip is on, or about to be: the same times and lateness as Today and its own page show. */
+const latest = (j) => (!j.result?.complete && !j.noTimes && Date.parse(j.dep) - Date.now() < 24 * 3600000 ? heldStatus(j) : null);
 /** A time that's expected rather than reported wears a "~", as on Today's pass. */
 const about = (node, soft) => (soft && node.prepend(h("span", { class: "t-approx", "aria-label": "around", text: "~" })), node);
 const hasArrival = (j) => Number.isFinite(Date.parse(j.arr));
@@ -533,13 +537,13 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
     // Got in (or past): the card shows how it really went
     const past = isPast(j) || tripStage(j) === "arrived";
     const r = j.result;
-    // While it's on, or about to be, the same times and lateness as Today and its own page show
-    const held = !r?.complete && !j.noTimes && Date.parse(j.dep) - Date.now() < 24 * 3600000 ? heldStatus(j) : null;
+    const held = latest(j);
+    const rec = recordOf(j);
     // A past trip that left but was never reported getting in says so (not "on time")
     const said = held?.chip && held.chip.cls !== "ok" ? held.chip : null; // on time, or just flying: the plain words do
-    const chip = said || (past ? resultChip(r) || (r?.depActual && !r.arrActual ? { cls: "info", text: "Arrival not reported" } : null) : whenChip(j));
-    const dep = held?.dep || (past && r?.depActual) || j.dep;
-    const arr = held?.arr || (past && r?.arrActual) || j.arr;
+    const chip = said || (past || rec ? resultChip(r) || (r?.depActual && !r.arrActual ? { cls: "info", text: "Arrival not reported" } : null) : whenChip(j));
+    const dep = held?.dep || rec?.depActual || j.dep;
+    const arr = held?.arr || rec?.arrActual || j.arr;
     const bd = boardDate(j);
     // The day you board, at the station or airport you board at (a 1 AM London flight is that day in London)
     const [wd, dd, mm] = dtf("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: tzFrom(j) })
@@ -575,7 +579,7 @@ export function createJourneysView({ root, navigate, toast, sheets }) {
           "span",
           { class: "jc-meta" },
           // A past trip shows its real times, so its real length too (the timetable's goes with planned times)
-          tripFacts({ km: j.noTimes ? j.km : null, ms: held?.dep && held.arr ? Date.parse(held.arr) - Date.parse(held.dep) : past && r?.travelMin > 0 ? r.travelMin * 60000 : tripMin(j) > 0 ? tripMin(j) * 60000 : null }),
+          tripFacts({ km: j.noTimes ? j.km : null, ms: held?.dep && held.arr ? Date.parse(held.arr) - Date.parse(held.dep) : rec?.travelMin > 0 ? rec.travelMin * 60000 : tripMin(j) > 0 ? tripMin(j) * 60000 : null }),
           bkChip ? h("span", { class: `chip small ${bkChip.cls}`, text: bkChip.text }) : null,
           seatLine ? h("span", {}, svg(icons.seat), seatLine) : null
         )
@@ -941,7 +945,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
       tripWhoLine(j),
       // Is it on time: the first thing under the title, opened in place
       live ? liveSection(j) : past ? null : h("p", { class: "jn-when" }, svg(icons.clock), liveOpens(j)),
-      bothEnds(j, r),
+      bothEnds(j, recordOf(j)),
       timesNote(j),
       past ? howItWent(j, r, ran) : null,
       fl ? passes(j, past) : past ? null : platformGuide(j),
@@ -974,21 +978,31 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
   const liveOpens = (j) =>
     tripStage(j) === "onway" ? "On its way now." : isFlight(j) ? "Live status opens a week before." : `Live status opens ${j.startDate === boardDate(j) ? "on the day" : `on ${shortDay(j.startDate)}, when its run starts`}.`;
 
-  /** Where and when it leaves and gets in: the plan, or for a past trip what really happened. */
+  // A new copy of this trip's run: the open sheet's two times move with the card behind it
+  watchAll((_, { key }) => {
+    const j = detail.d.open && journeyById(detail.d.dataset.id);
+    if (!j || liveKey(isFlight(j) ? "flight" : "train", j.no, j.startDate) !== key) return;
+    detail.body.querySelector(":scope > .jn-legs")?.replaceWith(bothEnds(j, recordOf(j)));
+  });
+
+  /** Where and when it leaves and gets in: the latest times, or for a past trip what really happened. */
   function bothEnds(j, r) {
     const fl = isFlight(j);
     const bd = boardDate(j);
     const zones = [{ tz: tzFrom(j), city: j.from.name, role: "Departure" }, { tz: tzTo(j), city: j.to.name, role: "Arrival" }];
-    const arrives = hasArrival(j) ? j.arr : j.dep;
+    const held = latest(j); // first, as on the card: a trip's own record is only final once it's complete
+    const arrives = held?.arr || (hasArrival(j) ? j.arr : j.dep);
     const oneZone = tzOffset(tzFrom(j), new Date(arrives)) === tzOffset(tzTo(j), new Date(arrives));
     const chip = (at, tz, place) => zoneChip(at, tz, { label: place, places: zones });
     const end = (from) => {
       const place = from ? j.from : j.to;
       const tz = from ? tzFrom(j) : tzTo(j);
       const plan = from ? j.dep : j.arr;
-      const actual = (from ? r?.depActual : r?.arrActual) || null;
-      const late = actual ? (from ? r.depDelay : r.arrDelay) : null;
-      const at = j.noTimes && !actual ? null : actual || (Number.isFinite(Date.parse(plan)) ? plan : null);
+      const now = (from ? held?.dep : held?.arr) || null; // reported or expected, as the trip's card shows it
+      const actual = now ? null : (from ? r?.depActual : r?.arrActual) || null;
+      const late = actual ? (from ? r.depDelay : r.arrDelay) : now && Number.isFinite(Date.parse(plan)) ? Math.round((Date.parse(now) - Date.parse(plan)) / 60000) : null;
+      const soft = now && (from ? held.depSoft : held.arrSoft) && Math.abs(late ?? 0) >= 1;
+      const at = j.noTimes && !actual ? null : actual || now || (Number.isFinite(Date.parse(plan)) ? plan : null);
       const pf = r ? (from ? r.fromPf : r.toPf) : from && j.booking?.platform ? `${j.booking.platform} (tentative)` : null;
       const did = fl ? (from ? "Leaves the gate" : "Reaches the gate") : from ? "Board" : stopOf(j) !== j.to ? `Ticket's stop · you're getting off at ${stopOf(j).name}` : "Get off";
       return h(
@@ -1001,13 +1015,13 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           h("p", { class: "jn-leg-place" }, h("b", { text: place.name }), place.code && place.code !== place.name ? h("span", { class: "tc-code", text: place.code }) : null),
           at || pf ? h("p", { class: "jn-leg-sub", text: [r ? null : did, pf ? `PF ${pf}` : null].filter(Boolean).join(" · ") }) : null,
           // The train is at your station before it leaves: say when it gets in, and the halt.
-          from && !actual && j.fromArr && j.fromArr !== j.dep ? h("p", { class: "jn-leg-sub", text: `Arrives ${clock(j.fromArr)}, ${Math.round((Date.parse(j.dep) - Date.parse(j.fromArr)) / 60000)} min halt` }) : null
+          from && !actual && !late && j.fromArr && j.fromArr !== j.dep ? h("p", { class: "jn-leg-sub", text: `Arrives ${clock(j.fromArr)}, ${Math.round((Date.parse(j.dep) - Date.parse(j.fromArr)) / 60000)} min halt` }) : null
         ),
         at
           ? h(
               "div",
               { class: "jn-leg-time" },
-              timeNode(at, tz, { shift: Math.max(0, dayShift(at, bd, tz)) }),
+              about(timeNode(at, tz, { shift: Math.max(0, dayShift(at, bd, tz)) }), soft),
               h("small", { class: "jn-leg-day", text: shortDay(dateKey(at, tz)) }),
               Number.isFinite(late) && Math.abs(late) >= LATE_FROM
                 ? h("small", { class: "jn-leg-was" }, h("s", { "aria-label": `Planned ${clock(plan, tz)}`, text: clock(plan, tz) }), h("span", { class: lateCls(late), text: ` ${lateText(late)}` }))
@@ -1017,8 +1031,8 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
           : null
       );
     };
-    const facts = r?.travelMin > 0 ? null : tripFacts({ ms: tripMin(j) > 0 ? tripMin(j) * 60000 : null, km: fl ? j.km : null });
-    const zone = fl && oneZone && !j.noTimes ? chip(j.dep, tzFrom(j), j.from.name) : null;
+    const facts = r?.travelMin > 0 ? null : tripFacts({ ms: held?.dep && held.arr ? Date.parse(held.arr) - Date.parse(held.dep) : tripMin(j) > 0 ? tripMin(j) * 60000 : null, km: fl ? j.km : null });
+    const zone = fl && oneZone && !j.noTimes ? chip(held?.dep || j.dep, tzFrom(j), j.from.name) : null;
     return h("div", { class: "jn-legs" }, end(true), facts || zone ? h("div", { class: "jn-leg-dur" }, facts, zone) : null, end(false));
   }
 

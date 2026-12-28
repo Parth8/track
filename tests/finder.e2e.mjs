@@ -2984,7 +2984,12 @@ await test("one flight, one answer: Today, My trips, its page, the island and th
     seen.today = await words("#home-journey");
     await p.goto(`${SITE}?m=train&v=journeys`);
     await p.locator(".jcard").first().waitFor();
+    await settle(p, 500); // the trip's own record is written by now
     seen.trips = await words(".jcard");
+    await p.locator(".jcard").first().click();
+    await p.locator("#journey-detail .jn-legs").waitFor();
+    await settle(p, 500);
+    seen.sheet = await words("#journey-detail .jn-legs");
     await p.goto(`${SITE}?m=flight&no=6E6288&d=${f.date}`);
     await p.locator(".phase-banner").waitFor();
     seen.page = `${await words(".phase-banner")} ${await words(".route-card")}`;
@@ -2993,12 +2998,13 @@ await test("one flight, one answer: Today, My trips, its page, the island and th
     seen.island = await words(".island");
     seen.preview = shareWords("f", f).line;
     if (name === "cancelled") {
+      delete seen.sheet; // its two times only: the word is in the live card above them
       for (const [where, text] of Object.entries(seen)) assert.match(text, /Cancelled/, `${name}: ${where}`);
       assert.doesNotMatch(seen.page, /Left the gate|Takes off/);
     } else {
       const { time: out } = flightDeparture(f);
       const { time: inn, delay } = flightArrival(f);
-      for (const where of ["today", "trips", "page"]) for (const t of [out, inn]) assert.ok(seen[where].includes(clock(t, "Asia/Kolkata")), `${name}: ${where} says ${clock(t, "Asia/Kolkata")}: ${seen[where]}`);
+      for (const where of ["today", "trips", "sheet", "page"]) for (const t of [out, inn]) assert.ok(seen[where].includes(clock(t, "Asia/Kolkata")), `${name}: ${where} says ${clock(t, "Asia/Kolkata")}: ${seen[where]}`);
       assert.ok(seen.preview.includes(clock(inn, "Asia/Kolkata")), `${name}: ${seen.preview}`);
       // How late or early, in the same figure everywhere (before it leaves, the departure's)
       const min = f.status.phase === "pre" ? flightDeparture(f).delay : delay;
