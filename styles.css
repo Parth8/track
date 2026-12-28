@@ -99,13 +99,18 @@ a {
 :where(b, strong) {
   font-weight: 700;
 }
+b,
+strong {
+  font-weight: 700;
+}
 /* A displayed time: AM/PM set small, "+1" for a later day (see timeNode in util.js). */
 .tm {
   white-space: nowrap;
 }
 .tm .ampm {
   font-family: var(--font);
-  font-weight: 700;
+  font-size: max(var(--t-label), 0.5em);
+  font-weight: inherit;
   letter-spacing: 0;
   font-variation-settings: normal;
   color: inherit;
@@ -114,7 +119,7 @@ a {
 sup.plus {
   font-family: var(--font);
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   font-variation-settings: normal;
   color: var(--ink);
   margin-left: 2px;
@@ -342,7 +347,7 @@ sup.plus {
 }
 .field-error {
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--late-ink);
 }
 .date-set {
@@ -424,7 +429,7 @@ sup.plus {
   border: 0;
 }
 .hero-place {
-  font-size: var(--t-num);
+  font-size: var(--t-sheet);
   margin-top: 8px;
 }
 .hero-time-row {
@@ -448,7 +453,7 @@ sup.plus {
 }
 .hero-when strong {
   display: block;
-  font-weight: 800;
+  font-weight: 700;
 }
 .hero-chips {
   display: flex;
@@ -759,7 +764,7 @@ sup.plus {
 }
 .passed .tl-name {
   color: var(--ink-soft);
-  font-weight: 600;
+  font-weight: 400;
 }
 .tl-code {
   font-size: var(--t-label);
@@ -794,7 +799,7 @@ sup.plus {
 }
 .tl-time b {
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
 }
 /* Small phones: a little more room for station names beside two time columns. */
 @media (max-width: 359px) {
@@ -966,7 +971,7 @@ sup.plus {
 }
 .phase-banner .sub {
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   margin-top: 6px;
 }
 .progress {
@@ -1008,7 +1013,7 @@ sup.plus {
 .stat strong {
   display: block;
   font-size: var(--t-lead);
-  font-weight: 800;
+  font-weight: 700;
   margin-top: 4px;
   font-variant-numeric: tabular-nums;
 }
@@ -1035,7 +1040,7 @@ sup.plus {
 }
 .leg-note {
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   margin-top: 2px;
 }
 .leg-chips {
@@ -1078,9 +1083,10 @@ sup.plus {
     "SOFT" 100,
     "opsz" 144;
   font-size: var(--t-hero);
-  font-weight: 400;
+  font-weight: 800;
 }
 .belt-hero strong {
+  font-weight: 800;
   display: block;
   font-size: var(--t-title);
   line-height: 1.25;
@@ -1119,7 +1125,7 @@ sup.plus {
   height: auto;
 }
 .empty h2 {
-  font-size: var(--t-num);
+  font-size: var(--t-sheet);
   color: var(--ink);
 }
 .empty p {
@@ -1234,7 +1240,7 @@ sup.plus {
   color: var(--muted);
 }
 .src-row span:last-child {
-  font-weight: 600;
+  font-weight: 400;
   text-align: right;
 }
 /* Plain sheet text only: :where() keeps this from outranking anything with its own styles,
@@ -1562,7 +1568,7 @@ sup.plus {
 }
 .segmented button small {
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   margin-left: -3px;
 }
@@ -1583,7 +1589,7 @@ sup.plus {
   padding: 12px;
   background: var(--well);
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--ink);
 }
 .tl-hint svg {
@@ -1647,7 +1653,7 @@ sup.plus {
 }
 .fact strong {
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.25;
 }
 .fact small {
@@ -1689,7 +1695,7 @@ sup.plus {
   align-items: center;
   gap: 8px;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
 }
 .retry-ring {
@@ -1749,7 +1755,7 @@ sup.plus {
   display: flex;
   gap: 12px;
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 700;
 }
 .credit-links a {
   color: var(--muted);
@@ -1828,7 +1834,7 @@ sup.plus {
   background: var(--late-tint);
   color: var(--late-ink);
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
   text-decoration: none;
   transition: transform var(--dur-base) var(--spring);
 }
@@ -2006,7 +2012,7 @@ sup.plus {
 .bubble-panel strong {
   display: block;
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
   padding-right: 32px;
 }
 .bubble-panel p {
@@ -2052,7 +2058,7 @@ sup.plus {
   cursor: pointer;
   font: inherit;
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
   background: var(--good-tint);
   color: var(--good);
 }
@@ -2084,11 +2090,11 @@ sup.plus {
   background: var(--good-tint);
   color: var(--good);
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
 }
 .install-steps b {
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 700;
 }
 .install-steps svg {
   width: var(--ic-m);
@@ -2242,12 +2248,12 @@ sup.plus {
   background: var(--good-tint);
   color: var(--good);
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   vertical-align: 1px;
 }
 .guide-cap b {
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 700;
 }
 .guide .d {
   fill: var(--card);
@@ -2408,7 +2414,7 @@ sup.plus {
 .jf-label {
   display: block;
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -2428,13 +2434,13 @@ sup.plus {
   outline: none;
   padding: 2px 0;
   font-size: var(--t-title);
-  font-weight: 700;
+  font-weight: 800;
   color: var(--ink);
   text-overflow: ellipsis;
 }
 .jf-input::placeholder {
   font-size: var(--t-lead);
-  font-weight: 600;
+  font-weight: 400;
   color: color-mix(in srgb, var(--muted) 60%, transparent);
 }
 .jf-input:focus-visible {
@@ -2446,7 +2452,7 @@ sup.plus {
 .jf-code {
   flex: none;
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   padding: 4px 8px;
   border-radius: var(--r-tag);
@@ -2566,7 +2572,7 @@ sup.plus {
 .st-code {
   flex: none;
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--ink);
   padding: 2px 8px;
@@ -2661,7 +2667,7 @@ sup.plus {
 .rc-code {
   display: block;
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--muted);
   margin-bottom: 2px;
@@ -2850,7 +2856,7 @@ sup.plus {
   justify-content: space-between;
   margin-top: 4px;
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--muted);
 }
@@ -2866,7 +2872,7 @@ sup.plus {
 .tc-no {
   flex: none;
   font-size: var(--t-foot);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--muted);
 }
 .tc-foot {
@@ -3062,7 +3068,7 @@ sup.plus {
 }
 .seat-label {
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -3080,7 +3086,7 @@ sup.plus {
   border-radius: var(--r-pill);
   font: inherit;
   font-size: var(--t-foot);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   cursor: pointer;
   transition:
@@ -3122,7 +3128,7 @@ sup.plus {
 }
 .seat-error p {
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--ink-soft);
 }
 .seat-error .pill-btn {
@@ -3162,7 +3168,7 @@ sup.plus {
 .seat-what strong {
   display: block;
   font-size: var(--t-lead);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--s-ink);
   line-height: 1.25;
 }
@@ -3172,7 +3178,7 @@ sup.plus {
 .seat-what span {
   display: block;
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
   margin-top: 1px;
 }
@@ -3182,12 +3188,12 @@ sup.plus {
 .seat-fare strong {
   display: block;
   font-size: var(--t-lead);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
 }
 .seat-fare span {
   display: block;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
 }
 .seat-chance {
@@ -3222,7 +3228,7 @@ sup.plus {
   animation: grow var(--dur-grow) var(--ease-out) var(--dur-press) both;
 }
 .seat-hint {
-  font-weight: 600;
+  font-weight: 400;
   color: var(--ink-soft);
 }
 .seat-next-label {
@@ -3265,17 +3271,17 @@ sup.plus {
 .seat-next span {
   display: block;
   font-size: var(--t-foot);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--s-ink);
 }
 .seat-src {
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
 }
 .seat-src a {
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 700;
 }
 .seat-quota {
   justify-self: start;
@@ -3322,7 +3328,7 @@ sup.plus {
 .tc-was {
   font-family: var(--font);
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 400;
   line-height: 1.35;
   color: var(--muted);
 }
@@ -3340,7 +3346,7 @@ sup.plus {
   display: block;
   margin-top: 4px;
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
 }
 .fcard.cancelled .tc-t,
@@ -3604,7 +3610,7 @@ sup.plus {
 }
 .isl-top {
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: 0;
   color: var(--muted-on-ink);
   white-space: nowrap;
@@ -3625,7 +3631,7 @@ sup.plus {
   font-weight: 700;
 }
 .isl-when {
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted-on-ink);
 }
 .isl-main .tm .plus {
@@ -3650,7 +3656,7 @@ sup.plus {
 .isl-detail span {
   background: var(--well-on-ink);
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted-on-ink);
   white-space: nowrap;
 }
@@ -3733,7 +3739,7 @@ body.island-pinned .view {
   gap: 8px;
   line-height: 1.5;
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
 }
 .fresh-note svg {
@@ -3813,7 +3819,7 @@ p,
   -webkit-backdrop-filter: blur(16px) saturate(1.4);
   backdrop-filter: blur(16px) saturate(1.4);
   padding: 12px 16px;
-  font-weight: 600;
+  font-weight: 400;
   box-shadow: var(--shadow-float);
   display: flex;
   align-items: center;
@@ -3869,7 +3875,7 @@ p,
   padding: 1px 8px;
   border-radius: var(--r-pill);
   background: color-mix(in srgb, var(--ink) 8%, transparent);
-  font-weight: 800;
+  font-weight: 700;
 }
 .jn-list {
   list-style: none;
@@ -3911,7 +3917,7 @@ p,
   border-radius: inherit;
   font: inherit;
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
 }
 .jcard-del svg {
@@ -3956,7 +3962,7 @@ p,
 }
 .jc-date small {
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 700;
 }
 .jc-date b {
   font-size: var(--t-sheet);
@@ -3981,7 +3987,7 @@ p,
 }
 .jc-route {
   font-size: var(--t-lead);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.01em;
   color: var(--ink);
@@ -4004,7 +4010,7 @@ p,
 .jc-train,
 .jc-meta {
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
 }
 .jc-train {
@@ -4157,13 +4163,13 @@ p,
   align-content: start;
   gap: 4px;
   font-size: var(--t-lead);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
 .jn-leg-time small:not(.ampm) {
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
 }
 .jn-leg-was .late,
@@ -4204,7 +4210,7 @@ p,
   align-items: center;
   gap: 8px;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--ink-soft);
 }
 .jn-when svg {
@@ -4234,7 +4240,7 @@ p,
 }
 .jn-row > span:first-child {
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 400;
 }
 .jn-row > span:last-child {
   display: grid;
@@ -4245,7 +4251,7 @@ p,
 }
 .jn-row small {
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
 }
 .jn-copy {
@@ -4353,7 +4359,7 @@ textarea.jn-input {
   display: flex;
   gap: 8px;
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .jn-pick-t i,
@@ -4418,7 +4424,7 @@ textarea.jn-input {
   background: var(--card);
   color: var(--ink-soft);
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
 }
 .jn-summary-n {
   font-size: var(--t-foot);
@@ -4484,7 +4490,7 @@ textarea.jn-input {
   z-index: 2; /* above the card's stretched link */
   font: inherit;
   font-size: var(--t-foot);
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
   border: 0;
 }
@@ -4628,7 +4634,7 @@ textarea.jn-input {
   background: var(--well);
   color: var(--ink);
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
 }
 .jn-pax-who {
   display: grid;
@@ -4646,7 +4652,7 @@ textarea.jn-input {
 }
 .jn-pax-kind {
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   padding: 4px 8px;
   background: var(--hair);
   color: var(--ink-soft);
@@ -4721,7 +4727,7 @@ textarea.jn-input {
 .jn-card-t {
   margin: 0;
   font-size: var(--t-foot) !important;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   color: var(--ink-soft);
 }
@@ -4755,7 +4761,7 @@ textarea.jn-input {
   color: var(--ink-soft);
   font: inherit;
   font-size: var(--t-foot);
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   scroll-snap-align: center;
@@ -4829,7 +4835,7 @@ textarea.jn-input {
 }
 .jn-b small {
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--muted);
 }
 .jn-b.mine {
@@ -4900,7 +4906,7 @@ textarea.jn-input {
 }
 .jn-coach small {
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   opacity: 0.75;
   line-height: 1;
 }
@@ -4922,7 +4928,7 @@ textarea.jn-input {
   background: var(--fill);
   color: var(--on-fill);
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
 }
 .jn-coaches > .jn-loco:last-child span {
@@ -4992,7 +4998,7 @@ textarea.jn-input {
   gap: 8px;
   margin: 0;
   font-size: var(--t-label) !important;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   color: var(--ink);
 }
@@ -5064,16 +5070,16 @@ textarea.jn-input {
 }
 .jn-pass-tile small {
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   opacity: 0.72;
 }
 .jn-pass-tile b {
   font-family: var(--display, inherit);
-  font-size: var(--t-num);
+  font-size: var(--t-sheet);
   line-height: 1.1;
-  font-weight: 700;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
@@ -5085,7 +5091,7 @@ textarea.jn-input {
   padding: 2px 8px;
   border-radius: var(--r-pill);
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   background: color-mix(in srgb, var(--on-fill) 16%, transparent);
   white-space: nowrap;
   max-width: 100%;
@@ -5112,7 +5118,7 @@ textarea.jn-input {
   gap: 4px;
   padding: 4px 0;
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
   list-style: none;
   cursor: pointer;
@@ -5160,7 +5166,7 @@ textarea.jn-input {
 }
 .jn-say-sub {
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
 }
 .jn-tap svg {
@@ -5184,7 +5190,7 @@ textarea.jn-input {
   left: -9px;
   transform: translateY(-50%) rotate(-90deg);
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -5292,7 +5298,7 @@ textarea.jn-input {
   gap: 6px;
   justify-self: start;
   font-size: var(--t-foot);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
   text-decoration: none;
 }
@@ -5379,7 +5385,7 @@ textarea.jn-input {
   color: var(--on-fill);
   font: inherit;
   font-size: var(--t-foot);
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
 }
 .jn-live-refresh svg {
@@ -5411,7 +5417,7 @@ textarea.jn-input {
    ============================================================ */
 .card-title {
   font-size: var(--t-foot);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   color: var(--muted);
   margin: 0 0 12px;
@@ -5456,7 +5462,7 @@ textarea.jn-input {
 }
 .g2g-label {
   font-size: var(--t-body);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 .g2g-time {
@@ -5464,7 +5470,7 @@ textarea.jn-input {
   grid-column: 3;
   text-align: right;
   font-size: var(--t-lead);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
 }
 .g2g-time s {
@@ -5476,7 +5482,7 @@ textarea.jn-input {
 .g2g-kind {
   grid-column: 2;
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
 }
 .g2g-note {
@@ -5501,7 +5507,7 @@ textarea.jn-input {
 }
 .ib-end {
   font-size: var(--t-foot);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink-soft);
 }
 .ib-line {
@@ -5553,7 +5559,7 @@ textarea.jn-input {
 .hist-lead {
   margin: 0;
   font-size: var(--t-lead);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
 }
 .hist-sub {
@@ -5631,10 +5637,9 @@ textarea.jn-input {
   color: var(--late-ink);
 }
 .banner strong {
-  font-weight: 800;
+  font-weight: 700;
 }
 .tl-time .t-due {
-  font-size: 0.9em;
   letter-spacing: 0;
 }
 
@@ -5660,7 +5665,7 @@ textarea.jn-input {
 }
 .fsec-title {
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
 }
 .fsec-preview {
@@ -5750,7 +5755,7 @@ textarea.jn-input {
 }
 .ib-chain b {
   font-size: var(--t-foot);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
 }
 .ib-chain small {
@@ -5838,7 +5843,7 @@ textarea.jn-input {
 .prof-read {
   margin: 6px 0 0;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--ink-soft);
 }
 .prof-card .fsec-sub {
@@ -5894,7 +5899,7 @@ textarea.jn-input {
   color: var(--muted);
   font: inherit;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   text-align: left;
   cursor: pointer;
 }
@@ -5990,6 +5995,7 @@ textarea.jn-input {
   height: 100%;
 }
 .trip-facts {
+  font-weight: 400;
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -6033,7 +6039,7 @@ textarea.jn-input {
   background: var(--signal);
   color: var(--signal-ink);
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.1;
   white-space: nowrap;
 }
@@ -6045,7 +6051,7 @@ textarea.jn-input {
 }
 .signal strong {
   font-size: var(--t-lead);
-  font-weight: 800;
+  font-weight: 700;
 }
 .signal small,
 .gate-chip small {
@@ -6120,7 +6126,7 @@ textarea.jn-input {
   cursor: pointer;
   margin-left: 6px;
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   vertical-align: 0.35em;
 }
@@ -6149,7 +6155,7 @@ textarea.jn-input {
 .tz-when strong {
   display: block;
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
 }
 .tz-when {
@@ -6279,13 +6285,13 @@ textarea.jn-input {
 .leg-was {
   margin: 2px 0 -2px;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
 }
 .leg-yours {
   margin: 2px 0 0;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--ink-soft);
 }
 .leg-chips {
@@ -6301,7 +6307,7 @@ textarea.jn-input {
   padding: 4px 8px;
   border-radius: var(--r-tag);
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   text-transform: uppercase;
   background: var(--hair);
@@ -6315,7 +6321,7 @@ textarea.jn-input {
   font-size: var(--t-title);
 }
 .plane-make strong {
-  font-weight: 800;
+  font-size: var(--t-title);
 }
 .plane-facts {
   margin: 8px 0 0;
@@ -6395,7 +6401,7 @@ p + .plane-photo {
 .pf-route b {
   display: block;
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
 }
 .pf-when small,
@@ -6569,7 +6575,7 @@ time,
 }
 .greet {
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: 0;
   color: var(--muted);
 }
@@ -6608,7 +6614,7 @@ time,
   outline: none;
   padding: 16px 6px;
   font-size: var(--t-lead);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0;
 }
 .omni-input::placeholder {
@@ -6659,7 +6665,7 @@ time,
 }
 .omni-hint span {
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   padding: 6px 12px;
   min-height: 32px;
   display: inline-flex;
@@ -6675,7 +6681,7 @@ time,
 }
 .omni-error {
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--bad);
   margin: -2px 4px 0;
 }
@@ -6736,7 +6742,7 @@ time,
   min-height: 48px;
   padding: 0 16px;
   font-size: var(--t-lead);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.08em;
   outline: none;
   transition: box-shadow var(--dur-fast);
@@ -6830,7 +6836,7 @@ time,
   gap: 2px;
 }
 .p-stat strong {
-  font-size: var(--t-num);
+  font-size: var(--t-sheet);
   line-height: 1.1;
 }
 .p-stat span {
@@ -6894,7 +6900,7 @@ time,
   border-radius: var(--r-nest);
   text-decoration: none;
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0;
   -webkit-tap-highlight-color: transparent;
   transition: color var(--dur-fast);
@@ -6924,7 +6930,7 @@ time,
   height: 18px;
   padding: 0 4px;
   border-radius: var(--r-pill);
-  font-weight: 800;
+  font-weight: 700;
   font-style: normal;
   display: grid;
   place-items: center;
@@ -7197,7 +7203,7 @@ dialog::backdrop {
 }
 .q-input {
   height: 68px;
-  font-size: var(--t-num);
+  font-size: var(--t-sheet);
   color: var(--ink);
   letter-spacing: 0.08em;
 }
@@ -7253,7 +7259,7 @@ dialog::backdrop {
 }
 .hj-count {
   font-size: var(--t-foot);
-  font-weight: 800;
+  font-weight: 700;
   padding: 4px 12px;
   background: var(--ink);
   color: var(--paper);
@@ -7282,7 +7288,7 @@ dialog::backdrop {
 }
 .hj-city {
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -7333,7 +7339,7 @@ dialog::backdrop {
   padding-top: 12px;
   border-top: var(--bd-read);
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--ink-soft);
 }
 .hj-foot > span:first-child {
@@ -7347,7 +7353,7 @@ dialog::backdrop {
   align-items: center;
   gap: 4px;
   flex: none;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
 }
 .hj-go svg {
@@ -7609,7 +7615,7 @@ body:has(dialog[open]) .toast {
 .in-readout {
   margin-top: -6px;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--ink-soft);
   text-align: center;
 }
@@ -8000,12 +8006,12 @@ b.t-none {
 }
 .stamp-ink b {
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
 }
 .stamp-ink small {
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1;
 }
 .stamp-name {
@@ -8014,7 +8020,7 @@ b.t-none {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 @keyframes stampIn {

@@ -364,6 +364,15 @@ export async function designAudit(p, where) {
     // Checked everywhere on the page, in what's shown and in what a screen reader says.
     const DEAD = /\b(null|undefined|NaN)\b|\[object |Invalid Date|\$\{|Infinity/;
     const LOOSE = /^[·,;:]\s|\s[·,;:]$|·\s*·|,\s*,|\(\s*\)|\s\.$|\s's\b/;
+    // docs/DESIGN.md, "Type": a heading (20 and up) is 800, 17 is 700, anything smaller is read (400) or acted on (700)
+    const shapes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = shapes.nextNode(); n; n = shapes.nextNode()) {
+      const e = n.parentElement;
+      if (!n.data.trim() || !document.querySelector("main") || !shown(e) || e.closest("svg, script, style, .face, .ampm, .display, .maplibregl-map")) continue;
+      const { fontSize, fontWeight } = getComputedStyle(e);
+      const size = parseFloat(fontSize);
+      if (!(size >= 19.5 ? ["800"] : size >= 16.5 ? ["700"] : ["400", "700"]).includes(fontWeight)) add("off the type scale", e, `(${(e.parentElement?.className?.baseVal ?? e.parentElement?.className) || e.parentElement?.tagName}) `+`${size}px at ${fontWeight}`);
+    }
     const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = words.nextNode(); n; n = words.nextNode()) if (DEAD.test(n.data) && !n.parentElement.closest("script, style, template")) add("dead text", n.parentElement, `"${n.data.trim().slice(0, 40)}"`);
     for (const e of document.querySelectorAll("body *")) {

@@ -247,7 +247,7 @@
 }
 .hj-field small {
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -266,7 +266,7 @@
   justify-content: space-between;
   gap: 8px;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--ink-soft);
 }
 .hj-name {
@@ -427,7 +427,7 @@
 .kn-wx b {
   font-family: var(--font);
   font-size: var(--t-title);
-  font-weight: 700;
+  font-weight: 800;
 }
 .kn-wx small {
   display: block;
@@ -442,6 +442,6 @@
   align-items: center;
   gap: 8px;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
 }

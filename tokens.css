@@ -90,8 +90,6 @@
   --t-lead: 17px;
   --t-title: 20px;
   --t-sheet: 24px;
-  --t-num: 28px;
-  --t-head: 34px;
   --t-display: clamp(34px, 9.5vw, 40px);
   --t-hero: 48px;
 

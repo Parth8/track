@@ -67,7 +67,7 @@ textarea {
   font-size: var(--t-display);
   line-height: 1.1;
 }
-/* Board numerals: condensed and heavy, for times, codes and big numbers */
+/* Times, codes and numbers */
 .hj-code,
 .hj-field b,
 .hj-time,
@@ -77,18 +77,34 @@ textarea {
 .hero-time,
 .leg-time,
 .phase-banner .big {
-  font-family: var(--font) !important;
-  font-variation-settings: normal !important;
-  font-weight: 800 !important;
   letter-spacing: -0.01em !important;
   font-feature-settings: "tnum" 1;
 }
+/* 20 and up is always 800; a time is as heavy as the line it's in */
+:where(h1, h2, h3),
+.hj-field b,
+.p-stat strong,
+.hero-time,
+.leg-time,
+.phase-banner .big,
+.plane-make strong,
+.tz-when strong,
+.tc-t {
+  font-weight: 800;
+}
+.hj-time,
+.kn-tile b {
+  font-weight: 700;
+}
+.tm:not(.hj-time) {
+  font-weight: inherit;
+}
 .hj-code {
+  font-weight: 800;
   font-size: var(--t-hero) !important;
   letter-spacing: 0 !important;
 }
 /* Smaller headings */
-.in-title,
 .kn-card > b,
 .x-title,
 .ask-entry strong,
@@ -100,6 +116,10 @@ textarea {
   font-weight: 700 !important;
   letter-spacing: -0.02em;
   color: var(--ink);
+}
+.in-title {
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 /* Labels: one look for all of them, over a section, inside a card or in a sheet */
 .section-label,
@@ -171,7 +191,7 @@ textarea {
 :root[data-platform] .home-jn.hero .hj-count {
   background: var(--signal) !important;
   color: var(--night) !important;
-  font-weight: 800;
+  font-weight: 700;
 }
 :root[data-platform] .home-jn.hero .hj-go,
 :root[data-platform] .home-jn.hero.train .hj-go,
@@ -286,7 +306,7 @@ textarea {
 .bubble-note {
   font-family: var(--font) !important;
   font-size: var(--t-label) !important;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted) !important;
@@ -374,7 +394,7 @@ textarea {
   gap: 8px;
   padding: 8px 0 8px 16px;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 .jn-ch::before {
@@ -411,7 +431,7 @@ textarea {
 }
 .jn-ch small {
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -452,7 +472,7 @@ textarea {
 }
 .jn-cn-text b {
   font-size: var(--t-foot);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
 }
 .jn-cn-text small {
@@ -496,7 +516,7 @@ textarea {
   background: var(--well);
   color: var(--ink-soft, var(--brown));
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
 }
 .df-rel.now {
   background: var(--sand);
@@ -592,7 +612,7 @@ textarea {
 }
 .df-day b {
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .df-day.today::after {
@@ -629,7 +649,7 @@ textarea {
   padding: 12px;
   border-radius: var(--r-nest);
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   line-height: 1.35;
   background: var(--well);
   color: var(--ink);
@@ -867,7 +887,7 @@ label.x-row {
 }
 .jn-manage b {
   font-size: var(--t-foot);
-  font-weight: 800;
+  font-weight: 700;
 }
 .jn-manage small {
   font-size: var(--t-label);
@@ -1025,7 +1045,7 @@ label.x-row {
 }
 .run-detail > summary b {
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
 }
 .run-detail > summary small {
   font-size: var(--t-label);
@@ -1155,7 +1175,7 @@ label.x-row {
   font-weight: 700;
 }
 .run-stop.end .run-name b {
-  font-weight: 800;
+  font-weight: 700;
 }
 .run-name small {
   font-size: var(--t-label);
@@ -1165,7 +1185,7 @@ label.x-row {
   display: grid;
   justify-items: end;
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .run-late {
@@ -1611,12 +1631,12 @@ label.x-row {
   width: max-content;
   margin: 12px auto 0 !important;
   font-size: var(--t-foot) !important;
-  font-weight: 800 !important;
+  font-weight: 700 !important;
   text-decoration: none !important;
 }
 .home-jn-all::after {
   content: "→";
-  font-weight: 800;
+  font-weight: 700;
 }
 /* the gliding train or plane stops short of the destination dot */
 @keyframes passGlide {
@@ -1975,7 +1995,7 @@ body {
 .tell-choice b {
   display: block;
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
 }
 .tell-choice small {
   display: block;
@@ -2031,7 +2051,7 @@ body {
 }
 .tell-time-big {
   white-space: nowrap;
-  font-size: clamp(26px, 8.4vw, 38px);
+  font-size: var(--t-display);
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--chalk);
@@ -2072,7 +2092,7 @@ body {
   color: var(--mercury);
   font: inherit;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 .tell .tell-quick.on {
@@ -2102,7 +2122,7 @@ body {
   background: transparent;
   color: var(--chalk);
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   appearance: none;
 }
 .tell-select option {
@@ -2153,7 +2173,7 @@ body {
 }
 .tell-station span {
   flex: 1;
-  font-weight: 600;
+  font-weight: 400;
 }
 .tell-station small {
   opacity: 0.6;
@@ -2187,7 +2207,7 @@ body {
   background: transparent;
   color: var(--muted-on-ink);
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 .tell-back svg,
@@ -2209,7 +2229,7 @@ body {
   color: var(--night);
   font: inherit;
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
 }
 .tell-save:active {
@@ -2227,7 +2247,7 @@ body {
   opacity: 0.8;
   font: inherit;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -2281,7 +2301,7 @@ body {
 .ended-q {
   margin: 4px 0 4px;
   font-size: var(--t-lead);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.25;
   color: var(--chalk);
 }
@@ -2303,7 +2323,7 @@ body {
   color: var(--night);
   font: inherit;
   font-size: var(--t-foot);
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
 }
 .ended-go svg {
@@ -2320,7 +2340,7 @@ body {
   color: var(--muted-on-ink);
   font: inherit;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 /* The island asking: no countdown, a sand chip */
@@ -2337,7 +2357,7 @@ body {
   display: block;
   margin-top: 1px;
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 400;
   opacity: 0.55;
 }
 .hj-end[data-side="to"] .hj-plan {
@@ -2425,7 +2445,7 @@ body {
 .wl-way b {
   display: block;
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
 }
 .wl-way small {
   display: block;
@@ -2454,7 +2474,7 @@ body {
 .wl-more summary {
   cursor: pointer;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--muted, var(--brown));
 }
 .wl-more[open] {
@@ -2705,7 +2725,7 @@ dialog.wallet::backdrop {
   opacity: 0.7;
 }
 .wl-field b {
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2807,7 +2827,7 @@ dialog.wallet::backdrop {
   color: var(--chalk);
   font: inherit;
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
 }
 .home-pass-btn svg {
@@ -2875,12 +2895,13 @@ button.jn-pass .x-chev {
   margin: 4px 0 0;
   text-align: center;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--muted, var(--brown));
 }
 
 /* The whole pass, code included, on one screen (no scrolling at the gate) */
 .wl-field.big b {
+  font-weight: 800;
   font-size: var(--t-sheet);
 }
 .wl-code.pdf417 img {
@@ -2934,7 +2955,7 @@ button.jn-pass .x-chev {
 }
 .pm-when strong {
   font-size: var(--t-foot);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--chalk) !important;
   display: flex !important;
   justify-content: flex-end;
@@ -2972,13 +2993,13 @@ button.jn-pass .x-chev {
 .board-k {
   color: var(--brown);
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .board-name {
   font-size: var(--t-lead);
-  font-weight: 800;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 .board-when {
@@ -3046,7 +3067,7 @@ button.jn-pass .x-chev {
 }
 /* An arrival that was never reported: its expected time, smaller and quieter */
 .hero-time.is-stale {
-  font-size: var(--t-head) !important;
+  font-size: var(--t-display) !important;
   color: var(--muted) !important;
 }
 .hero-time.is-stale .hero-time-k {
@@ -3145,7 +3166,7 @@ button.jn-pass .x-chev {
   align-items: center;
   justify-content: center;
   font-size: var(--t-foot) !important;
-  font-weight: 600 !important;
+  font-weight: 700 !important;
   border-radius: var(--r-pill) !important;
 }
 
@@ -3168,7 +3189,7 @@ button.jn-pass .x-chev {
 /* Section headings: one gutter */
 .link-quiet {
   font-size: var(--t-label) !important;
-  font-weight: 600 !important;
+  font-weight: 700 !important;
 }
 
 /* Today's pass fields: four don't fit a narrow phone in a row, so they wrap */
@@ -3236,7 +3257,7 @@ button.jn-pass .x-chev {
 :root[data-platform] .home-pass-row > .home-pass-btn {
   margin: 0 !important;
   font-size: var(--t-body) !important;
-  font-weight: 800 !important;
+  font-weight: 700 !important;
 }
 /* A heading that takes focus when a sheet opens (for screen readers) shows no ring */
 .sheet h2[tabindex="-1"]:focus,
@@ -3703,12 +3724,12 @@ button.jn-pass .x-chev {
   border-radius: var(--r-nest) !important;
 }
 
-/* No text under 12px: tab labels and count, the island's top line, AM/PM and +1, counts, initials */
-:root[data-platform] :is(.tab > span:not(.tab-ic), .tab-badge, .isl-top-text, .ampm, .jn-count, .face, .ch-tick, .hj-name, .hj-label) {
-  font-size: max(12px, 1em) !important;
-}
-:root[data-platform] :is(.tab-badge, .jn-count, .face, .isl-top-text, .ampm, sup.plus, .ch-tick) {
+/* No text under 12px: tab labels and count, the island's top line, counts, initials */
+:root[data-platform] :is(.tab > span:not(.tab-ic), .tab-badge, .jn-count, .face, .isl-top-text, sup.plus, .ch-tick) {
   font-size: var(--t-label) !important;
+}
+:root[data-platform] :is(.hj-name, .hj-label) {
+  font-size: max(12px, 1em) !important;
 }
 
 :root[data-platform] .pm-pill {
@@ -4157,7 +4178,7 @@ button.jn-pass .x-chev {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 6px;
-  font-size: var(--t-num);
+  font-size: var(--t-sheet);
 }
 :root[data-platform] .leg-time .tz-chip {
   margin-left: 0;
@@ -4251,7 +4272,7 @@ li,
 }
 .hj-label > .nobr {
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
 }
 /* Under the pass: two buttons that fill the row, side by side or one above the other */
 .home-pass-row > * {

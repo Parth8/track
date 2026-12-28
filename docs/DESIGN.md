@@ -212,31 +212,33 @@ control line, and on a card or pill that has no line at all.
 **Manrope only**, on every screen, sheet, page and error page. Numbers that change or line up use
 tabular figures (`.tn`), so "4:22" doesn't jiggle into "4:21".
 
+Eight sizes and three weights make eleven styles. The size decides the weight:
+
 | Token | Size | Use | Weight, line height, tracking |
 |---|---|---|---|
 | `--t-hero` | 48px | Airport codes on a pass, the countdown | 800, 1.1, −0.03em |
-| `--t-display` | 34–40px, by width | A screen's title | 800, 1.1, −0.03em |
-| `--t-head` | 34px | A big time in a card | 800, 1.1, −0.02em |
-| `--t-num` | 28px | A stat, a time | 800, 1.1, −0.02em |
-| `--t-sheet` | 24px | A sheet's title | 800, 1.1, −0.03em |
-| `--t-title` | 20px | A card's title, a section's title | 700–800, 1.25, −0.02em |
-| `--t-lead` | 17px | A tile's value, a button | 700–800, 1.35, −0.01em |
-| `--t-body` | 15.5px | Sentences, rows | 400, or 700 for emphasis, 1.5 |
-| `--t-foot` | 13.5px | Section labels, notes, tile labels | 400–700, 1.35–1.5 |
-| `--t-label` | 12px | Tags; the capitals on a pass or a form field | 700, 1.35, 0.08em in capitals |
+| `--t-display` | 34–40px, by width | A screen's title, a big time in a card | 800, 1.1, −0.03em |
+| `--t-sheet` | 24px | A sheet's title, a stat | 800, 1.1, −0.03em |
+| `--t-title` | 20px | A card's title, a section's title | 800, 1.25, −0.02em |
+| `--t-lead` | 17px | A tile's value, a time in a row, a field you type in | 700, 1.35, −0.01em |
+| `--t-body` | 15.5px | Sentences, rows, buttons | 400 to read, 700 to act; 1.5 |
+| `--t-foot` | 13.5px | Section labels, notes, pills | 400 to read, 700 to act; 1.35–1.5 |
+| `--t-label` | 12px | Tags, tabs, captions; the capitals on a pass or a form field | 400 to read, 700 to act; 1.35, 0.08em in capitals |
 
+Only a place's name on a card, and a result card's times, change size to fit (`.display`, `.tc-t`).
 Line heights are 0, 1, 1.1, 1.25, 1.35 and 1.5. Tracking is −0.03, −0.02, −0.01, 0 and 0.08em. Nothing in
-between: `tests/scale.test.mjs` fails on any other value.
+between: `tests/scale.test.mjs` fails on any other value, and the browser suites fail on a size drawn
+in a weight that isn't its own.
 
 Rules:
 
 - **Nothing under 12px.** That includes AM/PM, "+1" and map labels.
-- Four weights carry the hierarchy, and no others: 400 to read, 600 for quiet emphasis, 700 to
-  label and act, 800 for the one thing to see first.
+- Three weights carry the hierarchy, and no others: 400 to read, 700 to label and act, 800 for
+  headings and the one number to see first.
 - Sentence case everywhere ("Your booking", not "Your Booking"). Section labels
   are 13.5px, 700, muted, sentence case, on every screen. Capitals are only for the field names on a
   pass and in a form ("SEAT", "FROM").
-- AM/PM sits smaller beside the time, and "+1" marks a later day. Both come from the shared
+- AM/PM is half the size of its time, never under 12px, and "+1" marks a later day. Both come from the shared
   `timeNode`, never typed by hand.
 
 ---

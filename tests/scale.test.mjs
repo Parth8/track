@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 // A screen that needs a size that isn't here is using the wrong part, not missing a size.
 const FILES = ["tokens.css", "styles.css", "platforms.css", "flavour.css", "theme.css", "plan.css", "adaptive.css"];
 const RULES = {
-  "font-size": /^(var\(--t-(label|foot|body|lead|title|sheet|num|head|display|hero)\)|inherit|revert|0|\d+(\.\d+)?r?em|(max|clamp)\(.*\))$/,
-  "font-weight": /^(400|600|700|800|inherit|bolder|200 800)$/,
+  "font-size": /^(var\(--t-(label|foot|body|lead|title|sheet|display|hero)\)|inherit|revert|0|\d+(\.\d+)?r?em|(max|clamp)\(.*\))$/,
+  "font-weight": /^(400|700|800|inherit|bolder|200 800)$/,
   "line-height": /^(0|1|1\.1|1\.25|1\.35|1\.5|inherit|revert|normal|\d+px|var\(.*\))$/,
   "letter-spacing": /^(-0\.03em|-0\.02em|-0\.01em|0|0\.08em|normal|inherit)$/,
 };

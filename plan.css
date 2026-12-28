@@ -171,7 +171,7 @@
 }
 .pm-place text {
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0;
   fill: var(--pm-text);
   paint-order: stroke;
@@ -416,7 +416,7 @@
   min-width: 0;
   overflow: hidden;
   font-size: var(--t-lead);
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -424,7 +424,7 @@
   overflow: hidden;
   color: var(--ink-soft);
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -443,7 +443,7 @@
   border-top: var(--bd-read);
   color: var(--muted);
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
 }
 .pl-modes {
   display: inline-flex;
@@ -502,11 +502,11 @@
 }
 .pl-offer-t {
   margin: 0;
-  font-weight: 800;
+  font-weight: 700;
 }
 .pl-offer-t small {
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 400;
   display: block;
 }
 .pl-offer-acts,
@@ -616,7 +616,7 @@
   border-radius: var(--r-nest);
   background: color-mix(in srgb, var(--sand) 30%, var(--card));
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
 }
 .pl-now {
   display: flex;
@@ -736,17 +736,17 @@
 }
 .pl-leg-time sup {
   margin-left: 1px;
-  font-size: 0.75em;
+  font-size: var(--t-label);
 }
 .pl-leg-route {
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 .pl-leg-time {
   color: var(--muted);
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
 }
 .pl-between {
   display: flex;
@@ -846,7 +846,7 @@
 .pl-field-k {
   color: var(--muted);
   font-size: var(--t-label);
-  font-weight: 800;
+  font-weight: 700;
 }
 .pl-field-foot {
   display: flex;
@@ -860,7 +860,7 @@
   flex: 1 1 150px;
   color: var(--muted);
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 400;
 }
 .pl-when {
   display: grid;
@@ -935,7 +935,7 @@
   overflow: hidden;
   color: var(--muted);
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -972,7 +972,7 @@
   color: var(--ink);
   font: inherit;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 700;
   text-align: left;
   cursor: pointer;
 }
@@ -1022,7 +1022,7 @@
   padding: 0;
   list-style: none;
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
 }
 .pl-knock .missed,
 .pl-leg-now {
@@ -1044,7 +1044,7 @@
   display: block;
   color: var(--ink-soft);
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
 }
 html:root[data-platform] #omni-hint .hint-pill[hidden] {
   display: none !important;
@@ -1080,7 +1080,7 @@ html:root[data-platform] #omni-hint .hint-pill[hidden] {
 .onb-txt span {
   color: var(--ink-soft);
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
 }
 .onb-acts {
   display: flex;
@@ -1091,7 +1091,7 @@ html:root[data-platform] #omni-hint .hint-pill[hidden] {
   margin: 0;
   color: var(--ink-soft);
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
 }
 
 /* A boarding pass read back as a ticket (wallet.js), and old passes turned into trips */
@@ -1124,7 +1124,7 @@ html:root[data-platform] #omni-hint .hint-pill[hidden] {
 }
 .wl-ticket .wl-leg-trip {
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 700;
 }
 .wl-ticket .wl-review-code {
   width: 88px;
@@ -1152,7 +1152,7 @@ html:root[data-platform] #omni-hint .hint-pill[hidden] {
   margin: 0;
   color: var(--ink-soft);
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
 }
 .wl-years {
   display: grid;
@@ -1174,11 +1174,11 @@ html:root[data-platform] #omni-hint .hint-pill[hidden] {
 }
 .wl-year-chip b {
   font-size: var(--t-lead);
-  font-weight: 800;
+  font-weight: 700;
 }
 .wl-year-chip small {
   font-size: var(--t-label);
-  font-weight: 600;
+  font-weight: 700;
   opacity: 0.75;
 }
 .wl-year-chip[aria-checked="true"] {
@@ -1360,7 +1360,7 @@ html:root[data-platform] #omni-hint .hint-pill[hidden] {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--t-body);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.25;
 }
 .wl-air-t b:empty {
@@ -1368,7 +1368,7 @@ html:root[data-platform] #omni-hint .hint-pill[hidden] {
 }
 .wl-air-t small {
   font-size: var(--t-foot);
-  font-weight: 600;
+  font-weight: 400;
   opacity: 0.85;
 }
 .wl-day {

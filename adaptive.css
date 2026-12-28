@@ -238,6 +238,7 @@
   }
   .hj-field b {
     font-size: var(--t-lead);
+    font-weight: 700;
   }
   .pm-route i {
     display: none;
