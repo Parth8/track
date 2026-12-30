@@ -6,11 +6,12 @@
 // version, never a mix of an old page and new code. Only this site's own files are kept; live
 // data (the API), map tiles and photos come from elsewhere and aren't. "Update" in You clears this.
 //
-// What to keep: the page tells this worker every file it loaded (see main.js), so a first visit
-// is enough to work offline afterwards, with no list here to keep up to date.
+// What to keep: the build lists its own files in offline.json, so a first visit is enough to work
+// offline afterwards, every screen included. Their names change with what's in them: a file that is
+// already kept is never fetched twice, and one no version uses any more is dropped.
 
-const CACHE = "track-offline-v2";
-const SHELL = ["./", "./index.html", "./tokens.css", "./styles.css", "./platforms.css", "./flavour.css", "./theme.css", "./plan.css", "./adaptive.css", "./manifest.webmanifest", "./favicon.svg"];
+const CACHE = "track-offline-v3";
+const SHELL = ["/", "/index.html", "/theme.js", "/manifest.webmanifest", "/favicon.svg"];
 const SLOW_MS = 4000; // the page itself: longer than this, with a kept copy to hand, use the copy
 const fromCopy = new Set(); // pages (clients) that were opened from the kept copies
 const CLIENTS = "track-clients"; // the same list, kept: the browser stops an idle worker and forgets the Set
@@ -19,7 +20,7 @@ self.addEventListener("install", (e) => {
   e.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.addAll(SHELL).catch(() => {}))
+      .then((c) => Promise.all([c.addAll(SHELL).catch(() => {}), keepBuild(c)]))
       .then(() => self.skipWaiting())
   );
 });
@@ -33,28 +34,27 @@ self.addEventListener("activate", (e) => {
   );
 });
 
-// The page's list of what it loaded: keep a copy of each (from the browser's own cache, cheaply)
-self.addEventListener("message", (e) => {
-  const urls = Array.isArray(e.data?.keep) ? e.data.keep : [];
-  const mine = urls.filter((u) => {
-    try {
-      return new URL(u).origin === self.location.origin;
-    } catch {
-      return false;
+/** Every file of the newest build, fetched a few at a time; then the ones it no longer has are dropped. */
+async function keepBuild(c) {
+  const list = await fetch("/offline.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null), () => null);
+  if (!Array.isArray(list)) return;
+  const todo = [];
+  for (const u of list) if (!(await c.match(u))) todo.push(u);
+  let missed = 0;
+  const next = async () => {
+    for (let u; (u = todo.shift()); ) {
+      const res = await fetch(u).catch(() => null);
+      res?.ok ? await c.put(u, res) : missed++;
     }
-  });
-  e.waitUntil?.(
-    caches.open(CACHE).then((c) =>
-      Promise.all(
-        mine.map(async (u) => {
-          if (await c.match(u, { ignoreSearch: true })) return;
-          const res = await fetch(u).catch(() => null);
-          if (res?.ok && res.type === "basic") await c.put(u, res);
-        })
-      )
-    )
-  );
-});
+  };
+  await Promise.all([next(), next(), next(), next()]);
+  if (missed) return; // cut off halfway: the older version's files stay until this one is whole
+  const now = new Set(list);
+  for (const r of await c.keys()) if (new URL(r.url).pathname.startsWith("/assets/") && !now.has(new URL(r.url).pathname)) await c.delete(r);
+}
+
+// The app opened, or has a new version: have all of it here
+self.addEventListener("message", (e) => e.data === "keep" && e.waitUntil(caches.open(CACHE).then(keepBuild)));
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;

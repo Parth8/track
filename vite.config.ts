@@ -1,7 +1,25 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+
+const js = (f: string) => readFileSync(path.resolve(import.meta.dirname, "js", f), "utf8");
+
+/**
+ * Three modules also keep a fixed address: a running Track asks js/version.js whether there's a newer
+ * one, and 404.html opens share links with js/links.js and js/move.js. And offline.json lists every
+ * file the build named, for the service worker to keep.
+ */
+const fixed = (): Plugin => ({
+  name: "track-fixed-files",
+  apply: "build",
+  transformIndexHtml: (html) => html.replace("%VERSION%", /VERSION = "([^"]+)"/.exec(js("version.js"))![1]),
+  generateBundle(_, bundle) {
+    for (const f of ["version.js", "links.js", "move.js"]) this.emitFile({ type: "asset", fileName: `js/${f}`, source: js(f) });
+    this.emitFile({ type: "asset", fileName: "offline.json", source: JSON.stringify(Object.keys(bundle).filter((f) => f.startsWith("assets/") && !/\.map$/.test(f)).map((f) => `/${f}`)) });
+  },
+});
 
 // The app is in app/, the data modules it runs on in js/. The built site goes to dist/, which is
 // what Cloudflare serves (wrangler.jsonc). The repository's own index.html is not the app: it's the
@@ -9,7 +27,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
   root: "app",
   base: "/",
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), fixed()],
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "app/src"), "~": path.resolve(import.meta.dirname, "js") } },
   build: { assetsInlineLimit: 0, outDir: "../dist", emptyOutDir: true, target: "es2022", chunkSizeWarningLimit: 700 },
   server: { fs: { allow: [".."] } },

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { CalendarIcon, ClockIcon, LocateIcon, RefreshCwIcon, WifiOffIcon } from "lucide-react";
+import { ArmchairIcon, CalendarIcon, ClockIcon, LocateIcon, PinIcon, RefreshCwIcon, ShareIcon, WifiOffIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ago, flightArrival, flightNo, longDate } from "~/util.js";
 import { flightCadence } from "~/cadence.js";
@@ -7,18 +7,27 @@ import { flightTrips, isFlight, isPast, stopOf, journeyById, journeysForRun, rec
 import { put } from "~/live.js";
 import { forgetLive } from "~/know.js";
 import { untellArrival, withTravellerReports } from "~/run-end.js";
-import { trainCadence } from "~/train-view.js";
+import { flightShare, flightView } from "~/flight-view.js";
+import { tripLink } from "~/links.js";
+import { savedAs, withTrip } from "~/shared-trip.js";
+import { trainCadence, trainView } from "~/train-view.js";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { OwnIsland } from "@/components/app/island";
 import { Pushed } from "@/components/app/screen";
 import { toast } from "@/components/app/toast";
 import { navigate, today, useRoute } from "@/lib/router";
+import { islandOf, pinFrom, samePin, togglePin, usePin } from "@/lib/pin";
+import { send } from "@/lib/share";
+import { openDetail, openSources } from "@/lib/sheets";
 import { trips, useNow } from "@/lib/store";
+import { Row } from "@/screens/today/cards";
 import { cn } from "@/lib/utils";
 import { Loading } from "./loader";
 import { Problem } from "./problem";
 import { Flight } from "./flight";
+import { guideTrip, SaveRun, SharedTrip } from "./shared";
 import { Train } from "./train";
 import { useSession } from "./use-session";
 
@@ -29,11 +38,12 @@ const savedOn = (no: string, date: string): any => {
 };
 
 /** A run, live: on its own page, or opened inside a saved trip's sheet (`inside`). */
-function useStatus({ mode, no, date, stop, inside, onStop }: { mode: "train" | "flight"; no: string; date: string; stop?: string; inside?: any; onStop?: (code: string) => void }) {
+function useStatus({ mode, no, date, stop, board, inside, shared, onStop }: { board?: string; shared?: boolean; mode: "train" | "flight"; no: string; date: string; stop?: string; inside?: any; onStop?: (code: string) => void }) {
   const s = useSession(mode, no, date, stop);
   const now = useNow(30000);
   trips.use();
   const here = React.useRef<HTMLLIElement>(null);
+  const head = React.useRef<any>(null);
   const train = mode === "train";
   const trip = inside ? journeyById(inside.id) || inside : train ? savedOn(no, date) : flightTrips(no, date)[0] || null;
   const d = s.data;
@@ -55,9 +65,18 @@ function useStatus({ mode, no, date, stop, inside, onStop }: { mode: "train" | "
     toast(msg);
     top();
   };
-  const note = d ? <Fresh mode={mode} d={d} stop={stop} /> : null;
+  const run = { mode, no, date, stop, board };
+  const guide = d && train && !inside ? guideTrip(journeysForRun(no, date)) : null;
+  const note = d ? (
+    <>
+      {guide ? <Row Icon={ArmchairIcon} tint="bg-train-soft text-train-foreground" title="Your coach, berth and platform" sub={[guide.coach, guide.seat, `boarding at ${guide.from.name}`].filter(Boolean).join(" · ")} onClick={() => openDetail(guide.id)} /> : null}
+      <Fresh mode={mode} d={d} stop={stop} />
+      {inside || shared ? null : <SaveRun run={run} d={d} />}
+    </>
+  ) : null;
   const view = (
     <>
+      {d && shared && !inside ? <SharedTrip run={run} d={d} /> : null}
       {d ? <Day d={d} mode={mode} date={date} /> : null}
       {d && s.err ? <Stale err={s.err} again={s.retry} at={s.at} /> : null}
       {!d && s.err ? <Problem err={s.err} mode={mode} no={no} date={date} again={s.retry} timetable={s.timetable} /> : null}
@@ -69,14 +88,17 @@ function useStatus({ mode, no, date, stop, inside, onStop }: { mode: "train" | "
           journey={trip}
           now={now}
           here={here}
+          head={head}
           acts={{ pick, told: retold, untell: () => trip && (untellArrival(journeyById(trip.id) || trip), retold("Taken back. Waiting for the railway's report again.")) }}
           after={note}
         />
       ) : null}
-      {d && !train ? <Flight f={d} journey={trip} now={now} after={note} /> : null}
+      {d && !train ? <Flight f={d} journey={trip} now={now} head={head} after={note} /> : null}
+      {d && train && !inside ? <p className="px-1 text-xs leading-relaxed text-muted-foreground">Small grey times are scheduled. Bold times are actual, or expected for stops ahead. Running data is crowd-sourced and can shift.</p> : null}
+      {d && !inside ? <Button variant="link" className="self-center text-muted-foreground" onClick={openSources}>Sources and credits</Button> : null}
     </>
   );
-  return { s, d, view, here };
+  return { s, d, view, here, head, trip, run, now };
 }
 
 export function LiveInside({ j }: { j: any }) {
@@ -90,11 +112,26 @@ export function Status() {
   const mode = r.mode!;
   const no = r.no;
   const train = mode === "train";
-  const { s, d, view, here } = useStatus({ mode, no, date: r.date || today(), stop: r.stop, onStop: (code) => navigate({ m: mode, no, d: r.date, s: code, b: r.board || null }, { replace: true, keepScroll: true }) });
+  const { s, d, view, here, head, trip, run, now } = useStatus({ mode, no, date: r.date || today(), stop: r.stop, board: r.board, shared: r.shared, onStop: (code) => navigate({ m: mode, no, d: r.date, s: code, b: r.board || null }, { replace: true, keepScroll: true }) });
   const jump = useAway(here, !!d);
   React.useEffect(() => {
     document.title = d ? `${(train ? `${no} ${d.name || ""}` : `${d.number} ${d.departure?.code}-${d.arrival?.code}`).trim()} · Track` : "Track";
   }, [d, train, no]);
+  const pin = usePin();
+  const pinned = samePin(pin, run);
+  const island = React.useMemo(() => (d ? islandOf(run, d, trip) : null), [d, trip, run.stop, now]);
+  React.useEffect(() => void (island && pinFrom(run, island)), [island]);
+  const share = () => {
+    const sh = withTrip(train ? (trainView(d, { stop: run.stop, journey: trip }) as any).share : flightShare(flightView(d, { journey: trip } as any)), run);
+    void send({
+      picture: () => import("~/share-card.js").then((m: any) => m.renderShareImage(sh)),
+      name: `${mode}-${no}`,
+      title: document.title,
+      text: sh.text,
+      url: tripLink({ mode, no, date: run.date, stop: train ? run.stop || null : null, board: train ? run.board || (savedAs(run) as any)?.from?.code || null : null } as any),
+      copied: "Link copied",
+    });
+  };
   const refresh = async () => (await s.refresh()) && toast("Updated just now");
   return (
     <Pushed
@@ -103,12 +140,17 @@ export function Status() {
       sub={d ? (train ? d.name : `${d.departure.code} to ${d.arrival.code}`) : null}
       back={{ m: mode }}
       actions={
-        <Button variant="ghost" size="icon" aria-label="Refresh" aria-busy={s.busy} onClick={refresh}>
+        <>
+          {island ? <Button variant="ghost" size="icon" aria-pressed={pinned} aria-label={pinned ? "Unpin from the top" : "Pin to the top, even after closing the app"} onClick={() => togglePin(run, island)}><PinIcon className={cn("size-5", pinned && "fill-current text-primary")} /></Button> : null}
+          {d ? <Button variant="ghost" size="icon" aria-label="Share" onClick={share}><ShareIcon className="size-5" /></Button> : null}
+          <Button variant="ghost" size="icon" aria-label="Refresh" aria-busy={s.busy} onClick={refresh}>
           <RefreshCwIcon className={cn("size-5", s.busy && "animate-spin")} />
-        </Button>
+          </Button>
+        </>
       }
     >
       {view}
+      {island ? <OwnIsland run={run} island={island} anchor={head} /> : null}
       <AnimatePresence>
         {jump ? (
           <motion.div initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 24, opacity: 0 }} className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar)+1.5rem+env(safe-area-inset-bottom))] z-30 flex justify-center lg:bottom-6">

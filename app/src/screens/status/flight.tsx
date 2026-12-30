@@ -37,7 +37,7 @@ const ORDER: Record<string, string> = {
   diverted: "map | route times",
 };
 
-export function Flight({ f, journey, now, after }: { f: any; journey?: any; now: number; after?: React.ReactNode }) {
+export function Flight({ f, journey, now, after, head }: { head?: React.Ref<HTMLElement>; f: any; journey?: any; now: number; after?: React.ReactNode }) {
   const v: any = React.useMemo(() => flightView(f, { journey, now }), [f, journey, now]);
   const [inboundOpen, setInbound] = React.useState(false);
   const where = React.useRef<HTMLDivElement>(null);
@@ -68,7 +68,7 @@ export function Flight({ f, journey, now, after }: { f: any; journey?: any; now:
         {f.status.servedStale ? (
           <Alert className="rounded-2xl border-0 bg-secondary"><InfoIcon /><AlertDescription>Showing the update from {f.status.checkedAt ? clock(f.status.checkedAt, v.depTz) : "a while ago"}. {f.status.note || "Live data is catching up."}</AlertDescription></Alert>
         ) : null}
-        <Hero v={v} onContext={seeInbound} />
+        <Hero v={v} onContext={seeInbound} head={head} />
         {after}
         {one}
       </div>
@@ -83,12 +83,12 @@ export function Flight({ f, journey, now, after }: { f: any; journey?: any; now:
 
 /* ---------- the headline, under the sky it's flying in ---------- */
 
-function Hero({ v, onContext }: { v: any; onContext: () => void }) {
+function Hero({ v, onContext, head }: { head?: React.Ref<HTMLElement>; v: any; onContext: () => void }) {
   const { f, dep, arr, phase, banner: b } = v;
   const spot = v.located ? f.position : phase === "landed" ? arr : dep;
   const when = phase === "pre" ? Date.parse(v.depTime) : phase === "landed" ? Date.parse(v.arrTime) : v.now;
   return (
-    <Sky at={when || v.now} lat={spot.lat} lon={spot.lon} aria-live="polite" className="flex flex-col gap-5 p-5">
+    <Sky ref={head} at={when || v.now} lat={spot.lat} lon={spot.lon} aria-live="polite" className="flex flex-col gap-5 p-5">
       <div className="flex items-center gap-3">
         <AirlineLogo no={f.number} day={f.date} />
         <div className="min-w-0 flex-1 leading-tight">

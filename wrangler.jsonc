@@ -1,12 +1,13 @@
-// The Track site at trackapp.dev: Cloudflare serves the files in this folder as they are.
+// The Track site at trackapp.dev: Cloudflare builds the app (vite.config.ts) and serves dist/.
 // (The live-data API is a separate Worker, journey-api, in worker/.)
 {
   "name": "trackapp",
   "compatibility_date": "2026-12-01",
   // Runs only for share links (run_worker_first): previews for chat apps, a 200 for people
   "main": "site/worker.js",
+  "build": { "command": "npm ci --no-audit --no-fund && npm run build" },
   "assets": {
-    "directory": ".",
+    "directory": "dist",
     "binding": "ASSETS",
     "run_worker_first": ["/t/*", "/f/*", "/j/*"],
     // Anything else that isn't a file: 404.html opens Track

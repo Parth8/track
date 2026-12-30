@@ -24,7 +24,7 @@ export type TrainActs = {
 };
 
 /** A train's page: your stop first, then the run, stop by stop. */
-export function Train({ run, stop, journey, acts, now, after, here }: { run: any; stop?: string; journey?: any; acts: TrainActs; now: number; after?: React.ReactNode; here?: React.Ref<HTMLLIElement> }) {
+export function Train({ run, stop, journey, acts, now, after, here, head }: { head?: React.Ref<HTMLDivElement>; run: any; stop?: string; journey?: any; acts: TrainActs; now: number; after?: React.ReactNode; here?: React.Ref<HTMLLIElement> }) {
   const v: any = React.useMemo(() => trainView(run, { stop, journey }), [run, stop, journey, now]);
   const [foldOpen, setFold] = React.useState(false);
   const [laterOpen, setLater] = React.useState(false);
@@ -51,7 +51,7 @@ export function Train({ run, stop, journey, acts, now, after, here }: { run: any
       <div className="flex min-w-0 flex-col gap-4">
         {v.unreported && journey ? <Tell run={run} stop={run.stops.find((x: any) => x.code === mine.code) || mine} journey={journey} end={v.end} onSaved={acts.told} /> : null}
 
-        <Panel role="region" aria-labelledby="hero-place" className="gap-4">
+        <Panel ref={head} role="region" aria-labelledby="hero-place" className="gap-4">
           {v.board ? (
             <>
               <div className="flex items-center gap-3">
@@ -234,7 +234,7 @@ function Row({ r, pick, here, unfold, later }: { r: any; pick: (c: string) => vo
 function Cell({ c, word }: { c: any; word: string }) {
   if (!c) return null;
   return (
-    <span aria-label={c.label ? `${word === "Arr" ? "Arrives" : "Departs"}: ${c.label}` : undefined} className="flex w-16 shrink-0 flex-col items-end text-right leading-tight">
+    <span aria-label={c.label ? `${word === "Arr" ? "Arrives" : "Departs"}: ${c.label}` : undefined} className="flex w-[4.625rem] shrink-0 flex-col items-end text-right leading-tight whitespace-nowrap">
       <span className="text-[0.6875rem] text-muted-foreground">{word}{c.sched ? <> <Time iso={c.sched} /></> : null}</span>
       {c.due ? <b className="text-sm font-semibold text-warning-foreground">Due now</b> : <b className={cn("text-[0.9375rem] font-semibold", c.tone === "est" ? "text-muted-foreground" : toneInk[c.tone])}><Time iso={c.shown} shift={c.shift} approx={c.projected} /></b>}
       {c.range ? <span className="text-[0.6875rem] text-muted-foreground">{c.range}</span> : null}
