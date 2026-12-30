@@ -91,27 +91,56 @@ svg[data-away] * { animation-play-state: paused !important; }
 [data-theme="dark"][data-world="peaks"], [data-world="peaks"] [data-theme="dark"] { --world-soft: #41296b; --world-ink: #dcc4ff; }
 
 /* The colours of things you hold: a train's ticket, a flight's, a journey's, a question, you, a pass.
-   Each is lit from its top left by a warmer or lighter neighbour on the colour wheel and turns, at the
-   far corner, to the one on its other side, so it shifts in hue and never just gets darker. Over it,
-   the rings of an old sunburst poster and the grain of its print. Same in both themes, always dark ink. */
-:is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun) {
-  --rings: 100% 0%;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .05 0 0 0 0 .06 0 0 0 0 .2 0 0 0 .55 -.17'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E") 0 0 / 160px,
-    repeating-radial-gradient(circle at var(--rings), oklch(1 0 0 / 0%) 0 15px, oklch(1 0 0 / 17%) 16px 29px, oklch(1 0 0 / 0%) 30px),
-    radial-gradient(95% 85% at 0% 0%, var(--h-light), transparent 62%),
-    radial-gradient(90% 110% at 100% 100%, var(--h-far), transparent 65%),
-    var(--h-base);
-  color: #0d1033;
+   Light coming through deep colour: four soft clouds of it over a dark ground, brightest at the top and
+   away from the words, melting into each other, with the grain of film. It drifts, slowly. Words on it
+   are white in both themes. */
+:is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--h0);
+  color: #fff;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -22%;
+    z-index: -20;
+    background:
+      radial-gradient(46% 38% at 84% 14%, var(--h4), color-mix(in oklab, var(--h4) 55%, transparent) 34%, transparent 72%),
+      radial-gradient(62% 52% at 62% 30%, var(--h3), color-mix(in oklab, var(--h3) 52%, transparent) 40%, transparent 76%),
+      radial-gradient(70% 60% at 18% 22%, var(--h2), color-mix(in oklab, var(--h2) 55%, transparent) 42%, transparent 78%),
+      radial-gradient(75% 62% at 92% 88%, var(--h1), color-mix(in oklab, var(--h1) 55%, transparent) 45%, transparent 80%);
+    animation: hue-drift 16s ease-in-out infinite alternate;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -15;
+    pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 180px;
+    mix-blend-mode: overlay;
+    opacity: 0.34;
+  }
 }
-.hue-train { --h-light: #ffe08a; --h-base: #ff9f5f; --h-far: #ff7fa3; }
-.hue-flight { --h-light: #b5f3f5; --h-base: #6cc0ff; --h-far: #9c9bff; }
-.hue-journey { --h-light: #ecf794; --h-base: #6fe3a8; --h-far: #4cc9ee; }
-.hue-ask { --h-light: #ffc9ea; --h-base: #b8a5ff; --h-far: #74b6ff; }
-.hue-you { --h-light: #ffd98a; --h-base: #ff9fc0; --h-far: #b592ff; }
-.hue-sun { --h-light: #fff39c; --h-base: #ffc94a; --h-far: #ff9470; }
-:nth-child(3n + 2):is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun) { --rings: 0% 110%; }
-:nth-child(3n):is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun) { --rings: 110% 100%; }
+@keyframes hue-drift { to { transform: translate(-7%, 5%) scale(1.12) rotate(4deg); } }
+/* ground, far corner, near cloud, middle, light */
+.hue-train { --h0: #1c0a1e; --h1: #5b1a6b; --h2: #a3215a; --h3: #e2502f; --h4: #ffd36b; }
+.hue-flight { --h0: #0c1236; --h1: #5a2d74; --h2: #2f49c9; --h3: #6f93f5; --h4: #ffe0ee; }
+.hue-journey { --h0: #04201f; --h1: #0e4a78; --h2: #0b7a5c; --h3: #35c486; --h4: #e9ff9c; }
+.hue-ask { --h0: #110b28; --h1: #35209a; --h2: #7a259c; --h3: #d33c86; --h4: #ffe45c; }
+.hue-you { --h0: #1d0f36; --h1: #2b3fae; --h2: #7a35cf; --h3: #e2649f; --h4: #ffd0b0; }
+.hue-sun { --h0: #260c14; --h1: #6b1b4d; --h2: #b23a22; --h3: #f08a2c; --h4: #fff09a; }
+.hue-aurora { --h0: #071a2e; --h1: #3c2a96; --h2: #0f6c86; --h3: #3fd0b8; --h4: #d9fff0; }
+.hue-dusk { --h0: #14102b; --h1: #8a2f5e; --h2: #3f3aa8; --h3: #a583f0; --h4: #ffc9d6; }
+:nth-child(3n + 2):is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk)::before { scale: -1 1; }
+:nth-child(3n):is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk)::before { inset: -10% -45% -45% -10%; }
+/* Words at the top: the light comes from below */
+.hue-low.hue-low::before { scale: 1 -1; inset: -14% -22% -34%; }
+@media (prefers-reduced-motion: reduce) { :is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk)::before { animation: none; } }
+html[data-covered] #root :is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk)::before { animation-play-state: paused; }
+/* On them, an icon is a piece of glass */
+:is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk) .sticker { background: oklch(1 0 0 / 18%); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px oklch(1 0 0 / 26%), 0 6px 14px -4px oklch(0 0 0 / 40%); }
 /* A soft card in its tab's colour, turning a little towards the paper */
 .world-card { background: radial-gradient(100% 120% at 0% 0%, var(--world-soft), transparent 75%), radial-gradient(90% 120% at 100% 100%, color-mix(in oklab, var(--world) 42%, var(--card)), transparent 80%), var(--card); color: var(--world-ink); }
 

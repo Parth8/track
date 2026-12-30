@@ -240,8 +240,8 @@ function roll(x, text, px, py, size, color, t) {
 /* ---------------- what's behind it all ---------------- */
 
 // Each colour as three neighbours on the wheel, lit from the top left: they turn, they never just darken
-const TURNS = { sun: ["#ffec94", "#ffd23f", "#ffa257"], mint: ["#c0f7b4", "#3fdca4", "#3fc3e4"], coral: ["#ffb27d", "#ff6272", "#ee6fc0"], cobalt: ["#3f9bff", "#2f5dff", "#6b3df2"] };
-/** A scene's whole ground: the colour turning, a sunburst opening from its corner; at night, stars and a slow aurora. */
+const TURNS = { sun: ["#fff3b0", "#ffcf4a", "#ff8f6b", "#ff9ed2"], mint: ["#e6ffb0", "#4fe0ae", "#5aa9ff", "#fff0a0"], coral: ["#ffd08a", "#ff7a80", "#d982ff", "#fff0a8"], cobalt: ["#37b6ff", "#2f5dff", "#7a2ff0", "#ff6fb5"] };
+/** A scene's whole ground: clouds of colour melting into each other under the grain of film; at night, stars and a slow aurora. */
 function ground(x, name, H, bleed, t, C) {
   const [left, wide] = [-bleed, W + 2 * bleed];
   const turn = TURNS[name];
@@ -263,13 +263,37 @@ function ground(x, name, H, bleed, t, C) {
     }
     return;
   }
-  const g = x.createLinearGradient(0, 0, W * 0.75, H);
-  turn.forEach((c, i) => g.addColorStop([0, 0.45, 1][i], c));
-  x.fillStyle = g;
+  x.fillStyle = turn[1];
   x.fillRect(left, 0, wide, H);
-  x.strokeStyle = "rgba(255,255,255,.13)";
-  x.lineWidth = 44;
-  for (let r = ((t * 22) % 104) + 40; r < H * 1.15; r += 104) (x.beginPath(), x.arc(W * 0.92, H * 0.06, r, 0, TAU), x.stroke());
+  // Clouds of the others melting into it, each on its own slow way
+  const sway = (a, b) => 0.07 * Math.sin(t * a + b);
+  for (const [px, py, r, hue, a] of [[0.05 + sway(0.21, 0), 0.1, 0.95, turn[0], 0.95], [1 + sway(0.17, 2), 0.86 + sway(0.13, 1), 1.05, turn[2], 0.95], [0.92 + sway(0.25, 4), 0.02, 0.62, turn[3], 0.9], [0.1, 0.92 + sway(0.19, 3), 0.7, turn[0], 0.55]]) {
+    const g = x.createRadialGradient(px * W, py * H, 0, px * W, py * H, r * W);
+    g.addColorStop(0, alpha(hue, a));
+    g.addColorStop(0.45, alpha(hue, a * 0.5));
+    g.addColorStop(1, alpha(hue, 0));
+    x.fillStyle = g;
+    x.fillRect(left, 0, wide, H);
+  }
+  grain ||= speckle();
+  x.fillStyle = x.createPattern(grain, "repeat");
+  x.fillRect(left, 0, wide, H);
+}
+let grain = null;
+/** The grain of film: one small square of it, laid like tiles. */
+function speckle() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const x = c.getContext("2d");
+  const d = x.createImageData(256, 256);
+  let n = 7;
+  for (let i = 0; i < d.data.length; i += 4) {
+    n = (n * 16807) % 2147483647;
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = n % 2 ? 255 : 10;
+    d.data[i + 3] = (n >> 8) % 26;
+  }
+  x.putImageData(d, 0, 0);
+  return c;
 }
 
 /* ---------------- the player's one frame ---------------- */

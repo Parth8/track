@@ -199,6 +199,9 @@ export const Backdrop = ({ of }: { of: Place }) => (
     <Scene of={of} part="land" className={cn(TOP, "-z-[5]")} />
   </>
 );
+/** Each journey keeps a colour of its own, whichever list it's in. */
+const HUES = ["hue-journey", "hue-you", "hue-sun", "hue-aurora", "hue-dusk", "hue-flight", "hue-train", "hue-ask"];
+export const hueOf = (id: string) => HUES[[...String(id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length];
 /** The six tracks sweeping across a card, from its corner. */
 export const Ribbon = ({ className }: { className?: string }) => (
   <svg aria-hidden viewBox="0 0 390 420" preserveAspectRatio="xMidYMid slice" className={cn("pointer-events-none absolute overflow-visible", className)}><g className="sc-sway"><Tracks w={13} d="M-20 560C70 480 120 260 200 180S330 60 470 60" /></g></svg>

@@ -85,7 +85,7 @@ export function Again() {
         {list.map(({ j, n }) => (
           <li key={kindOf(j) + j.from.code + j.to.code} className="snap-start">
             <a {...linkTo({ m: kindOf(j), by: "route", from: j.from.code, to: j.to.code })} aria-label={`${shortName(j.from.name)} to ${shortName(j.to.name)}, ${n} trip${n === 1 ? "" : "s"}. Look it up again`} className={cn("press flex h-40 w-42 flex-col justify-between rounded-3xl p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60", isFlight(j) ? "hue-flight" : "hue-train")}>
-              <span className="flex items-center justify-between"><span aria-hidden className="sticker">{isFlight(j) ? <PlaneIcon className="fill-current" /> : <TrainFrontIcon />}</span><small className="tn rounded-full bg-white/50 px-2 py-0.5 text-xs font-semibold">{n} trip{n === 1 ? "" : "s"}</small></span>
+              <span className="flex items-center justify-between"><span aria-hidden className="sticker">{isFlight(j) ? <PlaneIcon className="fill-current" /> : <TrainFrontIcon />}</span><small className="tn rounded-full bg-white/20 px-2 py-0.5 backdrop-blur-md text-xs font-semibold">{n} trip{n === 1 ? "" : "s"}</small></span>
               <span><b className="flex items-center gap-1 text-xl leading-none font-bold tracking-tight">{j.from.code}<ArrowRightIcon className="size-4" />{j.to.code}</b><span className="mt-1.5 block truncate text-[0.8125rem] font-medium opacity-80">{shortName(j.from.name)} to {shortName(j.to.name)}</span></span>
             </a>
           </li>
@@ -104,7 +104,7 @@ export const AskCard = () => (
       <span aria-hidden className="sticker"><SparklesIcon /></span>
     </a>
     <ul className="mt-4 flex flex-col items-start gap-2">
-      {SAY.map((q, i) => <li key={q} style={{ marginLeft: i * 22 }}><a {...linkTo({ v: "ask", q })} className="press inline-flex min-h-11 items-center rounded-3xl rounded-bl-md bg-white/65 px-4 text-[0.9375rem] font-semibold">{q}</a></li>)}
+      {SAY.map((q, i) => <li key={q} style={{ marginLeft: i * 22 }}><a {...linkTo({ v: "ask", q })} className="press inline-flex min-h-11 items-center rounded-3xl rounded-bl-md bg-white/18 px-4 backdrop-blur-md text-[0.9375rem] font-semibold">{q}</a></li>)}
     </ul>
   </section>
 );

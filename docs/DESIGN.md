@@ -198,8 +198,8 @@ logo, the line a trip runs along, the tracks across every scene, the foot of a m
 arcs and the year film.
 
 **The year film** (`js/film.js`) is the same place at its loudest. Every card stands on a ground: at night the
-sky with a slow aurora and stars, by day one of four sunbursts (sun, mint, coral, cobalt), each a gradient that
-turns through three neighbouring hues with rings opening from a corner. One thing moves per card and it is
+sky with a slow aurora and stars, by day one of four meshes (sun, mint, coral, cobalt): clouds of neighbouring
+hues melting into each other under the grain of film. One thing moves per card and it is
 always the thing being counted: a clock's hand sweeps the hours on board, the months are a hill the sun stands
 over, places are stamps, and the last card is your own earth with the year's routes on it. Words are Comfortaa,
 drawn a touch heavier; numbers that are facts stay in Geist. Ink is night (`#0d1033`) on every daylight ground.
@@ -209,10 +209,12 @@ the coast (coral), Journeys the road (mint), Search the city (indigo), You the m
 runs from its sky (`Backdrop`), through a wash of its colour, down to its ground (`Ground`). The title
 stands between the sky and the land, so the land hides its feet, and it sets behind it as you scroll.
 
-**Things you hold** (a ticket, a tile, a tool) wear a `hue-*`: three neighbours on the colour wheel, lit
-from the top left, turning in hue and never just getting darker, with a sunburst's rings and a print's
-grain. Always dark ink. Their icon is a `sticker`: ink, white edge, a little crooked.
-One hue has one meaning: train, flight, journey, ask, you, sun (time and passes).
+**Things you hold** (a ticket, a tile, a tool) wear a `hue-*`: light coming through deep colour. Four soft
+clouds over a dark ground melt into each other, brightest at the top and away from the words, under the grain
+of film, and drift slowly. Never rings, never a flat two-colour fade. Words on them are white in both themes and
+at least 4.5:1 where they sit; where the title is at the top, add `hue-low` and the light comes from below.
+Their icon is a `sticker`: a crooked piece of glass. Train and flight keep one hue each; a journey has a colour
+of its own (`hueOf`), the same wherever it's shown.
 
 What a delay's colour means is decided once, in `js/util.js` (`delayTone`), for every screen.
 

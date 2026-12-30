@@ -35,7 +35,7 @@ export function Me({ all }: { all: any[] }) {
   const [name, setName] = React.useState(myName());
   React.useEffect(() => setName(myName()), [myName()]);
   return (
-    <Panel data-theme="light" className="hue-you relative flex-row items-center gap-4 overflow-hidden border-0">
+    <Panel data-theme="dark" className="hue-you relative flex-row items-center gap-4 overflow-hidden border-0">
       <div className="flex flex-col items-center gap-1">
         <Pick accept="image/*" label={has ? "Change your photo" : "Add your photo"} className={facePick} onFiles={(f) => photo(f, (url) => (setMyPhoto(url) === false ? toast("Couldn't save the photo on this phone.") : (looks.bump(), toast("Photo added. It shows on your passes."))))}>
           <Face className="size-18 text-2xl" />

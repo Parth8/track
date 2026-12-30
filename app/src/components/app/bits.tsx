@@ -56,7 +56,7 @@ export function Face({ name = null, className }: { name?: string | null; classNa
   return (
     <Avatar className={cn("size-9", className)}>
       {src ? <AvatarImage src={src} alt="" /> : null}
-      <AvatarFallback className="bg-[color-mix(in_oklab,var(--world)_30%,var(--card))] text-[0.8em] font-bold text-link">{initials(name || myName() || "You")}</AvatarFallback>
+      <AvatarFallback className="bg-[color-mix(in_oklab,var(--world)_30%,var(--card))] text-[0.8em] font-bold text-link in-[[class*=hue-]]:bg-white/20 in-[[class*=hue-]]:text-white">{initials(name || myName() || "You")}</AvatarFallback>
     </Avatar>
   );
 }

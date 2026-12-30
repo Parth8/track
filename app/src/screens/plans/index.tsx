@@ -16,6 +16,7 @@ import { linkTo, navigate, useRoute } from "@/lib/router";
 import { keep, useNow, usePlans, useTrips } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { Journey } from "./journey";
+import { hueOf } from "@/components/app/scene";
 import { dayShort, ends, geo, legOf, loadGeo, modeOf, NO_ROOM, placeName, resolved, spanOf, timeIn, wayOf } from "./words";
 
 /** Journeys: the list, one of yours, or one someone shared. */
@@ -113,7 +114,7 @@ function PlanCard({ p, now }: { p: any; now: number }) {
   return (
     <a {...linkTo({ v: "plans", id: p.id })} className="press block rounded-3xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <Panel className="gap-0 overflow-visible bg-transparent p-0 shadow-none">
-        <div data-theme="light" data-morph={`plan|${p.id}`} className="hue-journey notch-b rounded-t-3xl p-5">
+        <div data-theme="dark" data-morph={`plan|${p.id}`} className={cn(hueOf(p.id), "hue-low notch-b rounded-t-3xl p-5")}>
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1"><h2 className="line-clamp-2 poster wrap-anywhere text-3xl leading-tight">{p.name || "Journey"}</h2><p className="truncate font-medium opacity-80">{wayOf(legs)}</p></div>
           {stage ? <Badge variant={stage.v}>{stage.text}</Badge> : null}
@@ -124,7 +125,7 @@ function PlanCard({ p, now }: { p: any; now: number }) {
             {legs.slice(0, 8).map((l, i) => {
               const { Icon, ink, on } = modeOf(l.mode);
               const past = sum.states[i] === "done";
-              return <React.Fragment key={l.id}>{i ? <i className={cn("h-2 min-w-1 flex-1", past ? "bg-[#0d1033]" : "bg-[#0d1033]/20")} /> : null}<span className={cn("grid size-10 shrink-0 ring-3 ring-white/70 place-items-center rounded-full", on)} style={{ background: ink }}><Icon className="size-4" /></span></React.Fragment>;
+              return <React.Fragment key={l.id}>{i ? <i className={cn("h-2 min-w-1 flex-1", past ? "bg-white" : "bg-white/25")} /> : null}<span className={cn("grid size-10 shrink-0 ring-3 ring-white/25 place-items-center rounded-full", on)} style={{ background: ink }}><Icon className="size-4" /></span></React.Fragment>;
             })}
           </div>
         ) : null}

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Panel, type Tone } from "@/components/app/bits";
+import { hueOf } from "@/components/app/scene";
 import { Knock } from "@/components/app/knock";
 import { ask } from "@/components/app/present";
 import { Pushed } from "@/components/app/screen";
@@ -77,7 +78,7 @@ export function Journey({ plan, legs, sharedId }: { plan: any; legs: any[]; shar
       <Knock list={knockOns(legs, now) as any[]} />
       <div className={cn("grid items-start gap-4 md:grid-cols-2", card)}>
         <div className="flex min-w-0 flex-col gap-4 md:sticky md:top-20">
-          {nx >= 0 && legs[nx].dep ? <NowCard l={legs[nx]} on={states[nx] === "now"} now={now} /> : null}
+          {nx >= 0 && legs[nx].dep ? <NowCard hue={hueOf(plan.id || sharedId || "")} l={legs[nx]} on={states[nx] === "now"} now={now} /> : null}
           {drawn.length ? (
             <Panel className="relative h-80 overflow-hidden p-0 md:h-[28rem]">
               <Lost><React.Suspense fallback={<Skeleton className="size-full rounded-none" />}><JourneyMap legs={drawn.map((l) => ({ ...l, state: states[legs.indexOf(l)] }))} me={me} follow={follow} /></React.Suspense></Lost>
@@ -158,7 +159,7 @@ function Dot({ mode, className }: { mode: string; className?: string }) {
 }
 
 /** Where you are in it: the leg on now, or the next one. */
-function NowCard({ l, on, now }: { l: any; on: boolean; now: number }) {
+function NowCard({ hue, l, on, now }: { hue: string; l: any; on: boolean; now: number }) {
   const tz = l.tz || IST;
   const dep = l.expDep || l.dep;
   const mins = Math.round((Date.parse(dep) - now) / 60000);
@@ -167,7 +168,7 @@ function NowCard({ l, on, now }: { l: any; on: boolean; now: number }) {
   const when = on ? (l.arr ? `due at ${placeName(l.to)} ${timeIn(l.expArr || l.arr, l.arrTz || tz)}` : "on now") : mins < 60 * 36 ? `in ${duration(Math.max(0, mins) * 60000)}` : `on ${dayShort(dep, tz)}`;
   const kicker = on ? (stay ? "Staying at" : "On now") : "Next";
   return (
-    <Panel role="region" aria-label={kicker} className={cn("flex-row items-center gap-4", on ? "rails bg-primary text-primary-foreground" : "hue-journey border-0")}>
+    <Panel role="region" aria-label={kicker} className={cn("flex-row items-center gap-4", on ? "rails bg-primary text-primary-foreground" : cn(hue, "border-0"))} data-theme={on ? undefined : "dark"}>
       <Dot mode={l.mode} className="size-12" />
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm", "opacity-80")}>{kicker}</p>

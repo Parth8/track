@@ -178,7 +178,7 @@ function TripRow({ j }: { j: any }) {
         className="group relative flex w-full touch-pan-y items-stretch text-left outline-none"
       >
         {/* The stub you tear off: the day, in the colour of its way of going */}
-        <span aria-hidden className={cn("tn notch-r flex w-20 shrink-0 flex-col items-center justify-center rounded-l-3xl leading-none", fl ? "hue-flight" : "hue-train", past && "saturate-50")}>
+        <span aria-hidden className={cn("hue-low tn notch-r flex w-20 shrink-0 flex-col items-center justify-center rounded-l-3xl leading-none", fl ? "hue-flight" : "hue-train", past && "saturate-50")}>
           <small className="text-sm font-semibold">{day({ weekday: "short" })}</small>
           <b className="my-1 text-[2.5rem] leading-none font-bold tracking-tighter">{day({ day: "numeric" })}</b>
           <small className="text-sm font-semibold">{day({ month: "short" })}</small>
