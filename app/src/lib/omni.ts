@@ -1,5 +1,6 @@
 import { rideIn, readTripPath } from "~/links.js";
 import { todayIn, IST } from "~/util.js";
+import type { Params } from "@/lib/router";
 
 // Countries' aircraft registration prefixes (ICAO nationality marks), longest first so "A6" wins.
 // Typed without a hyphen, a registration has to start with a two- or three-character one, so an
@@ -24,22 +25,26 @@ export function readOmni(value: string): Omni {
   if (/^\d{10}$/.test(x)) return { kind: "pnr", pnr: x };
   if (/^\d{5}$/.test(x)) return { kind: "train", no: x };
   if (/^\d{1,4}$|^\d{6,9}$/.test(x)) return { error: `Train numbers have 5 digits and PNRs have 10. That one has ${x.length}.` };
-  if (/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(x)) return { kind: "flight", no: x };
+  if (/^(?=.?[A-Z])[A-Z0-9]{2}-?\d{1,4}[A-Z]?$/.test(x)) return { kind: "flight", no: x.replace("-", "") }; // 6E-901 too
   if (isReg(x)) return { kind: "plane", reg: x };
   return { error: "That doesn't look like a train (12786), flight (6E 6254), PNR (10 digits) or plane (VT-IIK)." };
 }
 
-/** A Track link pasted in the box (a short share link, or the app's own address): its trip. */
-export function readTrackLink(value: string) {
-  const v = String(value || "").trim();
-  if (!/^(https?:\/\/)?[^\s]*\/(t|f)\/[A-Za-z0-9]+-\d|[?&]m=(train|flight)&/.test(v)) return null;
+/** A Track link pasted in the box, with or without the words it was sent with: where it goes in the app. */
+export function readTrackLink(value: string): Params | null {
+  const v = /(?:https?:\/\/)?[\w.:-]+\/(?:track\/)?(?:(?:t|f)\/[A-Za-z0-9]+-\d|j[/#]|\?)\S*/.exec(String(value || ""))?.[0];
+  if (!v) return null;
   try {
     const u = new URL(/^https?:/.test(v) ? v : `https://${v}`);
-    const short = readTripPath(u.pathname, todayIn(IST));
-    if (short) return { ...short, ride: rideIn(u.hash) };
     const p = u.searchParams;
+    const trip = readTripPath(u.pathname, todayIn(IST)) as any;
+    if (trip) return { m: trip.mode, no: trip.no, d: trip.date, s: trip.stop || null, b: trip.board || null, f: rideIn(u.hash) || null, shared: "1" };
+    const j = /\/j\/([0-9A-Za-z]{7})\/?$/.exec(u.pathname)?.[1] || (p.get("v") === "journey" && p.get("s"));
+    if (j) return { v: "journey", s: j };
+    if (u.hash.length > 1 && (/\/j\/?$/.test(u.pathname) || p.get("v") === "journey")) return { v: "journey", hash: u.hash };
     const mode = p.get("m");
-    if ((mode === "train" || mode === "flight") && p.get("no") && /^\d{4}-\d{2}-\d{2}$/.test(p.get("d") || "")) return { mode, no: p.get("no")!.toUpperCase(), date: p.get("d"), stop: p.get("s") || null, ride: p.get("f") };
+    if (p.get("reg") && isReg(p.get("reg")!)) return { m: "flight", reg: p.get("reg")!.toUpperCase() };
+    if ((mode === "train" || mode === "flight") && p.get("no") && /^\d{4}-\d{2}-\d{2}$/.test(p.get("d") || "")) return { m: mode, no: p.get("no")!.toUpperCase(), d: p.get("d"), s: p.get("s") || null, b: p.get("b") || null, f: p.get("f") || null, shared: "1" };
   } catch {
     /* not a link */
   }

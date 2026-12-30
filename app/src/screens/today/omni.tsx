@@ -25,9 +25,10 @@ export function Omni() {
   /** A link to a trip, or trips carried from the old address: taken as it is. */
   const taken = (text: string) => {
     if (isParcel(text)) return void takeParcel(text), true;
-    const t: any = readTrackLink(text);
-    if (t) navigate({ m: t.mode, no: t.no, d: t.date, s: t.stop || null, f: t.ride || null, shared: "1" });
-    return !!t;
+    const to = readTrackLink(text);
+    if (to?.hash) location.assign(`/?v=journey${to.hash}`); // the whole journey is in the link itself
+    else if (to) navigate(to);
+    return !!to;
   };
   const submit = (e: React.FormEvent) => {
     e.preventDefault();

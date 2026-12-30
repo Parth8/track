@@ -111,7 +111,8 @@ function Between({ c }: { c: any }) {
 }
 
 function remove(j: any) {
-  const undo = removeJourney(j.id) as (() => void) | null;
+  const undo = removeJourney(j.id) as (() => void) | null | undefined;
+  if (undo === undefined) return; // gone already: a second press
   if (!undo) return toast("Couldn't delete it: this phone's storage refused the change.");
   toast(`Deleted ${tripNumber(j)} on ${shortDay(boardDay(j))}`, { label: "Undo", run: undo });
 }

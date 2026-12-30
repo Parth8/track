@@ -13,6 +13,7 @@ import { Postmark } from "@/components/app/postmark";
 import { Page } from "@/components/app/screen";
 import { Tiles } from "@/components/app/tiles";
 import { useTrips } from "@/lib/store";
+import { shortName } from "@/lib/trip";
 import { Globe } from "./globe";
 import { Me, People } from "./people";
 import { Settings } from "./settings";
@@ -59,7 +60,7 @@ function Totals({ soon }: { soon: number }) {
   // The middle arrival, from 3 or more followed trips: said as what it is, the typical arrival
   const usual = st.medianDelay != null && st.recorded >= 3 ? `Typical arrival: ${Math.abs(st.medianDelay) < LATE_FROM ? "on time" : `${fmtMin(Math.abs(st.medianDelay))} ${st.medianDelay > 0 ? "late" : "early"}`}, from ${st.recorded} trips Track followed.` : null;
   return (
-    <section aria-label="Your travel, added up" className="flex flex-col gap-3">
+    <section aria-label="Your travel, added up" className="flex flex-col gap-4">
       <Tiles list={[
         { Icon: TicketCheckIcon, value: n0(st.count), label: st.count === 1 ? "trip taken" : "trips taken", tone: "track", big: true },
         { Icon: CalendarClockIcon, value: n0(soon), label: "coming up", tone: "journey" },
@@ -84,7 +85,7 @@ function Stamps({ past }: { past: any[] }) {
         {places.map((p) => (
           <li key={p.kind + p.code} className="relative flex w-24 shrink-0 snap-center flex-col items-center gap-3 text-center">
             <Postmark code={p.code} kind={p.kind} at={p.at} />
-            <span className="line-clamp-2 text-[0.8125rem] leading-snug text-muted-foreground">{p.name}<span className="sr-only">, first {first(p.at)}{p.n > 1 ? `, ${p.n} times` : ""}</span></span>
+            <span className="w-full truncate text-[0.8125rem] leading-snug text-muted-foreground">{shortName(p.name)}<span className="sr-only">, first {first(p.at)}{p.n > 1 ? `, ${p.n} times` : ""}</span></span>
           </li>
         ))}
       </ul></Panel>

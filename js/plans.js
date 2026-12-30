@@ -70,9 +70,12 @@ export function loadPlans() {
 const knownZone = new Map(); // checked once each: journeys are read on every redraw
 const zoneOk = (z) => (knownZone.has(z) || knownZone.set(z, isZone(z)), knownZone.get(z));
 function tidyPlan(p) {
-  const fine = p.legs.every((l) => l?.from && l.to && (!l.tz || zoneOk(l.tz)) && (!l.arrTz || zoneOk(l.arrTz)));
+  const text = (v) => v == null || typeof v === "string";
+  const time = (v) => !v || (typeof v === "string" && Number.isFinite(Date.parse(v)));
+  const fine = text(p.name) && p.legs.every((l) => l?.from && l.to && text(l.from.name) && text(l.to.name) && text(l.line) && text(l.no) && time(l.dep) && time(l.arr) && (!l.tz || zoneOk(l.tz)) && (!l.arrTz || zoneOk(l.arrTz)));
   if (fine) return p;
-  return { ...p, legs: p.legs.filter((l) => l?.from && l.to).map((l) => ({ ...l, tz: zoneOk(l.tz) ? l.tz : null, arrTz: zoneOk(l.arrTz) ? l.arrTz : null })) };
+  const place = (x) => ({ ...x, name: text(x.name) ? x.name : String(x.code || "") });
+  return { ...p, name: text(p.name) ? p.name : "Journey", legs: p.legs.filter((l) => l?.from && l.to).map((l) => ({ ...l, from: place(l.from), to: place(l.to), line: text(l.line) ? l.line : null, no: text(l.no) ? l.no : null, dep: time(l.dep) ? l.dep : null, arr: time(l.arr) ? l.arr : null, tz: zoneOk(l.tz) ? l.tz : null, arrTz: zoneOk(l.arrTz) ? l.arrTz : null })) };
 }
 
 /** False when nothing was saved: storage is full or blocked. Never drops a journey to fit another. */
@@ -110,7 +113,7 @@ export function updatePlan(id, patch) {
 export function removePlan(id) {
   const list = loadPlans();
   const at = list.findIndex((p) => p.id === id);
-  if (at < 0) return () => {};
+  if (at < 0) return undefined; // gone already
   const [gone] = list.splice(at, 1);
   if (!saveAll(list)) return null;
   return () => {
@@ -136,7 +139,7 @@ export function updateLeg(planId, legId, patch) {
 export function removeLeg(planId, legId) {
   const p = planById(planId);
   const gone = p?.legs.find((l) => l.id === legId);
-  if (!gone) return () => {};
+  if (!gone) return undefined; // gone already
   if (!updatePlan(planId, { legs: p.legs.filter((l) => l.id !== legId) })) return null;
   return () => {
     const now = planById(planId);

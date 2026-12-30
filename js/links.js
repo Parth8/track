@@ -179,16 +179,16 @@ export async function deleteLinks() {
   return left.length;
 }
 
-/** The journey or trip behind a short id, or null (expired, unknown, offline). */
+/** The journey or trip behind a short id; null when there is none (expired, unknown), { trouble } when it couldn't be asked. */
 export async function fetchShort(id) {
   try {
     const base = API_BASE();
     if (!base || !/^[0-9A-Za-z]{7}$/.test(String(id))) return null;
     const res = await fetch(`${base}/api/short?id=${encodeURIComponent(id)}`, { signal: globalThis.AbortSignal?.timeout?.(15000) });
-    if (!res.ok) return null;
+    if (!res.ok) return [400, 404, 410].includes(res.status) ? null : { trouble: true };
     const j = await res.json();
-    return j && j.kind && j.data ? { kind: j.kind, data: j.data } : null;
+    return j && j.kind && j.data ? { kind: j.kind, data: j.data } : { trouble: true };
   } catch {
-    return null;
+    return { trouble: true };
   }
 }

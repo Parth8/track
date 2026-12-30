@@ -29,7 +29,7 @@ export function TrackMark({ className, draw }: { className?: string; draw?: bool
       {BANDS.map((c, i) => {
         const r = 4 + i * 5; // the first bend turns up, the second away: what's tight on one is wide on the other
         const w = 33 - r;
-        const d = `M-4 ${32 + r}H15.5A${r} ${r} 0 0 0 ${15.5 + r} 32A${w} ${w} 0 0 1 48.5 ${32 - w}H68`;
+        const d = `M${draw ? -4 : -90} ${32 + r}H15.5A${r} ${r} 0 0 0 ${15.5 + r} 32A${w} ${w} 0 0 1 48.5 ${32 - w}H68`;
         return draw ? (
           <motion.path key={c} d={d} style={{ stroke: c }} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.7, delay: i * 0.07, ease: [0.32, 0.72, 0, 1] }} />
         ) : (

@@ -28,14 +28,14 @@ type LineProps = { Icon: LucideIcon; title: string; sub?: React.ReactNode; dange
 function Line({ Icon, title, sub, danger, tint = "bg-accent text-link", ...to }: LineProps) {
   const inner = (
     <>
-      <ItemMedia variant="icon" className={cn("size-9 rounded-xl border-0", danger ? "bg-danger-soft text-danger-foreground" : tint)}><Icon className="size-4.5" /></ItemMedia>
+      <ItemMedia variant="icon" className={cn("size-9 translate-y-0! self-center! rounded-xl border-0", danger ? "bg-danger-soft text-danger-foreground" : tint)}><Icon className="size-4.5" /></ItemMedia>
       <ItemContent className="min-w-0 gap-0.5"><ItemTitle className={cn("text-base", danger && "text-danger-foreground")}>{title}</ItemTitle>{sub ? <ItemDescription className="line-clamp-none text-sm">{sub}</ItemDescription> : null}</ItemContent>
       {danger ? null : <ChevronRightIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />}
     </>
   );
   const out = "href" in to && /^https/.test(to.href);
   return (
-    <Item asChild className="press w-full flex-nowrap items-start rounded-none border-0 px-5 py-3.5 text-left">
+    <Item asChild className="press w-full flex-nowrap items-center rounded-none border-0 px-5 py-3.5 text-left">
       {"href" in to ? <a href={to.href} {...(out ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{inner}</a>
         : "onFiles" in to ? <Pick accept="application/json,.json" className="cursor-pointer" onFiles={to.onFiles}>{inner}</Pick>
         : <button type="button" onClick={to.onClick}>{inner}</button>}

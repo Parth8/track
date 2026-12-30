@@ -155,7 +155,7 @@ export function updateJourney(id, patch) {
 export function removeJourney(id) {
   const list = loadJourneys();
   const at = list.findIndex((x) => x.id === id);
-  if (at < 0) return () => {};
+  if (at < 0) return undefined; // gone already
   const [gone] = list.splice(at, 1);
   // Storage refused: nothing changed, so nothing disappears from the screen to come back later
   if (!saveAll(list)) return null;

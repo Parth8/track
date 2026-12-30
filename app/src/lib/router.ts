@@ -145,10 +145,10 @@ export const hrefOf = (params: Params) => {
 };
 
 let ownBack = 0; // a sheet's own Back is on its way
-let afterBack: (() => void) | null = null;
+const afterBack: (() => void)[] = []; // what has to wait for it
 
 export function navigate(params: Params, opts: { replace?: boolean; instant?: boolean; back?: boolean; state?: unknown; keepScroll?: boolean } = {}) {
-  if (ownBack) return void (afterBack = () => navigate(params, opts)); // or that Back would undo this
+  if (ownBack) return void afterBack.push(() => navigate(params, opts)); // or that Back would undo this
   scrolls.set(location.search, window.scrollY);
   overlays.slice().reverse().forEach((o) => o.close());
   history[opts.replace ? "replaceState" : "pushState"](opts.state ?? null, "", params.keepUrl ? location.href : hrefOf(params));
@@ -173,13 +173,19 @@ let orphan: string | null = null; // just closed; the next sheet to open in the 
 
 export function openOverlay(close: () => void) {
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const state = { ...(history.state || {}), sheet: id };
-  if (orphan && history.state?.sheet === orphan) history.replaceState(state, "");
-  else history.pushState(state, "", location.href);
-  orphan = null;
   const me = { id, close };
-  overlays.push(me);
+  let shut = false;
+  const put = () => {
+    if (shut) return;
+    const state = { ...(history.state || {}), sheet: id };
+    if (orphan && history.state?.sheet === orphan) history.replaceState(state, "");
+    else history.pushState(state, "", location.href);
+    orphan = null;
+    overlays.push(me);
+  };
+  ownBack ? afterBack.push(put) : put(); // the last sheet's Back would take this one's entry
   return () => {
+    shut = true;
     const at = overlays.indexOf(me);
     if (at < 0) return; // closed by Back
     overlays.splice(at, 1);
@@ -199,11 +205,7 @@ window.addEventListener("popstate", () => {
   depth = Math.max(0, depth - 1);
   if (ownBack) {
     ownBack--;
-    if (!ownBack && afterBack) {
-      const run = afterBack;
-      afterBack = null;
-      run();
-    }
+    if (!ownBack) afterBack.splice(0).forEach((run) => run());
     return;
   }
   const top = overlays.pop();

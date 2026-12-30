@@ -1,5 +1,5 @@
 import * as React from "react";
-import { PlusIcon, RouteIcon } from "lucide-react";
+import { PlusIcon, RouteIcon, SignalIcon } from "lucide-react";
 import { IST } from "~/util.js";
 import { fetchShort, unpackShare } from "~/links.js";
 import { chainsIn, countLegs, createPlan, fromShared, isStay, legNow, legTitle, loadPlans, PLAN_MAX, planById, planSummary } from "~/plans.js";
@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Panel } from "@/components/app/bits";
 import { Blank } from "@/components/app/blank";
 import { Page, Pushed } from "@/components/app/screen";
+import { Trouble } from "@/components/app/trouble";
 import { toast } from "@/components/app/toast";
 import { linkTo, navigate, useRoute } from "@/lib/router";
 import { keep, useNow, usePlans, useTrips } from "@/lib/store";
@@ -114,7 +115,7 @@ function PlanCard({ p, now }: { p: any; now: number }) {
       <Panel className="gap-0 overflow-visible bg-transparent p-0 shadow-none">
         <div data-theme="light" data-morph={`plan|${p.id}`} className="hue-journey notch-b rounded-t-3xl p-5">
         <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1"><h2 className="line-clamp-2 poster text-3xl leading-tight">{p.name || "Journey"}</h2><p className="truncate font-medium opacity-80">{wayOf(legs)}</p></div>
+          <div className="min-w-0 flex-1"><h2 className="line-clamp-2 poster wrap-anywhere text-3xl leading-tight">{p.name || "Journey"}</h2><p className="truncate font-medium opacity-80">{wayOf(legs)}</p></div>
           {stage ? <Badge variant={stage.v}>{stage.text}</Badge> : null}
         </div>
         {/* The whole way as one line: a length of colour for each leg */}
@@ -174,11 +175,12 @@ function Shared({ s, hash }: { s: string | null; hash: string | null }) {
         // Places a shared journey names by code but without coordinates: this phone may know them
         for (const l of data.legs) for (const p of [l.from, l.to]) if (!Number.isFinite(p.lat) && p.code) Object.assign(p, geo(p.code, l.mode === "flight") || {});
       }
-      if (on) set(data ? { name: data.name, legs: data.legs.map((l: any, i: number) => ({ ...l, id: `s${i}` })) } : null);
+      if (on) set(got?.trouble ? "trouble" : data ? { name: data.name, legs: data.legs.map((l: any, i: number) => ({ ...l, id: `s${i}` })) } : null);
     })();
     return () => void (on = false);
   }, []);
   if (plan === undefined) return <Wait />;
-  if (!plan) return <Missing title="This journey couldn't be opened" text={navigator.onLine === false ? "No connection on this phone. Open the link again when you're back online." : "The link may have expired (they last about a year) or been copied only in part."} label="My journeys" />;
+  if (plan === "trouble") return <Pushed scene="road" title="Journey" back={{ v: "plans" }}><Trouble Icon={SignalIcon} title="This journey didn't load" body={navigator.onLine === false ? "No connection on this phone. Try again when you're back online." : "Track's server didn't answer. The link itself is fine: try again in a minute."} acts={[{ label: "Try again", run: () => location.reload() }]} /></Pushed>;
+  if (!plan) return <Missing title="This journey couldn't be opened" text={"The link may have expired (they last about a year) or been copied only in part."} label="My journeys" />;
   return <Journey plan={plan} legs={plan.legs} sharedId={s || ""} />;
 }

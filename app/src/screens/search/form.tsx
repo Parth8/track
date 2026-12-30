@@ -37,7 +37,7 @@ const NUMBER = {
     clean: (v: string) => {
       const raw = v.toUpperCase().replace(/[^A-Z0-9-]/g, "");
       const x = raw.replace(/-/g, "").slice(0, 7);
-      if (raw.includes("-") || (x.length > 2 && !/^[A-Z0-9]{2}\d/.test(x))) return raw.slice(0, 8);
+      if ((raw.includes("-") && !/^[A-Z0-9]{2}-\d/.test(raw)) || (x.length > 2 && !/^[A-Z0-9]{2}\d/.test(x))) return raw.slice(0, 8);
       return x.length > 2 ? `${x.slice(0, 2)} ${x.slice(2)}` : x;
     },
     wrong: (v: string) =>

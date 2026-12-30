@@ -103,7 +103,10 @@ const flows = {
     };
     await go("12785", /m=train&no=12785/);
     await go("6e 901", /m=flight&no=6E901/);
+    await go("6E-901", /m=flight&no=6E901/);
     await go("VT-IUA", /reg=VT-IUA/);
+    await go("Follow my train: https://trackapp.dev/t/12785-5Nov-MBNR-DMM", /no=12785.*s=DMM&b=MBNR/);
+    await go("https://trackapp.dev/j/abcdefg", /v=journey&s=abcdefg/);
     await go("when is my next trip", /v=ask/);
     await p.getByText(/6E ?901/).first().waitFor();
     await go(`https://trackapp.dev/?m=train&no=12785&d=${day}&f=abcdefghijklmnopqrstuv`, /no=12785/);
@@ -112,6 +115,45 @@ const flows = {
     await box.fill("??");
     await box.press("Enter");
     await p.locator("#omni-error").waitFor();
+  },
+  async "Back while editing a trip asks first, and never leaves Track"(p) {
+    await p.goto(`${site.url}?m=train&v=journeys`);
+    for (let i = 0; i < 4; i++) {
+      await p.getByRole("button", { name: /^12785 / }).tap();
+      await p.waitForTimeout(500);
+      await button(p, /^Edit/).tap();
+      await p.getByLabel("Seat or berth").fill(`${i + 10}`);
+      await p.waitForTimeout(300);
+      await p.goBack();
+      await p.getByRole("alertdialog").getByRole("button", { name: "Close" }).tap();
+      await p.waitForFunction(() => !document.querySelector("[role=dialog]"));
+      assert.match(p.url(), /v=journeys/);
+    }
+  },
+  async "two quick taps do a thing once; a long name stays on the page; closing gives the keyboard its place back"(p) {
+    await p.goto(`${site.url}?v=plans&id=demo1234`);
+    await button(p, "Add a leg").click();
+    const row = p.getByRole("dialog").getByRole("button", { name: /12785/ });
+    if (await row.count()) await row.evaluate((el) => (el.click(), el.click()));
+    await p.waitForTimeout(700);
+    assert.ok((await saved(p, "plans")).find((x) => x.id === "demo1234").legs.filter((l) => l.no === "12785").length <= 1);
+    await p.evaluate(() => {
+      const all = JSON.parse(localStorage.plans);
+      all[0].legs[0].from = { name: "W".repeat(80) };
+      all[0].legs[1].dep = "not a time"; // damage in one leg doesn't stop the rest
+      localStorage.plans = JSON.stringify(all);
+    });
+    await p.reload();
+    await p.locator("[data-leg]").first().waitFor();
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await p.goto(`${site.url}?m=train&v=journeys`);
+    const trip = p.getByRole("button", { name: /^12785 / });
+    await trip.focus();
+    await p.keyboard.press("Enter");
+    await p.getByRole("dialog").waitFor();
+    await p.keyboard.press("Escape");
+    await p.getByRole("dialog").waitFor({ state: "detached" });
+    assert.match(await p.evaluate(() => document.activeElement.getAttribute("aria-label") || ""), /^12785/);
   },
   async "back closes a sheet, then goes back; tabs keep their place"(p) {
     await p.goto(`${site.url}?m=train&v=journeys`);

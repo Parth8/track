@@ -130,6 +130,10 @@ function Name({ plan, name, mine }: { plan: any; name: string; mine: boolean }) 
     set(null);
     if (v && v !== name && !updatePlan(plan.id, { name: v })) toast(NO_ROOM);
   };
+  // Back takes the box away before it's left: what was typed is kept all the same
+  const left = React.useRef(() => {});
+  left.current = () => void (draft?.trim() && draft.trim() !== name && updatePlan(plan.id, { name: draft }));
+  React.useEffect(() => () => left.current(), []);
   if (draft !== null)
     return <Input autoFocus value={draft} maxLength={60} aria-label="Journey name" enterKeyHint="done" onFocus={(e) => e.target.select()} onChange={(e) => set(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); drop.current = true; } if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur(); }} className="h-12 text-2xl! font-bold tracking-tight" />;
   return (
@@ -187,7 +191,7 @@ function Leg({ l, state, plan, legs, mine, zoneOnce, last }: { l: any; state: st
     <li data-leg={l.id} className="relative flex gap-4">
       <Dot mode={l.mode} className={cn("z-10", state === "now" && "ring-4 ring-primary/25")} />
       {last ? null : <i aria-hidden className="absolute top-10 bottom-0 left-[1.0625rem] w-1.5" style={{ background: ink }} />}
-      <button type="button" onClick={() => openLeg(l, plan, mine)} className={cn("press min-w-0 flex-1 rounded-2xl text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", last ? "" : "pb-6", state === "done" && "opacity-65")}>
+      <button type="button" onClick={() => openLeg(l, plan, mine)} className={cn("press min-w-0 flex-1 rounded-2xl text-left wrap-anywhere outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", last ? "" : "pb-6", state === "done" && "opacity-65")}>
         <span className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1"><b className="text-[1.0625rem] font-bold tracking-tight">{legTitle(l)}</b>{chip ? <Badge variant={chip.v}>{chip.text}</Badge> : null}</span>
         {stay ? (n > 0 ? <span className="block">{n} night{n === 1 ? "" : "s"}</span> : null) : <span className="block">{ends(l.from, l.to)}</span>}
         <span className="tn block text-sm text-muted-foreground">
@@ -231,7 +235,7 @@ function Between({ a, b: next, plan, mine }: { a: any; b: any; plan: any; mine: 
     <li className="relative flex gap-4 pb-6">
       <i aria-hidden className="absolute inset-y-0 left-[1.0625rem] w-1.5 opacity-35" style={{ background: ink }} />
       <span aria-hidden className="w-10 shrink-0" />
-      <div role={b.overlap || moved ? "note" : undefined} className={cn("tn min-w-0 flex-1 rounded-2xl px-4 py-3 text-sm", b.overlap ? "bg-danger-soft font-semibold text-danger-foreground" : "bg-secondary/70")}>
+      <div role={b.overlap || moved ? "note" : undefined} className={cn("tn min-w-0 flex-1 rounded-2xl px-4 py-3 text-sm wrap-anywhere", b.overlap ? "bg-danger-soft font-semibold text-danger-foreground" : "bg-secondary/70")}>
         <p>{text}</p>
         {acts ? <div className="mt-2.5 flex flex-wrap gap-2">{acts}</div> : null}
       </div>
@@ -317,6 +321,7 @@ function saveShared(plan: any, sharedId: string) {
 
 function deletePlan(plan: any) {
   const undo: any = removePlan(plan.id);
+  if (undo === undefined) return;
   if (!undo) return toast("Couldn't delete it: this phone's storage is full or blocked.");
   navigate({ v: "plans" }, { replace: true }); // Back doesn't lead to the deleted journey
   toast(`Deleted ${plan.name}. Its trips stay in Trips.`, { label: "Undo", run: undo });

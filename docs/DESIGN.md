@@ -76,6 +76,7 @@ Krug's *Don't Make Me Think*. What they mean in Track:
   details, a boarding pass, sources. On touch a sheet closes with a swipe down, or with Back. There
   is no close cross on touch.
 - **The island** for the one trip that matters today, while you're anywhere else in the app.
+  On Today it waits until the pass has scrolled off: the pass says the same.
 - **A toast** for the result of something you just did ("Deleted 12786 on Thu 10 Dec · Undo").
   Never for news you didn't cause.
 
@@ -115,7 +116,8 @@ Tailwind's 4px scale, and few steps from it.
 |---|---|
 | Page gutter | 16px |
 | Inside a card | 16 to 20px |
-| Between cards that belong together | 12px (`gap-3`) |
+| Between cards on a page, and the coloured tiles on You | 16px (`gap-4`) |
+| Inside one card: small tiles, rows of a list | 12px (`gap-3`) |
 | Between groups | 24px (`gap-6`), or a `SectionTitle` |
 | A label and its field | 8px |
 | An icon and its words | 6 to 8px |

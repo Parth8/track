@@ -39,7 +39,7 @@ export function openEdit(id: string) {
   if (!j) return;
   const touched = { current: false };
   const done = (close: () => void) => () => (close(), toast("Trip updated"));
-  present({ title: isFlight(j) ? "Edit flight" : "Edit trip", dirty: () => touched.current, body: (close) => <div onInput={() => (touched.current = true)}>{isFlight(j) ? <FlightDetails base={j} editing saved={done(close)} /> : <TrainDetails base={j} editing saved={done(close)} />}</div> });
+  present({ title: isFlight(j) ? "Edit flight" : "Edit trip", dirty: () => touched.current, body: (close) => <div onInput={() => (touched.current = true)} onClickCapture={(e) => (e.target as Element).closest("[role=radio]") && (touched.current = true)}>{isFlight(j) ? <FlightDetails base={j} editing saved={done(close)} /> : <TrainDetails base={j} editing saved={done(close)} />}</div> });
 }
 
 /** Only what changed: a booking that came in while the form was open stays. */
@@ -256,7 +256,7 @@ function FindFlight({ saved, scan }: { saved: (j: any) => void; scan: () => void
   const changed = <T,>(set: (v: T) => void) => (v: T) => (set(v), seq.current++, setGot((g: any) => (g ? "changed" : null)));
   const look = async (e: React.FormEvent) => {
     e.preventDefault();
-    const raw = no.toUpperCase().replace(/\s+/g, "");
+    const raw = no.toUpperCase().replace(/[\s-]+/g, "");
     if (!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(raw)) return setErr("Flight numbers look like 6E 6254 or AI 101.");
     setErr(null);
     const mine = ++seq.current;

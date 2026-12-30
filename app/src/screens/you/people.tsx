@@ -45,7 +45,7 @@ export function Me({ all }: { all: any[] }) {
       </div>
       <div className="min-w-0 flex-1">
         <Input value={name} maxLength={24} placeholder="Your name" aria-label="Your name" autoComplete="given-name" enterKeyHint="done" onChange={(e) => setName(e.target.value)} onBlur={() => (keep.set("myName", name.trim() || null), looks.bump())} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="-ml-3 h-11 border-transparent bg-transparent px-3 text-2xl! font-bold tracking-tight shadow-none dark:bg-transparent" />
-        <p className="text-sm font-medium opacity-80">{since ? `Tracking since ${dtf("en-GB", { month: "long", year: "numeric" }).format(new Date(since))} · ${mine} trip${mine === 1 ? "" : "s"} of yours${theirs ? `, ${theirs} you follow` : ""}` : "Add a trip and it'll count here"}</p>
+        <p className="text-sm font-medium opacity-80">{since ? <>{`Tracking since ${dtf("en-GB", { month: "long", year: "numeric" }).format(new Date(since))}`}<br />{`${mine} trip${mine === 1 ? "" : "s"} of yours${theirs ? `, ${theirs} you follow` : ""}`}</> : "Add a trip and it'll count here"}</p>
       </div>
     </Panel>
   );

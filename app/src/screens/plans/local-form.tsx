@@ -86,7 +86,7 @@ export function LocalForm({ plan, pre: given, editing, close, touched }: { plan:
   const time = (id: string, label: string, value: string, set: (v: string) => void) => <Field><FieldLabel htmlFor={id}>{label}</FieldLabel><Input id={id} type="time" value={value} onChange={(e) => set(e.target.value)} className="tn" /></Field>;
   return (
     <form noValidate onSubmit={save} onInput={() => (touched.current = true)} className="flex flex-col gap-5">
-      {stay ? null : <Pills label="How" value={mode} onChange={(m) => m && setMode(m)} options={LOCAL.map((m) => { const { Icon } = modeOf(m); return { value: m, label: <><Icon className="size-4" />{names[m].split(" ")[0]}</> }; })} />}
+      {stay ? null : <Pills label="How" value={mode} onChange={(m) => m && ((touched.current = true), setMode(m))} options={LOCAL.map((m) => { const { Icon } = modeOf(m); return { value: m, label: <><Icon className="size-4" />{names[m].split(" ")[0]}</> }; })} />}
       <PlaceInput id="leg-from" label={stay ? "Where" : "From"} value={from} onChange={setFrom} near={near} hint={stay ? "A hotel, or a home address" : undefined} here={!stay} />
       {stay ? null : <PlaceInput id="leg-to" label="To" value={to} onChange={setTo} near={near} />}
       {mode === "walk" ? null : <Field><FieldLabel htmlFor="leg-line">Details (optional)</FieldLabel><Input id="leg-line" value={line} maxLength={60} placeholder={HINT[mode]} onChange={(e) => setLine(e.target.value)} /></Field>}

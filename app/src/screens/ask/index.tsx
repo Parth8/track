@@ -14,6 +14,7 @@ import { Message, MessageAvatar, MessageContent } from "@/components/ui/message"
 import { MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport } from "@/components/ui/message-scroller";
 import { TrackMark } from "@/components/app/bands";
 import { Points } from "@/components/app/insight";
+import { todayFor } from "@/components/app/day-field";
 import { toast } from "@/components/app/toast";
 import { Pushed } from "@/components/app/screen";
 import { navigate, today, useRoute } from "@/lib/router";
@@ -38,7 +39,7 @@ const read = (): Said[] => {
 const deps = (memory: any) => ({
   journeys: sortedJourneys("all"), latest, isPast, now: Date.now(), today: today(), memory,
   zones: (name: string) => (allZones() as string[]).find((z) => z.toLowerCase().split("/").pop() === name.trim().toLowerCase().replace(/\s+/g, "_")) || null,
-  flight: (no: string, date?: string) => get("flight", no, date || today()),
+  flight: (no: string, date?: string) => get("flight", no, date || todayFor("flight")),
   train: (no: string, date?: string) => get("train", no, date || today()),
   pnr: (pnr: string) => api("/api/pnr", { pnr }, { timeout: 45000, retries: 0 }),
   plane: (reg: string) => planeInfo(reg),

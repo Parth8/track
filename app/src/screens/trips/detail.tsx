@@ -255,7 +255,8 @@ function Actions({ j, past, close }: { j: any; past: boolean; close: () => void 
     toast("Calendar event ready, with a reminder 3 hours before");
   };
   const remove = () => {
-    const undo = removeJourney(j.id) as (() => void) | null;
+    const undo = removeJourney(j.id) as (() => void) | null | undefined;
+    if (undo === undefined) return; // gone already: a second press
     if (!undo) return toast("Couldn't delete it: this phone's storage refused the change.");
     close();
     toast(`Deleted ${flightNo(j.no)} on ${shortDay(boardDay(j))}`, { label: "Undo", run: undo });

@@ -201,7 +201,7 @@ export const Backdrop = ({ of }: { of: Place }) => (
 );
 /** The six tracks sweeping across a card, from its corner. */
 export const Ribbon = ({ className }: { className?: string }) => (
-  <svg aria-hidden viewBox="0 0 390 420" preserveAspectRatio="xMidYMid slice" className={cn("pointer-events-none absolute", className)}><g className="sc-sway"><Tracks w={13} d="M-60 330C60 330 120 250 200 180S330 60 470 60" /></g></svg>
+  <svg aria-hidden viewBox="0 0 390 420" preserveAspectRatio="xMidYMid slice" className={cn("pointer-events-none absolute overflow-visible", className)}><g className="sc-sway"><Tracks w={13} d="M-20 560C70 480 120 260 200 180S330 60 470 60" /></g></svg>
 );
 
 /** Where a tab ends: the ground of its world, a train going home across it. */

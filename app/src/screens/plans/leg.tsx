@@ -25,6 +25,7 @@ export function openLeg(l: any, plan: any, mine: boolean) {
   const live = () => navigate(l.mode === "train" ? { m: "train", no: l.no, d: l.run || dayKey(l.dep, tz), s: l.to.code || null } : { m: "flight", no: l.no, d: dayKey(l.dep, tz) });
   const remove = () => {
     const undo: any = removeLeg(plan.id, l.id);
+    if (undo === undefined) return; // gone already: the first tap did it
     if (!undo) return toast("Couldn't remove it: this phone's storage is full or blocked.");
     toast(l.trip ? "Leg removed. The trip stays in Trips." : stay ? "Stay removed" : "Leg removed", { label: "Undo", run: undo });
   };
@@ -37,7 +38,7 @@ export function openLeg(l: any, plan: any, mine: boolean) {
           <dl className="divide-y rounded-2xl bg-secondary/70 px-4">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-6 py-3"><dt className="shrink-0 text-muted-foreground">{k}</dt><dd className="tn min-w-0 text-right font-medium">{v}</dd></div>)}</dl>
           <div className="flex flex-col gap-2">
             {l.trip ? <Button size="lg" onClick={go(() => openTrip(l.trip))}><SignalIcon />{tripAction(l.trip) === "Live status" ? "Live status and details" : "Trip details"}</Button> : null}
-            {!l.trip && !mine && (l.mode === "train" || l.mode === "flight") && l.no && l.dep ? <Button size="lg" onClick={go(live)}><SignalIcon />Live status</Button> : null}
+            {!l.trip && (l.mode === "train" || l.mode === "flight") && l.no && l.dep ? <Button size="lg" onClick={go(live)}><SignalIcon />Live status</Button> : null}
             <Button asChild size="lg" variant="secondary"><a href={mapsTo(stay ? { to: l.from } : l)} target="_blank" rel="noopener"><NavigationIcon />Directions in Google Maps</a></Button>
             {mine && !l.trip ? <Button size="lg" variant="secondary" onClick={go(() => openLocal(plan.id, l))}><PencilIcon />Edit</Button> : null}
             {mine ? <Button size="lg" variant="ghost" className="text-danger-foreground hover:bg-danger-soft hover:text-danger-foreground" onClick={go(remove)}><Trash2Icon />Remove from journey</Button> : null}
@@ -71,10 +72,11 @@ export function openAddLeg(planId: string) {
     await loadGeo();
     toast(addLeg(planId, legOf(j)) ? `Added to ${(planById(planId) as any)?.name || "the journey"} too` : "Saved in Trips, but there was no room to add it to the journey.");
   } });
+  let left = false;
   present({
     title: "Add a leg",
     body: (close) => {
-      const go = (fn: () => void) => () => (close(), fn()); // (closed first: one tap, one leg)
+      const go = (fn: () => void) => () => (left ? undefined : ((left = true), close(), fn())); // two quick taps, one leg
       return (
         <div className="flex flex-col gap-5">
           {yours.length ? (
