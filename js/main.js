@@ -21,6 +21,10 @@ import { answer } from "./ask.js";
 import { arrivalPlace, arrivalWeather, liveStatus, describeChange, forgetLive, sharedRun } from "./know.js";
 import { get as getLive, forgetErrors, peek as peekLive, put as putLive, watch as watchLive, watchAll as watchAllLive, liveKey, resetLive } from "./live.js";
 import { stampStrip, statsCard, travelFacts } from "./stats-ui.js";
+import { justArrived, arrivedCard, putAway } from "./arrive.js";
+import { paintSky, bindFoil } from "./sky.js";
+import { latestYear, replayOf, tripRoutes } from "./places.js";
+import { installMotion } from "./motion.js";
 import { planAhead, flightFromRecord } from "./plan-day.js";
 import { monthBars, splitBar } from "./charts.js";
 import { installWay, installPlace, appleGuide, canOpenSafari, onInstallChange, promptInstall } from "./install.js";
@@ -163,18 +167,28 @@ const island = createIsland({
 // an ordinary word ("hello", "delhi") isn't taken for a plane; one-letter marks need the hyphen (G-EUUA).
 const REG_PREFIXES = "A9C A4O 4X 4R 5Y 5H 5N 6Y 7T 9A 9H 9K 9M 9N 9V A2 A6 A7 AP CC CN CS CX D2 EC EI EK EP ER ES ET EW EX EY EZ HA HB HC HK HL HP HR HS HZ JA JY LN LV LX LY LZ OB OD OE OH OK OM OO OY P4 PH PK PP PR PS PT PZ RA RP S2 S5 S7 SE SP SU SX TC TF TG TS TU UK UN UR V5 V8 VH VN VP VQ VT XA XU YA YI YK YL YR YU YV ZK ZS".split(" ");
 installSheetDrag();
+installMotion();
 // An app, not a page: no pinch or double-tap zoom (Safari's own gesture events)
 for (const t of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
 let parcel = "";
 try {
   parcel = decodeURIComponent(location.hash.slice(1));
 } catch {
-  /* a "%" on its own, in a link that isn't ours */
+  parcel = location.hash.slice(1); // a "%" on its own: a broken link still gets told so
 }
 if (isParcel(parcel)) {
   history.replaceState(history.state, "", location.pathname + location.search);
   queueMicrotask(() => takeParcel(parcel, { ask: true }));
+} else if (parcel.startsWith("y1.")) {
+  history.replaceState(history.state, "", location.pathname + location.search);
+  setTimeout(() => playFriendsYear(parcel)); // once the app is up
 }
+addEventListener("hashchange", () => {
+  const p = location.hash.slice(1);
+  if (!p.startsWith("y1.")) return;
+  history.replaceState(history.state, "", location.pathname + location.search);
+  playFriendsYear(p);
+});
 // Explore was folded into Search: old links and shortcuts land there
 if (new URLSearchParams(location.search).get("v") === "explore") history.replaceState(history.state, "", "?m=train");
 for (const el of document.querySelectorAll("[data-icon]")) el.prepend(svg(icons[el.dataset.icon]));
@@ -773,7 +787,7 @@ function keepForOffline() {
     const reg = await navigator.serviceWorker.ready.catch(() => null);
     // Plus what Journeys loads only when its tab opens: a journey link must open with no signal
     // on a phone that has never opened the tab
-    const later = ["./plan-ui.js", "./plan-map.js", "./plans.js", "./links.js", "./tz.js", "../data/world.json", "../data/airport-geo.json", "../data/airlines.json", "../plan.css"].map((u) => new URL(u, import.meta.url).href);
+    const later = ["./film.js", "./globe.js", "./replay.js", "./stage.js", "./year.js", "./plan-ui.js", "./plan-map.js", "./plans.js", "./links.js", "./tz.js", "../data/world.json", "../data/airport-geo.json", "../data/airlines.json", "../plan.css"].map((u) => new URL(u, import.meta.url).href);
     const keep = [location.href.split("#")[0], ...performance.getEntriesByType("resource").map((e) => e.name), ...later].filter((u) => u.startsWith(location.origin) && !/\/api\//.test(u));
     reg?.active?.postMessage({ keep: [...new Set(keep)] });
   };
@@ -812,6 +826,78 @@ async function importPasses(text) {
   return { n, missed: list.length - n };
 }
 
+/** The globe on You: drawn again only when the places on it change. */
+let globeNow = null;
+async function paintGlobe(past) {
+  const box = $("#profile-globe");
+  const { routes, missing } = await tripRoutes(past);
+  const key = JSON.stringify(routes) + missing;
+  if (globeNow?.key === key) return;
+  globeNow?.g?.destroy();
+  globeNow = { key };
+  if (!routes.length) return put(box, null);
+  const { globe } = await import("./globe.js").catch(() => ({}));
+  if (!globe || globeNow.key !== key) return void (globeNow.key === key && (globeNow = null));
+  const n = routes.length;
+  const g = globe(routes, { label: `A globe with your ${n} route${n === 1 ? "" : "s"} drawn on it`, ink: { sea: "--well", land: "--control", train: "--coffee", flight: "--accent" } });
+  globeNow.g = g;
+  const kinds = new Set(routes.map((r) => r.kind));
+  put(
+    box,
+    h(
+      "section",
+      { class: "card globe-card", "aria-labelledby": "globe-title" },
+      h("div", { class: "globe-head" }, h("h2", { id: "globe-title", text: "Your travel globe" }), h("p", { text: `${n} route${n === 1 ? "" : "s"}. Drag to spin.` })),
+      g.el,
+      kinds.size > 1 ? h("p", { class: "globe-key" }, h("span", { class: "train" }, h("i"), "Trains"), h("span", { class: "flight" }, h("i"), "Flights")) : null,
+      missing ? h("p", { class: "globe-note", text: `${missing} trip${missing === 1 ? " isn't" : "s aren't"} drawn: Track hasn't read where ${missing === 1 ? "its stations are" : "their stations are"} yet.` }) : null
+    )
+  );
+}
+
+/** A picture on its way out: the phone's share sheet, or a preview with copy and save. */
+async function sharePicture(blob, name, text) {
+  const file = new File([blob], name, { type: blob.type });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      return await navigator.share({ files: [file], text });
+    } catch (e) {
+      if (e.name === "AbortError") return;
+    }
+  }
+  if (blob.type.startsWith("image/")) return openSharePreview(blob, name, HOME, text);
+  const a = h("a", { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  toast("Video saved");
+}
+/** Your year as a link: everything in it sits after the #, which a browser never sends anywhere. */
+async function sendYear(text, packed) {
+  const url = `${HOME}?v=profile#${packed}`;
+  try {
+    if (navigator.share) return await navigator.share({ text: `${text} ${url}` });
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    toast("Link copied. It holds your totals and places, no trips or dates.");
+  } catch (e) {
+    if (e.name !== "AbortError") toast("Couldn't share that here.");
+  }
+}
+const yearActs = () => ({ share: sharePicture, sendLink: sendYear, name: myName(), onAdd: () => journeySheets.openAdd() });
+const playYear = (year) =>
+  import("./year.js")
+    .then((m) => m.openYear(sortedJourneys("past").filter((j) => !j.for), year, yearActs()))
+    .catch(() => toast("That needs a connection the first time."));
+/** A friend's year, from their link: played beside yours. */
+async function playFriendsYear(packed) {
+  const m = await import("./year.js").catch(() => null);
+  if (!m) return toast("That needs a connection the first time.");
+  const friend = m.readYear(packed);
+  if (!friend) return toast("That year's link is broken or cut short. Ask for it again.");
+  m.openDuel(friend, sortedJourneys("past").filter((j) => !j.for), yearActs());
+}
+
 /** You: what your saved trips add up to. */
 /** Is someone typing in there? A redraw would take the words with it. */
 const typingIn = (el) => el.contains(document.activeElement) && document.activeElement.matches("input, textarea, select");
@@ -830,7 +916,22 @@ function paintProfile() {
       ? statsCard(st, { upcoming: up, brief: !!st.count && t.past === st.count })
       : h("div", { class: "p-empty" }, h("strong", { text: "Your travel, added up" }), h("span", { text: "Save trips in Trips and they'll count here: kilometres, flights, and how often you arrived within 15 minutes." }))
   );
-  put($("#profile-stamps"), stampStrip(sortedJourneys("past").filter(mine)));
+  const past = sortedJourneys("past").filter(mine);
+  put($("#profile-stamps"), stampStrip(past));
+  paintGlobe(past);
+  const last = latestYear(past);
+  put(
+    $("#profile-story"),
+    last
+      ? h(
+          "button",
+          { type: "button", class: "year-open", on: { click: () => playYear(last) } },
+          h("span", { class: "yo-ic", "aria-hidden": "true" }, svg(icons.play)),
+          h("span", { class: "yo-txt" }, h("b", { text: `Your ${last} in travel` }), h("span", { text: "A film of your trips, to watch and to share" })),
+          h("span", { class: "x-chev", "aria-hidden": "true" }, svg(icons.next))
+        )
+      : null
+  );
   // The year at a glance: trips by month, distance by train and air, and what stands out
   const year = t.months.reduce((n, m) => n + m.train + m.flight, 0);
   put($("#profile-year"),
@@ -956,13 +1057,26 @@ document.addEventListener("touchcancel", () => endFlapGesture?.(), { passive: tr
  * Trips that ran but were never reported at your stop: one card each on Today, so you can say how
  * they ended. They go once you answer, or say "Don't ask again", or after three days.
  */
+let stampPlayed = null; // the trip whose stamp has come down in this visit
 function paintEnded(now = Date.now()) {
   const slot = $("#home-ended");
   if (!slot) return;
   const list = sortedJourneys("past")
     .filter((j) => !isFlight(j) && j.result?.depActual && !j.result?.arrActual && !j.told?.arr && !j.tellSkip && now - Date.parse(j.arr) < 3 * 86400000)
     .slice(0, 2);
+  const inNow = justArrived(sortedJourneys("past"), now);
+  // The stamp comes down when the card is first on the screen, not on every redraw
+  const mark = inNow
+    ? arrivedCard(inNow, {
+        played: stampPlayed === inNow.id,
+        onReplay: replayOf(inNow) ? () => import("./replay.js").then((m) => m.openReplay(inNow)).catch(() => toast("That needs a connection the first time.")) : null,
+        onOpen: () => journeySheets.openDetail(inNow.id),
+        onClose: () => (putAway(inNow.id), paintEnded()),
+      })
+    : null;
+  if (inNow && !views.home.hidden && !document.hidden) stampPlayed = inNow.id;
   slot.replaceChildren(
+    ...(mark ? [mark] : []),
     ...list.map((j) => {
       const stop = stopOf(j);
       return h(
@@ -1135,6 +1249,7 @@ function paintHomeJourney(opts = {}) {
         "span",
         { class: "hj-foot" },
         shown.length > 1 ? h("span", { class: `hj-fields${shown.length === 4 ? " four" : ""}` }, shown.map(([k, v]) => h("span", { class: "hj-field", "data-k": k }, h("small", { text: k }), h("b", { class: "tn", text: v })))) : null,
+        h("span", { class: "hj-air", hidden: true }),
         recents.map((c) => h("span", { class: "hj-changed" }, svg(icons.info), `${describeChange(c, j)} · ${ago(c.at)}`)),
         h(
           "span",
@@ -1183,6 +1298,10 @@ function paintHomeJourney(opts = {}) {
   // Swipe the front pass up (or down), or use the arrow keys, to flip through the deck
   const hero = slot.querySelector(".home-jn.hero");
   if (deck.length > 1 && hero) bindFlap(hero, deck, at);
+  if (hero) {
+    bindFoil(hero);
+    paintSky(hero.querySelector(".hj-pass"), hero.querySelector(".hj-air"), j, place(to.name)).catch(() => {});
+  }
   // Within a day: live status, real gate or platform
   if (Date.parse(j.dep) - Date.now() < 24 * 3600000) {
     (async () => {

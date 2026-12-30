@@ -437,7 +437,7 @@ function tripPass(j) {
     fields: fl
       ? [{ label: "Seat", value: j.seat }, { label: "Plane", value: j.aircraft ? j.aircraft.replace(/^(Airbus|Boeing|ATR|Embraer|Bombardier)\s+/i, "") : null }]
       : [{ label: "Coach", value: j.coach }, { label: sleeper ? "Berth" : "Seat", value: j.seat }, { label: "Class", value: j.cls }],
-    now: [mins > 0 ? `${duration(mins * 60000)} ${fl ? "gate to gate" : "on the move"}` : null, j.km ? `${Math.round(j.km).toLocaleString("en-IN")} km` : null, r && Number.isFinite(r.depDelay) && Math.abs(r.depDelay) >= 5 ? `left ${fmtMin(Math.abs(r.depDelay))} ${r.depDelay > 0 ? "late" : "early"}` : null].filter(Boolean).join(" · "),
+    now: [mins > 0 ? `${duration(mins * 60000)} ${fl ? "gate to gate" : "on the move"}` : null, j.km ? `${Math.round(j.km).toLocaleString("en-US")} km` : null, r && Number.isFinite(r.depDelay) && Math.abs(r.depDelay) >= 5 ? `left ${fmtMin(Math.abs(r.depDelay))} ${r.depDelay > 0 ? "late" : "early"}` : null].filter(Boolean).join(" · "),
     day: withYear(bd),
     who: j.for || null,
     mine: !j.for,
@@ -1046,7 +1046,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     const far = r.km || j.km;
     return [
       r.travelMin > 0 ? row(isFlight(j) ? "Gate to gate" : "On board", duration(r.travelMin * 60000), against) : null,
-      far ? row("Distance", `${Math.round(far).toLocaleString("en-IN")} km`, !isFlight(j) && r.km && r.travelMin ? `${Math.round((r.km / r.travelMin) * 60)} km/h on average` : null) : null,
+      far ? row("Distance", `${Math.round(far).toLocaleString("en-US")} km`, !isFlight(j) && r.km && r.travelMin ? `${Math.round((r.km / r.travelMin) * 60)} km/h on average` : null) : null,
     ].filter(Boolean);
   }
 

@@ -128,7 +128,7 @@ export function renderPlanePage(a, { onOpenFlight } = {}) {
           .map(([k, v]) => [h("dt", { text: k }), h("dd", { class: "tn", text: v })])
       ),
       a.position
-        ? h("p", { class: "plane-now" }, h("i", { class: "live-dot", "aria-hidden": "true" }), `In the air now: ${Math.round(a.position.altFt || 0).toLocaleString("en-IN")} ft, ${a.position.speedKmh || "--"} km/h`)
+        ? h("p", { class: "plane-now" }, h("i", { class: "live-dot", "aria-hidden": "true" }), `In the air now: ${Math.round(a.position.altFt || 0).toLocaleString("en-US")} ft, ${a.position.speedKmh || "--"} km/h`)
         : null
     ),
     a.flights?.length

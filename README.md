@@ -56,6 +56,14 @@ Track is built on one idea: **show what matters to the traveller right now, and 
 - Today shows the journey you're on, or one starting within a day and a half, with its next leg
 - Journeys are stored on the phone (`localStorage` "plans"), go into the backup file and come back on import
 
+### Looking back, and looking out
+- Arrived: Today stamps your pass with the place and the time you really got in, and the stamp joins your collection in You
+- Replay a past trip: the train through its halts at the times it was there, or the plane along the path it flew. Only recorded times and places are used; a trip without enough of them has no replay
+- Your year in travel: one drawn line tells the year from your own trips, from the globe to a signature made of your own numbers. It leaves as a video made on the phone (where the browser can record one), a picture of any scene, or a link that puts a friend's year beside yours. The link holds totals, place codes and your first name if you've given it, after the `#`, so no server sees it; no trips, dates or bookings
+- A globe in You with every past trip drawn on it, offline
+- Which side the sun is on: sunrise and sunset, left or right, worked out on the phone from the route and the sun's position (trains by the timetable, planes on the straight route)
+- The pass on Today shows the light and weather at your destination now
+
 ### Everywhere
 - Shareable URLs. The whole state lives in the address bar, for example `?m=train&no=12786&d=2026-09-29&s=KCG`
 - Add to home screen. Opens full-screen like an app, with no app store. The button only appears where the browser can actually add it (iPhone, iPad, Android, Chrome and Edge, Safari on a Mac) and hides once it's added. Chrome and Edge get a one-tap install as soon as they allow it, even with the panel already open. Apple devices, which can't be added by a site, get a two-step picture guide matched to their browser and version

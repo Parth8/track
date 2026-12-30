@@ -7,7 +7,7 @@ import { icons } from "./icons.js";
 import { stopOf } from "./journeys.js";
 import { runRecord } from "./trip-record.js";
 
-const fmt = (n) => new Intl.NumberFormat("en-IN").format(n);
+const fmt = (n) => new Intl.NumberFormat("en-US").format(n);
 const tile = (value, label, kind = "") => h("div", { class: `p-stat ${kind}`.trim() }, h("strong", { class: "tn" }, value), h("span", { text: label }));
 
 /**
@@ -64,11 +64,16 @@ export function placesBeen(trips) {
   return [...seen.values()];
 }
 
+const month = (at) => new Date(at).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+/** One postmark: { code, kind, at }. */
+export const postmark = (p) => h("span", { class: "stamp-ink", "aria-hidden": "true" }, svg(icons[p.kind === "flight" ? "plane" : "trainFront"]), h("b", { text: p.code }), h("small", { text: month(p.at) }));
+/** Never quite straight, but always the same for a place. */
+export const stampTilt = (code) => `${([...code].reduce((n, c) => n + c.charCodeAt(0), 0) % 17) - 8}deg`;
+
 /** A postmark for each of them, pressed the way the rubber stamp at a counter lands: never quite straight. */
 export function stampStrip(trips) {
   const places = placesBeen(trips);
   if (!places.length) return null;
-  const month = (at) => new Date(at).toLocaleDateString("en-US", { month: "short", year: "numeric" });
   return h(
     "section",
     { class: "stamps", "aria-labelledby": "stamps-h" },
@@ -77,11 +82,10 @@ export function stampStrip(trips) {
       "ul",
       { class: "stamp-row" },
       places.map((p, i) => {
-        const tilt = ([...p.code].reduce((n, c) => n + c.charCodeAt(0), 0) % 17) - 8;
         return h(
           "li",
-          { class: `stamp ${p.kind}`, vars: { "--tilt": `${tilt}deg`, "--i": String(Math.min(i, 8)) } },
-          h("span", { class: "stamp-ink", "aria-hidden": "true" }, svg(icons[p.kind === "flight" ? "plane" : "trainFront"]), h("b", { text: p.code }), h("small", { text: month(p.at) })),
+          { class: `stamp ${p.kind}`, vars: { "--tilt": stampTilt(p.code), "--i": String(Math.min(i, 8)) } },
+          postmark(p),
           h("span", { class: "stamp-name", text: p.name }),
           h("span", { class: "sr-only", text: `, first ${month(p.at)}${p.n > 1 ? `, ${p.n} times` : ""}` })
         );
@@ -115,9 +119,9 @@ export function travelFacts(trips) {
   const regs = new Set(flights.map((j) => rec(j).plane?.reg).filter(Boolean));
   if (regs.size > 1) pts.push({ tone: "info", icon: "plane", text: `${regs.size} different planes, by registration.` });
   const high = flights.map((j) => ({ j, ft: rec(j).flown?.peakFt })).filter((x) => x.ft > 0).sort((a, b) => b.ft - a.ft)[0];
-  if (high) pts.push({ tone: "info", icon: "up", text: `Highest you've flown: ${high.ft.toLocaleString("en-IN")} ft, ${flightNo(high.j.no)} ${high.j.from.name} to ${high.j.to.name}.` });
+  if (high) pts.push({ tone: "info", icon: "up", text: `Highest you've flown: ${high.ft.toLocaleString("en-US")} ft, ${flightNo(high.j.no)} ${high.j.from.name} to ${high.j.to.name}.` });
   const fast = flights.map((j) => ({ j, v: rec(j).flown?.topKmh })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v)[0];
-  if (fast) pts.push({ tone: "info", icon: "timer", text: `Fastest over the ground: ${fast.v.toLocaleString("en-IN")} km/h, ${flightNo(fast.j.no)}.` });
+  if (fast) pts.push({ tone: "info", icon: "timer", text: `Fastest over the ground: ${fast.v.toLocaleString("en-US")} km/h, ${flightNo(fast.j.no)}.` });
   const airlines = count(flights, (j) => j.name);
   if (airlines.length > 1) pts.push({ tone: "info", icon: "globe", text: `Airlines: ${airlines.slice(0, 3).map(([a, n]) => `${a} ${times(n)}`).join(", ")}.` });
   const ride = count(trains, (j) => `${j.no} ${j.name || ""}`.trim())[0];

@@ -168,9 +168,12 @@ written with the tokens, so it stays right if a token changes:
 There are no other corners, except a full circle. Every card has
 the same single edge, `--shadow` (see Lines), and 16px inside.
 
-**Which corner:** a card alone across the page is 24. A tile (two to a row), a row, a field, and
-any card inside a sheet are 16. The date picker and the From and To box keep 24 in a sheet too: they're
-the same part on both.
+**One corner for each level:** every card on a page is 24, every card in a sheet is 16, and a well
+inside a card is 8. Neighbours never differ, whatever kind of card they are. The date picker and the
+From and To box keep 24 in a sheet too: they're the same part on both.
+
+**One gap for each distance:** 12 between cards that belong together, 24 before a heading or a new
+group. A heading sits 12 above its cards. Nothing else.
 
 A circle (a face, a round icon button) is exempt. Anything layered behind a card (the delete
 colour revealed by a swipe) takes the card's own radius.
@@ -528,6 +531,22 @@ Rules:
   When you let go, it finishes or springs back with the way your swipe was going.
 - **Things that keep moving** (the pass runner, a live dot pulse) only move while something is
   actually live.
+- **What every screen gets** (`js/motion.js`, nothing to ask for): the fill under a choice slides
+  to the one you pick, a time or delay that changes rolls to its new value, and a card that
+  scrolls up into view settles while its chart draws. Nothing is hidden while it waits.
+- **Sheets leave the way they came**: down, in `--dur-base`.
+- **The pass's sky** (`js/sky.js`) is the light and weather at the destination now, in palette
+  colours only, behind the words. Slow scenes like it are named `drift…` and are the only rules
+  that set their own time.
+- **The year's film** (`js/film.js`): one line is never lifted between scenes; it bends from each shape
+  into the next (1.15 s) while the new colour opens from its head. Each scene is a pure function of its
+  own time, so the screen, the shared picture and the video are the same drawing. Under reduced motion
+  each scene stands finished and waits for a tap.
+- **Full-screen scenes** (`js/stage.js`: a replay, your year) keep their own palette colours in both
+  themes, with a way to pause. A replay moves only through recorded times and places; with too
+  few of them there is no button.
+- **Numbers count up** only in the film of your year. A live screen never shows a
+  number on its way to the real one.
 - **Reduced motion:** every duration becomes 0. Changes are instant and nothing loops.
 - Never animate layout on every frame of a gesture when a transform will do.
 

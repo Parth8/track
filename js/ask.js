@@ -292,7 +292,7 @@ export async function answer(question, deps) {
     const boards = subject.journey && halts.find((s) => s.code === subject.journey.from.code);
     const owner = subject.journey?.for ? `${subject.journey.for} boards` : subject.journey ? "You board" : "It leaves";
     if (ph === "not_started") text = `${t.number} ${t.name} hasn't started yet. ${boards ? `${owner} at ${boards.name} at ${clockIn(boards.sched?.dep)}` : `It leaves ${halts[0]?.name} at ${clockIn(halts[0]?.sched?.dep)}`}.`;
-    else if (ph === "arrived") text = `${t.number} ${t.name} reached ${halts.at(-1)?.name}${t.status.delayMin >= LATE_FROM ? `, ${t.status.delayMin} min late` : ", on time"}.`;
+    else if (ph === "arrived") text = `${t.number} ${t.name} reached ${halts.at(-1)?.name}${t.status.delayMin >= LATE_FROM ? `, ${lateText(t.status.delayMin)}` : ", on time"}.`;
     else {
       const pos = t.position || {};
       text = `${t.number} ${t.name} is running ${lateText(t.status.delayMin) || "on time"}, ${pos.state === "at" ? "at" : "past"} ${pos.stationName}, ${pos.kmDone} of ${pos.kmTotal} km done.`;
@@ -333,7 +333,7 @@ export async function answer(question, deps) {
     if (!j) return { text: "No upcoming trip saved to measure." };
     const mins = j.schedMin ?? (j.arr ? Math.round((Date.parse(j.arr) - Date.parse(j.dep)) / 60000) : null);
     const hm = mins ? `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m` : null;
-    return { text: `${j.from.name} to ${j.to.name}: ${[hm ? `${hm} ${j.kind === "flight" ? "gate to gate" : "on the train"}` : null, j.km ? `${Math.round(j.km).toLocaleString("en-IN")} km` : null].filter(Boolean).join(", ") || "I don't have its times yet"}.` };
+    return { text: `${j.from.name} to ${j.to.name}: ${[hm ? `${hm} ${j.kind === "flight" ? "gate to gate" : "on the train"}` : null, j.km ? `${Math.round(j.km).toLocaleString("en-US")} km` : null].filter(Boolean).join(", ") || "I don't have its times yet"}.` };
   }
 
   // Which platform
@@ -411,7 +411,7 @@ export async function answer(question, deps) {
     const year = t.months.reduce((n, m) => n + m.train + m.flight, 0);
     if (!yours.length) return { text: journeys.length ? "The trips saved here are all for other people. Trips of your own count here." : "Nothing saved yet. Trips you add in Trips count here." };
     return {
-      text: `In the last 12 months: ${year} trip${year === 1 ? "" : "s"}, ${t.kmTrain.toLocaleString("en-IN")} km by train and ${t.kmAir.toLocaleString("en-IN")} km flown.${t.recorded ? ` ${t.onTime} of ${t.recorded} arrived within 15 min of plan.` : ""}`,
+      text: `In the last 12 months: ${year} trip${year === 1 ? "" : "s"}, ${t.kmTrain.toLocaleString("en-US")} km by train and ${t.kmAir.toLocaleString("en-US")} km flown.${t.recorded ? ` ${t.onTime} of ${t.recorded} arrived within 15 min of plan.` : ""}`,
       points: t.points,
       action: { label: "See it all in You", params: { v: "profile" } },
     };

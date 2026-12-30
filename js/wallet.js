@@ -301,7 +301,7 @@ export function openAddPass({ trip = null, old = false, toast = () => {}, onSave
     body.replaceChildren(
       ...[
         h("div", { class: "wl-review stamped" }, h("div", { class: "wl-tickets" }, p.legs.map((l) => ticket(p, l, { small: true })))),
-        h("p", { class: "wl-tally tn", role: "status", text: `${trips.map((j) => `${j.from.name} to ${j.to.name}`).join(", ")} is in your past trips.${added.length > 1 && km ? ` That's ${km.toLocaleString("en-IN")} km from ${added.length} old trips.` : trips[0].km ? ` ${km.toLocaleString("en-IN")} km.` : ""}` }),
+        h("p", { class: "wl-tally tn", role: "status", text: `${trips.map((j) => `${j.from.name} to ${j.to.name}`).join(", ")} is in your past trips.${added.length > 1 && km ? ` That's ${km.toLocaleString("en-US")} km from ${added.length} old trips.` : trips[0].km ? ` ${km.toLocaleString("en-US")} km.` : ""}` }),
         unsaved ? h("p", { class: "field-error", text: "One flight couldn't be saved. Storage may be full or blocked." }) : null,
         h("div", { class: "wl-actions" }, h("button", { type: "button", class: "cta secondary", on: { click: () => d.close() } }, svg(icons.check), "Done"), next),
         file,

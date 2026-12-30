@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import worker from "../worker/worker.js";
-import { chromium, SITE, API, istToday, addDays, store, rec, QUOTA, results, test, browser, swipeDown, page, cover, breaks, settle, focusStations, params, pick, designAudit, IPHONE, finish, seat } from "./harness.mjs";
+import { chromium, SITE, API, istToday, addDays, store, rec, QUOTA, results, test, browser, swipeDown, page, cover, breaks, settle, focusStations, params, pick, cardAudit, designAudit, IPHONE, finish, seat } from "./harness.mjs";
 import { flightArrival, flightDeparture, delayChip, clock } from "../js/util.js";
 import { shareWords } from "../worker/worker.js";
 
@@ -3087,6 +3087,189 @@ await test("a broken link, a damaged time zone and a registration without its da
   await settle(p, 900);
   assert.match(await p.locator("#view-home").innerText(), /AI ?306/);
   assert.deepEqual(errs, []);
+  await p.close();
+});
+
+/** Two past trips of yours (a train through five halts, a flight with its path) and one to come. */
+const delightTrips = () => {
+  const now = Date.now();
+  const iso = (t) => new Date(t).toISOString();
+  const day = (t) => iso(t + 5.5 * 3600e3).slice(0, 10);
+  const halts = [["NDLS", "New Delhi", 0, 0], ["CNB", "Kanpur Central", 290, 4], ["PRYJ", "Prayagraj", 415, 18], ["GAYA", "Gaya", 660, 70], ["HWH", "Howrah", 1030, 52]];
+  const dep = now - 22 * 3600e3;
+  const at = (m) => iso(dep + m * 60000);
+  const stations = halts.map(([c, n, m, d], i) => ({ c, n, sa: i ? at(m) : null, aa: i ? at(m + d) : null, sd: i < 4 ? at(m + 5) : null, ad: i < 4 ? at(m + 5 + d) : null, d, pf: "4", km: Math.round(m * 1.4) }));
+  const train = { id: "dl1", kind: "train", no: "12302", name: "Howrah Rajdhani", from: { code: "NDLS", name: "New Delhi" }, to: { code: "HWH", name: "Howrah" }, dep: at(0), arr: at(1030), startDate: day(dep), schedMin: 1030, km: 1451, result: { depSched: at(0), depActual: at(5), arrSched: at(1030), arrActual: at(1082), depDelay: 5, arrDelay: 52, travelMin: 1077, km: 1451, stations, complete: true } };
+  const fd = now - 300 * 3600e3;
+  const f = (m) => iso(fd + m * 60000);
+  const flight = { id: "dl2", kind: "flight", no: "6E5", name: "IndiGo", from: { code: "BLR", name: "Bengaluru" }, to: { code: "DEL", name: "Delhi" }, dep: f(0), arr: f(170), depTz: "Asia/Kolkata", arrTz: "Asia/Kolkata", startDate: day(fd), schedMin: 170, km: 1740, result: { depSched: f(0), depActual: f(0), arrSched: f(170), arrActual: f(168), depDelay: 0, arrDelay: -2, travelMin: 168, km: 1740, complete: true, steps: [{ k: "off", a: f(12) }, { k: "on", a: f(157) }] } };
+  // Noon in India, a week on: the sun is up all the way to London, to the south
+  const noon = Math.floor(now / 864e5) * 864e5 + 7 * 864e5 + 6.5 * 3600e3;
+  const next = { id: "dl3", kind: "flight", no: "BA142", name: "British Airways", from: { code: "DEL", name: "Delhi" }, to: { code: "LHR", name: "London" }, dep: iso(noon), arr: iso(noon + 560 * 60000), depTz: "Asia/Kolkata", arrTz: "Europe/London", startDate: day(noon), schedMin: 560, km: 6730 };
+  const track = Array.from({ length: 30 }, (_, i) => [77.7 - i * 0.02, 13.2 + i * 0.527, 36000, 850, i * 5]);
+  return { journeys: [train, flight, next], "station-geo": { NDLS: [28.6419, 77.2194], CNB: [26.4547, 80.3507], PRYJ: [25.4448, 81.8285], GAYA: [24.803, 84.9994], HWH: [22.5839, 88.3433] }, "run-records": { [`flight|6E5|${flight.startDate}`]: { at: now, track } } };
+};
+const delightPage = async (o) => {
+  const p = await page(o);
+  await p.addInitScript((d) => localStorage.getItem("journeys") || Object.entries(d).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))), delightTrips());
+  return p;
+};
+
+await test("arrived: your pass is stamped with the place and real time, replays, and can be put away for good", async () => {
+  for (const dark of [false, true]) {
+    const p = await delightPage({ dark });
+    await p.goto(SITE);
+    const card = p.locator(".arrived");
+    await card.waitFor();
+    await settle(p, 1600);
+    assert.match(await card.innerText(), /Train 12302[\s\S]*Welcome to Howrah[\s\S]*You got in at \d+:\d\d [AP]M[\s\S]*52m late/);
+    assert.match(await card.locator(".arrived-mark").innerText(), /HWH/);
+    await card.getByRole("button", { name: "Replay the trip" }).click();
+    const r = p.locator("#replay[open]");
+    await r.waitFor();
+    const bar = r.locator(".rp-bar");
+    await bar.fill("1000");
+    await settle(p, 500);
+    assert.match(await r.innerText(), /Reached Howrah/);
+    assert.match(await r.locator(".chip").innerText(), /52m late/);
+    assert.ok(await r.locator(".rp-mark").isVisible());
+    await bar.fill("0");
+    await settle(p, 300);
+    assert.match(await r.innerText(), /Left New Delhi, next Kanpur Central/);
+    assert.ok(await r.locator(".rp-mark").isHidden());
+    await r.getByRole("button", { name: "Close" }).click();
+    await p.locator("#replay").waitFor({ state: "detached" });
+    await card.getByRole("button", { name: "Put away" }).click();
+    await card.waitFor({ state: "detached" });
+    await p.reload();
+    await settle(p, 800);
+    assert.equal(await card.count(), 0);
+    assert.deepEqual(p.errors, []);
+    await p.close();
+  }
+});
+
+await test("your year: a film of your own trips, by tap, key and pause, out as a picture and a link", async () => {
+  const p = await delightPage();
+  await p.goto(`${SITE}?v=profile`);
+  await p.locator(".globe canvas").waitFor();
+  assert.match(await p.locator(".globe-card").innerText(), /2 routes/);
+  await p.locator(".year-open").click();
+  const y = p.locator("#year[open]");
+  await y.waitFor();
+  await y.getByRole("button", { name: "Pause" }).click();
+  const said = () => y.locator(".yr-said").innerText();
+  assert.match(await said(), /2 trips\. 1 train and 1 flight/);
+  await p.keyboard.press("ArrowRight");
+  assert.match(await said(), /3,191 km/);
+  await p.keyboard.press("ArrowLeft");
+  assert.match(await said(), /in travel/);
+  // Something is really drawn: more than one colour on the canvas
+  const colours = await y.locator("canvas").evaluate((c) => new Set(new Uint32Array(c.getContext("2d").getImageData(0, 0, c.width, c.height).data.buffer)).size);
+  assert.ok(colours > 20, `a drawn frame, not a flat one (${colours} colours)`);
+  for (let i = 0; i < 12 && !(await y.locator(".yr-share").isVisible()); i++) await y.locator(".yr-tap.next").click({ position: { x: 200, y: 400 } });
+  assert.match(await said(), /Trips: 2\. Distance: 3,191 km/);
+  await y.locator(".yr-share").click();
+  await p.locator("#share-sheet[open] #share-img[src^='blob:']").waitFor();
+  await settle(p, 400);
+  assert.deepEqual(await p.locator("#share-img").evaluate((i) => [i.naturalWidth, i.naturalHeight]), [1080, 1920]);
+  await p.keyboard.press("Escape");
+  await p.keyboard.press("Escape");
+  await y.waitFor({ state: "detached" });
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+await test("a friend's year opens beside yours, leaves the address bar, and a broken one says so", async () => {
+  const p = await delightPage();
+  const link = (v) => `y1.${Buffer.from(JSON.stringify(v)).toString("base64url")}`;
+  await p.goto(`${SITE}?v=profile#${link(["2026", 900, 3, 0, 700, "NDLS <IMG HWH", "<b>Asha</b>"])}`);
+  const d = p.locator("#duel[open]");
+  await d.waitFor();
+  assert.ok(!p.url().includes("y1."), "the link's contents are gone from the address bar");
+  assert.match(await d.locator(".yr-said").innerText(), /You and bAshab/, "a name is text, never markup");
+  await p.keyboard.press("ArrowRight");
+  assert.match(await d.locator(".yr-said").innerText(), /Distance\. You went further\. 2,291 km between you/);
+  await p.keyboard.press("Escape");
+  await d.waitFor({ state: "detached" });
+  await p.goto(`${SITE}?v=profile&n=2#${link(["2026", 900, 3, 9, 700, "NDLS", ""])}`);
+  await p.locator(".toast", { hasText: "broken or cut short" }).waitFor();
+  assert.equal(await p.locator("#duel").count(), 0);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+await test("on screen, neighbouring cards share one corner, one side margin and an even gap; tiles keep their words together", async () => {
+  const p = await delightPage();
+  const look = (where) => cardAudit(p, where);
+  for (const u of ["", "?m=train", "?m=flight", "?m=flight&v=journeys", "?v=plans", "?v=profile"]) {
+    await p.goto(SITE + u);
+    await settle(p, 900);
+    assert.deepEqual(await look(u || "Today"), []);
+  }
+  await p.goto(`${SITE}?m=flight&v=journeys`);
+  for (const tab of ["Upcoming", "Past"]) {
+    await p.locator("#view-journeys button", { hasText: tab }).first().click();
+    await settle(p, 500);
+    for (let i = 0; i < Math.min(2, await p.locator(".jcard").count()); i++) {
+      await p.locator(".jcard").nth(i).click();
+      await settle(p, 1200);
+      assert.deepEqual(await look(`${tab} trip ${i + 1}`), []);
+      await p.keyboard.press("Escape");
+      await settle(p, 500);
+    }
+  }
+  await p.close();
+});
+
+await test("damaged storage never stops the app starting", async () => {
+  const p = await delightPage();
+  await p.goto(SITE);
+  for (const k of ["journeys", "people", "plans", "passes", "rides-followed", "stamped"]) {
+    for (const v of ["null", "[null]", '{"x":null}', '{"a":']) {
+      await p.evaluate(([k, v]) => localStorage.setItem(k, v), [k, v]);
+      await p.goto(SITE, { waitUntil: "domcontentloaded" });
+      await p.locator("#omni").waitFor();
+      await settle(p, 120);
+      assert.deepEqual(p.errors, [], `${k} = ${v}`);
+    }
+    await p.evaluate((k) => localStorage.removeItem(k), k);
+  }
+  await p.close();
+});
+
+await test("a past flight replays its real path, and the trip to come says which side the sun is on", async () => {
+  const p = await delightPage();
+  await p.goto(`${SITE}?m=flight&v=journeys`);
+  await p.locator(".jcard").first().click();
+  await p.locator(".kn-sun").waitFor();
+  await settle(p, 700);
+  assert.match(await p.locator(".kn-sun").innerText(), /on the left[\s\S]*Facing the way the plane flies/);
+  await p.keyboard.press("Escape");
+  await settle(p, 500);
+  await p.locator("#view-journeys button", { hasText: "Past" }).first().click();
+  await p.locator(".jcard", { hasText: "Bengaluru to Delhi" }).click();
+  await p.locator(".rp-open").click();
+  await p.locator("#replay[open] .rp-bar").fill("1000");
+  await settle(p, 400);
+  assert.match(await p.locator("#replay").innerText(), /Landed in Delhi/);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+await test("with reduced motion nothing moves by itself, and everything is still there", async () => {
+  const p = await delightPage();
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.goto(SITE);
+  await p.locator(".arrived-mark").waitFor();
+  await settle(p, 600);
+  assert.equal(await p.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && a.effect.getComputedTiming().iterations === Infinity && a.effect.target?.closest(".hj-pass, .arrived")).length), 0);
+  await p.goto(`${SITE}?v=profile`);
+  await p.locator(".year-open").click();
+  await settle(p, 400);
+  assert.match(await p.locator("#year .yr-said").innerText(), /2 trips/, "the number itself, with no counting");
+  await settle(p, 6000);
+  assert.match(await p.locator("#year .yr-said").innerText(), /2 trips/, "the cards wait for you");
   await p.close();
 });
 

@@ -361,7 +361,7 @@
   --pm-halo: rgba(227, 189, 144, 0.06);
   --pm-border: rgba(222, 211, 181, 0.26);
   --pm-grid: rgba(222, 211, 181, 0.24);
-  --pm-done: rgba(222, 211, 181, 0.7);
+  --pm-done: rgba(222, 211, 181, 0.82);
   --pm-now: #e3bd90;
   --pm-now-halo: rgba(227, 189, 144, 0.2);
   --pm-next: rgba(222, 211, 181, 0.88);
@@ -376,7 +376,7 @@
   --pm-now-pill-text: #302e2d;
   --pm-now-pill-icon: #302e2d;
   --pm-done-pill: rgba(71, 68, 66, 0.86);
-  --pm-later-text: rgba(222, 211, 181, 0.82);
+  --pm-later-text: #ded3b5;
   --pm-rose: rgba(227, 189, 144, 0.62);
   --pm-me: #e3bd90;
   --pm-me-ring: #302e2d;
@@ -484,7 +484,7 @@
 /* The offer: trips that join up */
 .pl-offer {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   margin-bottom: 12px;
   padding: 16px;
   border-radius: var(--r-card);
@@ -793,7 +793,7 @@
 /* The leg sheet: pick a trip, or a way to go */
 .pl-picks {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .pl-pick,
 .pl-modebtn {
@@ -820,7 +820,7 @@
 .pl-modes-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 .pl-modebtn {
   font-weight: 700;
@@ -949,11 +949,11 @@
 .pl-sugg {
   display: grid;
   gap: 2px;
-  margin: 4px 0 0;
+  margin: 8px 0 0;
   padding: 8px;
   list-style: none;
   border: var(--bd-read);
-  border-radius: var(--r-card);
+  border-radius: var(--r-nest); /* the field's own corner */
   background: var(--card);
 }
 .pl-sugg[hidden] {
@@ -976,9 +976,13 @@
   text-align: left;
   cursor: pointer;
 }
-.pl-sugg-btn:hover,
 .pl-sugg-btn:focus-visible {
   background: color-mix(in srgb, var(--sand) 22%, transparent);
+}
+@media (hover: hover) {
+  .pl-sugg-btn:hover {
+    background: color-mix(in srgb, var(--sand) 22%, transparent);
+  }
 }
 .pl-sugg-btn svg {
   width: var(--ic-m);

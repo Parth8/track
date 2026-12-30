@@ -11,9 +11,11 @@
 // Flights more than two days off are read from today's run of the same number: that comes
 // from the free FlightAware page and never spends the paid flight-data quota.
 
-import { atLocal, hm, median, dtf, h, svg, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip, cancelNotice } from "./util.js";
+import { atLocal, clock, greatCircle, hm, median, dtf, h, svg, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip, cancelNotice } from "./util.js";
 import { icons, weatherLook } from "./icons.js";
 import { weatherAt } from "./api.js";
+import { sunOnTrip } from "./sun.js";
+import { airportGeo } from "./places.js";
 import { stopOf, isFlight, recordFlight, recordRun, isPast } from "./journeys.js";
 import { runEnd } from "./run-end.js";
 import { flightInsights, lateText } from "./insights.js";
@@ -71,7 +73,7 @@ export function tripNuggets(j) {
   const mins = j.schedMin ?? (j.arr ? Math.round((Date.parse(j.arr) - Date.parse(j.dep)) / 60000) : null);
   const km = j.km || null;
   const out = [];
-  if (km) out.push({ icon: "distance", value: `${Math.round(km).toLocaleString("en-IN")} km`, label: fl ? "in a straight line" : "by rail" });
+  if (km) out.push({ icon: "distance", value: `${Math.round(km).toLocaleString("en-US")} km`, label: fl ? "in a straight line" : "by rail" });
   if (mins) out.push({ icon: "timer", value: duration(mins * 60000), label: fl ? "gate to gate" : "by the timetable" });
   if (km && mins && !fl) out.push({ icon: "timer", value: `${Math.round(km / (mins / 60))} km/h`, label: "average, halts included" });
   out.push({ icon: fl ? "sun" : "trainFront", value: partOfDay(j.dep, tzA), label: "when you leave" });
@@ -191,6 +193,46 @@ async function weatherBlock(lat, lon, arrIso, placeName) {
   );
 }
 
+/**
+ * Which side the sun is on: the sunrises and sunsets on the way, else where it sits for most of a
+ * day trip. path: [{ lon, lat, t, name? }]. Null when it's dark all the way, or on neither side.
+ */
+export function sunWords(path, tz = IST) {
+  const s = sunOnTrip(path);
+  if (!s) return null;
+  const events = s.events.filter((e) => e.side);
+  if (events.length) {
+    const title = events.map((e) => `${e.kind} on the ${e.side}`).join(", ");
+    const text = events.map((e) => `about ${clock(new Date(e.t).toISOString(), tz)}${e.near ? ` near ${e.near}` : ""}`).join(", then ");
+    return { kind: events[0].kind, side: events[0].side, title: title[0].toUpperCase() + title.slice(1), text: `${text[0].toUpperCase()}${text.slice(1)}.` };
+  }
+  const side = s.left > s.right ? "left" : "right";
+  if (s.day < 60 || s[side] < s.day * 0.6) return null;
+  const about = (m) => duration(Math.round(m / 5) * 5 * 60000);
+  return { kind: "sun", side, title: `Sun mostly on the ${side}`, text: s[side] > s.day * 0.95 ? `For all of the ${about(s.day)} it's up.` : `For about ${about(s[side])} of the ${about(s.day)} it's up.` };
+}
+function sunCard(path, fl, tz) {
+  const w = sunWords(path, tz);
+  if (!w) return null;
+  return h(
+    "div",
+    { class: `kn-card kn-sun ${w.side} ${w.kind}` },
+    h("div", { class: "sun-art", "aria-hidden": "true" }, h("i", { class: "sun-orb" }), svg(fl ? icons.jetNarrow : icons.trainFront)),
+    h("div", {}, h("b", { text: w.title }), h("small", { text: `${w.text} Facing the way the ${fl ? "plane flies, on the straight route" : "train goes, by the timetable"}.` }))
+  );
+}
+/** A train's halts from your station to your stop, moved to your day. */
+export function haltPath(run, j, to) {
+  const halts = (run?.stops || []).filter((s) => s.halts);
+  const [a, b] = [halts.findIndex((s) => s.code === j.from.code), halts.findIndex((s) => s.code === to)];
+  const [mine, its] = [Date.parse(j.dep), Date.parse(halts[a]?.sched?.dep || "")];
+  if (a < 0 || b <= a || !Number.isFinite(mine - its)) return [];
+  const shift = Math.round((mine - its) / 86400000) * 86400000;
+  return halts.slice(a, b + 1).flatMap((s, i, all) =>
+    [i ? s.sched?.arr : null, i < all.length - 1 ? s.sched?.dep : null].filter(Boolean).map((t) => ({ lon: s.lon ?? NaN, lat: s.lat ?? NaN, t: Date.parse(t) + shift, name: s.name.replace(/\s*\(.*\)$/, "") }))
+  );
+}
+
 async function trainPart(j, add, say) {
   const to = stopOf(j).code;
   const today = todayIn(IST);
@@ -209,6 +251,7 @@ async function trainPart(j, add, say) {
   if (!runs.length) return say("No recent runs to read yet.");
   const facts = routeFacts(runs[0].run, j.from.code, to);
   if (facts && !runs.some((r) => r.date === today)) add(routeCard(facts, j));
+  add(sunCard(haltPath(runs[0].run, j, to), false, IST));
   // Recent runs at your station
   const rows = runs
     .map((r) => ({ r, d: delayOnRun(r.run, to) }))
@@ -252,6 +295,13 @@ function routeCard(f, j) {
 }
 
 async function flightPart(j, add, say) {
+  const g = await airportGeo();
+  const [from, to] = [g[j.from.code], g[j.to.code]];
+  const [t0, t1] = [Date.parse(j.dep), Date.parse(j.arr)];
+  if (from && to && t1 > t0 && !j.noTimes) {
+    const line = greatCircle([from[1], from[0]], [to[1], to[0]], 48);
+    add(sunCard(line.map(([lon, lat], i) => ({ lon, lat, t: t0 + ((t1 - t0) * i) / (line.length - 1) })), true, j.depTz || IST));
+  }
   const today = todayIn(IST);
   const near = Math.abs((Date.parse(`${j.startDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000) <= 2;
   const date = near ? j.startDate : today; // never a far date: that would reach the paid source

@@ -463,7 +463,6 @@
    Windows: Fluent 2
    ================================================================ */
 :root[data-platform="windows"] {
-  /* Mica, as it reads over a light desktop */ /* layer */
   --ease-out: cubic-bezier(0, 0, 0, 1); /* Fluent's fast-out */
 }
 /* Navigation: acrylic, the selected item marked by the accent pill */

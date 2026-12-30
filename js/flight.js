@@ -63,7 +63,7 @@ export function renderFlight(f, ctx = {}) {
   const ib = f.inbound;
 
   // Distance flown and still to go: from where the plane really is when we know, else the share of time
-  const km = (n) => `${Math.round(n).toLocaleString("en-IN")} km`;
+  const km = (n) => `${Math.round(n).toLocaleString("en-US")} km`;
   let kmLeft = null;
   let kmFlown = null;
   // The whole way, from the source or worked out from the two airports
@@ -166,7 +166,7 @@ export function renderFlight(f, ctx = {}) {
       ? h(
           "div",
           { class: "stat-grid" },
-          f.position.altFt ? stat("Altitude", `${Math.round(f.position.altFt).toLocaleString("en-IN")} ft`) : null,
+          f.position.altFt ? stat("Altitude", `${Math.round(f.position.altFt).toLocaleString("en-US")} ft`) : null,
           f.position.speedKmh ? stat("Speed", `${f.position.speedKmh} km/h`) : null,
           stat("Signal", f.position.ageSec != null && f.position.ageSec < 60 ? "Live now" : ago(f.position.at))
         )
@@ -401,13 +401,13 @@ export function renderFlight(f, ctx = {}) {
     if (pts.length < 5 || (phase !== "air" && phase !== "landed")) return null;
     const hp = pts.map((p) => ({ at: Date.parse(p[4]), ft: p[2], kmh: p[3] }));
     const top = Math.max(...hp.map((p) => p.ft), 10000);
-    const fmt = (p) => [t12(new Date(p.at).toISOString(), depTz), `${Math.round(p.ft).toLocaleString("en-IN")} ft`, p.kmh ? `${p.kmh.toLocaleString("en-IN")} km/h` : null].filter(Boolean).join(" · ");
+    const fmt = (p) => [t12(new Date(p.at).toISOString(), depTz), `${Math.round(p.ft).toLocaleString("en-US")} ft`, p.kmh ? `${p.kmh.toLocaleString("en-US")} km/h` : null].filter(Boolean).join(" · ");
     // The same chart a past trip draws (charts.js heightChart)
     const box = heightChart(hp, {
       until: phase === "air" ? Date.parse(lands || arrTime) || null : null,
       read: fmt,
-      idle: phase === "air" ? `Now ${fmt(hp.at(-1))}` : `Cruised at ${Math.round(top).toLocaleString("en-IN")} ft`,
-      aria: `Height through the flight, up to ${Math.round(top).toLocaleString("en-IN")} feet`,
+      idle: phase === "air" ? `Now ${fmt(hp.at(-1))}` : `Cruised at ${Math.round(top).toLocaleString("en-US")} ft`,
+      aria: `Height through the flight, up to ${Math.round(top).toLocaleString("en-US")} feet`,
     });
     return box && h("div", {}, h("p", { class: "fsec-sub", text: phase === "air" ? "Height so far" : "Climb, cruise and descent" }), box);
   }
@@ -634,7 +634,7 @@ export function renderFlight(f, ctx = {}) {
   // Only what the cards above don't already say: the plane, length, distance and terminals are up there
   const fixed = [];
   if (f.plan?.eteMin && !(phase === "landed" && dep.actual && arr.actual))
-    fixed.push(tile(icons.plane, "", "Planned air time", duration(f.plan.eteMin * 60000), [f.plan.speedKmh ? `Cruise ${f.plan.speedKmh.toLocaleString("en-IN")} km/h` : null, f.plan.altitudeFt ? `${f.plan.altitudeFt.toLocaleString("en-IN")} ft` : null].filter(Boolean).join(", ") || null));
+    fixed.push(tile(icons.plane, "", "Planned air time", duration(f.plan.eteMin * 60000), [f.plan.speedKmh ? `Cruise ${f.plan.speedKmh.toLocaleString("en-US")} km/h` : null, f.plan.altitudeFt ? `${f.plan.altitudeFt.toLocaleString("en-US")} ft` : null].filter(Boolean).join(", ") || null));
   const seats = f.seats && [f.seats.first ? `${f.seats.first} first` : null, f.seats.business ? `${f.seats.business} business` : null, f.seats.economy ? `${f.seats.economy} economy` : null].filter(Boolean);
   if (seats?.length) fixed.push(tile(icons.seat || icons.desk, "lav", "Seats", seats.join(", "), null));
   if (phase === "landed" && dep.actual && arr.actual) {
@@ -841,7 +841,7 @@ export function renderFlight(f, ctx = {}) {
   } else if (phase === "air") {
     if (reported && f.position.altFt) shareTiles.push({ label: "Altitude", value: `${Math.round(f.position.altFt / 1000)}k ft` });
     if (reported && f.position.speedKmh) shareTiles.push({ label: "Speed", value: `${f.position.speedKmh} km/h` });
-    if (f.distanceKm) shareTiles.push({ label: "To go", value: `${Math.round(kmLeft ?? f.distanceKm * (1 - fraction)).toLocaleString("en-IN")} km` });
+    if (f.distanceKm) shareTiles.push({ label: "To go", value: `${Math.round(kmLeft ?? f.distanceKm * (1 - fraction)).toLocaleString("en-US")} km` });
   } else if (phase === "landed") {
     if (arr.belt) shareTiles.push({ label: "Belt", value: arr.belt });
     if (arr.terminal) shareTiles.push({ label: "Terminal", value: arr.terminal });
@@ -925,9 +925,9 @@ export function renderFlight(f, ctx = {}) {
       main: left < 60000 ? [{ text: atGate ? "Arriving now" : "Landing now" }, { soft: " · " }, timeAt(arrTime, arrTz, true)] : [{ text: atGate ? "Arrives in " : "Lands in " }, { left: arrTime }, { soft: " · " }, timeAt(arrTime, arrTz, true)],
       chip: delayChip(d),
       detail: [
-        reported && f.position.altFt ? `${Math.round(f.position.altFt).toLocaleString("en-IN")} ft` : null,
+        reported && f.position.altFt ? `${Math.round(f.position.altFt).toLocaleString("en-US")} ft` : null,
         reported && f.position.speedKmh ? `${f.position.speedKmh} km/h` : null,
-        f.distanceKm ? `${Math.round(kmLeft ?? f.distanceKm * (1 - fraction)).toLocaleString("en-IN")} km to go` : null,
+        f.distanceKm ? `${Math.round(kmLeft ?? f.distanceKm * (1 - fraction)).toLocaleString("en-US")} km to go` : null,
       ].filter(Boolean),
       progress: fraction,
     };

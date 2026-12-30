@@ -1,0 +1,60 @@
+// Where the sun is, worked out on the phone: which side of a train or plane gets the sunrise or
+// sunset, and whether it's day at a place now. The low-precision solar position of the US Naval
+// Observatory (good to a small part of a degree until 2050): no service is asked.
+
+import { bearing } from "./util.js";
+
+const R = Math.PI / 180;
+const wrap = (d) => ((d % 360) + 360) % 360;
+/** The upper edge of the sun on the horizon, with the air's bending: the usual meaning of sunrise. */
+const HORIZON = -0.833;
+/** Within this of straight ahead or behind, the sun is on neither side. */
+const AHEAD = 15;
+
+/** The sun from a place at a moment: { alt, az } in degrees (alt above the horizon, az from north, clockwise). */
+export function sunAt(ms, lat, lon) {
+  const d = ms / 86400000 - 10957.5; // days since noon on 1 January 2000
+  const g = (357.529 + 0.98560028 * d) * R;
+  const q = 280.459 + 0.98564736 * d;
+  const l = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * R;
+  const e = (23.439 - 0.00000036 * d) * R;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)) / R;
+  const dec = Math.asin(Math.sin(e) * Math.sin(l));
+  const hour = wrap(280.46061837 + 360.98564736629 * d + lon - ra) * R;
+  const p = lat * R;
+  const alt = Math.asin(Math.sin(p) * Math.sin(dec) + Math.cos(p) * Math.cos(dec) * Math.cos(hour));
+  const az = Math.atan2(-Math.sin(hour), Math.tan(dec) * Math.cos(p) - Math.sin(p) * Math.cos(hour));
+  return { alt: alt / R, az: wrap(az / R) };
+}
+
+/**
+ * A trip's sun. path: [{ lon, lat, t, name? }] in order, t in ms (a halt may come twice: in, out).
+ * → { events: [{ kind: "sunrise" | "sunset", t, side: "left" | "right" | null, near }], left, right, day, mins }
+ * left, right: minutes with the sun up on that side, facing the way it goes. Null with too little to go on.
+ */
+export function sunOnTrip(path, step = 60000) {
+  const pts = (path || []).filter((p) => [p.lon, p.lat, p.t].every(Number.isFinite));
+  if (pts.length < 2 || pts.at(-1).t - pts[0].t < 10 * step) return null;
+  const out = { events: [], left: 0, right: 0, day: 0, mins: Math.round((pts.at(-1).t - pts[0].t) / 60000) };
+  let i = 0;
+  let head = null;
+  let was = null;
+  for (let t = pts[0].t; t <= pts.at(-1).t; t += step) {
+    while (i < pts.length - 2 && t > pts[i + 1].t) i++;
+    const [a, b] = [pts[i], pts[i + 1]];
+    if (a.lon !== b.lon || a.lat !== b.lat) head = bearing([a.lon, a.lat], [b.lon, b.lat]); // at a halt it still faces the way it came in
+    const k = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 0;
+    const across = ((b.lon - a.lon + 540) % 360) - 180; // the short way round, over the date line too
+    const s = sunAt(t, a.lat + (b.lat - a.lat) * k, a.lon + across * k);
+    const off = head == null ? 0 : ((s.az - head + 540) % 360) - 180; // right is positive
+    const side = Math.abs(off) < AHEAD || Math.abs(off) > 180 - AHEAD ? null : off > 0 ? "right" : "left";
+    const up = s.alt > HORIZON;
+    if (up) {
+      out.day += step / 60000;
+      if (side) out[side] += step / 60000;
+    }
+    if (was != null && was !== up) out.events.push({ kind: up ? "sunrise" : "sunset", t, side, near: (k < 0.5 ? a : b).name || null });
+    was = up;
+  }
+  return out;
+}

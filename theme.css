@@ -647,7 +647,7 @@ textarea {
   gap: 8px;
   margin: 0;
   padding: 12px;
-  border-radius: var(--r-nest);
+  border-radius: var(--r-tag);
   font-size: var(--t-foot);
   font-weight: 400;
   line-height: 1.35;
@@ -869,7 +869,8 @@ label.x-row {
   gap: 12px;
   padding: 12px 16px;
   border-radius: var(--r-nest);
-  background: color-mix(in srgb, var(--signal) 22%, var(--card));
+  background: var(--card);
+  box-shadow: var(--shadow);
   color: var(--ink);
   text-decoration: none;
 }
@@ -1021,9 +1022,8 @@ label.x-row {
    A past trip, station by station
    ========================================================================== */
 .run-detail {
-  margin-top: 12px;
   border-radius: var(--r-card);
-  background: var(--well);
+  background: var(--card);
   box-shadow: var(--shadow);
   overflow: hidden;
 }
@@ -1710,7 +1710,7 @@ label.x-row {
   margin: 0;
   padding-left: 24px;
   display: grid;
-  gap: 6px;
+  gap: 8px;
   font-size: var(--t-body);
   line-height: 1.35;
 }
@@ -2037,7 +2037,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
 }
 .tell-time-face {
   position: relative;
@@ -2131,7 +2131,7 @@ body {
 .tell-pfs {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
+  gap: 8px;
 }
 .tell-pf {
   height: 44px;
@@ -2153,7 +2153,7 @@ body {
 }
 .tell-stations {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   max-height: 260px;
   overflow: auto;
 }
@@ -2459,7 +2459,7 @@ body {
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: var(--r-nest);
+  border-radius: var(--r-tag);
   background: color-mix(in srgb, var(--sand) 22%, transparent);
   color: var(--coffee);
 }
@@ -2482,6 +2482,8 @@ body {
   gap: 8px;
 }
 .wl-paste {
+  display: block;
+  margin-bottom: 12px;
   font-family: ui-monospace, Menlo, monospace;
   font-size: var(--t-foot);
 }
@@ -3197,7 +3199,7 @@ button.jn-pass .x-chev {
 @media (max-width: 359px) {
   :root[data-platform] #omni-hint {
     flex-wrap: nowrap;
-    gap: 6px;
+    gap: 8px;
   }
   :root[data-platform] #omni-hint span {
     padding: 0 12px !important; /* the pill's floor; four still fit at 320 */
@@ -3313,9 +3315,6 @@ button.jn-pass .x-chev {
 }
 .st-card .prof {
   margin-top: 4px;
-}
-.st-delay {
-  margin-top: var(--gap-card);
 }
 .st-delay .fsec-sub {
   margin: 0 0 8px;
@@ -4484,4 +4483,734 @@ button.home-plan {
   background-color: var(--fill);
   box-shadow: none;
   color: var(--on-fill);
+}
+
+/* ==========================================================================
+   The pass's sky: light and weather where you're going, now
+   ========================================================================== */
+.hj-pass > :not(.hj-sky, .hj-foil) {
+  position: relative;
+  z-index: 1;
+}
+.hj-sky,
+.hj-sky i,
+.hj-foil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hj-sky {
+  overflow: hidden;
+  animation: fadeSky var(--dur-grow) var(--ease-out) both;
+}
+.hj-sky.dusk {
+  background: linear-gradient(to top, color-mix(in srgb, var(--sand) 34%, transparent), color-mix(in srgb, var(--coffee) 18%, transparent) 40%, transparent 85%);
+}
+.hj-sky.night {
+  background: linear-gradient(to top, color-mix(in srgb, var(--night) 30%, transparent), color-mix(in srgb, var(--night) 78%, transparent));
+}
+.hj-sky .sk-orb {
+  inset: auto;
+  top: 34%;
+  left: 50%;
+  width: 72px;
+  height: 72px;
+  margin-left: -36px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--sand) 38%, transparent) 30%, color-mix(in srgb, var(--sand) 12%, transparent) 34%, transparent 70%);
+}
+.hj-sky.dusk .sk-orb {
+  top: auto;
+  bottom: -30px;
+}
+.hj-sky.night .sk-orb {
+  top: 44px;
+  width: 20px;
+  height: 20px;
+  margin-left: 12px;
+  background: var(--sand);
+  -webkit-mask: radial-gradient(circle at 74% 34%, transparent 46%, #000 50%);
+  mask: radial-gradient(circle at 74% 34%, transparent 46%, #000 50%);
+}
+.hj-sky:is(.cloud, .rain, .snow, .fog) .sk-orb {
+  opacity: 0.4;
+}
+.hj-sky.night .sk-far,
+.hj-sky.night .sk-near {
+  background-image: radial-gradient(circle, var(--mercury) 0.8px, transparent 1.2px), radial-gradient(circle, var(--sand) 0.8px, transparent 1.2px);
+  background-size:
+    83px 59px,
+    127px 97px;
+  background-position:
+    12px 18px,
+    60px 42px;
+  opacity: 0.55;
+}
+.hj-sky.night .sk-near {
+  background-size:
+    149px 113px,
+    191px 71px;
+  background-position:
+    90px 8px,
+    24px 60px;
+}
+.hj-sky.cloud .sk-far,
+.hj-sky.cloud .sk-near,
+.hj-sky.fog .sk-far,
+.hj-sky.fog .sk-near {
+  inset: 0 -40%;
+  background:
+    radial-gradient(60px 22px at 22% 30%, var(--line-on-ink), transparent), radial-gradient(90px 26px at 58% 22%, var(--line-on-ink), transparent),
+    radial-gradient(70px 20px at 84% 44%, var(--line-on-ink), transparent);
+  opacity: 0.7;
+}
+.hj-sky.fog .sk-near {
+  background: linear-gradient(to top, var(--line-on-ink), transparent 60%);
+}
+.hj-sky.rain .sk-far,
+.hj-sky.rain .sk-near {
+  inset: -80px -40px;
+  background: repeating-linear-gradient(100deg, transparent 0 18px, var(--line-on-ink) 18px 19px, transparent 19px 37px);
+  -webkit-mask: repeating-linear-gradient(to bottom, #000 0 12px, transparent 12px 40px);
+  mask: repeating-linear-gradient(to bottom, #000 0 12px, transparent 12px 40px);
+  opacity: 0.8;
+}
+.hj-sky.rain .sk-near {
+  inset: -60px -20px -80px;
+  opacity: 0.4;
+}
+.hj-sky.snow .sk-far,
+.hj-sky.snow .sk-near {
+  inset: -80px 0 0;
+  background: radial-gradient(circle, var(--mercury) 1.4px, transparent 2px);
+  background-size: 46px 40px;
+  opacity: 0.45;
+}
+.hj-sky.snow .sk-near {
+  background-size: 71px 80px;
+  background-position: 20px 0;
+}
+.hj-foil {
+  z-index: 2;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    color-mix(in srgb, var(--sand) 22%, transparent) 47%,
+    color-mix(in srgb, var(--chalk) 20%, transparent) 50%,
+    color-mix(in srgb, var(--sand) 22%, transparent) 53%,
+    transparent 62%
+  );
+  background-size: 260% 100%;
+  background-position: calc(100% - var(--x, 0%)) 0;
+}
+.hj-air {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-foot);
+  color: var(--muted);
+  animation: riseIn var(--dur-slow) var(--ease-out);
+}
+.hj-air[hidden] {
+  display: none;
+}
+.hj-air svg {
+  flex: none;
+  width: var(--ic-m);
+  height: var(--ic-m);
+}
+@keyframes fadeSky {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hj-foil {
+    animation: foilOnce var(--dur-pulse) var(--ease-in-out);
+    transition: background-position var(--dur-fast) var(--ease-out);
+  }
+  .hj-sky.cloud .sk-far {
+    animation: driftCloud 24s ease-in-out infinite alternate;
+  }
+  .hj-sky:is(.cloud, .fog) .sk-near {
+    animation: driftCloud 36s ease-in-out infinite alternate-reverse;
+  }
+  .hj-sky.rain .sk-far {
+    animation: driftRain 0.9s linear infinite;
+  }
+  .hj-sky.rain .sk-near {
+    animation: driftRain 1.4s linear infinite;
+  }
+  .hj-sky.snow .sk-far {
+    animation: driftSnow 9s linear infinite;
+  }
+  .hj-sky.snow .sk-near {
+    animation: driftSnow 14s linear infinite;
+  }
+  .hj-sky.night .sk-near {
+    animation: driftStar 5s ease-in-out infinite alternate;
+  }
+  @media (hover: hover) {
+    :root[data-platform] .home-jn.hero:hover {
+      transform: perspective(900px) rotateX(var(--a, 0deg)) rotateY(var(--b, 0deg));
+    }
+  }
+}
+@keyframes foilOnce {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@keyframes driftCloud {
+  from {
+    transform: translateX(-8%);
+  }
+  to {
+    transform: translateX(8%);
+  }
+}
+@keyframes driftRain {
+  to {
+    transform: translate(-7px, 40px);
+  }
+}
+@keyframes driftSnow {
+  to {
+    transform: translateY(80px);
+  }
+}
+@keyframes driftStar {
+  to {
+    opacity: 0.2;
+  }
+}
+
+/* ---------- Which side the sun is on ---------- */
+.kn-sun {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.kn-sun b {
+  display: block;
+  font-size: var(--t-lead);
+  line-height: 1.25;
+}
+.kn-sun small {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--t-foot);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.sun-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 88px;
+  overflow: hidden;
+  border-radius: var(--r-nest);
+  background: linear-gradient(to left, color-mix(in srgb, var(--sand) 60%, var(--well)), var(--well) 70%);
+}
+.kn-sun.left .sun-art {
+  background: linear-gradient(to right, color-mix(in srgb, var(--sand) 60%, var(--well)), var(--well) 70%);
+}
+.sun-art svg {
+  width: var(--ic-xl);
+  height: var(--ic-xl);
+}
+.sun-orb {
+  position: absolute;
+  right: -16px;
+  top: 28px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--coffee);
+  animation: sunUp var(--dur-grow) var(--ease-out) backwards;
+}
+.kn-sun.left .sun-orb {
+  right: auto;
+  left: -16px;
+}
+.kn-sun.sunset .sun-orb {
+  animation-name: sunDown;
+}
+@keyframes sunUp {
+  from {
+    transform: translateY(64px);
+  }
+}
+@keyframes sunDown {
+  from {
+    transform: translateY(-64px);
+  }
+}
+
+/* ==========================================================================
+   Arrived: the pass, stamped
+   ========================================================================== */
+.arrived {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--green);
+  color: var(--chalk);
+}
+.arrived.flight {
+  background: var(--brown);
+}
+.arrived:not(.settled) {
+  animation: thud var(--dur-base) var(--ease-out) calc(var(--dur-grow) + var(--dur-press));
+}
+.arrived-main {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  width: 100%;
+  padding: 16px 120px 12px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.arrived-top {
+  font-size: var(--t-label);
+  font-weight: 700;
+  color: var(--muted-on-ink);
+}
+.arrived-to {
+  font-size: var(--t-title);
+  font-weight: 800;
+  line-height: 1.25;
+}
+.arrived-at {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-foot);
+  color: var(--muted-on-ink);
+}
+.arrived .arrived-mark {
+  position: absolute;
+  top: 20px;
+  right: 16px;
+  color: var(--sand);
+  pointer-events: none;
+  animation: thump var(--dur-base) var(--ease-in-out) var(--dur-grow) backwards;
+}
+.arrived.settled .arrived-mark {
+  animation: none;
+}
+.arrived-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 16px;
+}
+@keyframes thump {
+  from {
+    opacity: 0;
+    transform: scale(2.8);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(0.94);
+  }
+}
+@keyframes thud {
+  30% {
+    transform: translateY(3px) rotate(-0.4deg);
+  }
+}
+
+/* ==========================================================================
+   You: the globe, and the way into your year
+   ========================================================================== */
+.globe-card {
+  margin-top: var(--gap-card);
+  padding: var(--pad-card);
+  overflow: hidden;
+}
+.globe-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.globe-head h2 {
+  margin: 0;
+  font-size: var(--t-lead);
+  font-weight: 700;
+}
+.globe-head p,
+.globe-note {
+  margin: 0;
+  font-size: var(--t-foot);
+  color: var(--muted);
+}
+.globe {
+  height: 320px;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.globe:active {
+  cursor: grabbing;
+}
+.globe canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.globe-key {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin: 8px 0 0;
+  font-size: var(--t-foot);
+}
+.globe-key span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.globe-key i {
+  width: 16px;
+  height: 2px;
+  border-radius: var(--r-bar);
+  background: var(--coffee);
+}
+.globe-key .flight i {
+  background: var(--accent);
+}
+.globe-note {
+  margin-top: 8px;
+}
+.year-open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: var(--gap-card);
+  padding: var(--pad-card);
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--night);
+  color: var(--chalk);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+:root[data-theme="dark"] .year-open {
+  background: var(--green);
+}
+.year-open:active {
+  transform: scale(0.985);
+}
+.yo-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--sand);
+  color: var(--night);
+}
+.yo-ic svg {
+  width: var(--ic-l);
+  height: var(--ic-l);
+}
+.yo-txt {
+  flex: 1;
+  min-width: 0;
+}
+.yo-txt b {
+  display: block;
+  font-size: var(--t-lead);
+  font-weight: 700;
+}
+.yo-txt span {
+  font-size: var(--t-foot);
+  color: var(--muted-on-ink);
+}
+.year-open .x-chev svg {
+  color: var(--chalk);
+}
+
+/* ==========================================================================
+   Full-screen scenes: a trip's replay, your year. On ink in both themes
+   ========================================================================== */
+.stage {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--chalk);
+  overscroll-behavior: contain;
+}
+.stage[open] {
+  animation: riseIn var(--dur-slow) var(--ease-out);
+}
+.stage::backdrop {
+  background: var(--night);
+}
+.stage :focus-visible {
+  outline-color: var(--sand);
+}
+.stage-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) var(--gutter) calc(20px + env(safe-area-inset-bottom, 0px));
+  user-select: none;
+  -webkit-user-select: none;
+}
+:root[data-platform] .stage .icon-btn {
+  width: 44px;
+  height: 44px;
+  background: var(--hair-on-ink);
+  box-shadow: none;
+  color: var(--chalk);
+}
+.stage-x {
+  position: absolute;
+  z-index: 3;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: max(12px, calc(50% - 320px + 12px));
+}
+.stage-head {
+  padding-right: 56px;
+}
+.stage-head h2 {
+  margin: 0;
+  font-size: var(--t-title);
+  font-weight: 800;
+  line-height: 1.25;
+}
+.stage-head p {
+  margin: 4px 0 0;
+  font-size: var(--t-foot);
+  color: var(--muted-on-ink);
+}
+
+.rp-open {
+  width: 100%;
+}
+.rp-map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 16px 0;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--well-on-ink);
+}
+.rp-map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.rp-mark {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  color: var(--sand);
+  border-radius: 50%;
+  background: var(--night);
+  animation: thump var(--dur-base) var(--ease-in-out);
+}
+.rp-now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rp-time {
+  margin: 0;
+  font-size: var(--t-display);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.rp-where {
+  min-height: 24px;
+  margin: 4px 0 12px;
+  font-size: var(--t-body);
+  color: var(--muted-on-ink);
+}
+.rp-ctl {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.rp-bar {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: linear-gradient(to right, var(--sand) var(--p, 0%), var(--line-on-ink) 0) center / 100% 4px no-repeat;
+  cursor: pointer;
+}
+.rp-bar::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--sand);
+}
+.rp-bar::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--sand);
+}
+
+/* ---------- Your year: a film (js/film.js) under its controls ---------- */
+.yr {
+  background: var(--green);
+}
+.yr-film {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.yr .stage-body {
+  position: relative;
+}
+.yr-film,
+.yr-bars {
+  pointer-events: none;
+}
+.yr-bars {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  height: 4px;
+  margin: 20px 56px 0 0;
+}
+.yr-bars i {
+  flex: 1;
+  border-radius: var(--r-pill);
+  background: linear-gradient(to right, var(--ink-now, var(--chalk)) var(--p, 0%), var(--ink-low, var(--line-on-ink)) 0);
+}
+:root[data-platform] .stage.yr .icon-btn {
+  background: var(--ink-well, var(--hair-on-ink));
+  color: var(--ink-now, var(--chalk));
+  transition: background var(--dur-slow) var(--ease-out);
+}
+.yr-tap {
+  position: absolute;
+  z-index: 1;
+  top: 80px;
+  bottom: 80px;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.yr-tap.back {
+  left: 0;
+  width: 32%;
+}
+.yr-tap.next {
+  right: 0;
+  width: 68%;
+}
+.yr-tap:disabled {
+  display: none;
+}
+.yr-ctl {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+}
+.yr-acts {
+  display: none;
+}
+.at-end .yr-ctl {
+  display: none;
+}
+.at-end .yr-acts {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+  animation: riseIn var(--dur-slow) var(--ease-out);
+}
+.at-end .yr-tap.back {
+  bottom: 240px;
+}
+.yr-acts .cta {
+  --fill: var(--sand);
+  --on-fill: var(--night);
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-platform] .yr-acts .cta.secondary {
+  background: var(--hair-on-ink);
+  box-shadow: none;
+  color: var(--chalk);
+}
+@media (max-height: 480px) {
+  .at-end .yr-acts {
+    grid-auto-flow: column;
+  }
+  :root[data-platform] .yr-acts .cta {
+    padding: 0 12px;
+    font-size: var(--t-foot);
+    white-space: nowrap;
+  }
+}
+
+/* ---------- Sheets leave the way they came ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  dialog:is(.sheet, .stage) {
+    transition:
+      transform var(--dur-base) var(--ease-in-out),
+      opacity var(--dur-base) var(--ease-in-out),
+      overlay var(--dur-base) allow-discrete,
+      display var(--dur-base) allow-discrete;
+  }
+  dialog:is(.sheet, .stage):not([open]) {
+    transform: translateY(100%);
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* ==========================================================================
+   One corner for each level. A card on a page is 24; every card in a sheet is 16, whatever it is,
+   so no two neighbours differ; a well inside a card is 8, since it sits 16 in from a 24 corner.
+   ========================================================================== */
+:root[data-platform] .sheet :is(.card, .x-card, .x-list, .st-card, .run-detail, .kn-tile, .kn-card, .st-map) {
+  border-radius: var(--r-nest) !important;
+}
+:root[data-platform] :is(.in-chart, .df-hint) {
+  border-radius: var(--r-tag) !important;
+}
+:root[data-platform] .wl-way.jn-old-pass {
+  border-radius: var(--r-card) !important;
 }

@@ -10,6 +10,7 @@
 // before it, the minutes are said as they are.
 
 import { median, taxiIn } from "./util.js";
+import { lateText } from "./insights.js";
 
 export const ON_TIME_MIN = 15;
 
@@ -23,9 +24,7 @@ export function historySummary(rows) {
   const typical = median(flown.map((r) => r.depDelay));
   let usually = null;
   if (typical != null) {
-    if (typical <= -5) usually = `Usually leaves ${-typical} min early`;
-    else if (typical < 5) usually = "Usually leaves on time";
-    else usually = `Usually leaves ${typical} min late`;
+    usually = `Usually leaves ${lateText(typical)}`;
   }
   const record = `Within 15 min ${onTime} of the last ${flown.length} days`;
   return {

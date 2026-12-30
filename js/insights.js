@@ -189,7 +189,7 @@ export function travelInsights(trips, now = new Date()) {
   const busiest = months.reduce((a, m) => (m.train + m.flight > a.train + a.flight ? m : a), months[0]);
   const points = [];
   if (top && top.n > 1) points.push({ tone: "info", icon: "route", text: `Your most travelled route: ${top.name}, ${top.n} times${top.delays.length ? `, usually ${lateText(median(top.delays))}` : ""}.` });
-  if (longest && km(longest) > 0) points.push({ tone: "info", icon: "globe", text: `Longest trip: ${longest.from.name} to ${longest.to.name}, ${Math.round(km(longest)).toLocaleString("en-IN")} km.` });
+  if (longest && km(longest) > 0) points.push({ tone: "info", icon: "globe", text: `Longest trip: ${longest.from.name} to ${longest.to.name}, ${Math.round(km(longest)).toLocaleString("en-US")} km.` });
   if (busiest.train + busiest.flight > 1) points.push({ tone: "info", icon: "calendar", text: `Busiest month: ${new Date(`${busiest.key}-15T00:00:00Z`).toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })}, ${busiest.train + busiest.flight} trips.` });
   if (delays.length >= 3) {
     const worst = past.filter((j) => Number.isFinite(j.result?.arrDelay)).sort((a, b) => b.result.arrDelay - a.result.arrDelay)[0];

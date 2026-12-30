@@ -104,7 +104,8 @@ globalThis.addEventListener?.("online", publishAll);
 const slot = (no, date) => `${no}|${date}`;
 function load() {
   try {
-    return JSON.parse(localStorage.getItem(STORE) || "{}") || {};
+    // Only entries it wrote itself: one damaged one must never stop the app starting
+    return Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(STORE) || "{}") || {}).filter(([k, r]) => k.includes("|") && isRideId(r?.id)));
   } catch {
     return {};
   }

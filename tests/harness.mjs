@@ -319,7 +319,46 @@ export async function pick(p, field, text) {
 // The design guide (docs/DESIGN.md) as checks, on every screen and sheet: tappable capsules are the
 // pill component; a status is a tag, not a capsule; main buttons show what they do; heights are
 // the tokens; targets are 44px; nested corners run parallel; no text under 12px.
+/** Neighbouring cards as drawn: one corner, one left edge, an even gap; a tile's own lines together. */
+export const cardAudit = (p, where) =>
+  p.evaluate((where) => {
+    const bad = [];
+    const root = [...document.querySelectorAll("dialog[open]")].at(-1) || [...document.querySelectorAll("[id^=view-]")].find((v) => v.offsetHeight > 60);
+    if (!root) return [];
+    const card = (e) => {
+      const s = getComputedStyle(e);
+      const r = parseFloat(s.borderTopLeftRadius);
+      const edged = s.boxShadow !== "none" || (parseFloat(s.borderTopWidth) > 0 && !/, 0\)$/.test(s.borderTopColor));
+        return edged && e.offsetWidth > 120 && e.offsetHeight > 40 && r > 0 && r < e.offsetHeight / 2 - 1; // rows inside one card have no edge of their own
+    };
+    for (const e of root.querySelectorAll("*")) {
+      if (!(e instanceof HTMLElement) || !e.checkVisibility()) continue;
+      const kids = [...e.children].filter((k) => k instanceof HTMLElement && k.offsetHeight);
+      for (let i = 1; i < kids.length; i++) {
+        const [a, b] = [kids[i - 1], kids[i]];
+        if (!card(a) || !card(b) || a.matches(".tl-row")) continue; // (a timeline's stops are joined on purpose)
+          if (a.getAnimations().length || b.getAnimations().length) continue; // still settling into place
+        const [ra, rb] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+        const [ca, cb] = [a, b].map((k) => getComputedStyle(k).borderTopLeftRadius);
+        if (ca !== cb) bad.push(`${where}: .${a.className} corner ${ca} beside .${b.className} ${cb}`);
+        if (rb.top < ra.bottom) continue;
+        const gap = +(rb.top - ra.bottom).toFixed(1);
+        if (![8, 12, 16, 24].some((v) => Math.abs(v - gap) < 1)) bad.push(`${where}: ${gap}px between .${a.className} and .${b.className}`);
+        if (Math.abs(ra.left - rb.left) > 1 && !/ /.test(getComputedStyle(e).gridTemplateColumns)) bad.push(`${where}: .${a.className} and .${b.className} start at different edges`);
+      }
+    }
+    for (const t of root.querySelectorAll(".kn-tile")) {
+      const kids = [...t.children].filter((k) => k.offsetHeight).map((k) => k.getBoundingClientRect());
+      for (let i = 1; i < kids.length; i++) if (kids[i].top - kids[i - 1].bottom > 10) bad.push(`${where}: a tile's lines are ${Math.round(kids[i].top - kids[i - 1].bottom)}px apart`);
+    }
+    return [...new Set(bad)];
+  }, where);
+
 export async function designAudit(p, where) {
+  if (new URL(p.url()).origin !== new URL(SITE).origin) return [];
+  return [...(await designRules(p, where)), ...(await cardAudit(p, where))];
+}
+async function designRules(p, where) {
   // (a short link lands on the live site: that release was checked when it shipped, this copy is what's being checked)
   if (new URL(p.url()).origin !== new URL(SITE).origin) return [];
   return p.evaluate((where) => {
@@ -397,7 +436,7 @@ export async function designAudit(p, where) {
       if (e instanceof SVGElement) continue;
       const line = cs.boxShadow !== "none" || cs.borderTopWidth !== "0px";
       // (a field inside a bigger one, on ink, or being typed in has that one's look)
-      if (e.matches("input:not([type=file], [type=date], [type=checkbox], .omni-input, .jf-input, .ask-input, .df-native), textarea, select") && !e.closest(".tell, .me-card") && document.activeElement !== e && e.getAttribute("aria-invalid") !== "true" && cs.borderTopColor !== CONTROL) add("a field without the control line", e, cs.borderTopColor);
+      if (e.matches("input:not([type=file], [type=date], [type=checkbox], [type=range], .omni-input, .jf-input, .ask-input, .df-native), textarea, select") && !e.closest(".tell, .me-card") && document.activeElement !== e && e.getAttribute("aria-invalid") !== "true" && cs.borderTopColor !== CONTROL) add("a field without the control line", e, cs.borderTopColor);
       if (cs.backgroundColor === CARD && !line && getComputedStyle(e.parentElement).boxShadow === "none" && ((tappable(e) && r.height <= 56 && !e.matches(".segmented *, .mode-switch *")) || (rad(e) >= 23 && r.width > 200 && r.height > 56))) add("on the card colour with no line round it", e);
       const capsule = rad(e) >= r.height / 2 - 1 && r.width > r.height + 4 && r.height >= 16 && r.height <= 56;
       const pill = getComputedStyle(e).getPropertyValue("--pill-h").trim();

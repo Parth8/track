@@ -390,8 +390,10 @@ sup.plus {
   display: grid;
   place-items: center;
 }
-.nudge:hover:not(:disabled) {
-  background: var(--card);
+@media (hover: hover) {
+  .nudge:hover:not(:disabled) {
+    background: var(--card);
+  }
 }
 .nudge:disabled {
   opacity: 0.25;
@@ -1047,7 +1049,7 @@ sup.plus {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 8px;
 }
 .leg-mid {
   display: flex;
@@ -1111,6 +1113,10 @@ sup.plus {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+/* Loading cards keep the gap the real ones will have, so nothing jumps when they arrive */
+.card + .card.skel-card {
+  margin-top: var(--gap-card);
 }
 .empty {
   text-align: center;
@@ -1761,8 +1767,10 @@ sup.plus {
   color: var(--muted);
   text-decoration: none;
 }
-.credit-links a:hover {
-  color: var(--accent);
+@media (hover: hover) {
+  .credit-links a:hover {
+    color: var(--accent);
+  }
 }
 .data-credit {
   font-size: var(--t-label);
@@ -1940,16 +1948,31 @@ sup.plus {
   display: grid;
   place-items: center;
   cursor: pointer;
-  animation: bubbleGlow var(--dur-pulse) var(--ease-in-out) infinite;
+  position: relative;
+  box-shadow: 0 6px 18px var(--glow-soft);
   transition: transform var(--dur-slow) var(--spring);
+}
+/* Its ring grows and fades on the compositor, so waiting for you costs nothing */
+.bubble-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px var(--glow-ring);
+  pointer-events: none;
+  animation: bubbleGlow var(--dur-pulse) var(--ease-in-out) infinite;
 }
 .install .bubble-btn {
   background: var(--good-tint);
   color: var(--good);
+}
+.install .bubble-btn::after {
   animation-delay: 1.6s;
 }
-.bubble-btn:hover {
-  transform: scale(1.06);
+@media (hover: hover) {
+  .bubble-btn:hover {
+    transform: scale(1.06);
+  }
 }
 .bubble-btn:active {
   transform: scale(0.94);
@@ -2038,16 +2061,14 @@ sup.plus {
   height: var(--ic-m);
 }
 @keyframes bubbleGlow {
-  0%,
-  100% {
-    box-shadow:
-      0 6px 18px var(--glow-soft),
-      0 0 0 0 var(--glow-ring);
+  from {
+    opacity: 1;
+    transform: scale(1);
   }
-  60% {
-    box-shadow:
-      0 6px 18px var(--glow-soft),
-      0 0 0 14px transparent;
+  60%,
+  to {
+    opacity: 0;
+    transform: scale(1.5);
   }
 }
 
@@ -2481,8 +2502,10 @@ sup.plus {
     transform var(--dur-slow) var(--spring),
     background var(--dur-fast);
 }
-.jf-swap:hover {
-  background: color-mix(in srgb, var(--accent) 22%, var(--card));
+@media (hover: hover) {
+  .jf-swap:hover {
+    background: color-mix(in srgb, var(--accent) 22%, var(--card));
+  }
 }
 .jf-swap:active {
   scale: 0.92;
@@ -2540,8 +2563,10 @@ sup.plus {
   animation: riseIn var(--dur-base) var(--ease-out) both;
   animation-delay: calc(min(var(--i, 0), 6) * var(--stagger));
 }
-.st-opt:hover {
-  background: color-mix(in srgb, var(--well) 55%, transparent);
+@media (hover: hover) {
+  .st-opt:hover {
+    background: color-mix(in srgb, var(--well) 55%, transparent);
+  }
 }
 .st-opt[aria-selected="true"] {
   background: var(--well);
@@ -2785,9 +2810,6 @@ sup.plus {
     transform var(--dur-base) var(--spring),
     box-shadow var(--dur-base);
 }
-.tcard.linked:hover {
-  box-shadow: var(--shadow-float);
-}
 .tcard.settled {
   animation: none; /* redrawn in place (seats opened): don't replay the entrance */
 }
@@ -2819,7 +2841,7 @@ sup.plus {
 }
 .tc-flags {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   margin-bottom: 8px;
 }
 .tc-times {
@@ -2900,8 +2922,10 @@ sup.plus {
   height: var(--ic-m);
   transition: transform var(--dur-base) var(--spring);
 }
-.tcard.linked:hover .tc-go svg {
-  transform: translateX(3px);
+@media (hover: hover) {
+  .tcard.linked:hover .tc-go svg {
+    transform: translateX(3px);
+  }
 }
 .tc-later {
   display: inline-flex;
@@ -3076,7 +3100,7 @@ sup.plus {
 .seat-classes {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .seat-cls {
   --pill-h: var(--h-pill);
@@ -3241,7 +3265,7 @@ sup.plus {
 .seat-next ol {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-  gap: 6px;
+  gap: 8px;
   list-style: none;
   padding: 0;
   margin: 0;
@@ -3678,8 +3702,10 @@ sup.plus {
     color var(--dur-base),
     transform var(--dur-slow) var(--ease-out);
 }
-.isl-pin:hover {
-  background: var(--well-on-ink);
+@media (hover: hover) {
+  .isl-pin:hover {
+    background: var(--well-on-ink);
+  }
 }
 .isl-pin svg {
   width: var(--ic-m);
@@ -4320,11 +4346,11 @@ textarea.jn-input {
   gap: 8px;
 }
 .jn-classes {
-  gap: 6px;
+  gap: 8px;
 }
 .jn-trains {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .jn-pick {
   list-style: none;
@@ -4349,8 +4375,10 @@ textarea.jn-input {
     border-color var(--dur-fast),
     transform var(--dur-base) var(--ease-out);
 }
-.jn-pick button:hover {
-  border-color: var(--line);
+@media (hover: hover) {
+  .jn-pick button:hover {
+    border-color: var(--line);
+  }
 }
 .jn-pick button:active {
   transform: scale(0.985);
@@ -4986,7 +5014,7 @@ textarea.jn-input {
 }
 .jn-today {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   padding: 12px 16px;
   border-radius: var(--r-nest);
   background: var(--well);
@@ -5607,9 +5635,13 @@ textarea.jn-input {
   background: repeating-linear-gradient(45deg, var(--bad) 0 3px, transparent 3px 6px);
   border: var(--bd-read);
 }
-.hist-col:hover i,
 .hist-col:focus-visible i {
   filter: brightness(1.15);
+}
+@media (hover: hover) {
+  .hist-col:hover i {
+    filter: brightness(1.15);
+  }
 }
 .hist-axis {
   display: flex;
@@ -6008,6 +6040,8 @@ textarea.jn-input {
 }
 .trip-facts > .tf-part {
   position: relative;
+  display: inline-flex; /* a part with an icon and one without sit on the same line */
+  align-items: center;
   padding-left: 12px;
   white-space: nowrap;
 }
@@ -6211,7 +6245,7 @@ textarea.jn-input {
 }
 .tz-pick {
   list-style: none;
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   padding: 4px;
   border-radius: var(--r-nest);
   background: var(--card);
@@ -6230,9 +6264,13 @@ textarea.jn-input {
   cursor: pointer;
   color: var(--ink);
 }
-.tz-pick button:hover,
 .tz-pick button:focus-visible {
   background: var(--well);
+}
+@media (hover: hover) {
+  .tz-pick button:hover {
+    background: var(--well);
+  }
 }
 .tz-pick strong {
   display: block;
@@ -6660,7 +6698,7 @@ time,
 .omni-hint {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin: -4px 0 0;
 }
 .omni-hint span {
@@ -7794,7 +7832,7 @@ body:has(dialog[open]) .toast {
 .ask-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .ask-chip {
   cursor: pointer;

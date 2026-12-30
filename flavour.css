@@ -94,7 +94,7 @@
   color: var(--muted-on-ink);
 }
 :root[data-platform] .home-jn.hero .hj-city {
-  color: var(--muted-on-ink);
+  color: var(--mercury);
 }
 :root[data-platform] .home-jn.hero .hj-time {
   color: var(--chalk);
@@ -297,6 +297,7 @@
 }
 .kn-tile {
   display: grid;
+  align-content: start; /* beside a taller tile, its own lines stay together */
   gap: 2px;
   padding: var(--pad-card);
   border-radius: var(--r-card);
@@ -326,6 +327,10 @@
 .kn-ic svg {
   width: var(--ic-m);
   height: var(--ic-m);
+}
+/* On a tile the sky's own icons (sun, cloud, rain) take the tile's ink, like the rest */
+.kn-ic svg * {
+  stroke: currentColor;
 }
 .kn-tile b {
   line-height: 1.1;

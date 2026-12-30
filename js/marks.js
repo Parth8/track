@@ -19,7 +19,7 @@ export function tripFacts({ ms = null, km = null, overnight = false, lead = null
   const parts = [];
   if (lead) parts.push(h("span", { text: lead }));
   if (ms > 0) parts.push(h("span", {}, svg(icons.timer), duration(ms)));
-  if (km) parts.push(h("span", { text: `${Math.round(km).toLocaleString("en-IN")} km` }));
+  if (km) parts.push(h("span", { text: `${Math.round(km).toLocaleString("en-US")} km` }));
   if (overnight) parts.push(h("span", { class: "tf-night" }, svg(icons.moon), "Overnight"));
   if (!parts.length) return null;
   return h("span", { class: "trip-facts tn" }, parts.map((p, i) => h("span", { class: "tf-part" }, i ? h("i", { "aria-hidden": "true", text: "·" }) : null, p)));

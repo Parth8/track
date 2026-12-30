@@ -10,8 +10,9 @@ import { planeInfo } from "./api.js";
 import { runRecord, keepRunRecord, stretches } from "./trip-record.js";
 import { heightChart } from "./charts.js";
 import { stationGeo } from "./plans.js";
+import { airportGeo as loadAirports, replayOf } from "./places.js";
 
-const fmtN = (n) => Math.round(n).toLocaleString("en-IN");
+const fmtN = (n) => Math.round(n).toLocaleString("en-US");
 /** The same tile as Know before you go and the You screen: the number first, what it is under it. */
 const tile = (value, label, icon) => h("div", { class: "kn-tile" }, h("span", { class: "kn-ic" }, svg(icons[icon] || icons.info)), h("b", { text: value }), h("small", { text: label }));
 const tiles = (list) => {
@@ -22,11 +23,8 @@ const label = (text) => h("p", { class: "sheet-label", text });
 
 /* ---------------- the map ---------------- */
 
-let airportGeo = null;
-const loadAirports = () =>
-  (airportGeo ||= fetch(new URL("../data/airport-geo.json", import.meta.url))
-    .then((r) => (r.ok ? r.json() : {}))
-    .catch(() => ((airportGeo = null), {})));
+/** A way to watch it happen again, when enough of the trip was recorded. */
+const replayBtn = (j) => replayOf(j) && h("button", { type: "button", class: "cta secondary rp-open", on: { click: () => import("./replay.js").then((m) => m.openReplay(j)).catch(() => {}) } }, svg(icons.play), "Replay the trip");
 
 /**
  * The trip on the journey map: a flight's real path when it was recorded, else the line between
@@ -81,6 +79,8 @@ export function flightStory(j, { tzFrom, tzTo }) {
       };
     })
   );
+
+  out.push(replayBtn(j));
 
   // The flight in numbers (what the live page last showed fills in for a record that lacks it)
   const seen = j.lastSeen || {};
@@ -170,7 +170,7 @@ export function flightStory(j, { tzFrom, tzTo }) {
       label("The days before"),
       h("p", { class: "st-usual" }, `In the ${u.n} days before, this flight reached the gate within 15 minutes on ${u.within15} of them, usually ${u.median >= 5 ? `${fmtMin(u.median)} late` : u.median <= -5 ? `${fmtMin(-u.median)} early` : "on time"}${u.cancelled ? `; cancelled on ${u.cancelled}` : ""}.`)
     );
-  return out;
+  return out.filter(Boolean);
 }
 
 /* ---------------- trains ---------------- */
@@ -192,6 +192,7 @@ export function trainStory(j) {
         return { id: j.id, mode: "train", state: "done", from: a, to: b, path: path.length > 2 ? path : null, label: `${st[0].c} → ${st.at(-1).c}`, aria: `${a.name} to ${b.name}, through ${st.length - 2} halts` };
       })
     );
+  out.push(replayBtn(j));
   const legs = stretches(st);
   const fastest = legs.filter((x) => x.km >= 20).sort((a, b) => b.kmh - a.kmh)[0];
   const lost = legs.filter((x) => Number.isFinite(x.lost)).sort((a, b) => b.lost - a.lost)[0];
@@ -206,5 +207,5 @@ export function trainStory(j) {
     r.fromPf || r.toPf ? tile(`${r.fromPf || "?"} → ${r.toPf || "?"}`, "platforms", "trainFront") : null,
   ]);
   if (nums) out.push(label("The run in numbers"), nums);
-  return out;
+  return out.filter(Boolean);
 }

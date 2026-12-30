@@ -153,7 +153,7 @@ export function splitBar(parts, { unit = "" } = {}) {
     h(
       "div",
       { class: "split-key" },
-      parts.map((p) => h("span", {}, h("i", { class: `k-${p.kind}` }), h("b", { class: "tn", text: `${p.value.toLocaleString("en-IN")}${unit}` }), ` ${p.label}`))
+      parts.map((p) => h("span", {}, h("i", { class: `k-${p.kind}` }), h("b", { class: "tn", text: `${p.value.toLocaleString("en-US")}${unit}` }), ` ${p.label}`))
     )
   );
 }
