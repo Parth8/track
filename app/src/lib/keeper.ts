@@ -124,7 +124,10 @@ export async function checkForUpdate() {
 function keepForOffline() {
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker
-      .register("/sw.js", { scope: "/" })
+      .register("/sw.js", { scope: "/", updateViaCache: "none" })
+      // An installed app may still run an older version's worker: ask now, so the files only that one
+      // needed go today, and nobody has to install Track again
+      .then((reg) => reg.update().catch(() => {}))
       .then(() => navigator.serviceWorker.ready)
       .then((reg) => reg.active?.postMessage("keep"))
       .catch(() => {});
