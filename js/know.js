@@ -11,8 +11,7 @@
 // Flights more than two days off are read from today's run of the same number: that comes
 // from the free FlightAware page and never spends the paid flight-data quota.
 
-import { atLocal, clock, dtf, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip, cancelNotice } from "./util.js";
-import { weatherLook } from "./icons.js";
+import { atLocal, clock, dtf, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip, cancelNotice, dayShift, landingUnreported, skyLabel } from "./util.js";
 import { weatherAt } from "./api.js";
 import { sunOnTrip } from "./sun.js";
 import { stopOf, isFlight, recordFlight, recordRun, isPast } from "./journeys.js";
@@ -79,8 +78,8 @@ export function tripNuggets(j) {
     if (diff) out.push({ icon: "globe", value: `${diff > 0 ? "+" : "−"}${Math.floor(Math.abs(diff) / 60)}h${Math.abs(diff) % 60 ? ` ${Math.abs(diff) % 60}m` : ""}`, label: "clock change on landing" });
   }
   const dayA = dtf("en-CA", { timeZone: tzA }).format(new Date(j.dep));
-  const dayB = j.arr ? dtf("en-CA", { timeZone: tzB }).format(new Date(j.arr)) : dayA;
-  if (dayB > dayA) out.push({ icon: "moon", value: "Overnight", label: "you arrive the next day" });
+  const nights = j.arr ? dayShift(j.arr, dayA, tzB) : 0;
+  if (nights > 0) out.push({ icon: "moon", value: nights > 1 ? `${nights} nights` : "Overnight", label: nights > 1 ? `you arrive ${nights} days later` : "you arrive the next day" });
   return out;
 }
 
@@ -130,8 +129,7 @@ export async function arrivalWeather(lat, lon, arrIso) {
   const sunset = di >= 0 ? w.daily.sunset[di] : null;
   const at = Date.parse(arrIso);
   const dark = sunrise && sunset ? at < atLocal(w, sunrise) || at >= atLocal(w, sunset) : false;
-  const look = weatherLook(w.hourly.code[i], !dark);
-  return { temp: Math.round(w.hourly.temp[i]), code: w.hourly.code[i], label: look.label, icon: look.icon, dark, sunrise, sunset };
+  return { temp: Math.round(w.hourly.temp[i]), code: w.hourly.code[i], label: skyLabel(w.hourly.code[i], !dark), dark, sunrise, sunset };
 }
 
 /** Where a saved trip arrives, from free sources: { lat, lon } or null. */
@@ -255,10 +253,7 @@ function statusOf(j, run, now) {
     const f = run;
     const ph = f.status?.phase;
     const arr = f.arrival || {};
-    // Still "in the air" half an hour after it was due, with no live position: landing not reported
-    const due = Date.parse(arr.liveEta || arr.revised || arr.sched || "");
-    const fresh = f.position?.source === "live" && now - Date.parse(f.position.at || 0) < 15 * 60000;
-    const quiet = ph === "air" && !fresh && Number.isFinite(due) && now > due + 30 * 60000;
+    const quiet = landingUnreported(f, now);
     // The same arrival time and lateness as the flight's page, island and share card
     const fa = flightArrival(f);
     const raw = f.status?.raw || "";
@@ -331,7 +326,7 @@ function statusOf(j, run, now) {
 export function describeChange(c, j) {
   const tzA = j.depTz || IST;
   const tzB = j.arrTz || tzA;
-  const t = (iso, tz) => dtf("en-GB", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso)).replace(/\s?am$/i, " AM").replace(/\s?pm$/i, " PM");
+  const t = (iso, tz) => clock(iso, tz); // in the clock you chose
   switch (c.key) {
     case "dep":
       return `Leaves ${t(c.from, tzA)} → ${t(c.to, tzA)}`;

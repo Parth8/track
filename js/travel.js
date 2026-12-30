@@ -56,6 +56,6 @@ export function travelFacts(trips) {
   const ride = count(trains, (j) => `${j.no} ${j.name || ""}`.trim())[0];
   if (ride && ride[1] > 1) pts.push({ tone: "info", icon: "trainFront", text: `The train you take most: ${ride[0]}, ${times(ride[1])}.` });
   const longest = trips.filter((j) => j.result?.travelMin > 0).sort((a, b) => b.result.travelMin - a.result.travelMin)[0];
-  if (longest) pts.push({ tone: "info", icon: "timer", text: `Longest time on board: ${duration(longest.result.travelMin * 60000)}, ${longest.from.name} to ${longest.to.name}.` });
+  if (longest) pts.push({ tone: "info", icon: "timer", text: `Longest time on board: ${duration(longest.result.travelMin * 60000)}, ${longest.from.name} to ${stopOf(longest).name}.` });
   return pts;
 }

@@ -2,6 +2,8 @@
 // answer comes with its evidence, since the sources don't always agree.
 
 import { berthNo } from "./journeys.js";
+import { isOnTime, minWords } from "./util.js";
+import { lateText } from "./insights.js";
 
 export const NUMBERED_COACH = /^[A-Z]{1,2}\d{1,2}$/;
 export const NAMES = { erail: "erail.in", confirmtkt: "ConfirmTkt", etrain: "etrain.info", railyatri: "RailYatri", ntes: "NTES" };
@@ -115,7 +117,7 @@ export function dayDelay(today) {
   const ds = [["NTES", d.ntes], ["RailYatri", d.railyatri], ["ConfirmTkt", d.confirmtkt]].filter(([, v]) => Number.isFinite(v));
   const lo = Math.min(...ds.map(([, v]) => v));
   const hi = Math.max(...ds.map(([, v]) => v));
-  const late = !ds.length ? null : hi <= 0 && lo >= -2 ? "on time" : lo === hi ? (lo > 0 ? `${lo} min late` : `${-lo} min early`) : lo <= 0 ? `up to ${hi} min late` : `${lo}–${hi} min late`;
+  const late = !ds.length ? null : isOnTime(lo) && isOnTime(hi) ? "on time" : lo === hi ? lateText(lo) : hi <= 0 ? `up to ${minWords(lo)} early` : lo <= 0 ? `up to ${minWords(hi)} late` : hi < 60 ? `${lo}–${hi} min late` : `${minWords(lo)} to ${minWords(hi)} late`;
   const ok = (today.sources || []).filter((x) => x.ok).map((x) => NAMES[x.name]);
   const no = (today.sources || []).filter((x) => !x.ok).map((x) => `${NAMES[x.name]} (${x.why})`);
   return { late, spread: ds.length > 1 && lo !== hi ? ds.map(([w, v]) => `${w} ${v} min`).join(", ") : null, ok, no };

@@ -1,7 +1,7 @@
 // A trip on its live page: is it one of yours, what it would be saved as, and what its picture says.
 
 import { clock } from "./util.js";
-import { flightJourney, flightTrips, isFlight, sortedJourneys, stopOf } from "./journeys.js";
+import { flightJourney, flightTrips, isFlight, SEATED, sortedJourneys, stopOf, tripOnRun } from "./journeys.js";
 import { myPhoto, personPhoto } from "./people.js";
 
 /** The same trip in your list: same run, day and stop (you on the train and Mum getting off elsewhere are two). */
@@ -34,13 +34,14 @@ export function tripFromRun({ mode, date, stop = null, board = null }, d, who = 
  * The share picture, with what your saved trip knows: whose it is and their photo, your coach
  * and seat, where you board. Someone else's coach and seat stay off it.
  */
-export function withTrip(sh, { mode, no, date }) {
+export function withTrip(sh, { mode, no, date }, trip = null) {
   const n = String(no || "").replace(/\s+/g, "");
-  const j = sortedJourneys("all").find((x) => x.no === n && x.startDate === date && isFlight(x) === (mode === "flight"));
+  // The trip the page is showing; else yours on it before anyone else's
+  const j = trip || tripOnRun(mode, n, date);
   if (!sh || !j) return sh;
   const mine = !j.for;
   const extra = { who: j.for || null, mine, photo: mine ? myPhoto() : personPhoto(j.for) };
-  const seat = mine && j.seat ? { label: mode === "flight" || ["CC", "2S", "EC"].includes(j.cls) ? "Seat" : "Berth", value: j.seat } : null;
+  const seat = mine && j.seat ? { label: mode === "flight" || SEATED.has(j.cls) ? "Seat" : "Berth", value: j.seat } : null;
   const own = (sh.fields || []).filter((x) => x?.value);
   if (mode === "flight") return { ...sh, ...extra, fields: [...own, seat].filter(Boolean) };
   const board = j.from?.code && j.from.code !== sh.fromCode ? { fromCode: j.from.code, fromName: j.from.name.replace(/\s*\(.*\)$/, ""), fromTime: clock(j.dep) } : {};

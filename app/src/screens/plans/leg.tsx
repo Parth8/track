@@ -1,4 +1,3 @@
-import * as React from "react";
 import { MapPinIcon, NavigationIcon, PencilIcon, SignalIcon, Trash2Icon } from "lucide-react";
 import { IST } from "~/util.js";
 import { sortedJourneys } from "~/journeys.js";

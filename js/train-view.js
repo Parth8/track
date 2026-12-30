@@ -247,6 +247,7 @@ export function trainView(run, ctx = {}) {
     time: mineTime,
     approxTime: !!(mineTime && (mineEst?.hi >= 3 || unreported)),
     board: boarding ? { stop: boarding, time: boardTime, approx: !!approx(boarding, "dep"), in: boardIn } : null,
+    boardsAt: bestDep(from), // a night on board is counted from where you get on, not where the train started
     atStop, nextStop, lastPassed, kmDone, kmTotal, now, map, share, island,
     // How today's run is going: the newest report is the live position's, when it's further along than the last halt
     going: phase === "running" && !unreported && !mine.passed ? { km: pos.kmDone, delay: j.status.delayMin, place: pos.stationName || null } : null,
@@ -350,7 +351,7 @@ export function trainNotes(v, w = null) {
   // Only halts you're still aboard for: before your stop, not after it.
   const halt = halts.find((s, i) => !s.passed && s !== dest && s !== origin && i < halts.indexOf(mine) && s.haltMin >= 10);
   if (halt) out.push({ icon: "cup", tone: "warm", title: `${halt.haltMin} min halt at ${halt.name}`, sub: `Due ${approx(halt, "arr")}${clock(bestArr(halt))}, by the timetable's halt. A late train can halt for less.` });
-  if (!mine.passed && arr && dateKey(arr) !== j.date) out.push({ icon: "moon", tone: "night", title: "Overnight journey", sub: `${mine.name} is on ${dayLabel(arr)}.` });
+  if (!mine.passed && arr && dateKey(arr) !== dateKey(v.boardsAt)) out.push({ icon: "moon", tone: "night", title: "Overnight journey", sub: `${mine.name} is on ${dayLabel(arr)}.` });
   // RailYatri's rating, from its own record of many runs: said as theirs, not as Track's recent runs
   if (mine.onTimeRating != null && (mine.onTimeRating >= 8 || mine.onTimeRating <= 3)) out.push({ icon: "clock", tone: mine.onTimeRating >= 8 ? "good" : "warm", title: `RailYatri rating: ${mine.onTimeRating} out of 10`, sub: `For reaching ${mine.name} on time.` });
   if ((j.extras?.fogRisk || 0) > 0.3) out.push({ icon: "fog", tone: "calm", title: "Fog season on this route", sub: "This route is marked as fog-prone in winter." });

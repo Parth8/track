@@ -22,6 +22,8 @@ const load = () => {
   }
   return memo;
 };
+// Another tab saved some: read them again before adding to them, so neither loses the other's
+globalThis.addEventListener?.("storage", (e) => (e.key === KEY || e.key === null) && (memo = null));
 const save = () => {
   try {
     const keep = Object.entries(memo).sort((a, b) => (b[1]?.at || 0) - (a[1]?.at || 0)).slice(0, MAX);

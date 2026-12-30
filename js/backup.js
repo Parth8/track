@@ -9,6 +9,7 @@ import { allRuns, importRuns } from "./run-log.js";
 import { allRecords, importRecords } from "./trip-record.js";
 
 const LOOKS = ["myName", "myPhoto", "theme", "clock"];
+const LISTS = ["flightMine", "links-made"]; // seats and codes typed on flights you haven't saved; the links you made (to take them back)
 const read = (k) => {
   try {
     return localStorage.getItem(k);
@@ -17,10 +18,11 @@ const read = (k) => {
   }
 };
 
-/** Trips, boarding passes (their barcodes' text: the pictures are drawn again on import), journeys, people and settings. */
+/** { text, passesLeft }: passesLeft when the boarding passes couldn't be read, so the file says less than the phone has. Trips, boarding passes (their barcodes' text: the pictures are drawn again on import), journeys, people and settings. */
 export async function writeBackup() {
-  const settings = Object.fromEntries(["people", ...LOOKS].map((k) => [k, read(k)]).filter(([, v]) => v != null));
-  return exportJourneys({ passes: await passesForBackup().catch(() => []), plans: loadPlans(), records: allRecords(), runs: allRuns(), settings });
+  const settings = Object.fromEntries(["people", ...LOOKS, ...LISTS].map((k) => [k, read(k)]).filter(([, v]) => v != null));
+  const got = await passesForBackup().catch(() => null);
+  return { text: exportJourneys({ passes: got || [], plans: loadPlans(), records: allRecords(), runs: allRuns(), settings }), passesLeft: !got };
 }
 
 /** Boarding passes that came with something else (a move from the old address): { n, missed } */
@@ -82,6 +84,17 @@ export async function readBackup(text) {
     const here = peopleBook();
     const fresh = Object.keys(came).filter((k) => !(k in here)).length;
     if (fresh && store("people", JSON.stringify({ ...came, ...here }))) people = fresh;
+  }
+  for (const k of LISTS) {
+    if (typeof st[k] !== "string") continue;
+    try {
+      const [came, here] = [JSON.parse(st[k]), JSON.parse(read(k) || "null")];
+      const list = Array.isArray(came);
+      if (!came || typeof came !== "object" || list !== (k === "links-made")) continue;
+      store(k, JSON.stringify(list ? [...(here || []), ...came.filter((x) => typeof x?.id === "string" && !(here || []).some((y) => y?.id === x.id))] : { ...came, ...(here || {}) }));
+    } catch {
+      /* not one of ours */
+    }
   }
   for (const k of LOOKS) if (typeof st[k] === "string" && read(k) == null) store(k, st[k]);
   const some = (n, one, many = `${one}s`) => (n ? `${n} ${n === 1 ? one : many}` : null);

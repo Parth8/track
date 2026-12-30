@@ -158,9 +158,9 @@ function NowCard({ l, on, now }: { l: any; on: boolean; now: number }) {
     <Panel role="region" aria-label={kicker} className={cn("flex-row items-center gap-4", on ? "rails bg-primary text-primary-foreground" : "hue-journey border-0")}>
       <Dot mode={l.mode} className="size-12" />
       <div className="min-w-0 flex-1">
-        <p className={cn("text-sm", on ? "opacity-80" : "text-muted-foreground")}>{kicker}</p>
+        <p className={cn("text-sm", "opacity-80")}>{kicker}</p>
         <p className="tn text-lg leading-snug font-bold tracking-tight">{stay ? legTitle(l) : `${legTitle(l)}, ${when}`}</p>
-        <p className={cn("tn text-sm", on ? "opacity-80" : "text-muted-foreground")}>{stay ? (on ? outAt || inAt : inAt) : [`${placeName(l.from)} ${timeIn(dep, tz)}`.trim(), placeName(l.to)].filter(Boolean).join(" to ")}</p>
+        <p className={cn("tn text-sm", "opacity-80")}>{stay ? (on ? outAt || inAt : inAt) : [`${placeName(l.from)} ${timeIn(dep, tz)}`.trim(), placeName(l.to)].filter(Boolean).join(" to ")}</p>
         {l.trip ? <Button size="sm" variant="secondary" className="mt-3" onClick={() => openTrip(l.trip)}>{tripAction(l.trip)}</Button> : null}
       </div>
     </Panel>

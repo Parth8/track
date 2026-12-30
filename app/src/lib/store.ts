@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { onJourneysChange, sortedJourneys, isFlight } from "~/journeys.js";
 import { onPlansChange, loadPlans } from "~/plans.js";
 import { onPassesChange } from "~/passes.js";
-import { watch, watchAll } from "~/live.js";
+import { watchAll } from "~/live.js";
 import { deviceZone } from "~/zones.js";
 
 /** A counter that goes up when something changes, so any screen can redraw from the saved data. */

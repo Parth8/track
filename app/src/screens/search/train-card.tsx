@@ -73,7 +73,7 @@ function Seats({ t, date, cls, onOff }: { t: any; date: string; cls: string; onO
     let on = true;
     set({});
     const key = [t.number, t.from.code, t.to.code, date, cls, quota].join("/");
-    if (!seatMemo.has(key)) seatMemo.set(key, api("/api/seats", { no: t.number, from: t.from.code, to: t.to.code, date, cls, quota }, { timeout: 20000, retries: 1 }));
+    if (!seatMemo.has(key)) seatMemo.set(key, api("/api/seats", { no: t.number, from: t.from.code, to: t.to.code, date, cls, quota }, { timeout: 26000, retries: 1 }));
     seatMemo.get(key)!.then((data) => on && set({ data }), (err) => {
       seatMemo.delete(key);
       if (!on) return;

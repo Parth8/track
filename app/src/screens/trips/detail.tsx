@@ -5,7 +5,7 @@ import { catchUpFlight } from "~/catch-up.js";
 import { boardDay, bookingDue, isFlight, isLiveNow, isPast, isTrackable, journeyById, journeyIcs, removeJourney, stopOf, tripStage } from "~/journeys.js";
 import { describeChange } from "~/know.js";
 import { passesFor } from "~/passes.js";
-import { checkBooking, CLASS_NAMES, daysUntil, hasArrival, latest, realChanges, recordOf, resultChip, shortDay, timesNote, tripMin, tripNumber, tripTitle, tzFrom, tzTo, withYear } from "~/trips.js";
+import { checkBooking, CLASS_NAMES, daysToGo, endOf, planArr, latest, realChanges, recordOf, resultChip, shortDay, timesNote, tripMin, tripNumber, tripTitle, tzFrom, tzTo, withYear } from "~/trips.js";
 import { zoneLong, zoneName } from "~/zones.js";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,7 +51,7 @@ function Detail({ id, close }: { id: string; close: () => void }) {
     checking.add(id); // a linked booking that's due a look is checked quietly while you read
     checkBooking(j).then((news: any) => news && toast(news)).catch(() => {}).finally(() => checking.delete(id));
   }, [id]);
-  const d = daysUntil(boardDay(j));
+  const d = daysToGo(j);
   const result: any = past ? resultChip(j.result) : null;
   const when = [withYear(boardDay(j)), past || d <= 0 ? null : d === 1 ? "tomorrow" : `in ${d} days`].filter(Boolean).join(", ");
   const changes: any[] = realChanges(j).reverse().slice(0, 8);
@@ -91,7 +91,7 @@ function LiveFold({ j }: { j: any }) {
   const fl = isFlight(j);
   const onway = tripStage(j) === "onway";
   const whose = j.for ? `${j.for}'s` : onway ? "your" : "Your";
-  const sub = fl ? (daysUntil(boardDay(j)) > 2 ? "Schedule only for now. Gates and delays show from two days before." : onway ? "On its way now · gate, delays and your plane" : "Gate, delays and your plane") : `${onway ? "On its way now · " : ""}${whose} stop: ${stopOf(j).name}`;
+  const sub = fl ? (daysToGo(j) > 2 ? "Schedule only for now. Gates and delays show from two days before." : onway ? "On its way now · gate, delays and your plane" : "Gate, delays and your plane") : `${onway ? "On its way now · " : ""}${whose} stop: ${stopOf(j).name}`;
   const I = fl ? PlaneIcon : TrainFrontIcon;
   return (
     <Collapsible open={on} onOpenChange={(o) => (set(o), o ? open.add(j.id) : open.delete(j.id))}>
@@ -114,21 +114,21 @@ function Ends({ j }: { j: any }) {
   const r: any = recordOf(j);
   const held: any = latest(j); // first, as on the card: a trip's own record is only final once it's complete
   const [a, b] = [tzFrom(j), tzTo(j)];
-  const arrives = new Date(held?.arr || (hasArrival(j) ? j.arr : j.dep));
+  const arrives = new Date(held?.arr || (planArr(j) || j.dep));
   const oneZone = tzOffset(a, arrives) === tzOffset(b, arrives);
-  const places = [{ tz: a, city: j.from.name, role: "Departure" }, { tz: b, city: j.to.name, role: "Arrival" }];
+  const places = [{ tz: a, city: j.from.name, role: "Departure" }, { tz: b, city: endOf(j).name, role: "Arrival" }];
   const zone = (iso: string, tz: string, city: string) => <button type="button" aria-label={`${zoneName(iso, tz)}, ${zoneLong(iso, tz)}. See this time in other places`} onClick={() => openZones({ iso, tz, city, places })} className="tap press inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold"><GlobeIcon className="size-3" />{zoneName(iso, tz)}</button>;
   const end = (from: boolean) => {
-    const place = from ? j.from : j.to;
+    const place = from ? j.from : endOf(j);
     const tz = from ? a : b;
-    const plan = from ? j.dep : j.arr;
+    const plan = from ? j.dep : planArr(j) || "";
     const now = (from ? held?.dep : held?.arr) || null;
     const actual = now ? null : (from ? r?.depActual : r?.arrActual) || null;
     const late: number | null = actual ? (from ? r.depDelay : r.arrDelay) : now && Number.isFinite(Date.parse(plan)) ? Math.round((Date.parse(now) - Date.parse(plan)) / 60000) : null;
     const soft = !!now && (from ? held.depSoft : held.arrSoft) && Math.abs(late ?? 0) >= 1;
     const at = j.noTimes && !actual ? null : actual || now || (Number.isFinite(Date.parse(plan)) ? plan : null);
     const pf = r ? (from ? r.fromPf : r.toPf) : from && j.booking?.platform ? `${j.booking.platform} (tentative)` : null;
-    const did = fl ? (from ? "Leaves the gate" : "Reaches the gate") : from ? "Board" : stopOf(j) !== j.to ? `Ticket's stop · you're getting off at ${(stopOf(j) as any).name}` : "Get off";
+    const did = fl ? (from ? "Leaves the gate" : "Reaches the gate") : from ? "Board" : stopOf(j) !== j.to ? `Get off · your ticket is to ${j.to.name}` : "Get off";
     const sub = at || pf ? [r ? null : did, pf ? `PF ${pf}` : null].filter(Boolean).join(" · ") : "";
     const off = Number.isFinite(late) && Math.abs(late!) >= LATE_FROM;
     return (
@@ -142,7 +142,7 @@ function Ends({ j }: { j: any }) {
         </div>
         {at ? (
           <div className="shrink-0 text-right leading-snug">
-            <Time iso={at} tz={tz} approx={soft} shift={Math.max(0, dayShift(at, bd, tz))} className="block text-xl leading-tight font-bold tracking-tight" />
+            <Time iso={at} tz={tz} approx={soft} shift={dayShift(at, bd, tz)} className="block text-xl leading-tight font-bold tracking-tight" />
             <small className="block text-[0.8125rem] text-muted-foreground">{shortDay(dateKey(at, tz))}</small>
             {off ? <small className="tn block text-[0.8125rem]"><s aria-label={`Planned ${clock(plan, tz)}`} className="text-muted-foreground">{clock(plan, tz)}</s> <span className={toneInk[delayTone(late) || ""]}>{(delayChip(late) as any)?.text}</span></small> : null}
           </div>

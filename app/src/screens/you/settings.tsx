@@ -47,14 +47,16 @@ const everything = () => [trips, plans, passes, looks].forEach((s) => s.bump());
 
 async function exportAll() {
   const name = `track-trips-${today()}.json`;
-  const file = new File([await writeBackup()], name, { type: "application/json" });
+  const { text, passesLeft } = await writeBackup();
+  if (passesLeft) toast("Your boarding passes couldn't be read just now, so they aren't in this file. Try again to include them.");
+  const file = new File([text], name, { type: "application/json" });
   try {
     if (navigator.canShare?.({ files: [file] })) return void (await navigator.share({ files: [file], title: "Track trips" }));
   } catch (e) {
     if ((e as Error).name === "AbortError") return; // you closed the share sheet
   }
   saveFile(file, name);
-  toast("Exported your trips");
+  if (!passesLeft) toast("Exported your trips");
 }
 async function importAll([f]: File[]) {
   if (f.size > 12_000_000) return toast("That file is too big to be a Track export.");

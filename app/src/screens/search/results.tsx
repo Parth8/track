@@ -44,7 +44,7 @@ function useSearch(mode: Mode, q: Asked) {
     const ask = !navigator.onLine
       ? Promise.reject(new ApiError("offline", "You're offline."))
       : fl ? api("/api/flights", { from: q.from, to: q.to, date: q.date, after: q.time && q.time !== "now" ? q.time : null }, { timeout: 25000, retries: 1 })
-      : api("/api/between", { from: q.from, to: q.to, date: q.date }, { timeout: 15000, retries: 1 });
+      : api("/api/between", { from: q.from, to: q.to, date: q.date }, { timeout: 18000, retries: 1 });
     Promise.all([ask, names]).then(
       ([data]) => (memo.set(key, { data, at: Date.now() }), on && set({ data })),
       (e) => on && set({ err: e instanceof ApiError ? e : new ApiError("network", "Could not reach live data.") }),

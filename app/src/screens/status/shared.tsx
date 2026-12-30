@@ -89,5 +89,5 @@ export function SaveRun({ run, d }: { run: Run; d: any }) {
   );
 }
 
-/** The trip you saved on this run, when it has a coach or booking to show. */
-export const guideTrip = (list: any[]) => list.find((x) => !isPast(x) && (x.coach || x.booking)) || null;
+/** Your own trip on this run, when it has a coach or booking to show. */
+export const guideTrip = (list: any[]) => list.find((x) => !x.for && !isPast(x) && (x.coach || x.booking)) || null;

@@ -1,7 +1,7 @@
 // A flight, worked out for the screen: what to say, in which tone, and what the numbers are. No DOM
 // here, so the page, the island, the share picture and the tests all read the same facts.
 
-import { ago, bearing, clock, countdown, dateKey, dayLabel, dayShift, delayChip, delayTone, duration, flightArrival, flightDeparture, fmtMin, greatCircle, isLateTone, LATE_FROM, leftText, tzOffset } from "./util.js";
+import { ago, bearing, clock, countdown, dateKey, dayLabel, dayShift, delayChip, delayTone, duration, flightArrival, flightDeparture, fmtMin, greatCircle, isLateTone, landingUnreported, LATE_FROM, leftText, minWords, tzOffset } from "./util.js";
 import { deviceZone, offsetMin, zoneName } from "./zones.js";
 import { conditions, forecastAt, rough, skyWords, wxWords } from "./airwx.js";
 import { makerOf, TYPES, typeLine, usualType } from "./plane-facts.js";
@@ -26,12 +26,9 @@ export function flightView(f, { journey = null, now = Date.now() } = {}) {
   const arr = f.arrival;
   const depTz = dep.tz || "UTC";
   const arrTz = arr.tz || "UTC";
-  // Still "in the air" half an hour after it was due to land, with no recent fix: nobody has
-  // reported the landing (a departure board never does). Shown as having reached the end of its
-  // flight, in words that say the landing wasn't reported, not as flying on for hours.
-  const dueAt = ms(arr.liveEta || arr.revised || arr.sched);
-  const fresh = ["live", "reported"].includes(f.position?.source) && now - ms(f.position.at) < 15 * MIN;
-  const unreported = f.status.phase === "air" && !fresh && Number.isFinite(dueAt) && now > dueAt + 30 * MIN;
+  // Landing not reported: shown as having reached the end of its flight, in words that say so,
+  // not as flying on for hours
+  const unreported = landingUnreported(f, now);
   const phase = unreported ? "landed" : f.status.phase;
   const { time: depTime, delay: depDelay } = flightDeparture(f);
   // In the air, the arrival comes from the plane's live speed and distance left. dueIn: down, not yet at its gate
@@ -100,7 +97,7 @@ function banner(v) {
         : !dc
           ? `Scheduled ${when}`
           : isLateTone(dc.cls)
-            ? `Delayed ${fmtMin(depDelay)}, now ${when}`
+            ? `Delayed ${minWords(depDelay)}, now ${when}`
             : dc.cls === "early"
               ? `Early, now ${when}`
               : `On time at ${when}`;
@@ -347,7 +344,7 @@ function plane(v) {
   const usual = usualType(f.history, name);
   // Same maker and model counts as the same plane, however precisely each source names it (A320 / A320neo)
   const family = (n) => String(n || "").toLowerCase().replace(/^(airbus|boeing|atr|embraer)\s+/, "").replace(/\s*(neo|ceo)$/, "").trim();
-  const saved = flightTrips(f.number, f.date)[0]?.aircraft;
+  const saved = flightTrips(f.number, f.date).find((j) => j.aircraft)?.aircraft;
   const swapped = !!(saved && model && makerOf(saved) && (makerOf(saved) !== maker || family(saved) !== family(model)));
   const short = model ? model.replace(new RegExp(`^${maker} `), "") : null;
   return {

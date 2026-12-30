@@ -1,12 +1,11 @@
 import * as React from "react";
-import { ArmchairIcon, CalendarIcon, LinkIcon, PlaneIcon, PlusIcon, ScanLineIcon, TrainFrontIcon, Trash2Icon } from "lucide-react";
+import { ArmchairIcon, LinkIcon, PlaneIcon, PlusIcon, ScanLineIcon, TrainFrontIcon, Trash2Icon } from "lucide-react";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
 import { clock, dayShift, dtf, duration, longDate } from "~/util.js";
-import { bookingChip, boardDay, connection, isFlight, isPast, isTrackable, pastStats, removeJourney, sortedJourneys, tripStage } from "~/journeys.js";
-import { checkDueBookings, daysUntil, latest, recordOf, resultChip, seatText, shortDay, tripMin, tripNumber, tripTitle, tzFrom, tzTo, whenChip } from "~/trips.js";
+import { bookingChip, boardDay, calledOff, connection, isFlight, isPast, pastStats, removeJourney, sortedJourneys, tripStage } from "~/journeys.js";
+import { checkDueBookings, endOf, latest, recordOf, resultChip, seatText, shortDay, planArr, tripMin, tripNumber, tripTitle, tzFrom, tzTo, whenChip } from "~/trips.js";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Face, Panel, Time } from "@/components/app/bits";
 import { AirlineLogo } from "@/components/app/marks";
 import { Blank } from "@/components/app/blank";
@@ -139,9 +138,9 @@ function TripRow({ j }: { j: any }) {
   const held: any = latest(j);
   const rec: any = recordOf(j);
   const said = held?.chip && held.chip.cls !== "ok" ? held.chip : null; // on time, or just flying: the plain words do
-  const chip: any = said || (past || rec ? resultChip(r) || (r?.depActual && !r.arrActual ? { cls: "info", text: "Arrival not reported" } : null) : whenChip(j));
+  const chip: any = said || (calledOff(j) ? { cls: "bad", text: "Cancelled" } : null) || (past || rec ? resultChip(r) || (r?.depActual && !r.arrActual ? { cls: "info", text: "Arrival not reported" } : null) : whenChip(j));
   const dep = held?.dep || rec?.depActual || j.dep;
-  const arr = held?.arr || rec?.arrActual || j.arr;
+  const arr = held?.arr || rec?.arrActual || planArr(j) || "";
   const bd = boardDay(j);
   const day = (o: Intl.DateTimeFormatOptions) => dtf("en-GB", { ...o, timeZone: tzFrom(j) }).format(new Date(j.dep));
   const bk: any = !past ? bookingChip(j.booking) : null;
@@ -153,7 +152,7 @@ function TripRow({ j }: { j: any }) {
   // The length of the times shown beside it
   const mins = !j.noTimes && arrives ? (Date.parse(arr) - Date.parse(dep)) / 60000 : tripMin(j);
   const facts = [j.noTimes && j.km ? `${Math.round(j.km).toLocaleString("en-US")} km` : null, mins > 0 ? duration(mins * 60000) : null].filter(Boolean).join(" · ");
-  const ends = [j.noTimes ? j.from.name : `${j.from.name} at ${clock(dep, tzFrom(j))}`, arrives && !j.noTimes ? `${j.to.name} at ${clock(arr, tzTo(j))}` : j.to.name].filter(Boolean).join(" to ");
+  const ends = [j.noTimes ? j.from.name : `${j.from.name} at ${clock(dep, tzFrom(j))}`, arrives && !j.noTimes ? `${endOf(j).name} at ${clock(arr, tzTo(j))}` : endOf(j).name].filter(Boolean).join(" to ");
   const spoken = `${fl ? "Flight " : ""}${tripNumber(j)}, ${longDate(bd)}. ${ends}.${chip ? ` ${chip.text}.` : ""}${waiting ? ` Booking ${waiting.text}.` : ""}${seat ? ` ${seat}.` : ""} Opens details. Press Delete to remove it.`;
   const off = (now: string, plan: string) => Math.abs(Date.parse(now) - Date.parse(plan)) >= 60000;
   return (
@@ -190,8 +189,8 @@ function TripRow({ j }: { j: any }) {
           <b className="text-xl leading-tight font-bold tracking-tight text-balance">{tripTitle(j)}</b>
           {j.noTimes ? null : (
             <span className="tn flex flex-wrap items-baseline gap-x-2 text-[0.9375rem] font-semibold">
-              {arrives ? null : "Leaves "}<Time iso={dep} tz={tzFrom(j)} approx={held?.depSoft && off(dep, j.dep)} />
-              {arrives ? <><i className="font-normal text-muted-foreground not-italic">to</i><Time iso={arr} tz={tzTo(j)} shift={Math.max(0, dayShift(arr, bd, tzTo(j)))} approx={held?.arrSoft && off(arr, j.arr)} /></> : null}
+              {arrives ? null : "Leaves "}<Time iso={dep} tz={tzFrom(j)} shift={dayShift(dep, bd, tzFrom(j))} approx={held?.depSoft && off(dep, j.dep)} />
+              {arrives ? <><i className="font-normal text-muted-foreground not-italic">to</i><Time iso={arr} tz={tzTo(j)} shift={dayShift(arr, bd, tzTo(j))} approx={held?.arrSoft && off(arr, j.arr)} /></> : null}
               {facts ? <small className="text-[0.8125rem] font-normal text-muted-foreground">{facts}</small> : null}
             </span>
           )}

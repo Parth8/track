@@ -1543,7 +1543,7 @@ test("share links: live words for previews, escaped, and a redirect only into Tr
   assert.deepEqual(shareWords("f", f), { title: "6E 6254 Chandigarh → Hyderabad", line: "Departs Chandigarh 10:55 PM, 25 min late, gate 14. Arrives 1:20 AM." });
   assert.match(shareWords("f", { ...f, status: { phase: "landed" }, arrival: { ...f.arrival, actual: "2026-12-07T19:45:00Z", belt: "8" } }).line, /^Arrived in Hyderabad at 1:20 AM, 20 min late\. Bags on belt 8\.$/);
   const run = { number: "12723", name: "Telangana Express", status: { phase: "running", delayMin: 33 }, position: { stationName: "Manikgarh" }, stops: [{ code: "HYB", name: "Hyderabad Deccan", halts: true, passed: true }, { code: "NDLS", name: "New Delhi", halts: true, passed: false, platform: "5", expected: { arr: "2026-12-08T02:30:00Z" } }] };
-  assert.equal(shareWords("t", run, "NDLS").line, "Running 33 min late, near Manikgarh. Reaches New Delhi about 8:00 AM, platform 5.");
+  assert.equal(shareWords("t", run, "NDLS", Date.parse("2026-12-08T00:00:00Z")).line, "Running 33 min late, near Manikgarh. Reaches New Delhi about 8:00 AM, platform 5.");
   // A bad link is a 404, not a redirect anywhere
   for (const bad of ["/s/x/12723/2026-12-07", "/s/t/abc/2026-12-07", "/s/f/6E6254/not-a-date", "/s/t/12723/2026-12-07/<script>"]) {
     const res = await worker.fetch(new Request(`https://journey-api.example${bad}`, { headers: { "CF-Connecting-IP": "10.9.9.9" } }), env, ctx);

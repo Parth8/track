@@ -1,4 +1,5 @@
 import { delayTone, isOnTime, ON_TIME_STAT } from "./util.js";
+import { boardDay, calledOff, isPast, stopOf } from "./journeys.js";
 // What the numbers say, in plain words. Rules stated here, no model, nothing leaves the phone.
 // Every insight names the data it rests on ("the last 12 days"), so it can be checked.
 //
@@ -51,9 +52,9 @@ export function flightInsights(f) {
 
   // The likely range: the middle half of recent days
   const range =
-    Math.abs(lo) <= 5 && Math.abs(hi) <= 5
+    isOnTime(lo) && isOnTime(hi)
       ? "It almost always leaves on time."
-      : Math.abs(lo) <= 5
+      : isOnTime(lo)
         ? `Most days it leaves between on time and ${lateText(hi)}.`
         : `Most days it leaves between ${lateText(lo)} and ${lateText(hi)}.`;
 
@@ -170,16 +171,17 @@ export function travelInsights(trips, now = new Date()) {
   }
   // "Your last 12 months" means exactly that: every total below counts trips in those months only
   const from = `${months[0].key}-01`;
-  const past = trips.filter((j) => Date.parse(j.arr || j.dep) < now.getTime() && String(j.startDate || j.dep).slice(0, 10) >= from);
+  const past = trips.filter((j) => isPast(j, now.getTime()) && !calledOff(j) && boardDay(j) >= from);
+  const ends = (j) => `${j.from.name} to ${(j.kind === "flight" ? j.to : stopOf(j)).name}`;
   for (const j of past) {
-    const m = months.find((x) => x.key === String(j.startDate || j.dep).slice(0, 7));
+    const m = months.find((x) => x.key === boardDay(j).slice(0, 7));
     if (m) m[j.kind === "flight" ? "flight" : "train"]++;
   }
   const delays = past.map((j) => j.result?.arrDelay).filter(Number.isFinite);
   const onTime = delays.filter((d) => d <= ON_TIME).length;
   const routes = {};
   for (const j of past) {
-    const k = `${j.from.name} to ${j.to.name}`;
+    const k = ends(j);
     (routes[k] ||= { name: k, n: 0, delays: [] }).n++;
     if (Number.isFinite(j.result?.arrDelay)) routes[k].delays.push(j.result.arrDelay);
   }
@@ -189,11 +191,11 @@ export function travelInsights(trips, now = new Date()) {
   const busiest = months.reduce((a, m) => (m.train + m.flight > a.train + a.flight ? m : a), months[0]);
   const points = [];
   if (top && top.n > 1) points.push({ tone: "info", icon: "route", text: `Your most travelled route: ${top.name}, ${top.n} times${top.delays.length ? `, usually ${lateText(median(top.delays))}` : ""}.` });
-  if (longest && km(longest) > 0) points.push({ tone: "info", icon: "globe", text: `Longest trip: ${longest.from.name} to ${longest.to.name}, ${Math.round(km(longest)).toLocaleString("en-US")} km.` });
+  if (longest && km(longest) > 0) points.push({ tone: "info", icon: "globe", text: `Longest trip: ${ends(longest)}, ${Math.round(km(longest)).toLocaleString("en-US")} km.` });
   if (busiest.train + busiest.flight > 1) points.push({ tone: "info", icon: "calendar", text: `Busiest month: ${new Date(`${busiest.key}-15T00:00:00Z`).toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })}, ${busiest.train + busiest.flight} trips.` });
   if (delays.length >= 3) {
     const worst = past.filter((j) => Number.isFinite(j.result?.arrDelay)).sort((a, b) => b.result.arrDelay - a.result.arrDelay)[0];
-    if (worst.result.arrDelay > ON_TIME) points.push({ tone: "late", icon: "clock", text: `Latest arrival: ${worst.from.name} to ${worst.to.name}, ${lateText(worst.result.arrDelay)}.` });
+    if (worst.result.arrDelay > ON_TIME) points.push({ tone: "late", icon: "clock", text: `Latest arrival: ${ends(worst)}, ${lateText(worst.result.arrDelay)}.` });
   }
   return {
     months,

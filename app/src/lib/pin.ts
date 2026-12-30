@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { addDays } from "~/util.js";
 import { flightCadence } from "~/cadence.js";
 import { flightIsland, flightView } from "~/flight-view.js";
-import { flightTrips, isFlight, isTravelDay, journeyById, journeysForRun, sortedJourneys, stopOf, tripStage } from "~/journeys.js";
+import { isFlight, isTravelDay, journeyById, sortedJourneys, stopOf, tripOnRun, tripStage } from "~/journeys.js";
 import { sharedRun } from "~/know.js";
 import { get, liveKey, watchAll } from "~/live.js";
 import { trainCadence, trainView } from "~/train-view.js";
@@ -72,9 +72,7 @@ export const islandOf = (s: Run & { stop?: string | null }, data: any, journey: 
 /** Whose trip it is: the one that pinned itself, else yours on that run getting off at that stop. */
 function tripOf(p: Pin): any {
   if (p.auto && journeyById(p.auto)) return journeyById(p.auto);
-  if (p.mode === "flight") return flightTrips(p.no, p.date)[0] || null;
-  const runs: any[] = journeysForRun(p.no, p.date);
-  return runs.find((j) => (stopOf(j) as any).code === p.stop) || runs[0] || null;
+  return tripOnRun(p.mode, p.no, p.date, p.stop);
 }
 
 export function togglePin(s: Run & { stop?: string | null }, island: any) {
@@ -109,7 +107,8 @@ async function refresh(force = false) {
   lookedAt = Date.now();
   const p = pin;
   const data: any = await get(p.mode, p.no, p.date, { maxAgeMs: 15000 } as any).catch(() => null); // no answer: the saved copy says how old it is
-  if (!data || !samePin(pin, p)) return;
+  if (!samePin(pin, p)) return;
+  if (!data) return void (timer = setTimeout(() => refresh(true), 60000)); // ask again: one failed look isn't the end
   look(data);
   const every = p.mode === "train" ? (data.status?.phase === "arrived" ? 0 : (trainCadence(data, p.stop) as any).ms) : (flightCadence(data) as any).ms;
   if (every && !pinOver(pin)) timer = setTimeout(() => refresh(true), Math.min(every, 2 ** 31 - 1));

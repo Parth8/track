@@ -1,62 +1,4 @@
 
-@keyframes dot-pattern-light {
-  0%, 28%, 100% {
-    opacity: 0;
-    translate: 0 0;
-  }
-  8%, 17%, 41.33%, 50.33%, 74.67%, 83.67% {
-    opacity: calc(0.55 + mod(var(--dot-pattern-u, 0.5) * 7.3, 1) * 0.45);
-  }
-  33.33%, 61.33% {
-    opacity: 0;
-    translate: calc(calc(var(--dot-pattern-size, 2px) + var(--dot-pattern-gap, 22px)) * 4) calc(calc(var(--dot-pattern-size, 2px) + var(--dot-pattern-gap, 22px)) * -3);
-  }
-  66.67%, 94.67% {
-    opacity: 0;
-    translate: calc(calc(var(--dot-pattern-size, 2px) + var(--dot-pattern-gap, 22px)) * -3) calc(calc(var(--dot-pattern-size, 2px) + var(--dot-pattern-gap, 22px)) * 4);
-  }
-}
-@utility dot-pattern-light {
-  @supports not (left: round(down, 1px, 1px)) {
-    display: none;
-  }
-  background-image: radial-gradient(closest-side, var(--dot-pattern-glow, var(--foreground)), color-mix(in oklab, var(--dot-pattern-glow, var(--foreground)) 38%, transparent) 45%, transparent);
-  height: calc(calc(calc(var(--dot-pattern-size, 2px) + var(--dot-pattern-gap, 22px)) * 2.2) * 2);
-  left: calc(var(--dot-pattern-ox) + round(down, var(--dot-pattern-u, 0.5) * 100cqw - var(--dot-pattern-ox), calc(var(--dot-pattern-size, 2px) + var(--dot-pattern-gap, 22px))) + calc(var(--dot-pattern-size, 2px) / 2) - calc(calc(var(--dot-pattern-size, 2px) + var(--dot-pattern-gap, 22px)) * 2.2));
-  opacity: 0;
-  position: absolute;
-  top: calc(var(--dot-pattern-oy) + round(down, var(--dot-pattern-v, 0.5) * 100cqh - var(--dot-pattern-oy), calc(var(--dot-pattern-size, 2px) + var(--dot-pattern-gap, 22px))) + calc(var(--dot-pattern-size, 2px) / 2) - calc(calc(var(--dot-pattern-size, 2px) + var(--dot-pattern-gap, 22px)) * 2.2));
-  width: calc(calc(calc(var(--dot-pattern-size, 2px) + var(--dot-pattern-gap, 22px)) * 2.2) * 2);
-}
-@keyframes grid-pattern-square {
-  0%, 28%, 100% {
-    opacity: 0;
-    translate: 0 0;
-  }
-  8%, 17%, 41.33%, 50.33%, 74.67%, 83.67% {
-    opacity: calc(0.5 + mod(var(--grid-pattern-u, 0.5) * 7.3, 1) * 0.5);
-  }
-  33.33%, 61.33% {
-    opacity: 0;
-    translate: calc(var(--grid-pattern-size, 40px) * 3) calc(var(--grid-pattern-size, 40px) * -2);
-  }
-  66.67%, 94.67% {
-    opacity: 0;
-    translate: calc(var(--grid-pattern-size, 40px) * -2) calc(var(--grid-pattern-size, 40px) * 3);
-  }
-}
-@utility grid-pattern-square {
-  @supports not (left: round(down, 1px, 1px)) {
-    display: none;
-  }
-  background-color: color-mix(in oklab, var(--grid-pattern-accent, var(--foreground)) 12%, transparent);
-  height: calc(var(--grid-pattern-size, 40px) - var(--grid-pattern-line-width, 1px));
-  left: calc(var(--grid-pattern-ox) + round(down, var(--grid-pattern-u, 0.5) * 100cqw - var(--grid-pattern-ox), var(--grid-pattern-size, 40px)) + var(--grid-pattern-line-width, 1px));
-  opacity: 0;
-  position: absolute;
-  top: calc(var(--grid-pattern-oy) + round(down, var(--grid-pattern-v, 0.5) * 100cqh - var(--grid-pattern-oy), var(--grid-pattern-size, 40px)) + var(--grid-pattern-line-width, 1px));
-  width: calc(var(--grid-pattern-size, 40px) - var(--grid-pattern-line-width, 1px));
-}
 @media (prefers-reduced-motion: reduce) {
   .shimmer {
     -webkit-text-fill-color: currentColor;
@@ -70,22 +12,6 @@
   }
   to {
     height: var(--height);
-  }
-}
-@keyframes persona-ripple {
-  0% {
-    opacity: 0;
-    scale: 1;
-  }
-  30% {
-    opacity: 0.9;
-  }
-  80% {
-    opacity: 0.55;
-  }
-  100% {
-    opacity: 0;
-    scale: var(--persona-body);
   }
 }
 @property --persona-asleep {
@@ -113,15 +39,6 @@
   initial-value: 0;
   syntax: '<number>';
 }
-@utility persona-ripple {
-  inset: 0;
-  position: absolute;
-  border: max(1px, 1.1cqi) solid color-mix(in oklab, var(--persona-ink) 50%, transparent);
-  border-radius: var(--persona-shape);
-  opacity: calc(0.8 - var(--persona-i) * 0.25);
-  scale: calc(1 - (1 - var(--persona-body)) * (var(--persona-i) + 0.7) / 3.2);
-}
-
 /* Something happening right now */
 @utility live-dot {
   position: relative; display: inline-block; flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--success);

@@ -12,7 +12,10 @@
 //     about    what this answer was about, kept for the next question
 
 import { flightInsights, lateText, travelInsights } from "./insights.js";
-import { clock, median, flightArrival, flightDeparture, LATE_FROM, flightNo } from "./util.js";
+import { cancelNotice, clock, median, flightArrival, flightDeparture, isOnTime, flightNo } from "./util.js";
+import { projectRun } from "./projection.js";
+import { runEnd } from "./run-end.js";
+import { stopOf } from "./journeys.js";
 
 const IST = "Asia/Kolkata";
 const clockIn = (iso, tz = IST) => clock(iso, tz).replace(/\u202f|\u00a0/g, " "); // in the clock you chose, like every screen
@@ -195,7 +198,7 @@ export async function answer(question, deps) {
       const at = Number.isFinite(delayAt(target)) ? target : [...halts].reverse().find((x) => Number.isFinite(delayAt(x)) && x.km > 0);
       if (at) rows.push({ date: days[i], delay: delayAt(at), where: at.name, mine: at === target });
     });
-    const mineBefore = journeys.filter((j) => j.no === subject.no && Number.isFinite(j.result?.arrDelay));
+    const mineBefore = journeys.filter((j) => !j.for && j.no === subject.no && Number.isFinite(j.result?.arrDelay));
     if (!rows.length && !mineBefore.length) return { text: `I couldn't find recent runs of train ${subject.no} to go on. Ask again once it has run a day or two.`, about: subject };
     const wd = (iso) => new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
     const points = rows.map((x) => ({ tone: x.delay < 5 ? "good" : x.delay <= 15 ? "fair" : x.delay <= 45 ? "late" : "bad", icon: "calendar", text: x.mine ? `${wd(x.date)}: reached ${x.where} ${lateText(x.delay)}.` : `${wd(x.date)}: ${lateText(x.delay)} at ${x.where}, the last station reported that day.` }));
@@ -211,8 +214,8 @@ export async function answer(question, deps) {
       ? `${name}: on its last run it was ${lateText(rows[0].delay)} at ${rows[0].where}.`
       : rows.length
       ? rows.every((x) => x.mine)
-        ? `${name}: over the last ${rows.length} days it reached ${stopName} ${typical <= 5 ? "on time, usually" : `about ${lateText(typical)}, usually`}${spread > 30 ? `, but it swings a lot (${lateText(ds[0])} to ${lateText(ds.at(-1))})` : ""}.`
-        : `${name}: over the last ${rows.length} days it ran ${typical <= 5 ? "on time, mostly" : `about ${lateText(typical)}, usually`}${spread > 30 ? `, swinging from ${lateText(ds[0])} to ${lateText(ds.at(-1))}` : ""}. The source doesn't have every day's arrival at ${stopName}, so some days are from the last station reported.`
+        ? `${name}: over the last ${rows.length} days it reached ${stopName} ${isOnTime(typical) ? "on time, usually" : `about ${lateText(typical)}, usually`}${spread > 30 ? `, but it swings a lot (${lateText(ds[0])} to ${lateText(ds.at(-1))})` : ""}.`
+        : `${name}: over the last ${rows.length} days it ran ${isOnTime(typical) ? "on time, mostly" : `about ${lateText(typical)}, usually`}${spread > 30 ? `, swinging from ${lateText(ds[0])} to ${lateText(ds.at(-1))}` : ""}. The source doesn't have every day's arrival at ${stopName}, so some days are from the last station reported.`
       : `Train ${subject.no}: no runs in the last few days that I can read, but here's what I have.`;
     return {
       text,
@@ -245,7 +248,7 @@ export async function answer(question, deps) {
     const atz = j.arrTz || tz;
     const why = e?.message && /connection|offline|network|fetch/i.test(e.message) ? "No connection on this phone, so no live status." : "I couldn't get live status just now.";
     return {
-      text: `${why} By the timetable, ${j.for ? `${j.for}'s` : "your"} ${fl ? "flight" : "train"} ${fl ? fmtFlight(j.no) : j.no} leaves ${j.from.name} at ${clockIn(j.dep, tz)} and is due in ${j.to.name} at ${clockIn(j.arr, atz)}, ${dayIn(j.arr, atz)}.`,
+      text: `${why} By the timetable, ${j.for ? `${j.for}'s` : "your"} ${fl ? "flight" : "train"} ${fl ? fmtFlight(j.no) : j.no} leaves ${j.from.name} at ${clockIn(j.dep, tz)} and is due in ${stopOf(j).name} at ${clockIn(j.arr, atz)}, ${dayIn(j.arr, atz)}.`,
       chips: [`Is ${j.for ? `${j.for}'s` : "my"} ${fl ? "flight" : "train"} late?`],
       about: { kind: fl ? "flight" : "train", no: j.no, date: j.startDate, journey: j },
     };
@@ -285,24 +288,26 @@ export async function answer(question, deps) {
       if (subject.journey?.arr) return fromSaved(subject.journey, got.e);
       throw got.e;
     }
-    const t = got.x;
+    const t = projectRun(got.x, now); // the times ahead as the train's page works them out
     const halts = (t.stops || []).filter((s) => s.halts);
     const stopCode = subject.journey ? (subject.journey.stopOverride?.code || subject.journey.to.code) : null;
     const yours = halts.find((s) => s.code === stopCode);
     const ph = t.status.phase;
     let text;
+    const said = lateText(t.status.delayMin); // nothing reported is never "on time"
     const boards = subject.journey && halts.find((s) => s.code === subject.journey.from.code);
     const owner = subject.journey?.for ? `${subject.journey.for} boards` : subject.journey ? "You board" : "It leaves";
-    if (ph === "not_started") text = `${t.number} ${t.name} hasn't started yet. ${boards ? `${owner} at ${boards.name} at ${clockIn(boards.sched?.dep)}` : `It leaves ${halts[0]?.name} at ${clockIn(halts[0]?.sched?.dep)}`}.`;
-    else if (ph === "arrived") text = `${t.number} ${t.name} reached ${halts.at(-1)?.name}${t.status.delayMin >= LATE_FROM ? `, ${lateText(t.status.delayMin)}` : ", on time"}.`;
+    if (ph === "not_started") text = `${t.number} ${t.name} hasn't started yet. ${boards ? `${owner} at ${boards.name} at ${clockIn(boards.sched?.dep)}` : `It leaves ${halts[0]?.name} at ${clockIn(halts[0]?.sched?.dep)}`}.${cancelNotice(t) ? ` The railway's notice speaks of a cancellation: "${t.status.message}"` : ""}`;
+    else if (ph === "arrived") text = `${t.number} ${t.name} reached ${halts.at(-1)?.name}${said ? `, ${said}` : ""}.`;
     else {
       const pos = t.position || {};
-      text = `${t.number} ${t.name} is running ${lateText(t.status.delayMin) || "on time"}, ${pos.state === "at" ? "at" : "past"} ${pos.stationName}, ${pos.kmDone} of ${pos.kmTotal} km done.`;
+      text = `${t.number} ${t.name} is running${said ? ` ${said}` : ""}, ${pos.state === "at" ? "at" : "past"} ${pos.stationName}, ${pos.kmDone} of ${pos.kmTotal} km done.`;
     }
     if (yours && !yours.passed) {
       const at = yours.expected?.arr || yours.sched?.arr;
-      if (at) text += ` ${yours.expected?.arr ? "It should reach" : "The timetable has it reaching"} ${yours.name} ${yours.expected?.arr ? "about " : "at "}${clockIn(at)}${yours.platform ? `, platform ${yours.platform}` : ""}.`;
-    } else if (!yours && subject.journey?.arr && has(w, ARRIVING)) text += ` The timetable has it reaching ${subject.journey.to.name} at ${clockIn(subject.journey.arr)}.`;
+      if (ph === "running" && (runEnd(t, stopCode, now).state === "unreported" || Date.parse(at) <= now)) text += ` It's due at ${yours.name} now, and nobody has reported it there yet.`;
+      else if (at) text += ` ${yours.expected?.arr ? "It should reach" : "The timetable has it reaching"} ${yours.name} ${yours.expected?.arr ? "about " : "at "}${clockIn(at)}${yours.platform ? `, platform ${yours.platform}` : ""}.`;
+    } else if (!yours && subject.journey?.arr && has(w, ARRIVING)) text += ` The timetable has it reaching ${stopOf(subject.journey).name} at ${clockIn(subject.journey.arr)}.`;
     else if (has(w, /\bplatform\b/) && halts[0]?.platform) text += ` It leaves ${halts[0].name} from platform ${halts[0].platform}.`;
     return {
       text,
@@ -323,10 +328,10 @@ export async function answer(question, deps) {
     if (!j) return { text: "Save a trip and I'll tell you the weather where you arrive." };
     if (!deps.weather) return { text: "I can't read the weather from here." };
     const ahead = Date.parse(j.arr || j.dep) - now;
-    if (ahead > 3.5 * 86400000) return { text: `You reach ${j.to.name} ${untilWords(j.arr || j.dep, now)}. The forecast for that time opens about 3 days before; ask me again then.`, about: { kind: j.kind === "flight" ? "flight" : "train", no: j.no, date: j.startDate, journey: j } };
+    if (ahead > 3.5 * 86400000) return { text: `You reach ${stopOf(j).name} ${untilWords(j.arr || j.dep, now)}. The forecast for that time opens about 3 days before; ask me again then.`, about: { kind: j.kind === "flight" ? "flight" : "train", no: j.no, date: j.startDate, journey: j } };
     const w2 = await deps.weather(j);
-    if (!w2) return { text: `I couldn't read the weather for ${j.to.name} just now.` };
-    return { text: `When you arrive in ${j.to.name}: about ${w2.temp}°C, ${w2.label}.${w2.dark ? " It'll be dark." : ""}`, about: { kind: j.kind === "flight" ? "flight" : "train", no: j.no, date: j.startDate, journey: j } };
+    if (!w2) return { text: `I couldn't read the weather for ${stopOf(j).name} just now.` };
+    return { text: `When you arrive in ${stopOf(j).name}: about ${w2.temp}°C, ${w2.label}.${w2.dark ? " It'll be dark." : ""}`, about: { kind: j.kind === "flight" ? "flight" : "train", no: j.no, date: j.startDate, journey: j } };
   }
 
   // How long, how far
@@ -335,7 +340,7 @@ export async function answer(question, deps) {
     if (!j) return { text: "No upcoming trip saved to measure." };
     const mins = j.schedMin ?? (j.arr ? Math.round((Date.parse(j.arr) - Date.parse(j.dep)) / 60000) : null);
     const hm = mins ? `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m` : null;
-    return { text: `${j.from.name} to ${j.to.name}: ${[hm ? `${hm} ${j.kind === "flight" ? "gate to gate" : "on the train"}` : null, j.km ? `${Math.round(j.km).toLocaleString("en-US")} km` : null].filter(Boolean).join(", ") || "I don't have its times yet"}.` };
+    return { text: `${j.from.name} to ${stopOf(j).name}: ${[hm ? `${hm} ${j.kind === "flight" ? "gate to gate" : "on the train"}` : null, j.km ? `${Math.round(j.km).toLocaleString("en-US")} km` : null].filter(Boolean).join(", ") || "I don't have its times yet"}.` };
   }
 
   // Which platform
@@ -343,7 +348,7 @@ export async function answer(question, deps) {
     const j = upcoming.find((x) => x.kind !== "flight");
     if (!j) return { text: "No train trip coming up." };
     const pf = j.booking?.platform;
-    return { text: pf ? `Train ${j.no} usually leaves ${j.from.name} from platform ${pf}. Platforms can change on the day: Track's live page shows the latest.` : `I don't have a platform for train ${j.no} yet. It shows on the live page once the station announces it.`, action: { label: "Open live status", params: { m: "train", no: j.no, d: j.startDate, s: j.to.code } } };
+    return { text: pf ? `Train ${j.no} usually leaves ${j.from.name} from platform ${pf}. Platforms can change on the day: Track's live page shows the latest.` : `I don't have a platform for train ${j.no} yet. It shows on the live page once the station announces it.`, action: { label: "Open live status", params: { m: "train", no: j.no, d: j.startDate, s: stopOf(j).code } } };
   }
 
   // My seat, coach, booking
@@ -377,7 +382,7 @@ export async function answer(question, deps) {
     const atz = j.arrTz || tz;
     if (has(w, ARRIVING) && !has(w, WEATHER) && j.arr) {
       return {
-        text: `${whose} ${fl ? "flight" : "train"} ${fl ? fmtFlight(j.no) : j.no}${j.name ? ` ${j.name}` : ""} is due in ${j.to.name} at ${clockIn(arr, atz)}${plan(arr, j.arr, atz)} on ${dayIn(arr, atz)}${at.arr ? "" : " by the timetable"}: ${untilWords(arr, now)}. It leaves ${j.from.name} at ${clockIn(dep, tz)}${plan(dep, j.dep, tz)}.`,
+        text: `${whose} ${fl ? "flight" : "train"} ${fl ? fmtFlight(j.no) : j.no}${j.name ? ` ${j.name}` : ""} is due in ${stopOf(j).name} at ${clockIn(arr, atz)}${plan(arr, j.arr, atz)} on ${dayIn(arr, atz)}${at.arr ? "" : " by the timetable"}: ${untilWords(arr, now)}. It leaves ${j.from.name} at ${clockIn(dep, tz)}${plan(dep, j.dep, tz)}.`,
         action: { label: "Open live status", params: fl ? { m: "flight", no: j.no, d: j.startDate } : { m: "train", no: j.no, d: j.startDate, s: j.stopOverride?.code || j.to.code } },
         chips: [`Is ${mineOrTheirs} ${fl ? "flight" : "train"} late?`],
         about: { kind: fl ? "flight" : "train", no: j.no, date: j.startDate, journey: j },
@@ -385,7 +390,7 @@ export async function answer(question, deps) {
     }
     if (Date.parse(j.dep) <= now) {
       const then = ofKind(upcoming).find((x) => Date.parse(x.dep) > now);
-      const nm = (x) => `${x.kind === "flight" ? fmtFlight(x.no) : x.no}${x.name ? ` ${x.name}` : ""}, ${x.from.name} to ${x.to.name}`;
+      const nm = (x) => `${x.kind === "flight" ? fmtFlight(x.no) : x.no}${x.name ? ` ${x.name}` : ""}, ${x.from.name} to ${stopOf(x).name}`;
       return {
         text: `${whose} ${fl ? "flight" : "train"} now is ${nm(j)}, due out at ${clockIn(dep, tz)}${plan(dep, j.dep, tz)} on ${dayIn(dep, tz)}. ${then ? `Next is ${nm(then)}, on ${dayIn(then.dep, then.depTz || IST)} at ${clockIn(then.dep, then.depTz || IST)}: ${untilWords(then.dep, now)}.` : "Nothing else is coming up."}`,
         action: { label: "Open live status", params: fl ? { m: "flight", no: j.no, d: j.startDate } : { m: "train", no: j.no, d: j.startDate, s: j.stopOverride?.code || j.to.code } },
@@ -394,8 +399,8 @@ export async function answer(question, deps) {
       };
     }
     return {
-      text: `${whose} next ${fl ? "flight" : "train"} is ${fl ? fmtFlight(j.no) : j.no}${j.name ? ` ${j.name}` : ""}, ${j.from.name} to ${j.to.name}, on ${dayIn(dep, tz)} at ${clockIn(dep, tz)}${plan(dep, j.dep, tz)}: ${untilWords(dep, now)}.${others > 0 ? ` After that you have ${others} more.` : ""}`,
-      action: { label: "Open live status", params: fl ? { m: "flight", no: j.no, d: j.startDate } : { m: "train", no: j.no, d: j.startDate, s: j.to.code } },
+      text: `${whose} next ${fl ? "flight" : "train"} is ${fl ? fmtFlight(j.no) : j.no}${j.name ? ` ${j.name}` : ""}, ${j.from.name} to ${stopOf(j).name}, on ${dayIn(dep, tz)} at ${clockIn(dep, tz)}${plan(dep, j.dep, tz)}: ${untilWords(dep, now)}.${others > 0 ? ` After that you have ${others} more.` : ""}`,
+      action: { label: "Open live status", params: fl ? { m: "flight", no: j.no, d: j.startDate } : { m: "train", no: j.no, d: j.startDate, s: stopOf(j).code } },
       chips: [`What's ${mineOrTheirs} seat?`, `Is ${mineOrTheirs} ${fl ? "flight" : "train"} late?`],
       about: { kind: fl ? "flight" : "train", no: j.no, date: j.startDate, journey: j },
     };
@@ -406,7 +411,7 @@ export async function answer(question, deps) {
     const j = ofKind(past)[0];
     if (!j) return { text: "No past trips saved yet." };
     const d = j.result?.arrDelay;
-    return { text: `Your last ${j.kind === "flight" ? "flight" : "train"} was ${j.no}, ${j.from.name} to ${j.to.name}, on ${dayIn(j.dep, j.depTz || IST)}${Number.isFinite(d) ? `. It arrived ${lateText(d)}` : ""}.` };
+    return { text: `Your last ${j.kind === "flight" ? "flight" : "train"} was ${j.no}, ${j.from.name} to ${stopOf(j).name}, on ${dayIn(j.dep, j.depTz || IST)}${Number.isFinite(d) ? `. It arrived ${lateText(d)}` : ""}.` };
   }
 
   // Totals and patterns

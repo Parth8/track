@@ -2,7 +2,7 @@ import * as React from "react";
 import { ArmchairIcon, CalendarClockIcon, PlaneIcon, ClockCheckIcon, TicketCheckIcon, TrainFrontIcon } from "lucide-react";
 import { Bar, BarChart, XAxis } from "recharts";
 import { travelInsights } from "~/insights.js";
-import { pastStats } from "~/journeys.js";
+import { calledOff, pastStats } from "~/journeys.js";
 import { placesBeen, travelFacts } from "~/travel.js";
 import { dtf, duration, fmtMin, LATE_FROM } from "~/util.js";
 import { ChartContainer } from "@/components/ui/chart";
@@ -28,7 +28,7 @@ export function You() {
   // Your travel only: trips you follow for someone else don't count as yours
   const all = useTrips("all");
   const mine = React.useMemo(() => all.filter((j: any) => !j.for), [all]);
-  const past = useTrips("past").filter((j: any) => !j.for);
+  const past = useTrips("past").filter((j: any) => !j.for && !calledOff(j));
   const soon = useTrips("upcoming").filter((j: any) => !j.for).length;
   // A friend's year, from their link
   React.useEffect(() => {

@@ -46,7 +46,7 @@ export function Flight({ f, journey, now, after, head }: { head?: React.Ref<HTML
     setInbound(true);
     requestAnimationFrame(() => where.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
-  const { phase, dep, arr } = v;
+  const { phase, arr } = v;
   const parts: Record<string, React.ReactNode> = {
     route: <Route key="route" v={v} />,
     map: v.map ? <RouteMap key="map" opts={v.map.opts} label={v.map.label} badge={v.map.badge} live={v.map.live} note={v.map.note} tall={v.map.tall} /> : null,

@@ -6,6 +6,7 @@ import { sharedRun } from "~/know.js";
 import { peek, put, watchAll } from "~/live.js";
 import { movedAway } from "~/move.js";
 import { resumeOnboard } from "~/onboard.js";
+import { rideIn } from "~/links.js";
 import { checkRides, followRide } from "~/ride.js";
 import { withTravellerReports } from "~/run-end.js";
 import { VERSION } from "~/version.js";
@@ -86,10 +87,11 @@ const lookForRides = () => {
 /** A link from someone on board: follow their phone's times, and take the code out of the address. */
 function takeRide() {
   const at = new URL(location.href);
-  const code = at.searchParams.get("f");
+  const code = rideIn(at.hash) || at.searchParams.get("f"); // (older links have it in the address itself)
   if (!code) return;
   if (followRide(at.searchParams.get("no") || "", at.searchParams.get("d") || "", code)) lookForRides();
   at.searchParams.delete("f");
+  if (rideIn(at.hash)) at.hash = "";
   history.replaceState(history.state, "", at);
 }
 

@@ -67,8 +67,8 @@ test("the worker's copy of the rule (for share previews) gives exactly the app's
 test("a preview names the gate for a gate time and the landing for a touchdown", () => {
   const f = { ...air(), number: "6E 1", departure: { city: "A" } };
   Object.assign(f.arrival, { city: "Amritsar", tz: "UTC" });
-  assert.equal(shareWords("f", f).line, "In the air. At the gate in Amritsar about 4:46 AM, 14 min early.");
-  assert.equal(shareWords("f", { ...f, times: null }).line, "In the air, landing in Amritsar about 4:36 AM.");
+  assert.equal(shareWords("f", f, null, Date.parse(f.arrival.sched) - 3600000).line, "In the air. At the gate in Amritsar about 4:46 AM, 14 min early.");
+  assert.equal(shareWords("f", { ...f, times: null }, null, Date.parse(f.arrival.sched) - 3600000).line, "In the air, landing in Amritsar about 4:36 AM.");
 });
 
 test("landed and still taxiing: the gate time is an estimate, marked as one; at the gate it isn't", () => {

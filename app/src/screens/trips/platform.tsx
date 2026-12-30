@@ -51,7 +51,7 @@ export function Platform({ j }: { j: any }) {
           .catch(() => {}); // the other sources stand on their own
     }
     if (!info)
-      api("/api/coaches", { no: j.no }, { timeout: 20000, retries: 1 })
+      api("/api/coaches", { no: j.no }, { timeout: 22000, retries: 1 })
         .then((d: any) => {
           const c = coachInfo(d);
           updateJourney(j.id, { coachOrder: c });

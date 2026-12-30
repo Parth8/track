@@ -42,7 +42,7 @@ export async function findTrains(from, to, day) {
   // than 4 months ahead, the other way.
   const ago = Math.round((Date.parse(today()) - Date.parse(day)) / 864e5);
   const weeks = ago > 3 ? Math.ceil(ago / 7) : ago < -120 ? -Math.ceil((-ago - 120) / 7) : 0;
-  const data = await api("/api/between", { from, to, date: weeks ? addDays(day, weeks * 7) : day }, { timeout: 15000, retries: 1 });
+  const data = await api("/api/between", { from, to, date: weeks ? addDays(day, weeks * 7) : day }, { timeout: 18000, retries: 1 });
   const back = (iso) => (iso && weeks ? new Date(Date.parse(iso) - weeks * 7 * 864e5).toISOString() : iso);
   return {
     trains: (data.trains || []).map((tr) => (weeks ? { ...tr, dep: back(tr.dep), arr: back(tr.arr), startDate: tr.startDate ? addDays(tr.startDate, -weeks * 7) : tr.startDate } : tr)),
@@ -111,8 +111,8 @@ export async function journeyFromPnr(d, pnr) {
   // starts, distance and classes), the train's stops from two timetables (for the times at
   // your stations), and the ticket (checked against those times, never assumed to be either).
   const [between, info] = await Promise.all([
-    d.boardDate ? api("/api/between", { from: d.from.code, to: d.to.code, date: d.boardDate }, { timeout: 15000, retries: 1 }).catch(() => null) : null,
-    api("/api/coaches", { no: d.no }, { timeout: 20000, retries: 1 }).catch(() => null),
+    d.boardDate ? api("/api/between", { from: d.from.code, to: d.to.code, date: d.boardDate }, { timeout: 18000, retries: 1 }).catch(() => null) : null,
+    api("/api/coaches", { no: d.no }, { timeout: 22000, retries: 1 }).catch(() => null),
   ]);
   const tr = (between?.trains || []).find((x) => x.number === d.no && x.from.code === d.from.code && x.to.code === d.to.code);
   const tt = info?.stops ? timetableTimes(info.stops, d.from.code, d.to.code, d.boardDate, { from: d.from.time, to: d.to.time }) : null;

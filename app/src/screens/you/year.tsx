@@ -16,7 +16,7 @@ import { saveFile } from "@/lib/share";
 import { openAdd } from "@/lib/sheets";
 import { cn } from "@/lib/utils";
 
-const fonts = () => Promise.all([800, 700, 400].map((w) => document.fonts.load(`${w} 40px "Geist Variable"`))).catch(() => {});
+const fonts = () => Promise.all([800, 700, 400].map((w) => document.fonts.load(`${w} 40px "Geist Variable"`)).concat(document.fonts.load(`700 40px "Comfortaa Variable"`))).catch(() => {});
 
 /** One scene as it ends up, 1080 by 1920: the size of a story. */
 function picture(scene: any) {

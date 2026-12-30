@@ -1,12 +1,8 @@
 "use client";
 
 import {
-  LocateFixedIcon,
-  MaximizeIcon,
-  MinimizeIcon,
   MinusIcon,
   PlusIcon,
-  XIcon,
 } from "lucide-react";
 import {
   type ComponentProps,
@@ -23,16 +19,11 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 import {
-  addMapArcs,
   addMapCamera,
-  addMapClusters,
   addMapGeoJSON,
-  addMapHeatmap,
   addMapRoute,
   createMapController,
   type MapAnchor,
-  type MapArcDatum,
-  type MapArcEvent,
   type MapBasemap,
   type MapCirclePaint,
   type MapController,
@@ -41,27 +32,18 @@ import {
   type MapFeatureEvent,
   type MapFillPaint,
   type MapGeoJSONData,
-  type MapGeoJSONFeature,
-  type MapGeoJSONFeatureCollection,
-  type MapGeoJSONPoint,
   type MapInstance,
-  type MapLineLayout,
   type MapLinePaint,
   type MapLngLat,
   type MapOverlay,
   type MapPadding,
   type MapProjection,
-  type MapRouteAnchor,
   type MapRouteLayer,
   type MapSide,
   type MapSnapshot,
   type MapStyles,
   type MapTheme,
   type MapViewport,
-  mapLocate,
-  mapResetNorth,
-  mapRoutePoint,
-  mapWatchRotation,
   mapWatchZoomLimit,
   mapZoomBy,
 } from "@/lib/map-runtime";
@@ -71,8 +53,6 @@ import { Spinner } from "@/components/ui/spinner";
 
 export type {
   MapAnchor,
-  MapArcDatum,
-  MapArcEvent,
   MapBasemap,
   MapCirclePaint,
   MapController,
@@ -88,12 +68,10 @@ export type {
   MapGeoJSONPoint,
   MapGeoJSONPosition,
   MapInstance,
-  MapLineLayout,
   MapLinePaint,
   MapLngLat,
   MapPadding,
   MapProjection,
-  MapRouteAnchor,
   MapSide,
   MapStyles,
   MapTheme,
@@ -122,8 +100,6 @@ const MapContext = createContext<MapContextValue>({
  * engine the parts are drawn with (`resolveColor` turns a theme variable
  * into a color MapLibre can paint).
  */
-export const useMap = () => useContext(MapContext);
-
 export interface MapViewProps extends ComponentProps<"div"> {
   /** `theme` draws the basemap in your theme's colors (land, water, roads and labels from its background, muted and foreground tokens), through dark mode and preset changes; `original` keeps the style's own colors. @default "theme" */
   basemap?: MapBasemap;
@@ -569,41 +545,6 @@ const SIDE: Record<MapSide, string> = {
   top: "bottom-full left-1/2 mb-(--map-offset) -translate-x-1/2",
 };
 
-export interface MapMarkerTooltipProps extends ComponentProps<"div"> {
-  /** The side of the marker it shows on. @default "top" */
-  side?: MapSide;
-  /** Pixels between the marker and the tooltip. @default 8 */
-  sideOffset?: number;
-}
-
-/**
- * A short line over the marker while a pointer rests on it, or while it has
- * keyboard focus (a marker that's a button: one with a popup, a drag or a
- * click handler). It's the marker's description for screen readers, so
- * keep the marker's name in `label` and what it adds here.
- */
-export const MapMarkerTooltip = (props: MapMarkerTooltipProps) => {
-  const { children, className, side = "top", sideOffset = 8, ...rest } = props;
-  const marker = useContext(MarkerContext);
-  return (
-    <div
-      className={cn(
-        "data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs has-data-[slot=kbd]:pe-1.5 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm pointer-events-none absolute w-max max-w-56 bg-foreground text-background opacity-0 transition-opacity duration-150 group-hover/map-marker:opacity-100 group-has-focus-visible/map-marker:opacity-100 group-data-[state=open]/map-marker:hidden group-data-dragging/map-marker:hidden motion-reduce:transition-none",
-        SIDE[side],
-        className
-      )}
-      data-side={side}
-      data-slot="map-marker-tooltip"
-      id={marker.tooltipId}
-      role="tooltip"
-      style={{ "--map-offset": `${sideOffset}px` } as CSSProperties}
-      {...rest}
-    >
-      {children}
-    </div>
-  );
-};
-
 export interface MapMarkerLabelProps extends ComponentProps<"div"> {
   /** Under the marker or over it. @default "bottom" */
   position?: "bottom" | "top";
@@ -630,260 +571,6 @@ export const MapMarkerLabel = (props: MapMarkerLabelProps) => {
 };
 
 /** A popup's surface: the popover's look, placed by the map on the side with room. */
-const POPUP =
-  "bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 ring-foreground/10 flex flex-col gap-2.5 rounded-lg p-2.5 text-sm shadow-md ring-1 duration-100 data-[side=inline-start]:slide-in-from-end-2 data-[side=inline-end]:slide-in-from-start-2 absolute top-0 left-0 w-max max-w-72 outline-none transition-none not-data-placement:invisible data-[placement=bottom]:origin-top data-[placement=left]:origin-right data-[placement=right]:origin-left data-[placement=top]:origin-bottom motion-reduce:animate-none";
-
-/** Room for the close button beside the popup's first line, not its whole height. */
-const CLOSE_ROOM = "[&>[data-slot=map-popup-close]+*]:pe-7";
-
-const PopupClose = (props: { onClose: () => void }) => (
-  <Button
-    aria-label="Close"
-    className="absolute end-1.5 top-1.5 opacity-70 hover:opacity-100"
-    data-slot="map-popup-close"
-    onClick={props.onClose}
-    size="icon-xs"
-    variant="ghost"
-  >
-    <XIcon aria-hidden="true" />
-  </Button>
-);
-
-export interface MapMarkerPopupProps extends ComponentProps<"div"> {
-  /** Shows a close button in the corner. @default false */
-  closeButton?: boolean;
-  /** The side it opens on when there's room; it flips when there isn't. @default "top" */
-  side?: MapSide;
-  /** Pixels between the marker and the popup. @default 12 */
-  sideOffset?: number;
-}
-
-/**
- * Details that open from the marker on a click or Enter, and close on
- * Escape, a click on the map, or the close button. Opened from the marker,
- * it takes focus, and Escape hands it back.
- */
-export const MapMarkerPopup = (props: MapMarkerPopupProps) => {
-  const {
-    children,
-    className,
-    closeButton = false,
-    side = "top",
-    sideOffset = 12,
-    ...rest
-  } = props;
-  const marker = useContext(MarkerContext);
-  const ref = useRef<HTMLDivElement>(null);
-  // The close button hands focus back to the marker, as Escape does: closed,
-  // the popup takes the focused button with it.
-  const close = () => {
-    ref.current
-      ?.closest('[data-slot="map-marker"]')
-      ?.querySelector<HTMLElement>('[data-slot="map-marker-content"]')
-      ?.focus();
-    marker.setOpen(false);
-  };
-
-  useEffect(() => {
-    const element = ref.current;
-    if (!(marker.open && element)) {
-      return;
-    }
-    const detach = marker.overlay?.attachFloating(element, side, sideOffset);
-    // Opened from the marker (a click or Enter): focus follows it in. Open
-    // from the start, or from your code, it leaves focus where it is.
-    const markerElement = element.closest('[data-slot="map-marker"]');
-    if (markerElement?.contains(document.activeElement)) {
-      element.focus({ preventScroll: true });
-    }
-    return () => detach?.();
-  }, [marker.open, marker.overlay, side, sideOffset]);
-
-  // Closed, it leaves a placeholder: the marker finds its popup by it.
-  if (!marker.open) {
-    return <span data-slot="map-marker-popup" data-state="closed" hidden />;
-  }
-  return (
-    <div
-      aria-label={marker.label}
-      className={cn(POPUP, closeButton && CLOSE_ROOM, className)}
-      data-open=""
-      data-side={side}
-      data-slot="map-marker-popup"
-      data-state="open"
-      id={marker.popupId}
-      role="dialog"
-      tabIndex={-1}
-      {...rest}
-      ref={ref}
-    >
-      {closeButton ? <PopupClose onClose={close} /> : null}
-      {children}
-    </div>
-  );
-};
-
-export interface MapPopupProps extends ComponentProps<"div"> {
-  /** Shows a close button in the corner. @default false */
-  closeButton?: boolean;
-  /** Closes on a click on the map. @default true */
-  closeOnClick?: boolean;
-  /** Whether it starts open. @default true */
-  defaultOpen?: boolean;
-  /** Its name for assistive tech. */
-  label?: string;
-  /** Where it points: degrees north (negative for south). */
-  latitude: number;
-  /** Where it points: degrees east (negative for west). */
-  longitude: number;
-  /** Called when it opens or closes. */
-  onOpenChange?: (open: boolean) => void;
-  /** Whether it's open. */
-  open?: boolean;
-  /** The side it opens on when there's room; it flips when there isn't. @default "top" */
-  side?: MapSide;
-  /** Pixels between the point and the popup. @default 8 */
-  sideOffset?: number;
-}
-
-/**
- * A popup on a coordinate of its own, not a marker's: for a place picked
- * on a layer, or a note at a point. Escape in the map, a click on the map
- * (unless `closeOnClick` is false) or the close button close it. It leaves
- * focus where it is as it opens. For a popup that follows clicks, set
- * `closeOnClick={false}` and drive `open` yourself.
- */
-export const MapPopup = (props: MapPopupProps) => {
-  const {
-    children,
-    className,
-    closeButton = false,
-    closeOnClick = true,
-    defaultOpen = true,
-    label,
-    latitude,
-    longitude,
-    onOpenChange,
-    open: openProp,
-    side = "top",
-    sideOffset = 8,
-    ...rest
-  } = props;
-  const context = useContext(MapContext);
-  const anchorRef = useRef<HTMLDivElement>(null);
-  const popupRef = useRef<HTMLDivElement>(null);
-  const [overlay, setOverlay] = useState<MapOverlay | null>(null);
-  const [openState, setOpenState] = useState(defaultOpen);
-  const open = openProp ?? openState;
-  const setOpen = (next: boolean) => {
-    setOpenState(next);
-    onOpenChange?.(next);
-  };
-  const settings = {
-    latitude,
-    longitude,
-    passThrough: false,
-  };
-  // The close button hands focus to the map, as Escape does.
-  const dismiss = () => {
-    if (popupRef.current?.contains(document.activeElement)) {
-      context.controller?.root
-        .querySelector<HTMLElement>(".maplibregl-canvas")
-        ?.focus();
-    }
-    setOpen(false);
-  };
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: placed while open; later props go through `update`.
-  useEffect(() => {
-    const element = anchorRef.current;
-    if (!(open && element)) {
-      return;
-    }
-    const next = context.controller?.addOverlay(element, settings);
-    if (!next) {
-      return;
-    }
-    setOverlay(next);
-    return () => {
-      next.remove();
-      setOverlay(null);
-    };
-  }, [open, context.controller]);
-
-  useEffect(() => {
-    overlay?.update(settings);
-  });
-
-  useEffect(() => {
-    const element = popupRef.current;
-    if (!element) {
-      return;
-    }
-    const detach = overlay?.attachFloating(element, side, sideOffset);
-    return () => detach?.();
-  }, [overlay, side, sideOffset]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `setOpen` reads the latest props when it runs.
-  useEffect(() => {
-    const element = popupRef.current;
-    const root = context.controller?.root;
-    if (!(open && element && root)) {
-      return;
-    }
-    // Escape anywhere in the map closes it; focus inside goes back to the map.
-    const close = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape") {
-        return;
-      }
-      event.stopPropagation();
-      if (element.contains(document.activeElement)) {
-        root.querySelector<HTMLElement>(".maplibregl-canvas")?.focus();
-      }
-      setOpen(false);
-    };
-    root.addEventListener("keydown", close);
-    const stop = closeOnClick
-      ? context.controller?.onClick(() => setOpen(false))
-      : undefined;
-    return () => {
-      root.removeEventListener("keydown", close);
-      stop?.();
-    };
-  }, [open, context.controller, closeOnClick]);
-
-  if (!open) {
-    return null;
-  }
-  return (
-    <div
-      className="invisible absolute top-0 left-0 z-30 size-0"
-      data-slot="map-popup-anchor"
-      ref={anchorRef}
-    >
-      <div
-        aria-label={label}
-        className={cn(POPUP, closeButton && CLOSE_ROOM, className)}
-        data-open=""
-        data-side={side}
-        data-slot="map-popup"
-        data-state="open"
-        role="dialog"
-        tabIndex={-1}
-        {...rest}
-        ref={popupRef}
-      >
-        {closeButton ? <PopupClose onClose={dismiss} /> : null}
-        {children}
-      </div>
-    </div>
-  );
-};
-
-// =============================================================================
-// Controls
-// =============================================================================
-
 const CONTROLS_POSITION = {
   "bottom-end": "end-2 bottom-9",
   "bottom-start": "start-2 bottom-2",
@@ -984,130 +671,6 @@ export const MapZoomOut = (props: ComponentProps<typeof Button>) => (
  * A needle that turns and tilts with the map; a click turns it back to
  * north and looks straight down.
  */
-export const MapCompass = (props: ComponentProps<typeof Button>) => {
-  const { className, ...rest } = props;
-  const context = useContext(MapContext);
-  const needleRef = useRef<SVGSVGElement>(null);
-  useEffect(() => {
-    const needle = needleRef.current;
-    if (!needle) {
-      return;
-    }
-    const stop = mapWatchRotation(context.map, (bearing, pitch) => {
-      // Tilted with the map, and scaled up as MapLibre's own compass is, so it
-      // doesn't flatten away.
-      const scale = 1 / Math.sqrt(Math.cos((pitch * Math.PI) / 180));
-      needle.style.transform = `scale(${scale}) rotateX(${pitch}deg) rotateZ(${-bearing}deg)`;
-    });
-    return () => stop?.();
-  }, [context.map]);
-  return (
-    <Button
-      aria-label="Reset bearing to north"
-      className={cn(CONTROL, className)}
-      data-slot="map-compass"
-      onClick={() => mapResetNorth(context.map)}
-      size="icon-sm"
-      variant="outline"
-      {...rest}
-    >
-      <svg
-        aria-hidden="true"
-        className="size-5 [transform-style:preserve-3d]"
-        ref={needleRef}
-        viewBox="0 0 24 24"
-      >
-        <path className="fill-link" d="M12 2 16 12H12Z" />
-        <path className="fill-link/60" d="M12 2 8 12H12Z" />
-        <path className="fill-muted-foreground/50" d="M12 22 16 12H12Z" />
-        <path className="fill-muted-foreground/30" d="M12 22 8 12H12Z" />
-      </svg>
-    </Button>
-  );
-};
-
-export interface MapLocateProps extends ComponentProps<typeof Button> {
-  /** Called with the device's position once the map flies there. */
-  onLocate?: (position: MapLngLat) => void;
-  /** Called when there's no position: permission refused, or no fix in 10 seconds. */
-  onLocateError?: (error: unknown) => void;
-  /** The zoom it flies to, unless the map is closer already. @default 14 */
-  zoom?: number;
-}
-
-/** Asks for the device's position and flies there. */
-export const MapLocate = (props: MapLocateProps) => {
-  const { className, onLocate, onLocateError, zoom = 14, ...rest } = props;
-  const context = useContext(MapContext);
-  const [busy, setBusy] = useState(false);
-  const locate = () => {
-    setBusy(true);
-    mapLocate(context.map, zoom)
-      .then((position) => onLocate?.(position))
-      .catch((error: unknown) => onLocateError?.(error))
-      .finally(() => setBusy(false));
-  };
-  return (
-    <Button
-      aria-label="Find my location"
-      className={cn(CONTROL, className)}
-      data-slot="map-locate"
-      disabled={busy}
-      onClick={locate}
-      size="icon-sm"
-      variant="outline"
-      {...rest}
-    >
-      {busy ? (
-        <Spinner
-          aria-label="Finding your location"
-          className="motion-reduce:animate-none"
-        />
-      ) : (
-        <LocateFixedIcon aria-hidden="true" />
-      )}
-    </Button>
-  );
-};
-
-/** Fills the screen with the map, markers and controls included, and back. Hidden where the browser can't. */
-export const MapFullscreen = (props: ComponentProps<typeof Button>) => {
-  const { className, ...rest } = props;
-  const context = useContext(MapContext);
-  const [fullscreen, setFullscreen] = useState(false);
-  const [supported, setSupported] = useState(false);
-  useEffect(() => {
-    setSupported(document.fullscreenEnabled);
-    const stop = context.controller?.watchFullscreen(setFullscreen);
-    return () => stop?.();
-  }, [context.controller]);
-  if (!supported) {
-    return null;
-  }
-  return (
-    <Button
-      aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-      aria-pressed={fullscreen}
-      className={cn(CONTROL, className)}
-      data-slot="map-fullscreen"
-      onClick={() => context.controller?.toggleFullscreen()}
-      size="icon-sm"
-      variant="outline"
-      {...rest}
-    >
-      {fullscreen ? (
-        <MinimizeIcon aria-hidden="true" />
-      ) : (
-        <MaximizeIcon aria-hidden="true" />
-      )}
-    </Button>
-  );
-};
-
-// =============================================================================
-// Routes
-// =============================================================================
-
 interface RouteContextValue {
   coordinates: MapCoordinate[];
   layer: MapRouteLayer | null;
@@ -1215,67 +778,6 @@ export const MapRoute = (props: MapRouteProps) => {
   );
 };
 
-export interface MapRouteProgressProps {
-  /** The covered part's color, any CSS color. @default the route's color */
-  color?: string;
-  /** `[dash, gap]` for the covered part, in line widths; solid when not given. */
-  dashArray?: [number, number];
-  /** The covered part's opacity, from 0 to 1. @default the route's opacity */
-  opacity?: number;
-  /** The covered part's width, in pixels. @default the route's width */
-  width?: number;
-}
-
-/** The part of the route already covered (its `progress`), drawn over it. */
-export const MapRouteProgress = (props: MapRouteProgressProps) => {
-  const { color, dashArray, opacity, width } = props;
-  const route = useContext(RouteContext);
-  const [line, setLine] = useState<ReturnType<
-    MapRouteLayer["addProgress"]
-  > | null>(null);
-  const settings = { color, dashArray, opacity, width };
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: drawn once; later props go through `update`.
-  useEffect(() => {
-    const next = route.layer?.addProgress(settings);
-    if (!next) {
-      return;
-    }
-    setLine(next);
-    return () => {
-      next.remove();
-      setLine(null);
-    };
-  }, [route.layer]);
-
-  useEffect(() => {
-    line?.update(settings);
-  });
-
-  return <span data-slot="map-route-progress" hidden />;
-};
-
-export interface MapRouteMarkerProps
-  extends Omit<MapMarkerProps, "latitude" | "longitude"> {
-  /** Where on the route: `start`, `end`, `progress`, or a fraction from 0 to 1. */
-  at: MapRouteAnchor;
-}
-
-/** A marker on the route: its ends, the progress point, or any fraction along it. */
-export const MapRouteMarker = (props: MapRouteMarkerProps) => {
-  const { at, ...rest } = props;
-  const route = useContext(RouteContext);
-  const point = mapRoutePoint(route.coordinates, at, route.progress);
-  if (!point) {
-    return null;
-  }
-  return <MapMarker latitude={point[1]} longitude={point[0]} {...rest} />;
-};
-
-// =============================================================================
-// Data layers
-// =============================================================================
-
 export interface MapGeoJSONProps {
   /** A MapLibre layer to draw under. */
   beforeId?: string;
@@ -1358,225 +860,6 @@ export const MapGeoJSON = (props: MapGeoJSONProps) => {
 
   return <span data-slot="map-geojson" hidden />;
 };
-
-export interface MapArcProps {
-  /** A MapLibre layer to draw under. */
-  beforeId?: string;
-  /** How far each arc bows: 0 is straight, negative bows the other way. @default 0.2 */
-  curvature?: number;
-  /** The arcs, each with a unique `id`, `from` and `to`. */
-  data: MapArcDatum[];
-  /** Paint for the arc under the pointer. */
-  hoverPaint?: MapLinePaint;
-  /** Answers the pointer: hover, clicks and a pointer cursor. @default true */
-  interactive?: boolean;
-  /** MapLibre line layout, merged over round joins and caps. */
-  layout?: MapLineLayout;
-  /** Called with the arc clicked, and where. */
-  onArcClick?: (event: MapArcEvent) => void;
-  /** Called as the arc under the pointer changes; `null` when it leaves them. */
-  onArcHover?: (event: MapArcEvent | null) => void;
-  /** Paint merged over a primary line; expressions can read each arc's fields. */
-  paint?: MapLinePaint;
-  /** Points along each curve. @default 64 */
-  samples?: number;
-}
-
-/** Curved lines between pairs of points: flights, transfers, connections. */
-export const MapArc = (props: MapArcProps) => {
-  const {
-    beforeId,
-    curvature = 0.2,
-    data,
-    hoverPaint,
-    interactive = true,
-    layout,
-    onArcClick,
-    onArcHover,
-    paint,
-    samples = 64,
-  } = props;
-  const context = useContext(MapContext);
-  const [layer, setLayer] = useState<ReturnType<typeof addMapArcs>>(null);
-  const settings = {
-    beforeId,
-    curvature,
-    data,
-    hoverPaint,
-    interactive,
-    layout,
-    onArcClick,
-    onArcHover,
-    paint,
-    samples,
-  };
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: drawn once; later props go through `update`.
-  useEffect(() => {
-    const next = addMapArcs(context.controller, settings);
-    if (!next) {
-      return;
-    }
-    setLayer(next);
-    return () => {
-      next.remove();
-      setLayer(null);
-    };
-  }, [context.controller]);
-
-  useEffect(() => {
-    layer?.update(settings);
-  });
-
-  return <span data-slot="map-arc" hidden />;
-};
-
-export interface MapClusterLayerProps {
-  /** Colors for small, medium and large clusters. @default the primary color for all three */
-  clusterColors?: [string, string, string];
-  /** The zoom past which points stop clustering. @default 14 */
-  clusterMaxZoom?: number;
-  /** How near points cluster, in pixels. @default 50 */
-  clusterRadius?: number;
-  /** Point counts where a cluster turns medium, then large. @default [100, 750] */
-  clusterThresholds?: [number, number];
-  /** Points, as a FeatureCollection or a URL to fetch one from. */
-  data: MapGeoJSONFeatureCollection<MapGeoJSONPoint> | string;
-  /** Called on a cluster; without it, a click zooms into the cluster. */
-  onClusterClick?: (
-    clusterId: number,
-    coordinates: MapCoordinate,
-    pointCount: number
-  ) => void;
-  /** Called on a single point. */
-  onPointClick?: (
-    feature: MapGeoJSONFeature<MapGeoJSONPoint>,
-    coordinates: MapCoordinate
-  ) => void;
-  /** The color of a point on its own, out of every cluster. @default "var(--primary)" */
-  pointColor?: string;
-  /** The counts' color. @default "var(--primary-foreground)" */
-  textColor?: string;
-}
-
-/** Many points grouped into counted circles that split as the map zooms in. */
-export const MapClusterLayer = (props: MapClusterLayerProps) => {
-  const {
-    clusterColors = ["var(--primary)", "var(--primary)", "var(--primary)"],
-    clusterMaxZoom = 14,
-    clusterRadius = 50,
-    clusterThresholds = [100, 750],
-    data,
-    onClusterClick,
-    onPointClick,
-    pointColor = "var(--primary)",
-    textColor = "var(--primary-foreground)",
-  } = props;
-  const context = useContext(MapContext);
-  const [layer, setLayer] = useState<ReturnType<typeof addMapClusters>>(null);
-  const settings = {
-    clusterColors,
-    clusterMaxZoom,
-    clusterRadius,
-    clusterThresholds,
-    data,
-    onClusterClick,
-    onPointClick,
-    pointColor,
-    textColor,
-  };
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: drawn once; later props go through `update`.
-  useEffect(() => {
-    const next = addMapClusters(context.controller, settings);
-    if (!next) {
-      return;
-    }
-    setLayer(next);
-    return () => {
-      next.remove();
-      setLayer(null);
-    };
-  }, [context.controller]);
-
-  useEffect(() => {
-    layer?.update(settings);
-  });
-
-  return <span data-slot="map-cluster-layer" hidden />;
-};
-
-export interface MapHeatmapProps {
-  /** A MapLibre layer to draw under, such as the basemap's labels. */
-  beforeId?: string;
-  /** From the least density to the most, any CSS colors. @default the theme's chart colors, hottest away from the background */
-  colors?: string[];
-  /** Points, as a FeatureCollection or a URL to fetch one from. */
-  data: MapGeoJSONFeatureCollection<MapGeoJSONPoint> | string;
-  /** How hot the heat runs: 2 is twice as hot. @default 1 */
-  intensity?: number;
-  /** Past this zoom the heat fades out and each point shows instead; heat at every zoom when not given. */
-  maxZoom?: number;
-  /** The heat's opacity, from 0 to 1. @default 0.85 */
-  opacity?: number;
-  /** Each point's reach in pixels at zoom 10; half at zoom 5, twice at 15. @default 24 */
-  radius?: number;
-  /** The highest weight: a point weighing this counts fully. @default 1 */
-  weightMax?: number;
-  /** The property each point is weighted by, from 0 to `weightMax`; every point counts the same when not given. */
-  weightProperty?: string;
-}
-
-/** Many points as heat: hottest where they crowd, in the theme's chart colors. */
-export const MapHeatmap = (props: MapHeatmapProps) => {
-  const {
-    beforeId,
-    colors,
-    data,
-    intensity = 1,
-    maxZoom,
-    opacity = 0.85,
-    radius = 24,
-    weightMax = 1,
-    weightProperty,
-  } = props;
-  const context = useContext(MapContext);
-  const [layer, setLayer] = useState<ReturnType<typeof addMapHeatmap>>(null);
-  const settings = {
-    beforeId,
-    colors,
-    data,
-    intensity,
-    maxZoom,
-    opacity,
-    radius,
-    weightMax,
-    weightProperty,
-  };
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: drawn once; later props go through `update`.
-  useEffect(() => {
-    const next = addMapHeatmap(context.controller, settings);
-    if (!next) {
-      return;
-    }
-    setLayer(next);
-    return () => {
-      next.remove();
-      setLayer(null);
-    };
-  }, [context.controller]);
-
-  useEffect(() => {
-    layer?.update(settings);
-  });
-
-  return <span data-slot="map-heatmap" hidden />;
-};
-
-// =============================================================================
-// Camera
-// =============================================================================
 
 export interface MapCameraProps {
   /** Rotation, in degrees clockwise from north. */

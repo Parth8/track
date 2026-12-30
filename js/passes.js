@@ -59,12 +59,13 @@ const changed = () => listeners.forEach((fn) => fn());
 
 /** Every pass, soonest flight first. */
 let lastGood = null; // what the last good read found: shown if the store can't be read just now
-export async function allPasses() {
+export async function allPasses({ sure = false } = {}) {
   try {
     const list = await tx("readonly", (s) => s.getAll());
     lastGood = (list || []).sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.addedAt || "").localeCompare(b.addedAt || ""));
     return lastGood;
-  } catch {
+  } catch (e) {
+    if (sure) throw e; // a backup must have them all, or say so
     // Not "no passes": the ones last seen, so a hiccup at the gate never empties the wallet
     return lastGood || [];
   }
@@ -126,7 +127,7 @@ export async function removePass(id) {
 export async function passesForBackup() {
   const seen = new Map();
   // date: a barcode has the day of the year but not the year. addedAt: when there's no date
-  for (const p of await allPasses()) if (!seen.has(p.raw)) seen.set(p.raw, { raw: p.raw, format: p.format, who: p.who ?? null, addedAt: p.addedAt || null, date: p.leg ? null : p.date || null });
+  for (const p of await allPasses({ sure: true })) if (!seen.has(p.raw)) seen.set(p.raw, { raw: p.raw, format: p.format, who: p.who ?? null, addedAt: p.addedAt || null, date: p.leg ? null : p.date || null });
   return [...seen.values()];
 }
 

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { PauseIcon, PlayIcon, XIcon } from "lucide-react";
-import { clock, dayLabel, delayTone, flightNo, fmtMin, IST, prefersReducedMotion } from "~/util.js";
+import { dayLabel, delayTone, flightNo, fmtMin, IST, prefersReducedMotion } from "~/util.js";
 import { isFlight, stopOf } from "~/journeys.js";
 import { replayAt, replayOf } from "~/places.js";
 import { Badge } from "@/components/ui/badge";

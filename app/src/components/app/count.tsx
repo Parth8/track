@@ -1,4 +1,3 @@
-import * as React from "react";
 import { SlidingNumber } from "@/components/ui/sliding-number";
 import { useNow } from "@/lib/store";
 

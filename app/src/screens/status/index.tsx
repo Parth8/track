@@ -3,7 +3,7 @@ import { ArmchairIcon, CalendarIcon, ClockIcon, LocateIcon, PinIcon, RefreshCwIc
 import { AnimatePresence, motion } from "motion/react";
 import { ago, flightArrival, flightNo, longDate } from "~/util.js";
 import { flightCadence } from "~/cadence.js";
-import { flightTrips, isFlight, isPast, stopOf, journeyById, journeysForRun, recordRun, updateJourney } from "~/journeys.js";
+import { isFlight, stopOf, journeyById, journeysForRun, recordRun, tripOnRun, updateJourney } from "~/journeys.js";
 import { put } from "~/live.js";
 import { forgetLive } from "~/know.js";
 import { untellArrival, withTravellerReports } from "~/run-end.js";
@@ -31,12 +31,6 @@ import { guideTrip, SaveRun, SharedTrip } from "./shared";
 import { Train } from "./train";
 import { useSession } from "./use-session";
 
-/** The trip you saved on this train, if any. One that has just ended still counts: it may be waiting for you to say how it went. */
-const savedOn = (no: string, date: string): any => {
-  const list = journeysForRun(no, date);
-  return list.find((x: any) => !isPast(x)) || list[0] || null;
-};
-
 /** A run, live: on its own page, or opened inside a saved trip's sheet (`inside`). */
 function useStatus({ mode, no, date, stop, board, inside, shared, onStop }: { board?: string; shared?: boolean; mode: "train" | "flight"; no: string; date: string; stop?: string; inside?: any; onStop?: (code: string) => void }) {
   const s = useSession(mode, no, date, stop);
@@ -45,7 +39,7 @@ function useStatus({ mode, no, date, stop, board, inside, shared, onStop }: { bo
   const here = React.useRef<HTMLLIElement>(null);
   const head = React.useRef<any>(null);
   const train = mode === "train";
-  const trip = inside ? journeyById(inside.id) || inside : train ? savedOn(no, date) : flightTrips(no, date)[0] || null;
+  const trip = inside ? journeyById(inside.id) || inside : tripOnRun(mode, no, date, stop);
   const d = s.data;
   const top = () => inside || window.scrollTo({ top: 0, behavior: "smooth" });
   const pick = (code: string) => {
@@ -122,7 +116,7 @@ export function Status() {
   const island = React.useMemo(() => (d ? islandOf(run, d, trip) : null), [d, trip, run.stop, now]);
   React.useEffect(() => void (island && pinFrom(run, island)), [island]);
   const share = () => {
-    const sh = withTrip(train ? (trainView(d, { stop: run.stop, journey: trip }) as any).share : flightShare(flightView(d, { journey: trip } as any)), run);
+    const sh = withTrip(train ? (trainView(d, { stop: run.stop, journey: trip }) as any).share : flightShare(flightView(d, { journey: trip } as any)), run, trip);
     void send({
       picture: () => import("~/share-card.js").then((m: any) => m.renderShareImage(sh)),
       name: `${mode}-${no}`,

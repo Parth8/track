@@ -153,7 +153,8 @@ export function drawBall(x, { cx, cy, r, w, h: hgt, lon, lat, land, lines = [], 
       trace(Math.max(0, a), Math.min(1, b), 2);
     }
     x.globalAlpha = 1;
-    if (run <= 1) dot(at(run), 6, `${color}66`), dot(at(run), 2.6, "#fff");
+    if (run <= 1) for (const [size, ink, see] of [[7, color, 0.22], [4.4, color, 0.5], [2, "#fff", 1]]) ((x.globalAlpha = see), dot(at(run), size, ink));
+    x.globalAlpha = 1;
   });
   return (k, f) => spot(lines[k], f);
 }

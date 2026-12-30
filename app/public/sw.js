@@ -147,7 +147,8 @@ async function file(req, preferCopy) {
   try {
     const res = await fetch(req);
     if (res.ok && res.type === "basic") cache.put(req, res.clone()).catch(() => {});
-    return res;
+    // Gone from the site, or the site is failing: a kept copy still works
+    return res.ok ? res : (await cache.match(req, { ignoreSearch: true })) || res;
   } catch {
     const copy = await cache.match(req, { ignoreSearch: true });
     if (copy) return copy;

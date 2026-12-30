@@ -4,6 +4,8 @@
 import { flightTrips, updateJourney } from "./journeys.js";
 
 const KEY = "flightMine";
+/** Your own trips on it: a seat or booking code typed here is never someone else's. */
+const yours = (f) => flightTrips(f.number, f.date).filter((j) => !j.for);
 const id = (f) => `${f.number.replace(/\s+/g, "")}/${f.date}`;
 const all = () => {
   try {
@@ -14,12 +16,12 @@ const all = () => {
 };
 
 export function flightMine(f) {
-  const trip = flightTrips(f.number, f.date)[0];
+  const trip = yours(f)[0];
   return trip ? { code: trip.bookingCode || null, seat: trip.seat || null } : all()[id(f)] || {};
 }
 
 export function saveMine(f, patch) {
-  for (const trip of flightTrips(f.number, f.date)) updateJourney(trip.id, { ...("code" in patch ? { bookingCode: patch.code } : {}), ...("seat" in patch ? { seat: patch.seat } : {}) });
+  for (const trip of yours(f)) updateJourney(trip.id, { ...("code" in patch ? { bookingCode: patch.code } : {}), ...("seat" in patch ? { seat: patch.seat } : {}) });
   const kept = all();
   const k = id(f);
   kept[k] = { ...kept[k], ...patch };

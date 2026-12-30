@@ -195,6 +195,13 @@ Each meaning has three parts: the strong colour, a pastel (`-soft`) to put thing
 logo, the line a trip runs along, the tracks across every scene, the foot of a main button, the globe's
 arcs and the year film.
 
+**The year film** (`js/film.js`) is the same place at its loudest. Every card stands on a ground: at night the
+sky with a slow aurora and stars, by day one of four sunbursts (sun, mint, coral, cobalt), each a gradient that
+turns through three neighbouring hues with rings opening from a corner. One thing moves per card and it is
+always the thing being counted: a clock's hand sweeps the hours on board, the months are a hill the sun stands
+over, places are stamps, and the last card is your own earth with the year's routes on it. Words are Comfortaa,
+drawn a touch heavier; numbers that are facts stay in Geist. Ink is night (`#0d1033`) on every daylight ground.
+
 **Worlds.** Each tab is one place and one colour: Today the hills (sky blue, and the hour's light), Trips
 the coast (coral), Journeys the road (mint), Search the city (indigo), You the mountains (violet). A page
 runs from its sky (`Backdrop`), through a wash of its colour, down to its ground (`Ground`). The title

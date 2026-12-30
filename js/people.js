@@ -8,14 +8,14 @@
  * contact's name and photo, and keeps a copy here. iPhones don't offer it to web apps,
  * so there you type a name and can add a photo from your library.
  */
-import { h, svg } from "./util.js";
-import { icons } from "./icons.js";
+import { keepDamaged } from "./util.js";
 import { parseVCards, photoBlob } from "./vcard.js";
 
 const read = (k, fallback) => {
   try {
     return JSON.parse(localStorage.getItem(k)) ?? fallback;
   } catch {
+    keepDamaged(k);
     return fallback;
   }
 };
@@ -74,22 +74,6 @@ export const initials = (name) =>
     .slice(0, 2)
     .join("")
     .toUpperCase();
-
-/**
- * A round face for a trip: yours, or theirs. Photo if there is one, else initials.
- * size: "s" (passes, cards), "m" (rows), "l" (You).
- */
-export function avatar(forName = null, { size = "s", label = true } = {}) {
-  const mine = !forName;
-  const name = mine ? myName() : forName;
-  const photo = mine ? myPhoto() : personPhoto(forName);
-  const text = initials(name);
-  return h(
-    "span",
-    { class: `face ${size}${mine ? " mine" : " theirs"}`, role: label ? "img" : null, "aria-label": label ? (mine ? "Your trip" : `${forName}'s trip`) : null, "aria-hidden": label ? null : "true" },
-    photo ? h("img", { src: photo, alt: "", decoding: "async" }) : text || svg(icons.user)
-  );
-}
 
 /** Any image file or blob as a small square JPEG data URL, centre-cropped. */
 export async function shrinkPhoto(blob, size = 160) {

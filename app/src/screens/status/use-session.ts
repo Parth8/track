@@ -22,6 +22,7 @@ export function useSession(mode: Mode, no: string, date: string, stop?: string) 
   cur.current = s;
   const every = (d: any) => nextCheck(mode, date, d, mode === "train" ? trainCadence(d, stopRef.current).ms : flightCadence(d).ms);
 
+  // A check that comes due while the app is out of sight waits for you to come back (see back())
   const load = React.useCallback(
     async (fresh = false) => {
       const me = ++seq.current;
@@ -34,14 +35,14 @@ export function useSession(mode: Mode, no: string, date: string, stop?: string) 
         set({ data, err: null, busy: false, at: Date.now() });
         mode === "train" ? recordRun(no, date, data) : recordFlight(data);
         const wait = every(data);
-        if (wait) timer.current = setTimeout(() => load(), Math.min(wait, 2 ** 31 - 1));
+        if (wait) timer.current = setTimeout(() => document.hidden || load(), Math.min(wait, 2 ** 31 - 1));
         return true;
       } catch (err) {
         if (me !== seq.current) return false;
         const had = cur.current.data;
         set((x) => ({ ...x, err, busy: false }));
         const wait = had && every(had);
-        if (wait) timer.current = setTimeout(() => load(), Math.min(wait, 2 ** 31 - 1));
+        if (wait) timer.current = setTimeout(() => document.hidden || load(), Math.min(wait, 2 ** 31 - 1));
         return false;
       }
     },

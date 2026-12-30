@@ -3,7 +3,7 @@
 
 import { legTitle, stationGeo } from "./plans.js";
 import { dtf, flightNo, IST } from "./util.js";
-import { stopOf } from "./journeys.js";
+import { boardDay, stopOf } from "./journeys.js";
 import { runRecord } from "./trip-record.js";
 
 let load = null;
@@ -100,5 +100,5 @@ export function replayAt(pts, t) {
 }
 
 /** The year a trip counts in, and the newest you've travelled in. trips: your own past ones. */
-export const yearOf = (j) => String(j.startDate || j.dep).slice(0, 4);
+export const yearOf = (j) => boardDay(j).slice(0, 4); // the day you board, as Trips lists it: a train can have set out the year before
 export const latestYear = (trips) => trips.map(yearOf).sort().at(-1) || null;

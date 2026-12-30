@@ -92,7 +92,7 @@ export function weatherAt(lat, lon) {
   const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
   const hit = weatherMemo.get(key);
   if (hit && Date.now() - hit.at < 15 * 60000) return hit.promise;
-  const promise = api("/api/weather", { lat: lat.toFixed(2), lon: lon.toFixed(2) }, { timeout: 12000, retries: 0 }).catch((e) => {
+  const promise = api("/api/weather", { lat: lat.toFixed(2), lon: lon.toFixed(2) }, { timeout: 18000, retries: 0 }).catch((e) => {
     weatherMemo.delete(key);
     throw e;
   });
@@ -118,7 +118,7 @@ const planeMemo = new Map();
 export function planeInfo(reg) {
   const hit = planeMemo.get(reg);
   if (hit && Date.now() - hit.at < 30 * 60000) return hit.promise;
-  const promise = api("/api/aircraft", { reg }, { timeout: 15000, retries: 0 }).catch((e) => {
+  const promise = api("/api/aircraft", { reg }, { timeout: 24000, retries: 0 }).catch((e) => {
     planeMemo.delete(reg);
     throw e;
   });

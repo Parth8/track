@@ -55,7 +55,7 @@
       if (trip) trip.ride = rideIn?.(location.hash);
       // Track has moved: the same short link, at the new address
       const moved = HOME && new URL(HOME).origin !== location.origin;
-      const to = trip ? (moved ? `${HOME}${path.slice(path.search(/\/(t|f)\//) + 1)}${location.hash}` : `${appUrl(trip, home)}&shared=1`) : moved ? HOME : home;
+      const to = trip ? (moved ? `${HOME}${path.slice(path.search(/\/(t|f)\//) + 1)}${location.hash}` : `${appUrl({ ...trip, ride: null }, home)}&shared=1${trip.ride ? `#f=${trip.ride}` : ""}`) : moved ? HOME : home;
       document.getElementById("go").href = to;
       document.getElementById("say").textContent = trip ? `Opening ${trip.mode} ${trip.no}…` : "That page isn't here. Opening Track…";
       location.replace(to);

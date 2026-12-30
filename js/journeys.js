@@ -203,6 +203,8 @@ const endOf = (j) => {
 export const reportedArrDelay = (r) => (r?.arrActual && Number.isFinite(r.arrDelay) ? r.arrDelay : null);
 /** "past" once you've arrived (an hour after, to be safe), otherwise "upcoming". */
 export const isPast = (j, now = Date.now()) => endOf(j) + 60 * 60000 < now;
+/** Classes with seats, not berths. */
+export const SEATED = new Set(["CC", "EC", "2S", "EA", "EV"]);
 export const isFlight = (j) => j?.kind === "flight";
 /**
  * The live tracker can show runs that started in the last 5 days, up to today. Flights can be
@@ -224,6 +226,7 @@ export function tripStage(j, now = Date.now()) {
   const inAt = j.result?.arrActual || j.told?.arr?.at;
   if (inAt) return now < Date.parse(inAt) + 60 * 60000 ? "arrived" : "past";
   if (isPast(j, now)) return "past";
+  if (calledOff(j)) return "cancelled";
   // It left, it should have got in half an hour ago, and nobody has said it did
   if (j.result?.depActual && now > endOf(j) + 30 * 60000) return "unreported";
   // Left: it's been reported leaving, or it's half an hour past its time (nothing says otherwise)
@@ -248,6 +251,9 @@ export function sortedJourneys(filter = "upcoming") {
  * the ticket's station again clears the choice.
  */
 export const stopOf = (j) => (j.stopOverride?.code && j.stopOverride.code !== j.to.code ? j.stopOverride : j.to);
+
+/** It was called off before you left (and nothing says it ran after all): not a trip you took, so no total counts it. */
+export const calledOff = (j) => !!j?.lastSeen?.cancelled && !j.result?.depActual && !j.result?.arrActual;
 
 /** The day you board, in India. */
 export const boardDay = (j) => dtf("en-CA", { timeZone: (j.kind === "flight" && j.depTz) || IST }).format(new Date(j.dep));
@@ -332,6 +338,16 @@ export function stationsBetween(stops, fromCode, toCode) {
 
 /** Saved journeys this answer from the tracker belongs to (same train and run). */
 export const journeysForRun = (no, startDate) => loadJourneys().filter((j) => j.no === no && j.startDate === startDate);
+
+/**
+ * The saved trip a run's page is about: the one getting off at the stop it shows (you on the train and
+ * Mum getting off elsewhere are two), then one still to come, then your own before anyone else's.
+ */
+export function tripOnRun(mode, no, date, stop = null) {
+  const n = String(no || "").replace(/\s+/g, "");
+  const score = (j) => (stop && !isFlight(j) && stopOf(j).code === stop ? 4 : 0) + (isPast(j) ? 0 : 2) + (j.for ? 0 : 1);
+  return (mode === "flight" ? flightTrips(n, date) : journeysForRun(n, date).filter((j) => !isFlight(j))).sort((a, b) => score(b) - score(a))[0] || null;
+}
 
 /** Keep the record for any saved journey on this run, once there's something to keep. */
 /** Only live data can change a trip: a planned day is another day's timetable, a past one is history. */
@@ -481,7 +497,7 @@ export function recordFlight(f) {
 
 /** A few totals for the Past tab. */
 export function pastStats(keep = () => true) {
-  const past = sortedJourneys("past").filter(keep);
+  const past = sortedJourneys("past").filter((j) => !calledOff(j)).filter(keep);
   const kmOf = (j) => j.result?.km ?? j.km ?? 0;
   const km = past.filter((j) => !isFlight(j)).reduce((n, j) => n + kmOf(j), 0);
   const kmAir = past.filter(isFlight).reduce((n, j) => n + kmOf(j), 0);

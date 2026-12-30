@@ -62,6 +62,8 @@ export async function unpack(text) {
 
 // What Track itself saves. Anything else in a parcel is ignored, whoever made it.
 const OURS = new Set("journeys people plans passes rides-followed run-records train-runs live-copies myName myPhoto theme look clock tzHintSeen tzCities onboard pinned links-made autopin-off flightMine planeMaker station-geo ask-log plans-offers-off plans-location-ok stamped".split(" "));
+// Kept by run or by flight: both sites' entries are kept, this site's first
+const BY_KEY = new Set(["run-records", "train-runs", "flightMine"]);
 const place = (x) => !!x && typeof x.code === "string" && typeof x.name === "string";
 const aTrip = (j) => !!j && typeof j.id === "string" && typeof j.no === "string" && place(j.from) && place(j.to) && !Number.isNaN(Date.parse(j.dep)) && /^\d{4}-\d{2}-\d{2}$/.test(j.startDate || "");
 const read = (v, fallback) => {
@@ -99,7 +101,7 @@ export function applyParcel(parcel, store = globalThis.localStorage) {
     if (k === "journeys") {
       const here = listOf(read(store.getItem(k), []));
       const came = listOf(read(v, []));
-      const ids = new Set(here.map((j) => j.id));
+      const ids = new Set(here.map((j) => j?.id));
       const add = came.filter((j) => aTrip(j) && !ids.has(j.id));
       trips = add.length;
       put(k, JSON.stringify([...here, ...add]));
@@ -109,6 +111,9 @@ export function applyParcel(parcel, store = globalThis.localStorage) {
       put(k, JSON.stringify([...here, ...listOf(read(v, [])).filter((x) => typeof x?.id === "string" && !ids.has(x.id))]));
     } else if (k === "people") {
       put(k, JSON.stringify({ ...read(v, {}), ...read(store.getItem(k), {}) }));
+    } else if (BY_KEY.has(k)) {
+      const [came, here] = [read(v, {}), read(store.getItem(k), {})];
+      put(k, JSON.stringify({ ...came, ...here }));
     } else if (store.getItem(k) == null) put(k, v);
   }
   return trips;

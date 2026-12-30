@@ -22,7 +22,20 @@ export const both = (k) => ((k = clamp(k)), k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k +
 const land = (k) => ((k = clamp(k)), k === 1 ? 1 : 1 - 2 ** (-9 * k) * Math.cos(k * 9));
 export const MORPH = 1.15; // seconds the line takes from one shape to the next
 
-const font = (x, size, weight) => (x.font = `${weight} ${size}px "Geist Variable", system-ui, sans-serif`);
+const font = (x, size, weight) => (weight === VOICE ? voice(x, size) : (x.font = `${weight} ${size}px "Geist Variable", system-ui, sans-serif`));
+/** Track's own voice, for the celebration. Facts that have to be read (times, codes) stay in Geist. */
+const voice = (x, size) => (x.font = `700 ${size}px "Comfortaa Variable", "Geist Variable", system-ui, sans-serif`);
+const VOICE = "voice"; // a weight for rise(), fit() and roll(): Comfortaa
+/** Words in the font set. Track's voice is drawn a little bolder than its boldest, as in the app (poster, index.css). */
+const say = (x, text, px, py) => {
+  if (x.font.includes("Comfortaa")) {
+    x.strokeStyle = x.fillStyle;
+    x.lineJoin = "round";
+    x.lineWidth = parseFloat(/([\d.]+)px/.exec(x.font)[1]) * 0.05;
+    x.strokeText(text, px, py);
+  }
+  x.fillText(text, px, py);
+};
 /** The largest size up to `size` at which it fits. */
 export function fit(x, text, size, weight, width) {
   font(x, size, weight);
@@ -186,7 +199,7 @@ export function rise(x, text, px, py, size, weight, color, t, { width = 936, lea
     x.beginPath();
     x.rect(0, y - size * 1.05, W, size * 1.36);
     x.clip();
-    for (const [word, at] of row) x.fillText(word, left + at, y + (1 - out((t - n++ * 0.05) / 0.7)) * size * 1.4);
+    for (const [word, at] of row) say(x, word, left + at, y + (1 - out((t - n++ * 0.05) / 0.7)) * size * 1.4);
     x.restore();
   });
   return rows.length;
@@ -194,7 +207,7 @@ export function rise(x, text, px, py, size, weight, color, t, { width = 936, lea
 /** A figure whose digits roll up to it like a station board's. */
 function roll(x, text, px, py, size, color, t) {
   if (t <= 0) return;
-  const s = fit(x, text, size, 800, 936);
+  const s = fit(x, text, size, VOICE, 936);
   x.fillStyle = color;
   x.textAlign = "left";
   x.save();
@@ -215,13 +228,48 @@ function roll(x, text, px, py, size, color, t) {
       const lo = Math.floor(v);
       for (const [d, off] of [[lo, v - lo], [lo + 1, v - lo - 1]]) {
         const g = String(((d % 10) + 10) % 10);
-        x.fillText(g, at + (cw - x.measureText(g).width) / 2, py - off * s * 1.1);
+        say(x, g, at + (cw - x.measureText(g).width) / 2, py - off * s * 1.1);
       }
-    } else x.fillText(c, at + (cw - own) / 2, py + (digit ? 0 : (1 - k) * s * 1.3));
+    } else say(x, c, at + (cw - own) / 2, py + (digit ? 0 : (1 - k) * s * 1.3));
     at += cw;
     if (c !== " ") n++;
   }
   x.restore();
+}
+
+/* ---------------- what's behind it all ---------------- */
+
+// Each colour as three neighbours on the wheel, lit from the top left: they turn, they never just darken
+const TURNS = { sun: ["#ffec94", "#ffd23f", "#ffa257"], mint: ["#c0f7b4", "#3fdca4", "#3fc3e4"], coral: ["#ffb27d", "#ff6272", "#ee6fc0"], cobalt: ["#3f9bff", "#2f5dff", "#6b3df2"] };
+/** A scene's whole ground: the colour turning, a sunburst opening from its corner; at night, stars and a slow aurora. */
+function ground(x, name, H, bleed, t, C) {
+  const [left, wide] = [-bleed, W + 2 * bleed];
+  const turn = TURNS[name];
+  if (!turn) {
+    x.fillStyle = C[name];
+    x.fillRect(left, 0, wide, H);
+    for (const [px, py, r, hue, a] of [[0.12 + 0.06 * Math.sin(t * 0.23), 0.02, 0.75, C.cobalt, 0.34], [0.95 + 0.05 * Math.cos(t * 0.19), 0.3, 0.6, "#8d4dff", 0.24], [0.3 + 0.08 * Math.sin(t * 0.17 + 2), 1.02, 0.6, C.coral, 0.15]]) {
+      const g = x.createRadialGradient(px * W, py * H, 0, px * W, py * H, r * W);
+      g.addColorStop(0, alpha(hue, a));
+      g.addColorStop(1, alpha(hue, 0));
+      x.fillStyle = g;
+      x.fillRect(left, 0, wide, H);
+    }
+    for (let i = 0; i < 70; i++) {
+      const s = 2 + (i % 4);
+      const see = 0.16 + 0.34 * (0.5 + 0.5 * Math.sin(t * (0.7 + (i % 5) * 0.2) + i * 2));
+      x.fillStyle = `rgba(255,255,255,${see})`;
+      x.fillRect(left + (((i * 7919) % 997) / 997) * wide, (((i * 104729) % 991) / 991) * H * 0.72, s, s);
+    }
+    return;
+  }
+  const g = x.createLinearGradient(0, 0, W * 0.75, H);
+  turn.forEach((c, i) => g.addColorStop([0, 0.45, 1][i], c));
+  x.fillStyle = g;
+  x.fillRect(left, 0, wide, H);
+  x.strokeStyle = "rgba(255,255,255,.13)";
+  x.lineWidth = 44;
+  for (let r = ((t * 22) % 104) + 40; r < H * 1.15; r += 104) (x.beginPath(), x.arc(W * 0.92, H * 0.06, r, 0, TAU), x.stroke());
 }
 
 /* ---------------- the player's one frame ---------------- */
@@ -241,9 +289,8 @@ export function frame(x, { scene, prev, prevT = 60, t, H, C, mark = false, bleed
   const line = between(k < 1 && prev.shape(was), shape, k);
   // The new colour opens out from the head of the line, and has covered everything by k = 0.8
   const opening = prev && k < 0.8 && prev.bg !== scene.bg;
-  const full = () => x.fillRect(-bleed, 0, W + 2 * bleed, H);
-  x.fillStyle = C[opening ? prev.bg : scene.bg];
-  full();
+  // (one clock for the ground, so it doesn't jump as a scene hands over to one of its own colour)
+  ground(x, opening ? prev.bg : scene.bg, H, bleed, opening ? prevT + T : (prev && prev.bg === scene.bg ? prevT : 0) + T, C);
   if (prev && k < 0.45) {
     // What was there goes as the line leaves it
     const gone = { ...was, t: Math.max(0, prevT - MORPH * 0.55), pts: line.pts };
@@ -257,14 +304,13 @@ export function frame(x, { scene, prev, prevT = 60, t, H, C, mark = false, bleed
   x.save(); // what the new scene draws stays inside its own colour
   if (opening) {
     const o = line.pts[N - 1];
-    x.fillStyle = C[scene.bg];
     x.beginPath();
     x.rect(-bleed, 0, W + 2 * bleed, H);
     x.clip();
     x.beginPath();
     x.arc(o[0], o[1], both(k * 1.25) * (H + W + bleed), 0, TAU);
-    x.fill();
     x.clip();
+    ground(x, scene.bg, H, bleed, T, C);
   }
   const s = Math.max(0, T - (prev ? MORPH * 0.55 : 0)); // the scene's own time, once the line is nearly there
   const jolt = scene.jolt?.(s) || 0;
@@ -290,14 +336,14 @@ function words(x, scene, H, C, s) {
   const [ink, soft] = [C[scene.ink || "white"], C[scene.soft || "mist"]];
   const y = H - 510 - (scene.last ? 140 : 0); // the last one has a button under its words
   if (scene.kicker) rise(x, scene.kicker, 72, y, 46, 700, C[scene.line || scene.soft || "sun"], s);
-  if (scene.num) roll(x, scene.num, 72, y + 170, 176, ink, s - 0.1);
-  else if (scene.big) rise(x, scene.big, 72, y + 150, fit(x, scene.big, 150, 800, 936), 800, ink, s - 0.1, { width: 2000 });
+  if (scene.num) roll(x, scene.num, 72, y + 170, 168, ink, s - 0.1);
+  else if (scene.big) rise(x, scene.big, 72, y + 150, fit(x, scene.big, 150, VOICE, 936), VOICE, ink, s - 0.1, { width: 2000 });
   if (scene.sub) rise(x, scene.sub, 72, y + 250, 44, 400, soft, s - 0.35);
 }
 
 /* ---------------- the scenes ---------------- */
 
-const stamp = (x, code, small, px, py, r, tilt, color, k) => {
+const stamp = (x, code, small, px, py, r, tilt, solid, k) => {
   if (k <= 0) return;
   const s = k < 1 ? lerp(3, 1, k ** 2) : 1;
   x.save();
@@ -305,8 +351,10 @@ const stamp = (x, code, small, px, py, r, tilt, color, k) => {
   x.translate(px, py);
   x.rotate(tilt);
   x.scale(s, s);
-  x.strokeStyle = x.fillStyle = color;
-  for (const [q, w] of [[r, 6], [r - 16, 2]]) ((x.lineWidth = w), x.beginPath(), x.arc(0, 0, q, 0, TAU), x.stroke());
+  // Airports are filled, stations are an outline: both night ink, which reads on any of the ground
+  x.strokeStyle = x.fillStyle = INK.night;
+  if (solid) (x.beginPath(), x.arc(0, 0, r, 0, TAU), x.fill(), (x.strokeStyle = x.fillStyle = "#fff6e6"));
+  for (const [q, w] of (solid ? [[r - 14, 3]] : [[r, 6], [r - 16, 2]])) ((x.lineWidth = w), x.beginPath(), x.arc(0, 0, q, 0, TAU), x.stroke());
   x.textAlign = "center";
   fit(x, code, r * 0.52, 800, r * 1.4);
   x.fillText(code, 0, r * 0.12);
@@ -371,6 +419,21 @@ export function scenes(S) {
         // The hands stop where that many hours would leave them, after three times round at most
         const hours = S.minutes / 60 > 36 ? 24 + ((S.minutes / 60) % 12) : S.minutes / 60;
         const c = out((a.t - 0.1) / 0.8);
+        x.fillStyle = "rgba(255,255,255,.34)";
+        x.beginPath();
+        x.arc(a.cx, a.cy, a.r * 0.82 * c, 0, TAU);
+        x.fill();
+        // The long hand leaves the way it came behind it, gone once it stops
+        const going = clamp((3 - a.t) / 0.8) * 0.5;
+        for (let i = 0; i < 26 && going > 0; i++) {
+          const q = hours * TAU * e - i * 0.075;
+          if (q < 0) break;
+          x.fillStyle = alpha(a.C.coral, going * (1 - i / 26) ** 1.6);
+          x.beginPath();
+          x.moveTo(a.cx, a.cy);
+          x.arc(a.cx, a.cy, a.r * 0.6 * c, q - Math.PI / 2 - 0.078, q - Math.PI / 2);
+          x.fill();
+        }
         x.lineCap = "round";
         for (let i = 0; i < 12; i++) {
           const g = out((a.t - i * 0.04) / 0.6) * (i % 3 ? 22 : 44);
@@ -428,6 +491,21 @@ export function scenes(S) {
       },
       fill: (a) => both(a.t / 2.4),
       over: (x, a) => {
+        // Its light falls below it, as far as the line has been drawn
+        const foot = a.cy + a.r * 1.25;
+        x.save();
+        x.beginPath();
+        x.rect(0, 0, 72 + 936 * both(a.t / 2.4), foot);
+        x.clip();
+        const g = x.createLinearGradient(0, a.cy - a.r * 0.7, 0, foot);
+        for (const [at, ink, see] of [[0, "coral", 0.5], [0.45, "tangerine", 0.24], [0.75, "cobalt", 0.2], [1, "cobalt", 0]]) g.addColorStop(at, alpha(a.C[ink], see));
+        x.fillStyle = g;
+        x.beginPath();
+        x.moveTo(72, foot);
+        for (const [px, py] of a.pts) x.lineTo(px, py + 20);
+        x.lineTo(1008, foot);
+        x.fill();
+        x.restore();
         const i = S.delays.indexOf(Math.max(...S.delays));
         if (!S.latest) return;
         const px = 72 + (936 * (i + 0.5)) / S.delays.length;
@@ -463,10 +541,13 @@ export function scenes(S) {
       under: (x, a) => {
         const px = 72 + (936 * S.busiest.i) / 11;
         const k = out((a.t - 0.2) / 1.8);
-        x.fillStyle = a.C.sun;
-        x.beginPath();
-        x.arc(clamp(px, 220, 860), a.cy + a.r * 0.3 - k * a.r * 1.05, a.r * 0.34, 0, TAU);
-        x.fill();
+        const [sx, sy] = [clamp(px, 220, 860), a.cy + a.r * 0.3 - k * a.r * 1.05];
+        for (const [size, see] of [[0.72, 0.16], [0.52, 0.28], [0.34, 1]]) {
+          x.fillStyle = alpha(a.C.sun, see);
+          x.beginPath();
+          x.arc(sx, sy, a.r * size * (see < 1 ? 1 + 0.04 * Math.sin(a.t * 1.6 + size * 9) : 1), 0, TAU);
+          x.fill();
+        }
       },
       over: (x, a) => {
         const k = out(a.t / 1.2);
@@ -477,8 +558,22 @@ export function scenes(S) {
         x.lineTo(1008, a.cy + a.r * 0.74);
         x.closePath();
         x.globalAlpha = k;
-        x.fillStyle = a.C.cobalt;
+        const g = x.createLinearGradient(0, a.cy - a.r * 0.4, 0, a.cy + a.r * 0.74);
+        g.addColorStop(0, "#7a4df5");
+        g.addColorStop(1, a.C.cobalt);
+        x.fillStyle = g;
         x.fill();
+        // The sun on the water
+        x.clip();
+        const px = clamp(72 + (936 * S.busiest.i) / 11, 220, 860);
+        x.fillStyle = a.C.sun;
+        for (let i = 0; i < 7; i++) {
+          const w = a.r * (0.34 - i * 0.03) * (0.8 + 0.2 * Math.sin(a.t * 2 + i * 1.7));
+          x.globalAlpha = k * (0.62 - i * 0.07);
+          x.beginPath();
+          x.roundRect(px - w, a.cy + a.r * (0.68 - i * 0.075), w * 2, 9, 5);
+          x.fill();
+        }
         x.restore();
         "JFMAMJJASOND".split("").forEach((m, i) => rise(x, m, 72 + (936 * i) / 11, a.cy + a.r * 0.74 + 70, 38, i === S.busiest.i ? 800 : 400, a.C.night, a.t - 0.4 - i * 0.05, { align: "center" }));
       },
@@ -498,7 +593,7 @@ export function scenes(S) {
       shape: (a) => ring(...cell(nine.length - 1, a), 128),
       hits: nine.map((_, i) => when(i) + 0.26),
       jolt: (t) => nine.reduce((n, _, i) => n + (t > when(i) + 0.26 ? 13 * Math.exp(-(t - when(i) - 0.26) * 13) : 0), 0),
-      over: (x, a) => nine.forEach((p, i) => stamp(x, p.code, p.month, ...cell(i, a), 128, p.tilt, p.kind === "flight" ? a.C.white : a.C.night, clamp((a.t - when(i)) / 0.26))),
+      over: (x, a) => nine.forEach((p, i) => stamp(x, p.code, p.month, ...cell(i, a), 128, p.tilt, p.kind === "flight", clamp((a.t - when(i)) / 0.26))),
       kicker: "Stamped into your collection", num: S.placesText, sub: S.places.length > 9 ? "Here are the last nine" : "Every station and airport you passed through",
     });
   }
@@ -511,9 +606,21 @@ export function scenes(S) {
   });
   add({
     id: "end", bg: "night", dur: Infinity, width: 18, last: true,
-    shape: (a) => signature(S.sig, 830, 300, 150, (a.prevT + a.t) * 0.16),
+    shape: (a) => signature(S.sig, 830, 350, 150, (a.prevT + a.t) * 0.16),
+    // Your earth comes up from the foot of the card, every trip lit
+    under: (x, a) => {
+      const top = 740 + Math.ceil(S.sum.length / 2) * 180 + 90;
+      const r = 960;
+      const up = (1 - out((a.t - 0.2) / 1.8)) * 700;
+      drawBall(x, { real: S.real, sun: [S.view.lon - 62, 20], fine: Math.min(1, x.getTransform().a), beat: a.t, cx: a.cx, cy: top + r + up, r, w: W, h: a.H, lon: S.view.lon + a.t * 0.4, lat: S.view.lat - 38, land: S.land, lines: S.lines, grow: clamp((a.t - 1) / 2.6), scale: 3.4, col: { sea: alpha(a.C.mist, 0.1), land: alpha(a.C.mist, 0.7), flight: a.C.sky, train: a.C.tangerine } });
+      const g = x.createLinearGradient(0, a.H - 760, 0, a.H);
+      g.addColorStop(0, alpha(a.C.night, 0));
+      g.addColorStop(1, alpha(a.C.night, 0.86));
+      x.fillStyle = g;
+      x.fillRect(-a.bleed, a.H - 760, W + 2 * a.bleed, 760);
+    },
     over: (x, a) => {
-      rise(x, S.year, 72, 450, 200, 800, a.C.white, a.t, { width: 2000 });
+      rise(x, S.year, 72, 450, 200, VOICE, a.C.white, a.t, { width: 2000 });
       rise(x, S.endLine, 72, 530, 46, 700, a.C.white, a.t - 0.1);
       S.sum.forEach(([key, val], i) => {
         const [px, py] = [72 + (i % 2) * 480, 740 + Math.floor(i / 2) * 180];

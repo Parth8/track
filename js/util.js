@@ -1,6 +1,6 @@
 /**
  * DOM builder. All text goes through textContent, so data from the API
- * can never become HTML. Static, trusted SVG comes only from icons.js.
+ * can never become HTML.
  */
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -10,7 +10,6 @@ export function h(tag, props = {}, ...children) {
     else if (key === "text") el.textContent = value;
     else if (key === "vars") for (const [k, v] of Object.entries(value)) el.style.setProperty(k, v);
     else if (key === "on") for (const [evt, fn] of Object.entries(value)) el.addEventListener(evt, fn);
-    else if (key === "svg") el.append(svg(value));
     else if (key in el && !key.startsWith("aria") && !key.startsWith("data")) el[key] = value;
     else el.setAttribute(key, value === true ? "" : String(value));
   }
@@ -25,7 +24,6 @@ function append(el, children) {
   }
 }
 
-const tpl = typeof document !== "undefined" ? document.createElement("template") : null; // none in tests run outside a browser
 /** Saved text that can't be read: a copy is put aside, once, before anything is written over it. */
 export function keepDamaged(key) {
   try {
@@ -34,12 +32,6 @@ export function keepDamaged(key) {
   } catch {
     /* no room, or no storage */
   }
-}
-
-/** Parse a trusted, static SVG string from icons.js. */
-export function svg(markup) {
-  tpl.innerHTML = markup.trim();
-  return tpl.content.firstElementChild.cloneNode(true);
 }
 
 /** Replace an element's children, skipping empty ones. (The browser's own replaceChildren prints null as "null".) */
@@ -194,6 +186,29 @@ export function delayChip(min) {
   if (isLateTone(cls)) return { cls, text: `${fmtMin(min)} late` };
   if (cls === "early") return { cls, text: `${fmtMin(-min)} early` };
   return { cls: "ok", text: "On time" };
+}
+
+/** Minutes for a sentence: "12 min", "1h 5m". On its own in a label, use fmtMin. */
+export const minWords = (m) => (Math.abs(Math.round(m)) >= 60 ? fmtMin(m) : `${Math.abs(Math.round(m))} min`);
+
+/**
+ * Still "in the air" half an hour after it was due to land, with no fix from the last 15 minutes:
+ * nobody has reported the landing (a departure board never does). One rule for every screen.
+ */
+export function landingUnreported(f, now = Date.now()) {
+  const a = f?.arrival || {};
+  const due = Date.parse(a.liveEta || a.revised || a.sched || "");
+  const fresh = ["live", "reported"].includes(f?.position?.source) && now - Date.parse(f.position.at || 0) < 15 * 60000;
+  return f?.status?.phase === "air" && !fresh && now > due + 30 * 60000;
+}
+
+/** A weather code (WMO) in words. */
+export function skyLabel(code, day = true) {
+  if (code == null) return "Weather unavailable";
+  if (code === 0) return day ? "clear skies" : "a clear night";
+  /** @type {[number, string][]} */
+  const upTo = [[2, "a few clouds"], [3, "overcast"], [48, "fog"], [57, "drizzle"], [67, "rain"], [77, "snow"], [82, "showers"], [86, "snow showers"]];
+  return upTo.find(([n]) => code <= n)?.[1] || "thunderstorms";
 }
 
 export function fmtMin(m) {

@@ -34,10 +34,10 @@ export function Time({ iso, tz = IST, shift = 0, approx = false, className }: { 
       {approx ? <span aria-label="around" className="opacity-60">~</span> : null}
       {m ? m[1] : clock(iso, tz)}
       {m ? <small className="ml-[0.15em] text-[max(0.55em,0.6875rem)] font-semibold tracking-wide"> {m[2]}</small> : null}
-      {shift > 0 ? (
+      {shift ? (
         <>
-          <sup aria-hidden className="ml-0.5 text-[0.5em] font-semibold">+{shift}</sup>
-          <span className="sr-only">{shift === 1 ? ", next day" : `, ${shift} days later`}</span>
+          <sup aria-hidden className="ml-0.5 text-[0.5em] font-semibold">{shift > 0 ? `+${shift}` : `−${-shift}`}</sup>
+          <span className="sr-only">{shift < 0 ? `, ${shift === -1 ? "the day" : `${-shift} days`} before` : shift === 1 ? ", next day" : `, ${shift} days later`}</span>
         </>
       ) : null}
     </span>

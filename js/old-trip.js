@@ -1,7 +1,7 @@
 // A boarding pass kept from an old flight becomes a past trip.
 
 import { addDays, todayIn, IST } from "./util.js";
-import { loadJourneys, flightJourney, flownOn, historyRow, passJourney, isFlight } from "./journeys.js";
+import { loadJourneys, flownOn, historyRow, flightJourney, passJourney, isFlight } from "./journeys.js";
 import { get as getLive } from "./live.js";
 import { airlineName, loadAirlines } from "./airline.js";
 import { loadAirports, airportByCode } from "./airports.js";

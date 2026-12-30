@@ -167,7 +167,10 @@ export default {
         default:
           throw new ApiError(404, "not_found", "Unknown route.");
       }
-    } catch (err) {
+    } catch (thrown) {
+      // The store being down or full for the day is an outage to wait out, not a fault of ours
+      const err = !(thrown instanceof ApiError) && /^KV (GET|PUT|DELETE)/i.test(String(thrown?.message)) ? new ApiError(503, "store_down", "Track's server can't save or read shared things right now. Try again later.") : thrown;
+      if (err !== thrown) log("error", "store", String(thrown.message).slice(0, 80));
       const status = err instanceof ApiError ? err.status : 500;
       const code = err instanceof ApiError ? err.code : "internal_error";
       const message = err instanceof ApiError ? err.message : "Something went wrong on our side.";
@@ -1162,12 +1165,21 @@ async function fetchFlight(env, ctx, raw, date, which = null) {
   if (res.status === 204 || res.status === 404) throw new ApiError(404, "not_found", `No flight ${raw} found on ${date}.`);
   if (res.status === 429 || res.status === 403) throw new ApiError(503, "quota_exhausted", "This month's free flight lookups are used up. Trains still work.");
   if (!res.ok) throw new ApiError(502, "upstream_unavailable", "Flight data is slow right now. Try again shortly.");
-  let list = await res.json();
+  const odd = () => new ApiError(502, "upstream_unavailable", "Flight data is slow right now. Try again shortly.");
+  let list = await res.json().catch(() => {
+    throw odd(); // paid for and unreadable: the source rests, as for any other failure
+  });
   // One number can fly several legs in a day: the one that was asked about
   if (which && Array.isArray(list)) list = list.filter(which);
   if (!Array.isArray(list) || !list.length) throw new ApiError(404, "not_found", `No flight ${raw} found on ${date}.`);
-  ctx.waitUntil(rememberAirports(env, [list[0].departure?.airport, list[0].arrival?.airport]).catch(() => {}));
-  return normaliseFlight(raw, date, list);
+  ctx.waitUntil(rememberAirports(env, [list[0]?.departure?.airport, list[0]?.arrival?.airport]).catch(() => {}));
+  try {
+    return normaliseFlight(raw, date, list);
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    log("error", "flight reply", String(err?.message || err).slice(0, 80));
+    throw odd();
+  }
 }
 
 /* ---------- FlightAware AeroAPI: the airline's estimates, the inbound plane, recent history ---------- */
@@ -2440,7 +2452,9 @@ function departureSlot(env, ctx, request, from, date, slot, { kind = "search", i
       throw new ApiError(503, "quota_exhausted", "This month's free flight lookups are used up. Trains still work.");
     if (!res.ok) throw new ApiError(502, "upstream_unavailable", "Flight schedules are slow right now. Try again shortly.");
     const body = await res.json().catch(() => null);
-    const departures = Array.isArray(body?.departures) ? body.departures : [];
+    // An answer without a list of departures is a source that's down, never "no flights"
+    if (!Array.isArray(body?.departures)) throw new ApiError(502, "upstream_unavailable", "Flight schedules are slow right now. Try again shortly.");
+    const departures = body.departures;
     // Every flight on this board can now be tracked without another paid call.
     ctx.waitUntil(indexBoard(from, date, slot, departures).catch(() => {}));
     ctx.waitUntil(rememberAirports(env, departures.map((f) => f.arrival?.airport)).catch(() => {}));
@@ -2470,6 +2484,17 @@ function departureSlot(env, ctx, request, from, date, slot, { kind = "search", i
 }
 
 /* ---------- the flight-data budget ---------- */
+
+/** Save to KV. It takes one write a second for each key: a second one straight after waits its turn. */
+async function putSoon(kv, key, value, opts) {
+  try {
+    await kv.put(key, value, opts);
+  } catch (err) {
+    if (!/429/.test(String(err?.message))) throw err;
+    await new Promise((r) => setTimeout(r, 1100));
+    await kv.put(key, value, opts);
+  }
+}
 
 const LOOKUP_CAP_DEFAULT = 180; // paid calls a month: 360 of the free plan's 400 units, 40 kept spare
 const VISITOR_DAILY_DEFAULT = 3;
@@ -2565,7 +2590,7 @@ async function spendOne(env, request, kind, item, { noCopy = false } = {}) {
   // KV isn't atomic across Workers, so a busy minute can overshoot by a call or two. Fine for a monthly budget.
   writes.push([key, String(used + 1), 45]);
   try {
-    for (const [k, v, days] of writes) await kv.put(k, v, { expirationTtl: days * 86400 });
+    for (const [k, v, days] of writes) await putSoon(kv, k, v, { expirationTtl: days * 86400 });
   } catch (err) {
     // What can't be counted isn't spent
     log("error", "budget store", String(err?.message || err).slice(0, 80));
@@ -2820,7 +2845,7 @@ async function betweenRoute(url, ctx) {
     }
     if (!res.ok) throw slow();
     const body = await res.json().catch(() => null);
-    if (!body || body.success !== true) throw slow();
+    if (body?.success !== true || !Array.isArray(body.train_between_stations)) throw slow(); // no list isn't "no trains"
     return normaliseBetween(from, to, date, body);
   });
 }
@@ -3136,7 +3161,8 @@ async function placeRoute(url, ctx) {
     const body = await orUnavailable("Place search is slow right now. Try again shortly.", async () => {
       const tries = getWithRetry(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&lang=en${bias}`, { headers: { "User-Agent": UA } }, { timeout: 2000, retries: 3 }).catch(() => null);
       const res = await Promise.race([tries, new Promise((r) => setTimeout(r, 5000, null))]); // someone's waiting
-      if (res?.ok) return res.json();
+      const found = res?.ok ? await res.json().catch(() => null) : null;
+      if (Array.isArray(found?.features)) return found; // anything else isn't "no such place"
       const towns = await townsNamed(q, near);
       if (!towns.length) throw new Error(`places ${res?.status || "unreachable"}`); // not "no such place"
       return { towns };
@@ -3192,8 +3218,9 @@ async function weatherRoute(url, ctx) {
     });
     const w = await orUnavailable("Weather is slow right now. Try again shortly.", async () => {
       const res = await getWithRetry(`https://api.open-meteo.com/v1/forecast?${q}`);
-      if (!res.ok) throw new Error(`weather ${res.status}`);
-      return res.json();
+      const got = res.ok ? await res.json() : null;
+      if (!got?.hourly?.time) throw new Error(`weather ${res.status}`);
+      return got;
     });
     return {
       tz: w.timezone,
@@ -4281,7 +4308,8 @@ export { parseErailOrder, parseConfirmTktOrder, parseEtrainOrder, confirmTktData
 const SITE_DEFAULT = "https://trackapp.dev/";
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const shareTime = (iso, tz) => (iso ? new Intl.DateTimeFormat("en-GB", { timeZone: tz || "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso)).replace(/\s?am$/i, " AM").replace(/\s?pm$/i, " PM") : "");
-const lateWords = (m) => (m == null ? "" : m < 5 ? "on time" : `${m} min late`); // nothing reported is never "on time"
+const minWords = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m} min`);
+const lateWords = (m) => (m == null ? "" : Math.abs(m) < 5 ? "on time" : `${minWords(Math.abs(m))} ${m > 0 ? "late" : "early"}`); // nothing reported is never "on time"
 const comma = (t) => (t ? `, ${t}` : "");
 
 /* The app's own rule for a flight's times (js/util.js), so a preview never says what the app doesn't.
@@ -4346,7 +4374,7 @@ function reportedTime(f, sched, moved, said) {
 }
 
 /** The words a preview shows for a trip, from its live status (never a paid lookup). */
-export function shareWords(kind, data, stop) {
+export function shareWords(kind, data, stop, now = Date.now()) {
   if (kind === "f") {
     const d = data.departure || {};
     const a = data.arrival || {};
@@ -4361,8 +4389,10 @@ export function shareWords(kind, data, stop) {
       const out = flightDeparture(data);
       const inn = flightArrival(data);
       const when = shareTime(inn.time, a.tz);
-      const late = inn.delay >= 5 ? `, ${inn.delay} min late` : inn.delay <= -5 ? `, ${-inn.delay} min early` : "";
-      if (ph === "air") line = inn.at === "gate" ? `In the air. At the gate in ${to} about ${when}${late}.` : `In the air, landing in ${to} about ${when}${late}.`;
+      const late = Math.abs(inn.delay ?? 0) >= 5 ? `, ${lateWords(inn.delay)}` : "";
+      const gone = Date.parse(inn.time) < now; // a time that has gone by isn't a forecast
+      if (ph === "air" && gone) line = `Due in ${to} now. Its landing hasn't been reported yet.`;
+      else if (ph === "air") line = inn.at === "gate" ? `In the air. At the gate in ${to} about ${when}${late}.` : `In the air, landing in ${to} about ${when}${late}.`;
       else if (ph === "landed" && inn.due) line = `Landed in ${to}. At the gate about ${when}${late}${a.belt ? `. Bags on belt ${a.belt}` : ""}.`;
       else if (ph === "landed") line = `${inn.at === "gate" ? "Arrived" : "Landed"} in ${to} at ${when}${late}${a.belt ? `. Bags on belt ${a.belt}` : ""}.`;
       else line = `Departs ${from} ${shareTime(out.time, d.tz)}${comma(out.known ? lateWords(out.delay) : "")}${d.gate ? `, gate ${d.gate}` : ""}. Arrives ${when}.`;
@@ -4374,12 +4404,12 @@ export function shareWords(kind, data, stop) {
   const title = `${data.number} ${data.name || ""}`.trim();
   const ph = data.status?.phase;
   let line;
-  if (ph === "not_started") line = `Leaves ${halts[0]?.name} at ${shareTime(halts[0]?.sched?.dep)}${halts[0]?.platform ? `, platform ${halts[0].platform}` : ""}.`;
+  if (ph === "not_started") line = `Leaves ${halts[0]?.name} at ${shareTime(halts[0]?.sched?.dep)}${halts[0]?.platform ? `, platform ${halts[0].platform}` : ""}.${/cancel/i.test(data.status.message || "") ? " The railway's notice speaks of a cancellation." : ""}`;
   else if (ph === "arrived") line = `Reached ${halts.at(-1)?.name}${comma(lateWords(data.status?.delayMin))}.`;
   else {
     const at = data.position?.stationName;
     const eta = mine && !mine.passed ? mine.expected?.arr || mine.sched?.arr : null;
-    line = `Running${lateWords(data.status?.delayMin) ? ` ${lateWords(data.status?.delayMin)}` : ""}${at ? `, near ${at}` : ""}.${eta ? ` Reaches ${mine.name} about ${shareTime(eta)}${mine.platform ? `, platform ${mine.platform}` : ""}.` : ""}`;
+    line = `Running${lateWords(data.status?.delayMin) ? ` ${lateWords(data.status?.delayMin)}` : ""}${at ? `, near ${at}` : ""}.${!eta ? "" : Date.parse(eta) < now ? ` Due at ${mine.name} now, not reported yet.` : ` Reaches ${mine.name} about ${shareTime(eta)}${mine.platform ? `, platform ${mine.platform}` : ""}.`}`;
   }
   return { title, line };
 }
@@ -4577,7 +4607,7 @@ async function shortRoute(request, url, env, cors) {
   const count = async () => {
     const made = Number(await kv.get(rateKey)) || 0;
     if (made >= SHORT.perDay) throw new ApiError(429, "short_limit", `You've made ${SHORT.perDay} short links today, which is the daily limit. Try again tomorrow, or share the long link.`);
-    await kv.put(rateKey, String(made + 1), { expirationTtl: 2 * 86400 });
+    await putSoon(kv, rateKey, String(made + 1), { expirationTtl: 2 * 86400 });
   };
   if (rateKey) await shortLine(count);
 
@@ -4669,7 +4699,7 @@ async function rideRoute(request, url, env, cors) {
     await rideLine(async () => {
       const made = Number(await kv.get(rk)) || 0;
       if (made >= RIDE.newPerDay) throw new ApiError(429, "ride_limit", `You can share ${RIDE.newPerDay} trips a day. Try again tomorrow.`);
-      await kv.put(rk, String(made + 1), { expirationTtl: 2 * 86400 });
+      await putSoon(kv, rk, String(made + 1), { expirationTtl: 2 * 86400 });
     });
   await kv.put(`ride/${id}`, JSON.stringify({ ...ride, updated: new Date(now).toISOString() }), { expirationTtl: RIDE.ttlSec });
   return reply({ ok: true }, 200, cors, 0, env);

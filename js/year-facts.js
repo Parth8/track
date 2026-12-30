@@ -2,7 +2,7 @@
 // a friend can put beside theirs. No drawing here (js/film.js draws it).
 
 import { dtf, duration, fmtMin, IST } from "./util.js";
-import { stopOf } from "./journeys.js";
+import { calledOff, stopOf } from "./journeys.js";
 import { placesBeen, stampTilt } from "./travel.js";
 import { yearOf } from "./places.js";
 import { arcs, coastOf, landDots, viewOf } from "./globe.js";
@@ -15,7 +15,7 @@ const plural = (n, w) => `${n0(n)} ${w}${n === 1 ? "" : "s"}`;
 
 /** What one year adds up to. */
 export function yearFacts(trips, year) {
-  const list = trips.filter((j) => yearOf(j) === year).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep));
+  const list = trips.filter((j) => yearOf(j) === year && !calledOff(j)).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep));
   const flights = list.filter((j) => j.kind === "flight");
   const seen = list.filter((j) => j.result?.arrActual && Number.isFinite(j.result.arrDelay));
   const long = [...list].sort((a, b) => kmOf(b) - kmOf(a))[0];

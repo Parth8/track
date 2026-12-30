@@ -16,6 +16,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 
 // The same security headers as every file on the site (_headers), for what this script answers itself
+const PATIENCE = 4000; // a chat app won't wait long for a preview: after this, the plain words
 const SECURE = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Frame-Options": "DENY", "Content-Security-Policy": "frame-ancestors 'none'", "Strict-Transport-Security": "max-age=31536000; includeSubDomains" };
 
 /** The opener page (404.html), answered as a page that exists. */
@@ -65,7 +66,7 @@ export async function handle(request, env, fetcher = fetch) {
   if (trip) {
     const stop = trip.stop ? `/${trip.stop}` : "";
     try {
-      const res = await fetcher(`${API}/s/${trip.mode === "flight" ? "f" : "t"}/${trip.no}/${trip.date}${stop}`, { headers: { "User-Agent": request.headers.get("User-Agent") || "" } });
+      const res = await fetcher(`${API}/s/${trip.mode === "flight" ? "f" : "t"}/${trip.no}/${trip.date}${stop}`, { headers: { "User-Agent": request.headers.get("User-Agent") || "" }, signal: AbortSignal.timeout(PATIENCE) });
       if (res.ok) return new Response(res.body, { status: 200, headers: { ...SECURE, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=60", Vary: "User-Agent" } });
     } catch {
       /* the plain words below */
@@ -78,7 +79,7 @@ export async function handle(request, env, fetcher = fetch) {
   const j = /^\/j\/([0-9A-Za-z]{7})\/?$/.exec(url.pathname);
   if (j) {
     try {
-      const res = await fetcher(`${API}/api/short?id=${j[1]}`, { headers: { Origin: SITE } });
+      const res = await fetcher(`${API}/api/short?id=${j[1]}`, { headers: { Origin: SITE }, signal: AbortSignal.timeout(PATIENCE) });
       const got = res.ok ? await res.json() : null;
       const legs = Array.isArray(got?.data?.legs) ? got.data.legs : [];
       if (got?.kind === "journey" && legs.length) {
