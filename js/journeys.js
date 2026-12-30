@@ -111,6 +111,22 @@ const changed = () => batch || listeners.forEach((fn) => fn());
 // Another tab saved something: show it here too, so this one never works from an old copy
 globalThis.window?.addEventListener?.("storage", (e) => e.key === KEY && changed());
 
+/** Many changes as one: kept in memory, saved and told about once at the end. */
+export function together(fn) {
+  if (batch) return fn();
+  batch = loadJourneys();
+  let list;
+  try {
+    fn();
+  } finally {
+    list = batch;
+    batch = null;
+  }
+  const ok = saveAll(list);
+  if (ok) changed();
+  return ok;
+}
+
 /** The same train or flight, day, stations and person: the same trip, already on this phone. */
 const samePerson = (a, b) => String(a.for || "").trim().toLowerCase() === String(b.for || "").trim().toLowerCase();
 const sameAs = (list, j) => list.find((x) => x.no === j.no && x.startDate === j.startDate && x.from.code === j.from.code && x.to.code === j.to.code && samePerson(x, j));

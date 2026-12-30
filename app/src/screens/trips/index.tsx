@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArmchairIcon, LinkIcon, PlaneIcon, PlusIcon, ScanLineIcon, TrainFrontIcon, Trash2Icon } from "lucide-react";
+import { FileSpreadsheetIcon, ArmchairIcon, LinkIcon, PlaneIcon, PlusIcon, ScanLineIcon, TrainFrontIcon, Trash2Icon } from "lucide-react";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
 import { clock, dayShift, dtf, duration, longDate } from "~/util.js";
 import { bookingChip, boardDay, calledOff, connection, isFlight, isPast, pastStats, removeJourney, sortedJourneys, tripStage } from "~/journeys.js";
@@ -16,6 +16,7 @@ import { openAdd, openAddPass, openDetail } from "@/lib/sheets";
 import { lives, useNow, useTrips } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { Row } from "../today/cards";
+import { chooseTrips } from "./bring";
 
 type Filter = "upcoming" | "past" | "all";
 let was: { filter: Filter; whose: string } = { filter: "upcoming", whose: "*" }; // as you left it, for this visit
@@ -59,6 +60,7 @@ export function Trips() {
       {list.length ? null : (
         <Blank scene={filter === "past" ? "peaks" : "hills"} title={NONE[filter][0]} text={NONE[filter][1]}>
           {filter !== "past" ? <Button size="lg" onClick={() => openAdd()}><PlusIcon />Add a trip</Button> : null}
+          {filter !== "past" && !all.length ? <Button size="lg" variant="ghost" onClick={chooseTrips}><FileSpreadsheetIcon />Bring them from another app</Button> : null}
         </Blank>
       )}
       {[...months].map(([month, items]) => (
@@ -82,6 +84,7 @@ export function Trips() {
       ))}
       {filter === "past" && count("past") ? <Sums title={who === "*" ? (names.length ? "Everyone's past trips" : "Your past trips") : who === "" ? "Your past trips" : `${who}'s past trips`} keep={theirs} /> : null}
       {filter === "past" && (who === "*" || who === "") ? <Row Icon={ScanLineIcon} title="Add old boarding passes" sub="Scan a card and it becomes a trip" onClick={() => openAddPass({ old: true })} /> : null}
+      {filter === "past" && (who === "*" || who === "") ? <Row Icon={FileSpreadsheetIcon} title="Bring trips from another app" sub="Flighty, myFlightradar24 or your own spreadsheet: any CSV" onClick={chooseTrips} /> : null}
     </Page>
   );
 }

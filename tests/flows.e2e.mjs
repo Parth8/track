@@ -326,6 +326,28 @@ const flows = {
     await all.getByText("Next: Over the Tapti").waitFor();
     await all.getByRole("button", { name: "Close" }).click();
   },
+  async "another app's trips: a CSV is read, shown, added once, and drawn on the globe"(p) {
+    const csv = `Date,Airline,Flight,From,To,Canceled,Gate Departure (Scheduled),Gate Departure (Actual),Gate Arrival (Scheduled),Gate Arrival (Actual),Seat
+2026-03-04,IGO,902,DEL,BLR,false,2026-03-04T18:15,2026-03-04T18:27,2026-03-04T20:55,2026-03-04T20:50,14A
+2026-05-10,AIC,111,DEL,LHR,false,2026-05-10T13:30,,2026-05-10T18:25,,22K
+2026-05-11,AIC,,DEL,LHR,false,,,,,`;
+    const bring = async () => {
+      await p.goto(`${site.url}?v=profile`);
+      await p.locator('input[type=file][accept*=".csv"]').setInputFiles({ name: "my flights.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+      await p.getByRole("dialog").getByRole("heading", { name: "2 trips" }).waitFor();
+    };
+    await p.goto(site.url);
+    const before = (await saved(p)).length;
+    await bring();
+    await p.getByRole("dialog").getByText("1 row left out").waitFor();
+    await button(p, "Add 2 trips").click();
+    await p.waitForFunction((n) => JSON.parse(localStorage.journeys).length === n + 2, before);
+    assert.equal((await saved(p)).find((j) => j.no === "6E902" && j.startDate === "2026-03-04").result.depDelay, 12);
+    await bring();
+    await button(p, "Fill in the gaps").click();
+    await said(p, "2 trips you had filled in");
+    assert.equal((await saved(p)).length, before + 2);
+  },
   async "only past trips: somewhere to go next, your ways again, and your year"(p) {
     await p.goto(site.url);
     await p.evaluate(() => localStorage.setItem("journeys", JSON.stringify(JSON.parse(localStorage.getItem("journeys")).filter((j) => Date.parse(j.arr || j.dep) < Date.now() - 864e5))));

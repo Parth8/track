@@ -21,6 +21,7 @@ import { openSources } from "@/lib/sheets";
 import { keep, looks, passes, plans, trips } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { openInstall } from "./install";
+import { bringTrips } from "../trips/bring";
 import { Pick } from "./people";
 
 const CHAI = "https://buymeacoffee.com/parth8";
@@ -37,7 +38,7 @@ function Line({ Icon, title, sub, danger, tint = "bg-accent text-link", ...to }:
   return (
     <Item asChild className="press w-full flex-nowrap items-center rounded-none border-0 px-5 py-3.5 text-left">
       {"href" in to ? <a href={to.href} {...(out ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{inner}</a>
-        : "onFiles" in to ? <Pick accept="application/json,.json" className="cursor-pointer" onFiles={to.onFiles}>{inner}</Pick>
+        : "onFiles" in to ? <Pick accept="application/json,.json,.csv,.tsv,.txt,text/csv,text/plain" className="cursor-pointer" onFiles={to.onFiles}>{inner}</Pick>
         : <button type="button" onClick={to.onClick}>{inner}</button>}
     </Item>
   );
@@ -61,7 +62,9 @@ async function exportAll() {
 async function importAll([f]: File[]) {
   if (f.size > 12_000_000) return toast("That file is too big to be a Track export.");
   try {
-    toast(await readBackup(await f.text()));
+    const text = await f.text();
+    if (!/^\s*[[{]/.test(text)) return void (await bringTrips(f)); // another app's, or a spreadsheet
+    toast(await readBackup(text));
     // What arrived shows at once: the look, your name and photo, the people on passes
     const [t, c] = [keep.get("theme"), keep.get("clock")];
     if (t === "light" || t === "dark" || t === "auto") setTheme(t);
@@ -124,7 +127,7 @@ export function Settings() {
       <SectionTitle>Your data</SectionTitle>
       <Group>
         <Line Icon={ShareIcon} title="Export your data" sub="Trips, boarding passes, journeys, people and settings, in one file to keep or move to another phone" onClick={exportAll} />
-        <Line Icon={DownloadIcon} title="Import from a file" sub="From a file you exported. What's already on this phone is kept." onFiles={importAll} />
+        <Line Icon={DownloadIcon} title="Import from a file" sub="A Track export, or a CSV from any other app. What's already on this phone is kept." onFiles={importAll} />
         {links ? <Line danger Icon={Link2OffIcon} title="Delete shared links" sub={`${links} journey link${links === 1 ? "" : "s"} made on this phone. ${links === 1 ? "It stops" : "They stop"} opening for everyone.`} onClick={unlink} /> : null}
         <Line danger Icon={Trash2Icon} title="Delete all trips" sub="From this phone. There's no copy anywhere else." onClick={clearTrips} />
         <Line danger Icon={Trash2Icon} title="Delete everything on this phone" sub="Trips, journeys, boarding passes, people, photos and settings. Track starts fresh." onClick={wipe} />
