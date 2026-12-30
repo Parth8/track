@@ -104,9 +104,9 @@ export function PassTop({ p, still, hero, className }: { p: Pass; still?: boolea
 
 const End = ({ e, right }: { e: Pass["ends"][number]; right?: boolean }) => (
   <span className={cn("block max-w-[7.5rem] leading-tight", right && "text-right")}>
-    <b className="block text-3xl font-bold tracking-tight">{e.code}</b>
+    <b className="block text-[min(1.875rem,8.4vw)] leading-tight font-bold tracking-tight">{e.code}</b>
     <span className="block truncate text-[0.8125rem] opacity-75">{e.name}</span>
-    {e.iso ? <Time iso={e.iso} tz={e.tz} shift={e.shift} approx={e.soft} className="mt-1 block text-lg font-semibold" /> : null}
+    {e.iso ? <Time iso={e.iso} tz={e.tz} shift={e.shift} approx={e.soft} className="mt-1 block text-[min(1.125rem,5vw)] font-semibold whitespace-nowrap" /> : null}
     {e.plan ? <s aria-label={`planned ${e.plan}`} className="tn block text-xs font-medium opacity-70">{e.plan}</s> : null}
   </span>
 );

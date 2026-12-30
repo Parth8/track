@@ -21,6 +21,7 @@ const unit = (a) => a.map((v) => v / (Math.hypot(...a) || 1));
 const lonLat = (p) => [Math.atan2(p[0], p[2]) / R, Math.asin(Math.max(-1, Math.min(1, p[1]))) / R];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (k) => k * k * (3 - 2 * k);
+const near180 = (lon, to) => to + ((((lon - to + 540) % 360) + 360) % 360) - 180; // the same place, the short way round
 
 /** Straight down from afar; leaning towards the horizon the closer you are. */
 export const leanAt = (d) => 0.1 + 0.72 * (1 - ease(clamp((d - 0.35) / 1.5, 0, 1)));
@@ -96,7 +97,7 @@ export function evenly(line, upto = 0) {
 export function arcOf(r) {
   const { pts } = evenly(r.line?.length > 1 ? r.line : greatCircle(r.from, r.to, 72));
   const far = angle(pts[0], pts.at(-1));
-  const lift = r.kind === "flight" ? Math.min(0.16, far * 0.2) : 0.0015;
+  const lift = r.kind === "flight" && !r.flat ? Math.min(0.16, far * 0.2) : 0.0015;
   return { far, pts: pts.map((p, i) => p.map((v) => v * (1.0008 + lift * Math.sin((i / 72) * Math.PI)))) };
 }
 
@@ -313,7 +314,7 @@ const PLANE = "M10 0c0 .8-.9 1.2-2 1.2H4.6L.4 7.6h-2L.5 1.2h-4.3L-5.6 3.4h-1.7L-
 
 /**
  * box: an element to fill. inks: a colour for each route in turn. routes: [{ from, to: [lon, lat], kind, trips, ends: [{ code, name }] }],
- * with { line: its real path, at: how far along it is now, 0 to 1 } for one on its way.
+ * with { line: its real path, at: how far along it is now, 0 to 1 } for one on its way; flat: along the ground, though it flies.
  * on: { ready(), pick(n), lost() }.
  */
 export async function space(box, routes, inks, on) {
@@ -348,6 +349,8 @@ export async function space(box, routes, inks, on) {
   let ride = null;
   let drift = null; // what a flick leaves behind
   let tour = null; // every trip, one after another
+  let mark = null; // something to look at: { name, at, place, line }, as points on the ball
+  let lookAt = null; // and where from
   let born = 0;
   let last = 0;
   let frame = 0;
@@ -429,6 +432,27 @@ export async function space(box, routes, inks, on) {
       trace(done, upto);
       x.setLineDash([]);
     }
+    if (mark) {
+      // What to look out for: a river lit along its length, a place joined to the way by a dotted line
+      if (mark.line) {
+        x.beginPath();
+        let pen = false;
+        for (const q of mark.line) {
+          const p = c.see(q);
+          if (p) x[pen ? "lineTo" : "moveTo"](p[0], p[1]);
+          pen = !!p;
+        }
+        for (const [w, ink_] of [[9, "rgba(90,200,255,.28)"], [3, "#8fe3ff"]]) (x.lineWidth = w), (x.strokeStyle = ink_), x.stroke();
+      }
+      const [p, q] = [c.see(mark.at), mark.place && c.see(mark.place)];
+      if (p && q) {
+        x.setLineDash([1, 7]);
+        (x.lineWidth = 2.4), (x.strokeStyle = "rgba(255,255,255,.85)");
+        x.beginPath(), x.moveTo(p[0], p[1]), x.lineTo(q[0], q[1]), x.stroke();
+        x.setLineDash([]);
+        for (const [r, ink_] of [[9, "rgba(255,255,255,.3)"], [5, "#fff"]]) (x.beginPath(), x.arc(q[0], q[1], r, 0, 7), (x.fillStyle = ink_), x.fill());
+      }
+    }
     // Places, then the plane or train on its way
     for (const t of towns.slice().reverse()) {
       const p = c.see(t.at);
@@ -475,8 +499,17 @@ export async function space(box, routes, inks, on) {
       const p = c.see(t.at);
       if (p) taken.push({ l: p[0] - 8, r: p[0] + 8, t: p[1] - 8, b: p[1] + 8 });
     });
-    x.font = '600 13px "Geist Variable", system-ui, sans-serif';
     x.textBaseline = "middle";
+    const spot = mark && c.see(mark.place || mark.at);
+    if (spot) {
+      x.font = '700 17px "Geist Variable", system-ui, sans-serif';
+      const w = x.measureText(mark.name).width;
+      const l = clamp(spot[0] - w / 2, 14, size.w - 14 - w);
+      const y = spot[1] - 28;
+      taken.push({ l: l - 4, r: l + w + 4, t: y - 12, b: y + 12 });
+      (x.lineWidth = 4.5), (x.strokeStyle = "rgba(2,8,20,.7)"), x.strokeText(mark.name, l, y), (x.fillStyle = "#fff"), x.fillText(mark.name, l, y);
+    }
+    x.font = '600 13px "Geist Variable", system-ui, sans-serif';
     for (const t of towns) {
       if (chosen >= 0 && !t.on.includes(chosen)) continue;
       const p = c.see(t.at);
@@ -790,7 +823,8 @@ export async function space(box, routes, inks, on) {
         sharpenFor(home);
         go(home, 2400);
         on.ready();
-      } else if (!ride) go(chosen < 0 ? everything() : view([chosen]), 700);
+      } else if (!ride && lookAt) going || go(lookAt, 500);
+      else if (!ride) go(chosen < 0 ? everything() : view([chosen]), 700);
       ask();
     },
     /** One route (its number), or all of them (-1). */
@@ -813,6 +847,30 @@ export async function space(box, routes, inks, on) {
       realTo = on ? 1 : 0;
       if (still) real = realTo;
       poke();
+    },
+    /** On a single route: what's at `at` on it ({ at: [lon, lat], name, place, line }), with the plane or train there. Null: the whole way again. */
+    look(m) {
+      mark = m && { name: m.name, at: ball(...m.at), place: m.place && ball(...m.place), line: m.line?.map((q) => ball(...q)) };
+      const r = routes[0];
+      if (!m) {
+        lookAt = null;
+        delete r.at;
+        go(everything(), 1300);
+        return ask();
+      }
+      const p = ball(...m.at);
+      const flat = arcs[0].pts.map(unit);
+      let [best, n] = [-2, 0];
+      flat.forEach((q, i) => dot(p, q) > best && ((best = dot(p, q)), (n = i)));
+      const [a, b] = [flat[Math.max(0, n - 1)], flat[Math.min(72, n + 1)]];
+      const k = clamp(dot(p.map((v, i) => v - a[i]), b.map((v, i) => v - a[i])) / (dot(b.map((v, i) => v - a[i]), b.map((v, i) => v - a[i])) || 1), 0, 1);
+      r.at = clamp((Math.max(0, n - 1) + k * (Math.min(72, n + 1) - Math.max(0, n - 1))) / 72, 0, 1);
+      const far = m.place ? angle(p, ball(...m.place)) : 0;
+      const to = { lon: m.place ? (m.at[0] + near180(m.place[0], m.at[0])) / 2 : m.at[0], lat: m.place ? (m.at[1] + m.place[1]) / 2 : m.at[1], d: clamp(Math.max(far * 7, r.kind === "flight" ? 0.42 : 0.24), NEAR, 1), h: 0 };
+      lookAt = to;
+      sharpenFor(to);
+      go(to, 1500);
+      ask();
     },
     /**
      * Every trip, one after another: legs: [{ from, to, kind, date, title, sub, from_, to_ }], title for the end.

@@ -18,6 +18,7 @@ const DATA: [string, React.ReactNode][] = [
   ["Airport weather: what the airport reports now, and its forecast for your take-off and landing", "NOAA Aviation Weather Center"],
   ["Weather", <><Out href="https://open-meteo.com">Open-Meteo</Out>, CC BY 4.0</>],
   ["Airport names and codes", "OurAirports, public domain"],
+  ["What passes out of your window", <><Out href="https://www.naturalearthdata.com">Natural Earth</Out>, public domain</>],
   ["Where stations are", <><Out href="https://www.wikidata.org">Wikidata</Out>, CC0</>],
   ["Maps", <>OpenFreeMap, OpenMapTiles. Map data © <Out href="https://www.openstreetmap.org/copyright">OpenStreetMap</Out> contributors</>],
   ["Places in Journeys", <><Out href="https://photon.komoot.io">Photon</Out>, in OpenStreetMap data; Open-Meteo (GeoNames) when that's down</>],

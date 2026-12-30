@@ -90,6 +90,9 @@
 }
 
 [data-theme="dark"] {
+  --link: var(--world-ink); /* said again: a dark card on a light page takes its own, not the page's */
+  --info: var(--link);
+  --info-foreground: var(--link);
   color-scheme: dark;
   --background: oklch(0.16 0.028 264);
   --foreground: oklch(0.97 0.005 255);

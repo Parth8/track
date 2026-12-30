@@ -310,6 +310,22 @@ const flows = {
     await all.getByRole("button", { name: "Close" }).click();
     await p.getByRole("button", { name: "Back" }).waitFor(); // hidden while the earth was over it
   },
+  async "out of your window: what passes, one by one, and where you are by GPS"(p) {
+    await p.context().grantPermissions(["geolocation"]);
+    await p.context().setGeolocation({ longitude: 77.6, latitude: 22.2 });
+    await p.goto(`${site.url}?m=flight&no=6E901&d=${day}`);
+    const card = p.getByRole("region", { name: "Out of your window" });
+    await card.getByText("Over the Narmada").waitFor();
+    await card.getByRole("button", { name: "Look out" }).click();
+    const all = p.getByRole("dialog");
+    await all.getByText("Bringing the earth").waitFor({ state: "detached" });
+    await all.getByRole("button", { name: /^Over the Chambal/ }).click();
+    await all.getByRole("img", { name: /^Over the Chambal, about/ }).waitFor();
+    await all.getByRole("button", { name: "Where am I?" }).click();
+    await all.getByText(/km from Bhopal/).waitFor();
+    await all.getByText("Next: Over the Tapti").waitFor();
+    await all.getByRole("button", { name: "Close" }).click();
+  },
   async "only past trips: somewhere to go next, your ways again, and your year"(p) {
     await p.goto(site.url);
     await p.evaluate(() => localStorage.setItem("journeys", JSON.stringify(JSON.parse(localStorage.getItem("journeys")).filter((j) => Date.parse(j.arr || j.dep) < Date.now() - 864e5))));

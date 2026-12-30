@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { BookingStatus } from "./booking";
 import { badge } from "./index";
 import { Know } from "./know";
+import { TripWindow } from "./window";
 import { Platform } from "./platform";
 import { Story } from "./story";
 
@@ -76,6 +77,7 @@ function Detail({ id, close }: { id: string; close: () => void }) {
           <Panel><ol className="flex flex-col gap-3">{changes.map((c, i) => <li key={i} className="flex items-baseline gap-3 text-[0.9375rem]"><i aria-hidden className="size-2 shrink-0 rounded-full bg-primary" /><span className="flex-1">{describeChange(c, j)}</span><small className="text-[0.8125rem] text-muted-foreground">{ago(c.at)}</small></li>)}</ol></Panel>
         </section>
       ) : null}
+      {past ? null : <TripWindow j={j} />}
       {past ? null : <Know j={j} />}
       <Actions j={j} past={past} close={close} />
     </div>

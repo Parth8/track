@@ -14,6 +14,7 @@ import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } f
 import { Separator } from "@/components/ui/separator";
 import { Chips, Panel, SectionTitle, Time, toneInk, Words } from "@/components/app/bits";
 import { RecentRuns, RunInsight } from "@/components/app/insight";
+import { RunWindow } from "@/screens/trips/window";
 import { RouteMap } from "@/components/app/route-map";
 import { weatherLook } from "@/components/app/weather";
 import { cn } from "@/lib/utils";
@@ -142,6 +143,7 @@ export function Train({ run, stop, journey, acts, now, after, here, head }: { he
         </Panel>
         {v.canBoard ? <Onboard trip={journey} /> : null}
         {v.map ? <RouteMap seen={run.status.lastUpdated} earth={`Train ${run.number}`} opts={v.map.opts} label={v.map.label} badge="From last report" note="Position is placed on the line from the last reported station." /> : null}
+        {v.past || mine.passed ? null : <RunWindow run={v.run} from={journey?.from.code || origin.code} to={mine.code} fromName={journey?.from.name || origin.name} toName={mine.name} />}
         {v.going ? <RunInsight stops={v.run.stops} stop={mine.code} live={v.going} /> : null}
         {run.number && run.date ? <RecentRuns no={run.number} date={run.date} stop={mine.code} name={mine.name} /> : null}
       </div>

@@ -22,6 +22,7 @@ import { Ticking } from "@/components/app/count";
 import { HeightChart } from "@/components/app/height-chart";
 import { FlightInsight } from "@/components/app/insight";
 import { AirlineLogo } from "@/components/app/marks";
+import { FlightWindow } from "@/screens/trips/window";
 import { RouteMap } from "@/components/app/route-map";
 import { Passing } from "@/components/app/passing";
 import { onSky, Sky } from "@/components/app/sky";
@@ -34,8 +35,8 @@ import { PlanePhoto } from "./plane-photo";
 
 /** What a traveller needs first changes with the flight. "|" starts the second column on a wide screen. */
 const ORDER: Record<string, string> = {
-  pre: "route inbound mine | insight plane times map",
-  air: "map stats profile | route mine plane times",
+  pre: "route inbound mine window | insight plane times map",
+  air: "map window stats profile | route mine plane times",
   landed: "belt share route map | times plane mine insight",
   diverted: "map | route times",
 };
@@ -52,6 +53,7 @@ export function Flight({ f, journey, now, after, head }: { head?: React.Ref<HTML
   const parts: Record<string, React.ReactNode> = {
     route: <Route key="route" v={v} />,
     map: v.map ? <RouteMap key="map" seen={v.map.live ? v.f.position?.at : null} earth={`${v.f.number}, ${v.depCity} to ${v.arrCity}`} opts={v.map.opts} label={v.map.label} badge={v.map.badge} live={v.map.live} note={v.map.note} tall={v.map.tall} /> : null,
+    window: <FlightWindow key="window" v={v} />,
     stats: v.stats.length ? <Stats key="stats" list={v.stats} /> : null,
     profile: phase === "air" ? <Profile key="profile" v={v} /> : null,
     belt: phase === "landed" && arr.belt ? <Belt key="belt" belt={arr.belt} /> : null,
