@@ -23,8 +23,9 @@ on a bad network, and may be anxious. Eight rules follow from that.
    one shared copy of a run (`js/live.js`). An older copy never replaces a newer one.
 3. **Glance first, detail on demand.** The top of every screen answers "where is it and when do I
    get there?" in one look. Everything else folds below or opens in a sheet.
-4. **Calm.** Motion confirms what happened. It never decorates while you wait. Colour is a signal,
-   not decoration: most of the screen is paper, ink and one card colour, so a late chip stands out.
+4. **Alive around the facts, still on them.** Every tab is a place, with a sky, a land and a train
+   crossing it. Times, codes, gates and delays sit on plain paper in plain ink, so a late chip still
+   stands out. Scenery never carries information, and never moves a fact.
 5. **Thumb first.** Every action can be reached and hit with a thumb: 44px or more, in the lower
    two thirds where it matters, no precise taps, no hover-only controls.
 6. **Works with no signal.** Saved trips, passes and the last live copy open offline. When data is
@@ -148,15 +149,19 @@ the page. A hairline (`divide-y`, `Separator`) only separates rows in one card.
 
 ## 5. Type
 
-**Geist**, one variable font, bundled with the app. Numbers that change or line up use tabular figures
-(`.tn`).
+Two variable fonts, bundled with the app, and one rule between them:
+
+- **Comfortaa** (`poster`) is Track's voice: tab titles, section names, posters, totals you've earned.
+  It's one round stroke, like the rails.
+- **Geist** is for facts: times, codes, gates, names of trains, every control. Numbers that change or
+  line up use tabular figures (`.tn`). A fact is never set in Comfortaa.
 
 | Use | Style |
 |---|---|
-| A screen's title | `text-4xl font-bold tracking-tight` |
+| A tab's title | `poster`, 16vw up to 4.8rem, its feet behind the land |
 | The one number to see first | 32 to 56px, bold, tight |
 | A card's title | `text-lg` or `text-xl`, bold |
-| A section's title | `text-xl font-bold` (`SectionTitle`) |
+| A section's title | `poster text-2xl` (`SectionTitle`) |
 | Words and rows | 16px, or 15px semibold for a row's name |
 | Notes | 13px, muted |
 | The smallest there is | 11px: a tab's name, AM or PM |
@@ -172,7 +177,9 @@ Screens use the names (`bg-card`, `text-muted-foreground`, `bg-train-soft`), nev
 
 | Token | Colour | Means |
 |---|---|---|
-| `primary` | Cobalt | Act here |
+| `primary` | Midnight ink; cream in the dark | Act here. A main button also has the six rails along its foot (`rails`), and they swell as you press |
+| `link` | The ink of the tab you're in | Words and icons you can press |
+| `world`, `world-soft`, `world-ink` | Sky, coral, mint, indigo or violet | The tab you're in: set once, on the page, by the screen |
 | `train` | Tangerine | A train |
 | `flight` | Open sky | A flight |
 | `journey` | Mint | A whole journey, many legs |
@@ -185,7 +192,18 @@ Each meaning has three parts: the strong colour, a pastel (`-soft`) to put thing
 (`-foreground`) that reads on the pastel. Pastel surface, dark ink, one strong accent: that's the look.
 
 **The six tracks** are Track's own mark: six bands of colour, the sky from noon to sunset. They're the
-logo, the line a trip runs along, the globe's arcs and the year film. Never used as decoration alone.
+logo, the line a trip runs along, the tracks across every scene, the foot of a main button, the globe's
+arcs and the year film.
+
+**Worlds.** Each tab is one place and one colour: Today the hills (sky blue, and the hour's light), Trips
+the coast (coral), Journeys the road (mint), Search the city (indigo), You the mountains (violet). A page
+runs from its sky (`Backdrop`), through a wash of its colour, down to its ground (`Ground`). The title
+stands between the sky and the land, so the land hides its feet, and it sets behind it as you scroll.
+
+**Things you hold** (a ticket, a tile, a tool) wear a `hue-*`: three neighbours on the colour wheel, lit
+from the top left, turning in hue and never just getting darker, with a sunburst's rings and a print's
+grain. Always dark ink. Their icon is a `sticker`: ink, white edge, a little crooked.
+One hue has one meaning: train, flight, journey, ask, you, sun (time and passes).
 
 What a delay's colour means is decided once, in `js/util.js` (`delayTone`), for every screen.
 
@@ -214,7 +232,8 @@ What those don't have is built from them in `app/src/components/app`:
 | `PlacePair`, `PlaceField`, `DayField` | From and To; a date |
 | `Trouble` | What went wrong and what to do now |
 | `Way`, `TrackMark` | The six tracks as a progress line, and as the mark |
-| `Sky` | The moving colours behind Today's pass |
+| `Scene`, `Poster`, `Blank` | A place to look at; a card that is one; an empty screen that shows somewhere to go |
+| `Sky`, `Passing` | The real light over a place, on passes and live pages; the land or clouds going by, only while the trip moves |
 
 Icons are [Lucide](https://lucide.dev), one meaning each. The phone's own icons appear only in the
 install guide, where they have to match what's on the phone.
@@ -229,6 +248,8 @@ from where they were: a pass flips, a sheet follows the finger, a number rolls t
 - Motion says what changed or where something went. An entrance plays once, never again on a refresh.
 - Moving backgrounds stop when they're off screen, and work that has to happen never waits for the
   phone to be idle: a moving background can keep it from ever being so.
+- Tabs slide the way they sit in the bar. A card you tap grows into its page, and Back shrinks it again
+  (`data-morph` on the card, `data-hero` on the page).
 - With Reduce Motion on, everything still works and nothing travels.
 
 ---

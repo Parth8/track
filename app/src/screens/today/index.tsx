@@ -1,13 +1,12 @@
-import { SparklesIcon } from "lucide-react";
-import { isFlight, nextJourney } from "~/journeys.js";
+import { isFlight, isPast, nextJourney } from "~/journeys.js";
 import { dtf } from "~/util.js";
 import { Button } from "@/components/ui/button";
-import { SectionTitle } from "@/components/app/bits";
+import { Film } from "@/components/app/film-card";
 import { Page } from "@/components/app/screen";
 import { linkTo } from "@/lib/router";
 import { openSources } from "@/lib/sheets";
 import { useNow, useTrips } from "@/lib/store";
-import { Arrived, FirstTrip, Later, OnJourney, PassButton, Row, Unreported } from "./cards";
+import { Again, Arrived, AskCard, FirstTrip, Later, OnJourney, PassButton, Unreported } from "./cards";
 import { Deck } from "./deck";
 import { Omni } from "./omni";
 
@@ -20,7 +19,7 @@ export function Today() {
   const first: any = nextJourney(30);
   const deck = first ? [first, ...soon.filter((x: any) => x.id !== first.id && Date.parse(x.dep) - now < 30 * 86400000)].slice(0, 6) : [];
   return (
-    <Page title={hello(new Date(now).getHours())} lead={dtf("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(new Date(now))} className="lg:max-w-5xl">
+    <Page scene="hills" title={dtf("en-GB", { weekday: "long" }).format(new Date(now))} lead={`${hello(new Date(now).getHours())} · ${dtf("en-GB", { day: "numeric", month: "long" }).format(new Date(now))}`} className="lg:max-w-5xl">
       <div className="grid items-start gap-x-6 gap-y-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
           {first ? (
@@ -32,15 +31,16 @@ export function Today() {
               </div>
             </>
           ) : all.length ? <Later /> : <FirstTrip />}
+          {first ? null : <Again />}
           <Arrived />
           <Unreported />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <OnJourney />
-          <SectionTitle className="lg:pt-0">What are we tracking?</SectionTitle>
-          <Omni />
-          <Row {...linkTo({ v: "ask" })} Icon={SparklesIcon} tint="bg-primary/12 text-primary" title="Ask Track" sub={"\"When's my next trip?\" \"Is 6E 6254 usually late?\""} />
-          <Button variant="link" className="self-center text-muted-foreground" onClick={openSources}>Sources and credits</Button>
+          <section className="rounded-3xl world-card p-4 shadow-[0_10px_28px_-6px_oklch(0.3_0.06_262/14%)]"><h2 className="poster mb-3 px-1 text-[1.75rem] leading-tight">What are we tracking?</h2><Omni /></section>
+          <AskCard />
+          <Film past={all.filter((j: any) => !j.for && isPast(j))} />
+          <Button variant="link" className="self-center text-foreground/75" onClick={openSources}>Sources and credits</Button>
         </div>
       </div>
     </Page>

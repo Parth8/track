@@ -85,7 +85,6 @@ let trip = null; // { id, no, date }
 let watchId = null;
 let last = null; // { km, at } of the newest good fix
 let state = null; // what the card says
-const cards = new Set();
 let said = null; // what just happened with the family link (the page redraws under the card)
 const hears = new Set();
 /** What it knows now, for a screen: { state, trip }; and hearing every change. */
@@ -94,7 +93,6 @@ export const onOnboard = (fn) => (hears.add(fn), () => hears.delete(fn));
 const say = (s) => {
   state = s;
   for (const fn of hears) fn();
-  for (const c of cards) c.el.isConnected || c.fresh ? c.paint() : cards.delete(c);
 };
 const keep = (t) => {
   try {
@@ -178,6 +176,3 @@ function onFix(p) {
   // Every screen showing this run redraws from the merged copy
   if (list.length || got || there) put("train", j.no, j.startDate, withTravellerReports(run, j.no, j.startDate));
 }
-
-/* ---------------- the card ---------------- */
-

@@ -1,13 +1,12 @@
 import * as React from "react";
-import { ArmchairIcon, CalendarClockIcon, PlayIcon, PlaneIcon, ClockCheckIcon, TicketCheckIcon, TrainFrontIcon } from "lucide-react";
+import { ArmchairIcon, CalendarClockIcon, PlaneIcon, ClockCheckIcon, TicketCheckIcon, TrainFrontIcon } from "lucide-react";
 import { Bar, BarChart, XAxis } from "recharts";
 import { travelInsights } from "~/insights.js";
 import { pastStats } from "~/journeys.js";
-import { latestYear } from "~/places.js";
 import { placesBeen, travelFacts } from "~/travel.js";
 import { dtf, duration, fmtMin, LATE_FROM } from "~/util.js";
 import { ChartContainer } from "@/components/ui/chart";
-import { TrackMark } from "@/components/app/bands";
+import { Film } from "@/components/app/film-card";
 import { Panel, SectionTitle } from "@/components/app/bits";
 import { Insight } from "@/components/app/insight";
 import { Postmark } from "@/components/app/postmark";
@@ -17,7 +16,7 @@ import { useTrips } from "@/lib/store";
 import { Globe } from "./globe";
 import { Me, People } from "./people";
 import { Settings } from "./settings";
-import { openFriendsYear, openYear } from "./open-year";
+import { openFriendsYear } from "./open-year";
 
 const n0 = (n: number) => new Intl.NumberFormat("en-US").format(n);
 
@@ -38,12 +37,11 @@ export function You() {
     addEventListener("hashchange", look);
     return () => removeEventListener("hashchange", look);
   }, []);
-  const last = latestYear(past);
   return (
-    <Page title="You">
+    <Page scene="peaks" title="You" lead="Everywhere you've been">
       <Me all={all} />
       <Totals soon={soon} />
-      {last ? <Film year={last} n={past.filter((j: any) => String(j.startDate || j.dep).startsWith(last)).length} /> : null}
+      <Film past={past} />
       <Globe past={past} />
       <Stamps past={past} />
       <Year trips={mine} />
@@ -61,28 +59,19 @@ function Totals({ soon }: { soon: number }) {
   // The middle arrival, from 3 or more followed trips: said as what it is, the typical arrival
   const usual = st.medianDelay != null && st.recorded >= 3 ? `Typical arrival: ${Math.abs(st.medianDelay) < LATE_FROM ? "on time" : `${fmtMin(Math.abs(st.medianDelay))} ${st.medianDelay > 0 ? "late" : "early"}`}, from ${st.recorded} trips Track followed.` : null;
   return (
-    <Panel role="region" aria-label="Your travel, added up">
+    <section aria-label="Your travel, added up" className="flex flex-col gap-3">
       <Tiles list={[
-        { Icon: TicketCheckIcon, value: n0(st.count), label: st.count === 1 ? "trip taken" : "trips taken" },
-        { Icon: CalendarClockIcon, value: n0(soon), label: "coming up" },
-        trains ? { Icon: TrainFrontIcon, ...far(st.km, trains, "by train", "trip") } : null,
-        st.flights ? { Icon: PlaneIcon, ...far(st.kmAir, st.flights, "flown", "flight") } : null,
-        st.minutes > 0 ? { Icon: ArmchairIcon, value: duration(st.minutes * 60000), label: "on board" } : null,
-        st.recorded ? { Icon: ClockCheckIcon, value: `${st.onTime} of ${st.recorded}`, label: "arrived within 15 min of plan" } : null,
+        { Icon: TicketCheckIcon, value: n0(st.count), label: st.count === 1 ? "trip taken" : "trips taken", tone: "track", big: true },
+        { Icon: CalendarClockIcon, value: n0(soon), label: "coming up", tone: "journey" },
+        trains ? { Icon: TrainFrontIcon, tone: "train", ...far(st.km, trains, "by train", "trip") } : null,
+        st.flights ? { Icon: PlaneIcon, tone: "flight", ...far(st.kmAir, st.flights, "flown", "flight") } : null,
+        st.minutes > 0 ? { Icon: ArmchairIcon, value: duration(st.minutes * 60000), label: "on board", tone: "you" } : null,
+        st.recorded ? { Icon: ClockCheckIcon, value: `${st.onTime} of ${st.recorded}`, label: "arrived within 15 min of plan", tone: "good" } : null,
       ]} />
-      {usual ? <p className="text-sm text-muted-foreground">{usual}</p> : null}
-    </Panel>
+      {usual ? <p className="px-1 text-sm font-medium text-foreground/75">{usual}</p> : null}
+    </section>
   );
 }
-
-const Film = ({ year, n }: { year: string; n: number }) => (
-  <button type="button" onClick={() => openYear(year)} aria-label={`Play your ${year} in travel, a film of your trips`} className="press relative flex h-44 w-full items-end overflow-hidden rounded-3xl bg-[#0d1033] p-5 text-left text-white outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60">
-    <TrackMark className="absolute -top-10 -right-8 size-64" />
-    <span aria-hidden className="absolute inset-0 bg-linear-to-t from-[#0d1033] via-[#0d1033]/45 to-transparent" />
-    <span className="relative min-w-0 flex-1"><b className="block text-2xl font-bold tracking-tight">Your {year} in travel</b><span className="text-white/75">{n} trip{n === 1 ? "" : "s"}, as a film to watch and share</span></span>
-    <span aria-hidden className="relative grid size-12 shrink-0 place-items-center rounded-full bg-white text-[#0d1033]"><PlayIcon className="size-5 fill-current" /></span>
-  </button>
-);
 
 function Stamps({ past }: { past: any[] }) {
   const places: any[] = placesBeen(past);

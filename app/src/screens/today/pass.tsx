@@ -75,11 +75,11 @@ export function usePass(j: any, front: boolean) {
 export type Pass = ReturnType<typeof usePass>;
 
 /** The upper half: the sky over where you're going, right now, and how long until you go. */
-export function PassTop({ p, still, className }: { p: Pass; still?: boolean; className?: string }) {
+export function PassTop({ p, still, hero, className }: { p: Pass; still?: boolean; /** Grows into its live page */ hero?: boolean; className?: string }) {
   const { j, fl, ends: [a, b], air } = p;
   const look = air ? weatherLook(air.code, !air.dark) : null;
   return (
-    <Sky at={p.now} lat={p.place?.[1]} lon={p.place?.[0]} still={still} className={cn("notch-b flex h-full flex-col gap-5 rounded-b-none p-5 pb-6 shadow-none", className)}>
+    <Sky data-morph={hero ? `${j.no}|${j.startDate}` : undefined} at={p.now} lat={p.place?.[1]} lon={p.place?.[0]} still={still} className={cn("notch-b flex h-full flex-col gap-5 rounded-b-none p-5 pb-6 shadow-none", className)}>
       <span className="flex items-center gap-3">
         {fl ? <AirlineLogo no={j.no} day={j.startDate} /> : <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-train text-white"><TrainFrontIcon className="size-5" /></span>}
         <span className="min-w-0 flex-1 leading-tight">
@@ -132,7 +132,7 @@ export function PassStub({ p, className }: { p: Pass; className?: string }) {
       <span className="mt-auto flex items-center gap-3">
         <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{p.name}</span>
         {p.chip ? <Badge variant={p.chip.cls}>{p.chip.text}</Badge> : null}
-        <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-primary">{isTrackable(p.j) ? "Live status" : "Trip details"}<ArrowRightIcon className="size-4" /></span>
+        <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-link">{isTrackable(p.j) ? "Live status" : "Trip details"}<ArrowRightIcon className="size-4" /></span>
       </span>
     </span>
   );

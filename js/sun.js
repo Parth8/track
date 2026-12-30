@@ -11,16 +11,26 @@ const HORIZON = -0.833;
 /** Within this of straight ahead or behind, the sun is on neither side. */
 const AHEAD = 15;
 
-/** The sun from a place at a moment: { alt, az } in degrees (alt above the horizon, az from north, clockwise). */
-export function sunAt(ms, lat, lon) {
+/** Its place in the sky at a moment: right ascension (degrees), declination (radians), and Greenwich's hour (degrees). */
+function sky(ms) {
   const d = ms / 86400000 - 10957.5; // days since noon on 1 January 2000
   const g = (357.529 + 0.98560028 * d) * R;
   const q = 280.459 + 0.98564736 * d;
   const l = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * R;
   const e = (23.439 - 0.00000036 * d) * R;
   const ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)) / R;
-  const dec = Math.asin(Math.sin(e) * Math.sin(l));
-  const hour = wrap(280.46061837 + 360.98564736629 * d + lon - ra) * R;
+  return { ra, dec: Math.asin(Math.sin(e) * Math.sin(l)), gmst: 280.46061837 + 360.98564736629 * d };
+}
+/** Where on earth the sun is overhead: [lon, lat]. */
+export function sunOver(ms) {
+  const { ra, dec, gmst } = sky(ms);
+  return [wrap(ra - gmst + 180) - 180, dec / R];
+}
+
+/** The sun from a place at a moment: { alt, az } in degrees (alt above the horizon, az from north, clockwise). */
+export function sunAt(ms, lat, lon) {
+  const { ra, dec, gmst } = sky(ms);
+  const hour = wrap(gmst + lon - ra) * R;
   const p = lat * R;
   const alt = Math.asin(Math.sin(p) * Math.sin(dec) + Math.cos(p) * Math.cos(dec) * Math.cos(hour));
   const az = Math.atan2(-Math.sin(hour), Math.tan(dec) * Math.cos(p) - Math.sin(p) * Math.cos(hour));

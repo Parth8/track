@@ -7,6 +7,18 @@ import { cn } from "@/lib/utils";
 
 export type Place = { code: string; name: string; [k: string]: any };
 
+const focus = HTMLElement.prototype.focus;
+/** cmdk pulls focus to its own box whenever its list changes while any command box has it. With From and
+    To on one card, the second took it from the first as the stations arrived, and typing went there. */
+const keepsToItself = (el: HTMLInputElement | null) => {
+  if (el) el.focus = (o) => void (document.activeElement !== el && document.activeElement?.hasAttribute("cmdk-input") ? 0 : focus.call(el, o));
+};
+/** Moves on to another place field. */
+export const goToPlace = (id: string) => {
+  const el = document.getElementById(id)?.querySelector("input");
+  if (el) focus.call(el);
+};
+
 /** A station or an airport: type a name, an old name or a code, and pick. source: stations.js or airports.js. */
 export function PlaceField({ source, label, value, onChange, id, onPicked, extra }: { source: any; label: string; value: Place | null; onChange: (p: Place | null) => void; id: string; onPicked?: () => void; extra?: React.ReactNode }) {
   const [text, setText] = React.useState(value?.name || "");
@@ -32,11 +44,11 @@ export function PlaceField({ source, label, value, onChange, id, onPicked, extra
     setOpen(false);
   };
   return (
-    <Command label={label} shouldFilter={false} loop className="h-auto overflow-visible rounded-none bg-transparent" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && leave()}>
+    <Command id={id} label={label} shouldFilter={false} loop className="h-auto overflow-visible rounded-none bg-transparent" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && leave()}>
       <div className="flex items-center gap-2">
-        <label htmlFor={id} className="min-w-0 flex-1 cursor-text px-4 py-2.5">
+        <label className="min-w-0 flex-1 cursor-text px-4 py-2.5">
           <span className="block text-[0.8125rem] text-muted-foreground">{label}</span>
-          <Cmdk.Input id={id} ref={input} value={text} onValueChange={(t) => (setText(t), setOpen(true), value && onChange(null))} onFocus={(e) => (e.currentTarget.select(), setOpen(true))} onKeyDown={(e) => e.key === "Escape" && open && (e.stopPropagation(), setOpen(false))} placeholder={source.placeholder} autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done" className="block h-7 w-full min-w-0 truncate bg-transparent text-lg font-semibold tracking-tight outline-none placeholder:font-normal placeholder:text-muted-foreground/80" />
+          <Cmdk.Input ref={(el) => (keepsToItself(el), void (input.current = el))} value={text} onValueChange={(t) => (setText(t), setOpen(true), value && onChange(null))} onFocus={(e) => (e.currentTarget.select(), setOpen(true))} onKeyDown={(e) => e.key === "Escape" && open && (e.stopPropagation(), setOpen(false))} placeholder={source.placeholder} autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done" className="block h-7 w-full min-w-0 truncate bg-transparent text-lg font-semibold tracking-tight outline-none placeholder:font-normal placeholder:text-muted-foreground/80" />
         </label>
         {value && !open ? <Badge variant="info" className="tn mr-4">{value.code}</Badge> : null}
         {open && text ? <button type="button" aria-label={`Clear ${label.toLowerCase()}`} onPointerDown={(e) => e.preventDefault()} onClick={() => (setText(""), onChange(null), input.current?.focus())} className="tap mr-3 grid size-7 shrink-0 place-items-center rounded-full bg-muted-foreground/20"><XIcon className="size-4" /></button> : null}

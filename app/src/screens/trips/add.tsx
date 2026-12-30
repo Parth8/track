@@ -2,7 +2,7 @@ import * as React from "react";
 import { ArrowRightIcon, BookmarkIcon, InfoIcon, PlaneIcon, ScanLineIcon, TicketIcon, TrainFrontIcon } from "lucide-react";
 import { dayShift, duration, flightNo, IST } from "~/util.js";
 import { ApiError } from "~/api.js";
-import { addJourney, boardDay, isFlight, journeyById, updateJourney } from "~/journeys.js";
+import { addJourney, boardDay, isFlight, journeyById, savedAlready, updateJourney } from "~/journeys.js";
 import { findByPnr, findFlight, findTrains, tripFromTrain } from "~/find-trip.js";
 import { stationByCode, stationSource } from "~/stations.js";
 import { checkDueBookings, CLASS_NAMES, pnrError, PNR_PRIVACY, shortDay, tripMin, tzFrom, tzTo, withYear } from "~/trips.js";
@@ -18,8 +18,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Time } from "@/components/app/bits";
 import { DayField, todayFor } from "@/components/app/day-field";
 import { AirlineLogo } from "@/components/app/marks";
-import { type Place, PlaceField, PlacePair } from "@/components/app/place-field";
-import { present } from "@/components/app/present";
+import { goToPlace, type Place, PlaceField, PlacePair } from "@/components/app/place-field";
+import { ask, present } from "@/components/app/present";
 import { Segments } from "@/components/app/segments";
 import { toast } from "@/components/app/toast";
 import { openAddPass, openDetail } from "@/lib/sheets";
@@ -133,7 +133,7 @@ function FindTrain({ pnr: given, pre, found }: { pnr?: string; pre: { from?: str
       <FieldSeparator className="my-1 *:data-[slot=field-separator-content]:bg-background">or find your train</FieldSeparator>
       <form className="flex flex-col gap-3" onSubmit={(e) => (e.preventDefault(), search())}>
         <PlacePair>
-          <PlaceField id="add-from" label="Board at" source={stationSource} value={from} onChange={changed(setFrom)} onPicked={() => to || document.getElementById("add-to")?.focus()} />
+          <PlaceField id="add-from" label="Board at" source={stationSource} value={from} onChange={changed(setFrom)} onPicked={() => to || goToPlace("add-to")} />
           <PlaceField id="add-to" label="Get off at" source={stationSource} value={to} onChange={changed(setTo)} />
         </PlacePair>
         <DayField mode="train" label="Day you board" value={day} onChange={changed(setDay)} adding />
@@ -195,6 +195,13 @@ function failed(editing: boolean | undefined, id: string) {
   return editing && !journeyById(id) ? "This trip was deleted on this phone." : "Couldn't save on this device. Storage may be full or blocked.";
 }
 
+/** Yes, unless this trip is saved with another seat: then you say whether it changes. */
+async function seatMayChange(j: any) {
+  const was: any = savedAlready(j);
+  const [a, b] = [was, j].map((x) => [x?.coach, x?.seat].filter(Boolean).join(" "));
+  return !a || !b || a === b || ask({ title: "You already have this trip", body: `It's saved with seat ${a}. Change it to ${b}? For someone travelling with you, choose whose trip it is instead.`, action: `Change to ${b}` });
+}
+
 function TrainDetails({ base: j, editing, saved, back }: { base: any; editing?: boolean; saved: (j: any) => void; back?: () => void }) {
   const names = CLASS_NAMES as Record<string, string>;
   const classes: string[] = (j.classes?.length ? j.classes : ["SL", "3A", "2A", "1A", "CC", "2S"]).filter((c: string) => names[c]);
@@ -202,11 +209,12 @@ function TrainDetails({ base: j, editing, saved, back }: { base: any; editing?: 
   const [who, setWho] = React.useState<string | null>(j.for || null);
   const [err, setErr] = React.useState<string | null>(null);
   const put = (p: Partial<typeof v>) => setV((x) => ({ ...x, ...p }));
-  const save = (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (v.pnr && v.pnr.length !== 10) return setErr("A PNR has 10 digits. Leave it empty if you don't have it yet.");
     const details: any = { cls: v.cls || null, coach: caps(v.coach.trim()), seat: caps(v.seat.trim()), pnr: v.pnr, notes: v.notes.trim(), for: who === null ? null : tidy(who) };
     if (v.pnr !== (j.pnr || "")) Object.assign(details, { booking: null, pnrLinked: false }); // another PNR is another booking
+    if (!editing && !(await seatMayChange({ ...j, ...details }))) return;
     const ok = editing ? updateJourney(j.id, onlyNew(j, details)) && journeyById(j.id) : addJourney({ ...j, ...details });
     ok ? saved(ok) : setErr(failed(editing, j.id));
   };
@@ -297,11 +305,12 @@ function FlightDetails({ base: j, editing, saved }: { base: any; editing?: boole
   const [who, setWho] = React.useState<string | null>(j.for || null);
   const [err, setErr] = React.useState<string | null>(null);
   const clean = (s: string) => caps(s).replace(/[^A-Z0-9]/g, "");
-  const save = (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (v.code && !/^[A-Z0-9]{5,8}$/.test(v.code)) return setErr("Booking codes have 5 to 8 letters and numbers.");
     if (v.seat && !/^\d{1,2}[A-K]$/.test(v.seat)) return setErr("Seats look like 14C.");
     const fields = { bookingCode: v.code || null, seat: v.seat || null, notes: v.notes.trim() || null, for: who === null ? null : tidy(who) };
+    if (!editing && !(await seatMayChange({ ...j, ...fields }))) return;
     const ok = editing ? updateJourney(j.id, onlyNew(j, fields)) && journeyById(j.id) : addJourney({ ...j, ...fields });
     ok ? saved(ok) : setErr(failed(editing, j.id));
   };

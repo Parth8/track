@@ -1949,6 +1949,18 @@ test("past flight: looked up once with its gates and real times, then kept for e
   assert.equal((await get(`/api/flight/past?no=6E6254&date=${addDays(istToday(), -400)}`, { with: e })).status, 400);
 });
 
+test("past flight: made-up airports aren't paid for again and again", async () => {
+  const day = addDays(istToday(), -90);
+  const e = flightEnv();
+  globalThis.fetch = async (url) => (calls.push(String(url)), new Response(null, { status: 204 }));
+  for (const to of ["AAA", "BBB", "CCC", "DDD"]) assert.equal((await get(`/api/flight/past?no=6E61&date=${day}&from=BLR&to=${to}`, { with: e })).status, 404);
+  assert.equal(calls.length, 2);
+});
+
+test("a flight number has a letter in its airline: five digits are a train", async () => {
+  assert.equal((await get(`/api/flight?no=12785&date=${istToday()}&free=1`, { with: flightEnv() })).status, 400);
+});
+
 test("past flight: days on with nothing reported, it's a timetable without a record, asked for once", async () => {
   const day = addDays(istToday(), -3);
   const e = flightEnv();

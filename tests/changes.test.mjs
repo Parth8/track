@@ -70,7 +70,7 @@ test("your data: export, import (merged, validated), and delete", async () => {
   clearJourneys();
   assert.equal(loadJourneys().length, 0);
   const r = importJourneys(file);
-  assert.deepEqual(r, { added: 1, skipped: 0, full: false, ids: r.ids });
+  assert.deepEqual(r, { added: 1, had: 0, skipped: 0, full: false, ids: r.ids });
   // Importing the same file again doesn't double, and never undoes a newer edit on this phone
   updateJourney(loadJourneys()[0].id, { notes: "newer", seat: null });
   importJourneys(JSON.stringify({ journeys: JSON.parse(file).journeys.map((j) => ({ ...j, notes: "older", seat: "14C" })) }));

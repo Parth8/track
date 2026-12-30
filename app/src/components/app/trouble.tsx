@@ -8,9 +8,9 @@ export type Act = { label: string; run: () => void };
 export function Trouble({ Icon, title, body, acts = [], children, alert = true }: { Icon: LucideIcon; title: React.ReactNode; body?: React.ReactNode; acts?: (Act | null)[]; children?: React.ReactNode; alert?: boolean }) {
   const list = acts.filter(Boolean) as Act[];
   return (
-    <Empty role={alert ? "alert" : undefined} className="rounded-3xl bg-card py-12">
+    <Empty role={alert ? "alert" : undefined} className="rounded-3xl border-0 bg-card p-8">
       <EmptyHeader>
-        <EmptyMedia variant="icon" className="size-16 rounded-3xl bg-primary/10 text-primary [&_svg:not([class*='size-'])]:size-8"><Icon /></EmptyMedia>
+        <EmptyMedia variant="icon" className="size-16 rounded-3xl bg-primary/10 text-link [&_svg:not([class*='size-'])]:size-8"><Icon /></EmptyMedia>
         <EmptyTitle className="text-xl font-bold text-balance">{title}</EmptyTitle>
         {body ? <EmptyDescription className="text-base">{body}</EmptyDescription> : null}
         {children}

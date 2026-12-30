@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowDownUpIcon, ArrowRightIcon, GlobeIcon, HashIcon, PlaneIcon, RouteIcon, TrainFrontIcon } from "lucide-react";
+import { ArrowDownUpIcon, ArrowRightIcon, GlobeIcon, HashIcon, PlaneIcon, RouteIcon, ScanLineIcon, SparklesIcon, TrainFrontIcon } from "lucide-react";
 import { motion, useAnimationControls } from "motion/react";
 import { airportSource } from "~/airports.js";
 import { flightRange, nowHHMM, trainRange } from "~/route-search.js";
@@ -10,13 +10,13 @@ import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Panel, SectionTitle } from "@/components/app/bits";
 import { DayField, todayFor } from "@/components/app/day-field";
-import { type Place, PlaceField, PlacePair } from "@/components/app/place-field";
+import { goToPlace, type Place, PlaceField, PlacePair } from "@/components/app/place-field";
 import { Page } from "@/components/app/screen";
 import { Pills, Segments } from "@/components/app/segments";
 import { isReg } from "@/lib/omni";
-import { navigate, useRoute, type Mode } from "@/lib/router";
-import { openZones } from "@/lib/sheets";
-import { Row } from "@/screens/today/cards";
+import { linkTo, navigate, useRoute, type Mode } from "@/lib/router";
+import { openAddPass, openZones } from "@/lib/sheets";
+import { cn } from "@/lib/utils";
 
 /** What was looked up last, for "Edit number or date". */
 let last: { mode: Mode; no: string; date: string } | null = null;
@@ -56,16 +56,28 @@ export function Search() {
   const fl = mode === "flight";
   const to = (p: Record<string, string | null>) => navigate({ m: mode, by: by === "route" ? "route" : null, ...p }, { replace: true, instant: true, keepScroll: true });
   return (
-    <Page title="Search">
+    <Page scene="city" title="Search" lead="Any train, any flight">
       <Panel className="gap-4">
         <Segments label="Train or flight" value={mode} onChange={(m) => to({ m })} options={[{ value: "train", label: <><TrainFrontIcon />Train</> }, { value: "flight", label: <><PlaneIcon />Flight</> }]} />
         <Pills label={`Find your ${mode} by`} value={by} onChange={(v) => v && to({ by: v === "route" ? "route" : null })} options={[{ value: "number", label: <><HashIcon className="size-4" />{fl ? "Flight number" : "Train number"}</> }, { value: "route", label: <><RouteIcon className="size-4" />From and to</> }]} />
         {by === "route" ? <ByRoute key={`r${mode}`} mode={mode} /> : <ByNumber key={`n${mode}`} mode={mode} />}
       </Panel>
       <SectionTitle>More</SectionTitle>
-      <Row Icon={GlobeIcon} tint="bg-flight-soft text-flight-foreground" title="Time zone converter" sub="Any time, in your zone and the cities you add. Daylight saving included." onClick={() => openZones({ tz: deviceZone() })} />
+      <div className="grid grid-cols-2 gap-3">
+        <Tool hue="hue-journey" Icon={GlobeIcon} title="Time zones" sub="Any time, in every place you add" onClick={() => openZones({ tz: deviceZone() })} />
+        <Tool hue="hue-sun" Icon={ScanLineIcon} title="Scan a pass" sub="A boarding card becomes a trip" onClick={() => openAddPass()} />
+        <Tool hue="hue-ask" Icon={SparklesIcon} title="Ask Track" sub="About a train, a flight or your trips" {...linkTo({ v: "ask" })} />
+        <Tool hue="hue-train" Icon={RouteIcon} title="Plan the way" sub="Every leg of a trip in one journey" {...linkTo({ v: "plans" })} />
+      </div>
     </Page>
   );
+}
+
+/** A tool, as something you can pick up. */
+function Tool({ hue, Icon, title, sub, ...p }: { hue: string; Icon: typeof GlobeIcon; title: string; sub: string } & (React.ComponentProps<"a"> | React.ComponentProps<"button">)) {
+  const look = cn(hue, "press flex min-h-40 flex-col justify-between gap-4 rounded-3xl p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60");
+  const inner = <><span aria-hidden className="sticker"><Icon /></span><span><b className="block text-xl leading-tight font-bold tracking-tight">{title}</b><span className="mt-1 block text-[0.8125rem] leading-snug font-medium opacity-80">{sub}</span></span></>;
+  return "href" in p ? <a {...(p as React.ComponentProps<"a">)} className={look}>{inner}</a> : <button type="button" {...(p as React.ComponentProps<"button">)} className={look}>{inner}</button>;
 }
 
 const Go = ({ children }: { children: React.ReactNode }) => <Button type="submit" size="lg">{children}<ArrowRightIcon /></Button>;
@@ -135,7 +147,7 @@ function ByRoute({ mode }: { mode: Mode }) {
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <div className="relative">
         <PlacePair>
-          <PlaceField id="from" label="From" source={source} value={from} onChange={pick(setFrom)} onPicked={() => !to && setTimeout(() => document.getElementById("to")?.focus())} />
+          <PlaceField id="from" label="From" source={source} value={from} onChange={pick(setFrom)} onPicked={() => !to && goToPlace("to")} />
           <PlaceField id="to" label="To" source={source} value={to} onChange={pick(setTo)} onPicked={() => (document.activeElement as HTMLElement)?.blur()} />
         </PlacePair>
       </div>

@@ -56,17 +56,17 @@ export function Face({ name = null, className }: { name?: string | null; classNa
   return (
     <Avatar className={cn("size-9", className)}>
       {src ? <AvatarImage src={src} alt="" /> : null}
-      <AvatarFallback className="bg-primary/12 text-[0.8em] font-bold text-primary-ink">{initials(name || myName() || "You")}</AvatarFallback>
+      <AvatarFallback className="bg-[color-mix(in_oklab,var(--world)_30%,var(--card))] text-[0.8em] font-bold text-link">{initials(name || myName() || "You")}</AvatarFallback>
     </Avatar>
   );
 }
 
 export const SectionTitle = ({ children, id, className }: React.ComponentProps<"h2">) => (
-  <h2 id={id} className={cn("px-1 pt-3 text-xl font-bold tracking-tight", className)}>{children}</h2>
+  <h2 id={id} className={cn("poster px-1 pt-3 text-2xl", className)}>{children}</h2>
 );
 
 /** The one card every screen is built of: 20px in, 24px round. */
-export const Panel = ({ className, ...p }: React.ComponentProps<typeof Card>) => <Card className={cn("gap-3 rounded-3xl border-transparent p-5 shadow-[0_1px_2px_oklch(0.3_0.04_262/5%),0_8px_24px_oklch(0.3_0.04_262/5%)] dark:border-border dark:shadow-none", className)} {...p} />;
+export const Panel = ({ className, ...p }: React.ComponentProps<typeof Card>) => <Card className={cn("gap-3 rounded-3xl border-transparent p-5 shadow-[0_1px_2px_oklch(0.3_0.04_262/6%),0_10px_28px_-6px_oklch(0.3_0.06_262/12%)] dark:shadow-none", className)} {...p} />;
 
 /** Links inside words, opening beside Track. */
 export const Out = ({ href, children }: { href: string; children: React.ReactNode }) => (

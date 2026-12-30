@@ -84,7 +84,7 @@ export function Results() {
   const names = { from: place(q.from, "from"), to: place(q.to, "to") };
   React.useEffect(() => void (document.title = `${fl ? "Flights" : "Trains"} ${names.from} to ${names.to}`), [names.from, names.to]);
   return (
-    <Pushed title={`${q.from} to ${q.to}`} sub={longDate(q.date)} back={edit}
+    <Pushed scene={fl ? "hills" : "coast"} title={`${q.from} to ${q.to}`} sub={longDate(q.date)} back={edit}
       actions={<Button variant="ghost" size="icon" aria-label="Show the return journey" onClick={() => (go({ from: q.to, to: q.from }), toast("Showing the return journey"))}><ArrowDownUpIcon className="size-5 rotate-90" /></Button>}>
       <Panel role="region" aria-label={`${names.from} to ${names.to}`} className={`gap-4 border-0 p-4 shadow-none ${fl ? "bg-flight-soft text-flight-foreground" : "bg-train-soft text-train-foreground"}`}>
         <div className="grid grid-cols-2 items-start gap-x-4 px-1">

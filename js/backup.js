@@ -87,5 +87,5 @@ export async function readBackup(text) {
   const some = (n, one, many = `${one}s`) => (n ? `${n} ${n === 1 ? one : many}` : null);
   const what = [some(r.added, "trip"), some(plans, "journey"), some(people, "person", "people"), some(passes, "boarding pass", "boarding passes")].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1");
   const left = full ? ". This phone's storage is full, so not everything could be saved" : missed ? `. ${some(missed, "boarding pass", "boarding passes")} couldn't be read` : r.skipped ? `, skipped ${r.skipped}` : "";
-  return what ? `Imported ${what}${left}` : full ? "Nothing imported: this phone's storage is full" : "No trips found in that file";
+  return what ? `Imported ${what}${left}` : full ? "Nothing imported: this phone's storage is full" : r.had ? `Nothing new: ${r.had === 1 ? "that trip is" : `all ${r.had} trips are`} already on this phone` : "No trips found in that file";
 }

@@ -1,10 +1,10 @@
 // My trips: train and flight trips you save, kept only on this device. A train trip has its
 // train, date, your stations, seat, PNR and notes; a flight trip (kind: "flight") its flight
 // number, date, airports, times, booking code, seat and notes. Past ones keep a small record of how the run actually went, taken from the live
-// tracker while it can still see that run (the tracker covers the last 4 days).
+// tracker while it can still see that run (the tracker covers the last 5 days).
 
 import { rememberStations } from "./plans.js";
-import { dtf, median, addDays, todayIn, IST, flightNo, isZone, flightArrival, flightDeparture } from "./util.js";
+import { dtf, median, addDays, todayIn, IST, flightNo, isZone, flightArrival, flightDeparture, keepDamaged } from "./util.js";
 import { calendar } from "./ics.js";
 import { logRun } from "./run-log.js";
 import { keepRunRecord, distilFlight } from "./trip-record.js";
@@ -27,8 +27,11 @@ export function loadJourneys() {
   if (batch) return [...batch];
   try {
     const list = JSON.parse(localStorage.getItem(KEY) || "[]");
-    return Array.isArray(list) ? list.filter((j) => j && j.id && j.no && j.dep && j.from && j.to).map((j) => onlyReported(arrivesAfter(named(tidyTrip(j))))) : [];
+    const good = Array.isArray(list) ? list.filter((j) => j && j.id && j.no && Number.isFinite(Date.parse(j.dep)) && j.from && j.to) : [];
+    if (good.length !== list?.length) keepDamaged(KEY);
+    return good.map((j) => onlyReported(arrivesAfter(named(tidyTrip(j)))));
   } catch {
+    keepDamaged(KEY);
     return [];
   }
 }
@@ -108,12 +111,16 @@ const changed = () => batch || listeners.forEach((fn) => fn());
 // Another tab saved something: show it here too, so this one never works from an old copy
 globalThis.window?.addEventListener?.("storage", (e) => e.key === KEY && changed());
 
+/** The same train or flight, day, stations and person: the same trip, already on this phone. */
+const samePerson = (a, b) => String(a.for || "").trim().toLowerCase() === String(b.for || "").trim().toLowerCase();
+const sameAs = (list, j) => list.find((x) => x.no === j.no && x.startDate === j.startDate && x.from.code === j.from.code && x.to.code === j.to.code && samePerson(x, j));
+export const savedAlready = (j) => sameAs(loadJourneys(), j) || null;
+
 export function addJourney(j, { keepMine = false } = {}) {
   const list = loadJourneys();
-  // The same train, day and stations for the same person is the same trip: update it rather than
-  // keep two. Someone else on that train (Mum and Dad together, or you and them) is their own trip.
-  const whose = (x) => String(x.for || "").trim().toLowerCase();
-  const dupe = list.find((x) => x.no === j.no && x.startDate === j.startDate && x.from.code === j.from.code && x.to.code === j.to.code && whose(x) === whose(j));
+  // The same trip for the same person is updated, not kept twice. Someone else on that train (Mum
+  // and Dad together, or you and them) is their own trip.
+  const dupe = sameAs(list, j);
   // Adding a trip you already have fills in what's new; an empty field never wipes a saved one
   // (a seat, a booking code, notes). Edits go through updateJourney, which can clear a field.
   const fresh = Object.fromEntries(Object.entries(arrivesAfter(j)).filter(([, v]) => v != null && v !== ""));
@@ -198,13 +205,13 @@ export const reportedArrDelay = (r) => (r?.arrActual && Number.isFinite(r.arrDel
 export const isPast = (j, now = Date.now()) => endOf(j) + 60 * 60000 < now;
 export const isFlight = (j) => j?.kind === "flight";
 /**
- * The live tracker can show runs that started in the last 4 days, up to today. Flights can be
+ * The live tracker can show runs that started in the last 5 days, up to today. Flights can be
  * followed from two days back to a week ahead (before the day, with their schedule).
  */
 export const isTrackable = (j) =>
   isFlight(j)
     ? j.startDate >= addDays(todayIn(IST), -2) && j.startDate <= addDays(todayIn(IST), 7)
-    : j.startDate >= addDays(todayIn(IST), -3) && j.startDate <= todayIn(IST);
+    : j.startDate >= addDays(todayIn(IST), -4) && j.startDate <= todayIn(IST);
 /** On its way right now: boarding was under 3 hours ago or soon, and it hasn't arrived. */
 export const isLiveNow = (j, now = Date.now()) => isTrackable(j) && !isPast(j, now) && Date.parse(j.dep) - now < 3 * 3600000;
 
@@ -798,13 +805,13 @@ export function connection(a, b) {
 
 /** Every saved trip, as a file's contents. */
 export function exportJourneys(extra = {}) {
-  return JSON.stringify({ app: "Track", version: 1, exportedAt: new Date().toISOString(), journeys: loadJourneys(), ...extra }, null, 2);
+  return JSON.stringify({ app: "Track", version: 1, exportedAt: new Date().toISOString(), journeys: loadJourneys().map(({ ride, ...j }) => j), ...extra }, null, 2);
 }
 
 /**
  * Trips from an exported file, merged: a trip you already have (same train or flight, day and
  * stations) only has its gaps filled, not doubled. Anything that isn't a trip is skipped.
- * → { added, skipped, full, ids }   ids: a trip's id in the file → its id here, where they differ
+ * → { added, had, skipped, full, ids }   had: already here   ids: a trip's id in the file → its id here, where they differ
  */
 export function importJourneys(text) {
   // Saved once at the end: a write for every trip froze the phone. If they don't all fit, one at a
@@ -818,8 +825,8 @@ export function importJourneys(text) {
     list = batch;
     batch = null;
   }
-  if (r.added && !saveAll(list)) return readTrips(text);
-  if (r.added) changed();
+  if (r.added + r.had && !saveAll(list)) return readTrips(text);
+  if (r.added + r.had) changed();
   return r;
 }
 
@@ -835,7 +842,9 @@ function readTrips(text) {
   const code = (x) => x && typeof x.code === "string" && typeof x.name === "string";
   const iso = (x) => typeof x === "string" && Date.parse(x) > Date.parse("1950-01-01") && Date.parse(x) < Date.parse("2200-01-01");
   const ids = new Map();
+  const before = new Set(loadJourneys().map((j) => j.id));
   let added = 0;
+  let had = 0;
   let skipped = 0;
   let full = false; // good trips this phone had no room for
   for (const j of list.slice(0, MAX)) {
@@ -846,18 +855,18 @@ function readTrips(text) {
     }
     // Only fields Track uses, as plain values: nothing from the file runs or renders as markup
     // Every field Track keeps on a trip, so a backup round trip (or Undo) loses nothing
-    const keep = ["id", "kind", "no", "name", "startDate", "dep", "arr", "depTz", "arrTz", "fromArr", "schedMin", "km", "cls", "coach", "seat", "pnr", "pnrLinked", "bookingCode", "notes", "for", "aircraft", "stopOverride", "booking", "result", "changes", "lastSeen", "createdAt", "travellers", "timeCheck", "classes", "coachOrder", "gate", "terminal", "told", "tellSkip", "filledAt", "planned", "noTimes"];
+    const keep = ["id", "kind", "no", "name", "startDate", "dep", "arr", "depTz", "arrTz", "fromArr", "schedMin", "km", "cls", "coach", "seat", "pnr", "pnrLinked", "bookingCode", "notes", "for", "aircraft", "stopOverride", "booking", "result", "changes", "lastSeen", "createdAt", "travellers", "timeCheck", "classes", "coachOrder", "gate", "terminal", "told", "tellSkip", "filledAt", "planned", "noTimes", "pastAt", "caughtAt"];
     const clean = Object.fromEntries(keep.filter((k) => j[k] !== undefined).map((k) => [k, j[k]]));
     clean.from = { code: j.from.code, name: j.from.name };
     clean.to = { code: j.to.code, name: j.to.name };
     const saved = addJourney(tidyTrip(clean), { keepMine: true });
     if (!saved) (skipped++, (full = true));
     else {
-      added++;
+      before.has(saved.id) ? had++ : added++;
       if (typeof j.id === "string" && saved.id !== j.id) ids.set(j.id, saved.id);
     }
   }
-  return { added, skipped, full, ids };
+  return { added, had, skipped, full, ids };
 }
 
 /** The saved trips exactly as stored, and putting them back as they were (Undo after Delete all). */

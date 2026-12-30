@@ -32,10 +32,6 @@ export function usePlans() {
   const n = plans.use();
   return useMemo(() => loadPlans() as any[], [n]);
 }
-export const useRun = (kind: string, no: string, date: string) => {
-  const [, set] = useState(0);
-  useEffect(() => watch(kind, no, date, () => set((n) => n + 1)) as () => void, [kind, no, date]);
-};
 
 /** Now, again every `ms` while the screen is showing. */
 export function useNow(ms = 30000) {

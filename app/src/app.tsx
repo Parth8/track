@@ -9,18 +9,31 @@ import { Page } from "@/components/app/screen";
 import { toast } from "@/components/app/toast";
 import { TabBar } from "@/components/app/tabbar";
 import { Trouble } from "@/components/app/trouble";
-import { type Route, useRoute } from "@/lib/router";
+import { type Route, screensFrom, settleIn, useRoute } from "@/lib/router";
 import { Today } from "@/screens/today";
 
-/** Every screen but Today is fetched when it's first opened, then kept. */
-const Status = React.lazy(() => import("@/screens/status").then((m) => ({ default: m.Status })));
-const Search = React.lazy(() => import("@/screens/search/form").then((m) => ({ default: m.Search })));
-const Results = React.lazy(() => import("@/screens/search/results").then((m) => ({ default: m.Results })));
-const Plane = React.lazy(() => import("@/screens/search/plane").then((m) => ({ default: m.Plane })));
-const You = React.lazy(() => import("@/screens/you").then((m) => ({ default: m.You })));
-const Ask = React.lazy(() => import("@/screens/ask").then((m) => ({ default: m.Ask })));
-const Plans = React.lazy(() => import("@/screens/plans").then((m) => ({ default: m.Plans })));
-const Trips = React.lazy(() => import("@/screens/trips").then((m) => ({ default: m.Trips })));
+/** Every screen but Today is its own file: all fetched soon after the start, each kept. */
+const FILES = {
+  status: () => import("@/screens/status"), search: () => import("@/screens/search/form"), results: () => import("@/screens/search/results"), plane: () => import("@/screens/search/plane"),
+  profile: () => import("@/screens/you"), ask: () => import("@/screens/ask"), plans: () => import("@/screens/plans"), journeys: () => import("@/screens/trips"),
+};
+const got = new Map<string, Promise<any>>();
+const here = new Map<string, any>();
+const file = (k: keyof typeof FILES) => {
+  if (!got.has(k)) got.set(k, FILES[k]().then((m) => (here.set(k, m), m), (e) => (got.delete(k), Promise.reject(e))));
+  return got.get(k)!;
+};
+screensFrom((s) => (s === "home" || here.has(s) ? null : file(s as keyof typeof FILES)));
+/** Drawn at once when its code is here. (React.lazy would blank the page once even then.) */
+const lazy = (k: keyof typeof FILES, name: string) => () => React.createElement((here.get(k) ?? React.use(file(k)))[name]);
+const Status = lazy("status", "Status");
+const Search = lazy("search", "Search");
+const Results = lazy("results", "Results");
+const Plane = lazy("plane", "Plane");
+const You = lazy("profile", "You");
+const Ask = lazy("ask", "Ask");
+const Plans = lazy("plans", "Plans");
+const Trips = lazy("journeys", "Trips");
 
 function Screen({ r }: { r: Route }) {
   switch (r.screen) {
@@ -35,6 +48,8 @@ function Screen({ r }: { r: Route }) {
     default: return <Today />;
   }
 }
+
+const WORLD: Partial<Record<Route["screen"], string>> = { home: "hills", journeys: "coast", plans: "road", search: "city", profile: "peaks", ask: "peaks" };
 
 /** If a screen breaks, only that screen: it says so, and the tabs still work. */
 class Guard extends React.Component<{ at: Route; children: React.ReactNode }, { broke: Route | null }> {
@@ -51,12 +66,20 @@ class Guard extends React.Component<{ at: Route; children: React.ReactNode }, { 
   }
 }
 
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) settleIn(); // the first screen too
+
 export function App() {
   const r = useRoute();
+  React.useEffect(() => {
+    const t = setTimeout(() => (Object.keys(FILES) as (keyof typeof FILES)[]).forEach((k) => void file(k).catch(() => {})), 900);
+    return () => clearTimeout(t);
+  }, []);
   React.useEffect(() => {
     const name = ({ home: "Track a train or flight", journeys: "Trips · Track", search: "Search · Track", profile: "You · Track", ask: "Ask Track" } as Record<string, string>)[r.screen];
     if (name) document.title = name;
   }, [r.screen]);
+  // The world the screen is in colours what's around it: the tab bar, sheets, small icons
+  React.useLayoutEffect(() => void (document.documentElement.dataset.world = WORLD[r.screen] || (r.mode === "train" && r.screen !== "search" ? "coast" : r.screen === "search" ? "city" : "hills")), [r.screen, r.mode]);
   React.useEffect(() => void (r.badDate && toast("That link's date didn't look right, so this is today.")), [r.badDate, r.no]);
   return (
     <MotionConfig reducedMotion="user">

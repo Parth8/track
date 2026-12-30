@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Panel } from "@/components/app/bits";
+import { Blank } from "@/components/app/blank";
 import { Page, Pushed } from "@/components/app/screen";
 import { toast } from "@/components/app/toast";
 import { linkTo, navigate, useRoute } from "@/lib/router";
@@ -55,17 +56,12 @@ function List() {
   // Trips you saved that join up (the train gets in, then the flight leaves from there)
   const offers = (chainsIn(trips, plans) as any[][]).map((chain) => ({ chain, key: chain.map((j) => j.id).join("+") })).filter((o) => !off.includes(o.key)).slice(0, 2);
   return (
-    <Page title="Journeys" action={plans.length ? <Button onClick={startNew}><PlusIcon />New journey</Button> : null}>
+    <Page scene="road" title="Journeys" lead="Door to door, every leg" action={plans.length ? <Button size="icon" aria-label="New journey" onClick={startNew}><PlusIcon className="size-5" /></Button> : null}>
       {offers.map(({ chain, key }) => <Offer key={key} chain={chain} no={() => (keep.set(DISMISS, JSON.stringify([...dismissed(), key].slice(-50))), again())} />)}
       {plans.length ? null : (
-        <Empty className="flex-none rounded-3xl border-0 bg-card p-8">
-          <EmptyHeader>
-            <EmptyMedia variant="icon" className="size-16 rounded-3xl bg-journey text-black/80 [&_svg]:size-8!"><RouteIcon /></EmptyMedia>
-            <EmptyTitle className="text-2xl font-bold tracking-tight">Plan the whole way</EmptyTitle>
-            <EmptyDescription className="text-base">A journey holds every leg of a trip: the cab to the station, the train, the flight after it, the metro at the other end. See it on a map, with the time between legs, and share it.</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent><Button size="lg" onClick={startNew}><PlusIcon />New journey</Button></EmptyContent>
-        </Empty>
+        <Blank scene="coast" title="Plan the whole way" text="A journey holds every leg of a trip: the cab to the station, the train, the flight after it, the metro at the other end. See it on a map, with the time between legs, and share it.">
+          <Button size="lg" onClick={startNew}><PlusIcon />New journey</Button>
+        </Blank>
       )}
       {plans.length ? <ul className="flex flex-col gap-4">{sorted.map(({ p }) => <li key={p.id}><PlanCard p={p} now={now} /></li>)}</ul> : null}
     </Page>
@@ -107,9 +103,10 @@ function PlanCard({ p, now }: { p: any; now: number }) {
   const here = nl && sum.states[at] === "now";
   return (
     <a {...linkTo({ v: "plans", id: p.id })} className="press block rounded-3xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-      <Panel className="gap-0">
+      <Panel className="gap-0 overflow-visible bg-transparent p-0 shadow-none">
+        <div data-theme="light" data-morph={`plan|${p.id}`} className="hue-journey notch-b rounded-t-3xl p-5">
         <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1"><h2 className="truncate text-xl font-bold tracking-tight">{p.name || "Journey"}</h2><p className="truncate text-muted-foreground">{wayOf(legs)}</p></div>
+          <div className="min-w-0 flex-1"><h2 className="truncate poster text-3xl leading-tight">{p.name || "Journey"}</h2><p className="truncate font-medium opacity-80">{wayOf(legs)}</p></div>
           {stage ? <Badge variant={stage.v}>{stage.text}</Badge> : null}
         </div>
         {/* The whole way as one line: a length of colour for each leg */}
@@ -118,23 +115,29 @@ function PlanCard({ p, now }: { p: any; now: number }) {
             {legs.slice(0, 8).map((l, i) => {
               const { Icon, ink, on } = modeOf(l.mode);
               const past = sum.states[i] === "done";
-              return <React.Fragment key={l.id}>{i ? <i className={cn("h-1.5 min-w-1 flex-1", past ? "" : "opacity-40")} style={{ background: ink }} /> : null}<span className={cn("grid size-8 shrink-0 place-items-center rounded-full", on)} style={{ background: ink }}><Icon className="size-4" /></span></React.Fragment>;
+              return <React.Fragment key={l.id}>{i ? <i className={cn("h-2 min-w-1 flex-1", past ? "bg-[#0d1033]" : "bg-[#0d1033]/20")} /> : null}<span className={cn("grid size-10 shrink-0 ring-3 ring-white/70 place-items-center rounded-full", on)} style={{ background: ink }}><Icon className="size-4" /></span></React.Fragment>;
             })}
           </div>
         ) : null}
-        <p className="tn mt-3 text-sm text-muted-foreground">{[spanOf(sum.start, sum.end, legs) || "No dates yet", legs.length ? countLegs(legs) : null].filter(Boolean).join(" · ")}</p>
-        {nl ? <p className="tn mt-3 border-t pt-3 text-sm"><b className="font-semibold">{here ? "Now" : "Next"}:</b> {legTitle(nl)}{nl.dep && !(isStay(nl) && here) ? ` · ${dayShort(nl.dep, nl.tz)}${nl.depDay ? "" : `, ${timeIn(nl.dep, nl.tz)}`}` : ""}</p> : null}
+        </div>
+        <div className="notch-t rounded-b-3xl bg-card px-5 pt-4 pb-5">
+        <p className="tn text-sm text-muted-foreground">{[spanOf(sum.start, sum.end, legs) || "No dates yet", legs.length ? countLegs(legs) : null].filter(Boolean).join(" · ")}</p>
+        {nl ? <p className="tn mt-1 font-medium"><b className="font-semibold">{here ? "Now" : "Next"}:</b> {legTitle(nl)}{nl.dep && !(isStay(nl) && here) ? ` · ${dayShort(nl.dep, nl.tz)}${nl.depDay ? "" : `, ${timeIn(nl.dep, nl.tz)}`}` : ""}</p> : null}
+        </div>
       </Panel>
     </a>
   );
 }
 
-const Wait = () => <Pushed title="Journey" back={{ v: "plans" }}><div role="status" aria-label="Opening the journey" className="flex flex-col gap-4"><Skeleton className="h-10 w-2/3 rounded-xl" /><Skeleton className="h-72 rounded-3xl" /><Skeleton className="h-40 rounded-3xl" /></div></Pushed>;
-const Missing = ({ title, text, label }: { title: string; text: string; label: string }) => (
-  <Pushed title="Journeys" back={{ v: "plans" }}>
+const Wait = () => <Pushed scene="road" title="Journey" back={{ v: "plans" }}><div role="status" aria-label="Opening the journey" className="flex flex-col gap-4"><Skeleton className="h-10 w-2/3 rounded-xl" /><Skeleton className="h-72 rounded-3xl" /><Skeleton className="h-40 rounded-3xl" /></div></Pushed>;
+const Missing = ({ title, text, label }: { title: string; text: string; label: string }) => {
+  React.useEffect(() => void (document.title = `${title} · Track`), [title]);
+  return (
+  <Pushed scene="road" title="Journeys" back={{ v: "plans" }}>
     <Empty className="flex-none rounded-3xl border-0 bg-card p-8"><EmptyHeader><EmptyMedia variant="icon" className="size-14 rounded-2xl"><RouteIcon className="size-6" /></EmptyMedia><EmptyTitle className="text-xl font-bold">{title}</EmptyTitle><EmptyDescription className="text-base">{text}</EmptyDescription></EmptyHeader><EmptyContent><Button onClick={() => navigate({ v: "plans" }, { replace: true })}>{label}</Button></EmptyContent></Empty>
   </Pushed>
-);
+  );
+};
 
 function useGeo() {
   const [ready, set] = React.useState(false);

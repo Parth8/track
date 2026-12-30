@@ -6,6 +6,7 @@ import { canPickContact, importContactFiles, myName, myPhoto, peopleBook, person
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RIBBON_RING } from "@/components/app/bands";
 import { Face, Panel, SectionTitle } from "@/components/app/bits";
 import { toast } from "@/components/app/toast";
 import { navigate } from "@/lib/router";
@@ -34,7 +35,7 @@ export function Me({ all }: { all: any[] }) {
   const [name, setName] = React.useState(myName());
   React.useEffect(() => setName(myName()), [myName()]);
   return (
-    <Panel className="flex-row items-center gap-4">
+    <Panel data-theme="light" className="hue-you relative flex-row items-center gap-4 overflow-hidden border-0">
       <div className="flex flex-col items-center gap-1">
         <Pick accept="image/*" label={has ? "Change your photo" : "Add your photo"} className={facePick} onFiles={(f) => photo(f, (url) => (setMyPhoto(url) === false ? toast("Couldn't save the photo on this phone.") : (looks.bump(), toast("Photo added. It shows on your passes."))))}>
           <Face className="size-18 text-2xl" />
@@ -44,7 +45,7 @@ export function Me({ all }: { all: any[] }) {
       </div>
       <div className="min-w-0 flex-1">
         <Input value={name} maxLength={24} placeholder="Your name" aria-label="Your name" autoComplete="given-name" enterKeyHint="done" onChange={(e) => setName(e.target.value)} onBlur={() => (keep.set("myName", name.trim() || null), looks.bump())} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="-ml-3 h-11 border-transparent bg-transparent px-3 text-2xl! font-bold tracking-tight shadow-none dark:bg-transparent" />
-        <p className="text-sm text-muted-foreground">{since ? `Tracking since ${dtf("en-GB", { month: "long", year: "numeric" }).format(new Date(since))} · ${mine} trip${mine === 1 ? "" : "s"} of yours${theirs ? `, ${theirs} you follow` : ""}` : "Add a trip and it'll count here"}</p>
+        <p className="text-sm font-medium opacity-80">{since ? `Tracking since ${dtf("en-GB", { month: "long", year: "numeric" }).format(new Date(since))} · ${mine} trip${mine === 1 ? "" : "s"} of yours${theirs ? `, ${theirs} you follow` : ""}` : "Add a trip and it'll count here"}</p>
       </div>
     </Panel>
   );
@@ -75,7 +76,7 @@ export function People() {
               const words = <span className="min-w-0 flex-1"><b className="block truncate font-semibold">{who}</b><span className="block truncate text-sm text-muted-foreground">{sub}</span></span>;
               return (
                 <li key={who} className="flex items-center gap-3 py-3">
-                  <Pick accept="image/*" label={personPhoto(who) ? `Change ${who}'s photo` : `Add a photo of ${who}`} className={facePick} onFiles={(f) => photo(f, (url) => save(who, { photo: url }))}><Face name={who} className="size-11" /></Pick>
+                  <Pick accept="image/*" label={personPhoto(who) ? `Change ${who}'s photo` : `Add a photo of ${who}`} className={facePick} onFiles={(f) => photo(f, (url) => save(who, { photo: url }))}><span className="block rounded-full p-[3px]" style={{ background: next ? RIBBON_RING(1) : "var(--secondary)" }}><Face name={who} className="size-12 ring-2 ring-card" /></span></Pick>
                   {theirs.length ? <button type="button" className="press flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => (next ? openTrip(next) : navigate({ m: "train", v: "journeys" }))}>{words}<ChevronRightIcon className="size-5 shrink-0 text-muted-foreground" /></button>
                     : <>{words}<Button variant="ghost" size="icon" aria-label={`Remove ${who}`} onClick={() => (removePerson(who), looks.bump(), toast(`Removed ${who}`))}><XIcon className="size-5 text-muted-foreground" /></Button></>}
                 </li>
@@ -85,7 +86,7 @@ export function People() {
         ) : null}
         <Accordion type="multiple" defaultValue={names.length ? [] : ["add"]}>
           <AccordionItem value="add" className={names.length ? "border-t" : ""}>
-            <AccordionTrigger className="py-3.5 text-base hover:no-underline"><span className="flex items-center gap-2"><UserPlusIcon className="size-5 text-primary" />Add someone</span></AccordionTrigger>
+            <AccordionTrigger className="py-3.5 text-base hover:no-underline"><span className="flex items-center gap-2"><UserPlusIcon className="size-5 text-link" />Add someone</span></AccordionTrigger>
             <AccordionContent className="flex flex-col gap-3 p-1">
               <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const n = tidy(name); if (n) (save(n, {}), setName("")); }}>
                 <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} placeholder="Type a name" aria-label="Add someone by name" autoCapitalize="words" enterKeyHint="done" className="min-w-0 flex-1 bg-secondary/70" />

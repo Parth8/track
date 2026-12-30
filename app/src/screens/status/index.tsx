@@ -141,7 +141,7 @@ export function Status() {
       back={{ m: mode }}
       actions={
         <>
-          {island ? <Button variant="ghost" size="icon" aria-pressed={pinned} aria-label={pinned ? "Unpin from the top" : "Pin to the top, even after closing the app"} onClick={() => togglePin(run, island)}><PinIcon className={cn("size-5", pinned && "fill-current text-primary")} /></Button> : null}
+          {island ? <Button variant="ghost" size="icon" aria-pressed={pinned} aria-label={pinned ? "Unpin from the top" : "Pin to the top, even after closing the app"} onClick={() => togglePin(run, island)}><PinIcon className={cn("size-5", pinned && "fill-current text-link")} /></Button> : null}
           {d ? <Button variant="ghost" size="icon" aria-label="Share" onClick={share}><ShareIcon className="size-5" /></Button> : null}
           <Button variant="ghost" size="icon" aria-label="Refresh" aria-busy={s.busy} onClick={refresh}>
           <RefreshCwIcon className={cn("size-5", s.busy && "animate-spin")} />

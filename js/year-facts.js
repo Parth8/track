@@ -5,7 +5,7 @@ import { dtf, duration, fmtMin, IST } from "./util.js";
 import { stopOf } from "./journeys.js";
 import { placesBeen, stampTilt } from "./travel.js";
 import { yearOf } from "./places.js";
-import { arcs, landDots, viewOf } from "./globe.js";
+import { arcs, coastOf, landDots, viewOf } from "./globe.js";
 
 const EARTH_KM = 40075; // round the equator
 const n0 = (n) => Math.round(n).toLocaleString("en-US");
@@ -96,7 +96,7 @@ export function readYear(text) {
 }
 
 /** What the film needs, in the words it will say. */
-export function film(f, routes, world) {
+export function film(f, routes, world, legs = []) {
   const lines = arcs(routes);
   const months = Array.from({ length: 12 }, (_, m) => f.list.filter((j) => +String(j.startDate || j.dep).slice(5, 7) === m + 1).length);
   const top = Math.max(...months);
@@ -114,6 +114,8 @@ export function film(f, routes, world) {
     kmText: `${n0(f.km)} km`,
     roundText: roundText(f.round),
     lines,
+    legs,
+    coast: legs.length ? coastOf(world) : null,
     view: lines.length ? viewOf(lines) : { lon: 78, lat: 20, zoom: 1 },
     land: world ? landDots(world.land) : null,
     fromTo: f.list.length > 1 ? `${at(first.from)} first, ${at(stopOf(end))} last` : `${at(first.from)} to ${at(stopOf(first))}`,

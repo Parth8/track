@@ -1,7 +1,8 @@
 // Where a saved trip's two ends are on the map: airports from the bundled list, stations from the
 // runs Track has read. A place it doesn't know is null, never a guess.
 
-import { stationGeo } from "./plans.js";
+import { legTitle, stationGeo } from "./plans.js";
+import { dtf, flightNo, IST } from "./util.js";
 import { stopOf } from "./journeys.js";
 import { runRecord } from "./trip-record.js";
 
@@ -35,6 +36,28 @@ export async function tripRoutes(trips) {
     }
   }
   return { routes: [...seen.values()], missing };
+}
+
+/**
+ * Every trip as it was made, in date order, for the film's replay: { kind, from, to, date, title, sub }.
+ * With them, the cabs, buses, metros and ferries of that year's journeys whose two ends are known.
+ */
+export async function tripLegs(trips, plans = [], year = null) {
+  const bare = (p) => (p.city || p.name || p.code || "").replace(/\s*\([^)]*\)\s*$/, "").replace(/ (Jn|Junction)$/i, "");
+  const day = (iso, timeZone) => dtf("en-GB", { weekday: "short", day: "numeric", month: "long", timeZone }).format(new Date(iso));
+  const legs = [];
+  for (const j of trips) {
+    const { from, to } = await tripEnds(j);
+    if (!from || !to) continue;
+    const fl = j.kind === "flight";
+    legs.push({ kind: fl ? "flight" : "train", from, to, at: Date.parse(j.dep), date: day(j.dep, j.depTz || IST), title: `${bare(j.from)} to ${bare(stopOf(j))}`, sub: [fl ? flightNo(j.no) : j.no, j.name || j.airline].filter(Boolean).join(" ") });
+  }
+  for (const l of plans.flatMap((p) => p.legs)) {
+    if (l.tripId || !["bus", "car", "metro", "ferry"].includes(l.mode) || !l.dep || String(l.dep).slice(0, 4) !== year || !(Date.parse(l.arr || l.dep) < Date.now())) continue;
+    if (![l.from?.lat, l.from?.lon, l.to?.lat, l.to?.lon].every(Number.isFinite)) continue;
+    legs.push({ kind: l.mode, from: [l.from.lon, l.from.lat], to: [l.to.lon, l.to.lat], at: Date.parse(l.dep), date: day(l.dep, l.tz), title: `${bare(l.from)} to ${bare(l.to)}`, sub: legTitle(l) });
+  }
+  return legs.sort((a, b) => a.at - b.at);
 }
 
 /* ---------------- a trip as it ran (played back by replay.js) ---------------- */

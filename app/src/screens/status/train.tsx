@@ -1,3 +1,6 @@
+import { RIBBON } from "@/components/app/bands";
+import { Passing } from "@/components/app/passing";
+import { onSky, Sky } from "@/components/app/sky";
 import * as React from "react";
 import { BedDoubleIcon, ChevronDownIcon, ChevronUpIcon, ClockIcon, CoffeeIcon, HandIcon, MapPinIcon, MoonStarIcon, PencilIcon, SunriseIcon, SunsetIcon, CloudFogIcon, TrainFrontIcon, TrainTrackIcon, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -47,78 +50,79 @@ export function Train({ run, stop, journey, acts, now, after, here, head }: { he
   const ticket = journey?.to;
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-4">
         {v.unreported && journey ? <Tell run={run} stop={run.stops.find((x: any) => x.code === mine.code) || mine} journey={journey} end={v.end} onSaved={acts.told} /> : null}
 
-        <Panel ref={head} role="region" aria-labelledby="hero-place" className="gap-4">
+        <Sky ref={head} data-hero at={Date.now()} lat={mine.lat} lon={mine.lon} role="region" aria-labelledby="hero-place" className="flex flex-col gap-4 p-5 pb-28">
+          <Passing of="land" moving={v.phase === "running"} />
           {v.board ? (
             <>
               <div className="flex items-center gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-train-soft text-train-foreground"><TrainFrontIcon className="size-5" /></span>
+                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-train text-white"><TrainFrontIcon className="size-5" /></span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[0.8125rem] text-muted-foreground">{v.who ? `${v.who} boards at` : "You board at"}</p>
+                  <p className="text-[0.8125rem] opacity-75">{v.who ? `${v.who} boards at` : "You board at"}</p>
                   <p className="font-semibold">{v.board.stop.name}</p>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-lg leading-tight font-bold"><Time iso={v.board.time} approx={v.board.approx} /></p>
-                  <p className="text-[0.8125rem] text-muted-foreground">{v.board.in}</p>
+                  <p className="text-[0.8125rem] opacity-75">{v.board.in}</p>
                 </div>
               </div>
-              {v.board.stop.platform ? <Badge variant="late" className="-mt-1 ml-13">{v.board.stop.platformUsual ? "Usually platform" : "Platform"} {v.board.stop.platform}</Badge> : null}
-              <Separator />
+              {v.board.stop.platform ? <Badge className={cn(onSky, "-mt-1 ml-13 text-foreground")}>{v.board.stop.platformUsual ? "Usually platform" : "Platform"} {v.board.stop.platform}</Badge> : null}
+              <Separator className="bg-current/15" />
             </>
           ) : null}
 
           <div className="flex items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-muted-foreground"><MapPinIcon className="size-4" />{v.who ? `${v.who}'s ${v.mineIsOrigin ? "start" : "stop"}` : v.mineIsOrigin ? "Your start" : "Your stop"}</p>
+            <p className="flex items-center gap-1.5 text-[0.8125rem] font-semibold opacity-75"><MapPinIcon className="size-4" />{v.who ? `${v.who}'s ${v.mineIsOrigin ? "start" : "stop"}` : v.mineIsOrigin ? "Your start" : "Your stop"}</p>
             <div className="flex gap-1.5">
-              {ticket && ticket.code !== mine.code ? <Button size="sm" variant="secondary" aria-label={`Use your ticket's stop, ${ticket.name}`} onClick={() => acts.pick(ticket.code)}>Ticket: {ticket.code}</Button> : null}
-              <Button size="sm" variant="secondary" aria-label="Change your stop" onClick={change}>Change</Button>
+              {ticket && ticket.code !== mine.code ? <Button size="sm" variant="ghost" className={onSky} aria-label={`Use your ticket's stop, ${ticket.name}`} onClick={() => acts.pick(ticket.code)}>Ticket: {ticket.code}</Button> : null}
+              <Button size="sm" variant="ghost" className={onSky} aria-label="Change your stop" onClick={change}>Change</Button>
             </div>
           </div>
           <div>
             <h2 id="hero-place" className="text-2xl leading-tight font-bold tracking-tight">{mine.name}</h2>
             <div className="mt-1 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-              <p className={cn("text-[3.25rem] leading-none font-bold tracking-tighter", v.unreported && "text-3xl text-muted-foreground")}>
+              <p className={cn("text-[3.25rem] leading-none font-bold tracking-tighter", v.unreported && "text-3xl opacity-80")}>
                 {v.unreported ? <small className="text-base font-medium tracking-normal">Expected </small> : null}
                 <Time iso={v.time} approx={v.approxTime} />
               </p>
               <div className="min-w-fit">
                 <p className="tn font-semibold">{v.when}</p>
-                <p className="text-[0.8125rem] text-muted-foreground">{dayLabel(v.time)}</p>
+                <p className="text-[0.8125rem] opacity-75">{dayLabel(v.time)}</p>
               </div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <Chips list={v.chips} />
-            {!mine.passed && !v.past && mine.platform ? <Badge variant="outline" className="tn">{mine.platformUsual ? "Usually platform" : "Platform"} {mine.platform}</Badge> : null}
+            {!mine.passed && !v.past && mine.platform ? <Badge className={cn(onSky, "tn text-foreground")}>{mine.platformUsual ? "Usually platform" : "Platform"} {mine.platform}</Badge> : null}
           </div>
 
           <div role="img" aria-label={`${v.kmDone} of ${v.kmTotal} km covered`} className="pt-3">
-            <div className="relative h-2 rounded-full bg-secondary">
-              <motion.div className="absolute inset-y-0 left-0 rounded-full bg-train" initial={{ width: 0 }} animate={{ width: `${share}%` }} transition={{ type: "spring", stiffness: 60, damping: 18 }} />
+            <div className="relative h-3 rounded-full bg-current/15">
+              <motion.div className="absolute inset-y-0 left-0 rounded-full" style={{ background: RIBBON }} initial={{ width: 0 }} animate={{ width: `${share}%` }} transition={{ type: "spring", stiffness: 60, damping: 18 }} />
               {v.halts.map((s: any) => (
-                <i key={s.code} style={{ left: `${Math.min(100, Math.max(0, (((s.km || 0) - (origin.km || 0)) / v.kmTotal) * 100))}%` }} className={cn("absolute top-1/2 size-1 -translate-1/2 rounded-full bg-card", s === mine && "size-3.5 border-[3px] border-primary")} />
+                <i key={s.code} style={{ left: `${Math.min(100, Math.max(0, (((s.km || 0) - (origin.km || 0)) / v.kmTotal) * 100))}%` }} className={cn("absolute top-1/2 size-1 -translate-1/2 rounded-full bg-white", s === mine && "size-3.5 border-[3px] border-[#0d1033]")} />
               ))}
               {v.phase === "running" ? (
-                <motion.span initial={{ left: "0%" }} animate={{ left: `${Math.min(97, Math.max(3, share))}%` }} transition={{ type: "spring", stiffness: 60, damping: 18 }} className="absolute top-1/2 grid size-7 -translate-1/2 place-items-center rounded-full border-2 border-card bg-train text-white shadow-md">
+                <motion.span initial={{ left: "0%" }} animate={{ left: `${Math.min(97, Math.max(3, share))}%` }} transition={{ type: "spring", stiffness: 60, damping: 18 }} className="absolute top-1/2 grid size-8 -translate-1/2 place-items-center rounded-full bg-foreground text-background shadow-lg">
                   <TrainFrontIcon className="size-4" />
                 </motion.span>
               ) : null}
             </div>
-            <p className="tn mt-3 flex justify-between text-[0.8125rem] text-muted-foreground">
+            <p className="tn mt-3 flex justify-between text-[0.8125rem] opacity-75">
               <span>{origin.code}</span>
               <b className="font-semibold text-foreground">{v.kmDone} of {v.kmTotal} km</b>
               <span>{dest.code}</span>
             </p>
           </div>
           {v.ride ? (
-            <p className="tn text-[0.8125rem] text-muted-foreground">
+            <p className="tn text-[0.8125rem] opacity-75">
               {[`From ${v.ride.from}`, v.ride.ms > 0 ? duration(v.ride.ms) : null, v.ride.km ? `${Math.round(v.ride.km).toLocaleString("en-US")} km` : null, v.ride.overnight ? "overnight" : null].filter(Boolean).join(" · ")}
             </p>
           ) : null}
-        </Panel>
+        </Sky>
         {after}
 
         <Panel aria-live="polite" role="region" aria-label="Where the train is">

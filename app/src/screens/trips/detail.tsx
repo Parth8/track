@@ -1,10 +1,9 @@
 import * as React from "react";
 import { ArmchairIcon, CalendarPlusIcon, ChevronRightIcon, ClockIcon, CopyIcon, ExternalLinkIcon, GlobeIcon, PencilIcon, PlaneIcon, ShareIcon, TicketIcon, TrainFrontIcon, Trash2Icon } from "lucide-react";
-import { ago, clock, dateKey, dayShift, duration, flightNo, fmtMin, LATE_FROM, delayTone, tzOffset } from "~/util.js";
+import { ago, clock, dateKey, dayShift, duration, flightNo, fmtMin, LATE_FROM, delayChip, delayTone, tzOffset } from "~/util.js";
 import { catchUpFlight } from "~/catch-up.js";
 import { boardDay, bookingDue, isFlight, isLiveNow, isPast, isTrackable, journeyById, journeyIcs, removeJourney, stopOf, tripStage } from "~/journeys.js";
 import { describeChange } from "~/know.js";
-import { lateText } from "~/insights.js";
 import { passesFor } from "~/passes.js";
 import { checkBooking, CLASS_NAMES, daysUntil, hasArrival, latest, realChanges, recordOf, resultChip, shortDay, timesNote, tripMin, tripNumber, tripTitle, tzFrom, tzTo, withYear } from "~/trips.js";
 import { zoneLong, zoneName } from "~/zones.js";
@@ -96,7 +95,7 @@ function LiveFold({ j }: { j: any }) {
   const I = fl ? PlaneIcon : TrainFrontIcon;
   return (
     <Collapsible open={on} onOpenChange={(o) => (set(o), o ? open.add(j.id) : open.delete(j.id))}>
-      <CollapsibleTrigger className="group/l press flex w-full items-center gap-3 rounded-3xl bg-primary p-4 text-left text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <CollapsibleTrigger className="group/l press flex w-full items-center gap-3 rounded-3xl rails bg-primary p-4 pb-5 text-left text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <span className="relative grid size-11 shrink-0 place-items-center rounded-2xl bg-primary-foreground/15"><I className="size-5" />{isLiveNow(j) ? <i aria-hidden className="absolute -top-0.5 -right-0.5 size-3 animate-pulse rounded-full bg-success ring-2 ring-primary" /> : null}</span>
         <span className="min-w-0 flex-1 leading-snug"><b className="block font-semibold">Live status</b><span className="block text-sm opacity-90">{sub}</span></span>
         <ChevronRightIcon aria-hidden className="size-5 shrink-0 transition-transform duration-300 group-data-[state=open]/l:rotate-90" />
@@ -134,7 +133,7 @@ function Ends({ j }: { j: any }) {
     const off = Number.isFinite(late) && Math.abs(late!) >= LATE_FROM;
     return (
       <div className="relative flex items-start gap-3 pl-7">
-        <i aria-hidden className={cn("absolute top-1.5 left-0 z-10 size-3.5 rounded-full border-[3px] bg-card", from ? "border-train" : "border-primary")} />
+        <i aria-hidden className={cn("absolute top-1.5 left-0 z-10 size-3.5 rounded-full border-[3px] bg-card", fl ? "border-flight" : "border-train")} />
         <div className="min-w-0 flex-1 leading-snug">
           <p className="font-semibold">{place.name} {place.code && place.code !== place.name ? <span className="tn text-sm font-medium text-muted-foreground">{place.code}</span> : null}</p>
           {sub ? <p className="text-[0.8125rem] text-muted-foreground">{sub}</p> : null}
@@ -145,13 +144,14 @@ function Ends({ j }: { j: any }) {
           <div className="shrink-0 text-right leading-snug">
             <Time iso={at} tz={tz} approx={soft} shift={Math.max(0, dayShift(at, bd, tz))} className="block text-xl leading-tight font-bold tracking-tight" />
             <small className="block text-[0.8125rem] text-muted-foreground">{shortDay(dateKey(at, tz))}</small>
-            {off ? <small className="tn block text-[0.8125rem]"><s aria-label={`Planned ${clock(plan, tz)}`} className="text-muted-foreground">{clock(plan, tz)}</s> <span className={toneInk[delayTone(late) || ""]}>{lateText(late)}</span></small> : null}
+            {off ? <small className="tn block text-[0.8125rem]"><s aria-label={`Planned ${clock(plan, tz)}`} className="text-muted-foreground">{clock(plan, tz)}</s> <span className={toneInk[delayTone(late) || ""]}>{(delayChip(late) as any)?.text}</span></small> : null}
           </div>
         ) : null}
       </div>
     );
   };
-  const ms = held?.dep && held.arr ? Date.parse(held.arr) - Date.parse(held.dep) : tripMin(j) > 0 ? tripMin(j) * 60000 : null;
+  const span = Date.parse(held?.arr || r?.arrActual || j.arr) - Date.parse(held?.dep || r?.depActual || j.dep);
+  const ms = !j.noTimes && span > 0 ? span : tripMin(j) > 0 ? tripMin(j) * 60000 : null;
   const facts = r?.travelMin > 0 ? "" : [ms ? duration(ms) : null, fl && j.km ? `${Math.round(j.km).toLocaleString("en-US")} km` : null].filter(Boolean).join(" · ");
   return (
     <Panel className="gap-0">

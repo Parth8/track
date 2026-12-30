@@ -75,6 +75,7 @@ export function installWay() {
 
 export function onInstallChange(fn) {
   listeners.add(fn);
+  return () => listeners.delete(fn);
 }
 
 /** Show the browser's install dialog. Resolves true if the person said yes. */

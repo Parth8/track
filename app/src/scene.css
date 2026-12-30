@@ -1,0 +1,131 @@
+/* The landscapes behind each tab (components/app/scene.tsx). Pale by day so words read on them,
+   deep in the dark theme. --sc-sky-a is the top of the sky, --sc-1 to 3 the land from far to near. */
+[data-scene] {
+  --sc-cloud: #fff;
+  --sc-glass: #cfeaff;
+  --sc-train: #22306b;
+  --sc-star: #fff;
+  --sc-pier: #6f7fc4;
+  --sc-tree: #2f8f6f;
+  --sc-sun: #ffc93d;
+}
+[data-scene="hills"] { --sc-sky-a: #a9dcff; --sc-sky-b: #e2f4ff; --sc-1: #b5e3e8; --sc-2: #92dcb9; --sc-3: #5cc894; --sc-page: #eaf6fb; }
+[data-scene="hills"][data-light="dawn"] { --sc-sky-a: #ffd3c4; --sc-sky-b: #fff0d8; --sc-1: #f3c3cf; --sc-2: #b9dcb0; --sc-sun: #ff9a5a; }
+[data-scene="hills"][data-light="golden"] { --sc-sky-a: #ffcfa3; --sc-sky-b: #fff0cf; --sc-1: #f5b9a8; --sc-2: #c3d796; --sc-3: #7fc58a; --sc-sun: #ff8f3f; }
+[data-scene="hills"][data-light="dusk"] { --sc-sky-a: #d3c6ff; --sc-sky-b: #ffd9e0; --sc-1: #c4b0ea; --sc-2: #9dbde0; --sc-3: #69b9b4; --sc-sun: #fff6d8; }
+[data-scene="hills"][data-light="night"] { --sc-sky-a: #bcc6ff; --sc-sky-b: #e0e6ff; --sc-1: #aab6f0; --sc-2: #8aaae0; --sc-3: #64a9bd; --sc-sun: #fff8df; }
+[data-scene="coast"] { --sc-sky-a: #ffcdb0; --sc-sky-b: #ffeed2; --sc-1: #f4a98c; --sc-2: #7fd6e6; --sc-3: #46bfd6; --sc-page: #fff3ea; --sc-sun: #ff8a4a; --sc-pier: #b8637a; }
+[data-scene="road"] { --sc-sky-a: #b3eedb; --sc-sky-b: #e9fbee; --sc-1: #a4e4d2; --sc-2: #7fd9ad; --sc-3: #4fc48c; --sc-page: #e9f8f1; --sc-tree: #1f7f62; --sc-pier: #b07a4a; }
+[data-scene="city"] { --sc-sky-a: #bccbff; --sc-sky-b: #e8edff; --sc-1: #b3c1f7; --sc-2: #7f92e6; --sc-3: #6678d6; --sc-page: #eef1ff; --sc-pier: #46549f; --sc-sun: #ffdf73; }
+[data-scene="peaks"] { --sc-sky-a: #dbc5ff; --sc-sky-b: #ffe2ec; --sc-1: #d3b7f3; --sc-2: #a78fe0; --sc-3: #7fb6c9; --sc-page: #f6f0ff; --sc-tree: #3c6f9a; }
+
+[data-theme="dark"] [data-scene] { --sc-cloud: #33457f; --sc-glass: #ffe9a8; --sc-train: #dfe6ff; --sc-star: #dfe6ff; --sc-pier: #3a4684; --sc-tree: #0e3b44; --sc-sun: #ffe6a0; }
+[data-theme="dark"] [data-scene="hills"] { --sc-sky-a: #0c1638; --sc-sky-b: #1f3a78; --sc-1: #1c3468; --sc-2: #15405a; --sc-3: #0f4a4c; --sc-page: #0a1322; }
+[data-theme="dark"] [data-scene="hills"]:is([data-light="dawn"], [data-light="golden"], [data-light="dusk"]) { --sc-sky-a: #1b1440; --sc-sky-b: #6b3a63; --sc-1: #46305f; --sc-2: #2a3f63; }
+[data-theme="dark"] [data-scene="coast"] { --sc-sky-a: #24133a; --sc-sky-b: #7a3a4f; --sc-1: #4d2748; --sc-2: #17406b; --sc-3: #113153; --sc-page: #160f1c; --sc-sun: #ff9a62; --sc-pier: #5a3560; }
+[data-theme="dark"] [data-scene="road"] { --sc-sky-a: #07211f; --sc-sky-b: #17544c; --sc-1: #14463f; --sc-2: #0f5241; --sc-3: #0b4334; --sc-page: #08171a; }
+[data-theme="dark"] [data-scene="city"] { --sc-sky-a: #0b1036; --sc-sky-b: #2b3a86; --sc-1: #1f2b68; --sc-2: #182152; --sc-3: #111840; --sc-page: #0a0f24; }
+[data-theme="dark"] [data-scene="peaks"] { --sc-sky-a: #170d33; --sc-sky-b: #4e2c6b; --sc-1: #35235c; --sc-2: #281c50; --sc-3: #16304a; --sc-page: #110c20; }
+
+.scene { background: linear-gradient(var(--sc-sky-a), var(--sc-sky-b) 85%); }
+.scene-wash { background: linear-gradient(var(--sc-page), color-mix(in oklab, var(--sc-page) 35%, var(--background)) 100%); }
+.scene-wash svg { opacity: 0.13; }
+[data-theme="dark"] .scene-wash svg { opacity: 0.16; }
+.sc-sway { animation: sc-sway 19s ease-in-out infinite alternate; }
+@keyframes sc-sway { from { transform: translate(-8px, 14px); } to { transform: translate(10px, -14px) rotate(-2deg); } }
+/* On a wide screen the drawing widens with it, and its horizon (80 from the foot of 180) stays at one
+   height: a bigger land must not climb over the title. */
+.scene-land { width: max(100%, 1200px); max-width: none; aspect-ratio: 1200 / 180; transform: translate(-50%, calc(44.444% - 80px)); }
+/* The land meets the page without an edge */
+.scene-top { mask-image: linear-gradient(#000 calc(100% - 2.75rem), transparent); }
+
+/* They move by transform and opacity alone */
+.scene :is(.sc-drift, .sc-float, .sc-bob, .sc-breathe, .sc-beam, .sc-blink, .sc-drop) { transform-box: fill-box; transform-origin: center; }
+.sc-rise { animation: sc-rise 0.9s cubic-bezier(0.2, 0.9, 0.25, 1) backwards; animation-delay: calc(var(--i) * 70ms); }
+.sc-drift { animation: sc-drift 50s ease-in-out infinite alternate; }
+.sc-float { animation: sc-float 7s ease-in-out infinite alternate; }
+.sc-bob { animation: sc-bob 3.6s ease-in-out infinite alternate; }
+.sc-breathe { animation: sc-breathe 4.5s ease-in-out infinite alternate; }
+.sc-glint { animation: sc-glint 2.6s ease-in-out infinite alternate; }
+.sc-wave { animation: sc-wave 5s linear infinite; }
+.sc-blink { animation: sc-blink 2.8s ease-in-out infinite alternate; }
+.sc-beam { transform-origin: 100% 50% !important; animation: sc-beam 6s ease-in-out infinite alternate; }
+.sc-dash { animation: sc-dash 1.4s linear infinite; }
+.sc-drop { transform-origin: 50% 100% !important; animation: sc-drop 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; animation-delay: calc(0.45s + var(--i) * 120ms); }
+.sc-lay { stroke-dasharray: 1; animation: sc-lay 1.1s cubic-bezier(0.3, 0.8, 0.3, 1) backwards; animation-delay: calc(0.15s + var(--i) * 70ms); }
+svg[data-away] * { animation-play-state: paused !important; }
+@keyframes sc-rise { from { transform: translateY(46px); } }
+@keyframes sc-drift { from { transform: translateX(-46px); } to { transform: translateX(46px); } }
+@keyframes sc-float { from { transform: translate(-10px, 5px) rotate(-3deg); } to { transform: translate(14px, -7px) rotate(3deg); } }
+@keyframes sc-bob { from { transform: translateY(2px) rotate(-3deg); } to { transform: translateY(-2px) rotate(4deg); } }
+@keyframes sc-breathe { to { transform: scale(1.25); } }
+@keyframes sc-glint { from { opacity: 0.35; } }
+@keyframes sc-wave { to { transform: translateX(60px); } }
+@keyframes sc-blink { from { opacity: 0.35; } }
+@keyframes sc-beam { from { transform: rotate(-16deg) scaleX(0.9); } to { transform: rotate(20deg); } }
+@keyframes sc-dash { to { stroke-dashoffset: -14; } }
+@keyframes sc-drop { from { transform: translateY(-26px) scale(0.4); opacity: 0; } }
+@keyframes sc-lay { from { stroke-dashoffset: 1; } }
+/* Scrolling down leaves the view behind, slower than the page */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .title-peek { animation: sc-behind linear both; animation-timeline: scroll(root); animation-range: 0 200px; }
+    @keyframes sc-behind { to { transform: translateY(96px); } }
+  }
+}
+
+/* What goes by a status page's window: one tile's width, then again */
+.pass-by { animation: pass-by linear infinite; }
+@keyframes pass-by { to { transform: translateX(-600px); } }
+
+/* A tab's world: one colour, three strengths. --world fills, --world-soft is a surface, --world-ink reads on it. */
+:root, [data-theme="light"] { --world: #45a6ff; --world-soft: #d2eaff; --world-ink: #0c4a86; }
+[data-world="coast"], [data-world="coast"] [data-theme="light"] { --world: #ff8f5e; --world-soft: #ffe1d1; --world-ink: #8f3511; }
+[data-world="road"], [data-world="road"] [data-theme="light"] { --world: #3fcb9a; --world-soft: #cdf4e3; --world-ink: #0b5f45; }
+[data-world="city"], [data-world="city"] [data-theme="light"] { --world: #7587ff; --world-soft: #e0e5ff; --world-ink: #313fae; }
+[data-world="peaks"], [data-world="peaks"] [data-theme="light"] { --world: #b385fb; --world-soft: #ecdfff; --world-ink: #5e2ea6; }
+[data-theme="dark"], [data-theme="dark"] [data-theme="dark"] { --world-soft: #143a63; --world-ink: #a9d6ff; }
+[data-theme="dark"][data-world="coast"], [data-world="coast"] [data-theme="dark"] { --world-soft: #5a2c1a; --world-ink: #ffc4a6; }
+[data-theme="dark"][data-world="road"], [data-world="road"] [data-theme="dark"] { --world-soft: #11493a; --world-ink: #9cecce; }
+[data-theme="dark"][data-world="city"], [data-world="city"] [data-theme="dark"] { --world-soft: #283172; --world-ink: #c5ceff; }
+[data-theme="dark"][data-world="peaks"], [data-world="peaks"] [data-theme="dark"] { --world-soft: #41296b; --world-ink: #dcc4ff; }
+
+/* The colours of things you hold: a train's ticket, a flight's, a journey's, a question, you, a pass.
+   Each is lit from its top left by a warmer or lighter neighbour on the colour wheel and turns, at the
+   far corner, to the one on its other side, so it shifts in hue and never just gets darker. Over it,
+   the rings of an old sunburst poster and the grain of its print. Same in both themes, always dark ink. */
+:is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun) {
+  --rings: 100% 0%;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .05 0 0 0 0 .06 0 0 0 0 .2 0 0 0 .55 -.17'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E") 0 0 / 160px,
+    repeating-radial-gradient(circle at var(--rings), oklch(1 0 0 / 0%) 0 15px, oklch(1 0 0 / 17%) 16px 29px, oklch(1 0 0 / 0%) 30px),
+    radial-gradient(95% 85% at 0% 0%, var(--h-light), transparent 62%),
+    radial-gradient(90% 110% at 100% 100%, var(--h-far), transparent 65%),
+    var(--h-base);
+  color: #0d1033;
+}
+.hue-train { --h-light: #ffe08a; --h-base: #ff9f5f; --h-far: #ff7fa3; }
+.hue-flight { --h-light: #b5f3f5; --h-base: #6cc0ff; --h-far: #9c9bff; }
+.hue-journey { --h-light: #ecf794; --h-base: #6fe3a8; --h-far: #4cc9ee; }
+.hue-ask { --h-light: #ffc9ea; --h-base: #b8a5ff; --h-far: #74b6ff; }
+.hue-you { --h-light: #ffd98a; --h-base: #ff9fc0; --h-far: #b592ff; }
+.hue-sun { --h-light: #fff39c; --h-base: #ffc94a; --h-far: #ff9470; }
+:nth-child(3n + 2):is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun) { --rings: 0% 110%; }
+:nth-child(3n):is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun) { --rings: 110% 100%; }
+/* A soft card in its tab's colour, turning a little towards the paper */
+.world-card { background: radial-gradient(100% 120% at 0% 0%, var(--world-soft), transparent 75%), radial-gradient(90% 120% at 100% 100%, color-mix(in oklab, var(--world) 42%, var(--card)), transparent 80%), var(--card); color: var(--world-ink); }
+
+/* How deep a tab's title stands behind its horizon */
+.title-peek { padding-top: var(--sink, 0.75rem); }
+[data-peek="coast"] { --sink: 1.75rem; }
+[data-peek="road"] { --sink: 0.9rem; }
+[data-peek="city"] { --sink: 1rem; }
+[data-peek="peaks"] { --sink: 1.1rem; }
+
+/* The land under a status page's sky has that sky's light, whatever the theme */
+[data-sky] .scene-pass { --sc-1: #bfe0d6; --sc-2: #7fcfaa; --sc-3: #45ae86; }
+[data-sky="dawn"] .scene-pass, [data-sky="golden"] .scene-pass { --sc-1: #f2b9a4; --sc-2: #b7c98a; --sc-3: #5fae82; }
+[data-sky="dusk"] .scene-pass { --sc-1: #4a4a86; --sc-2: #27426e; --sc-3: #163456; }
+[data-sky="night"] .scene-pass { --sc-1: #1d3c74; --sc-2: #14305a; --sc-3: #0d2445; }
+[data-sky] .scene-clouds { --sc-1: oklch(1 0 0 / 55%); --sc-2: oklch(1 0 0 / 80%); }
+:is([data-sky="dusk"], [data-sky="night"]) .scene-clouds { --sc-1: #26437f; --sc-2: #345394; }

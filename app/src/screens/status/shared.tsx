@@ -42,7 +42,7 @@ export function SharedTrip({ run, d }: { run: Run; d: any }) {
   };
   return (
     <Panel role="region" aria-label="Shared with you" className="gap-4">
-      <p className="flex items-center gap-2 text-sm font-semibold text-primary"><SendIcon className="size-4" />Shared with you</p>
+      <p className="flex items-center gap-2 text-sm font-semibold text-link"><SendIcon className="size-4" />Shared with you</p>
       {step === "who" ? (
         <>
           <Whose value={who} onChange={setWho} />

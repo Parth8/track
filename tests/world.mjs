@@ -15,6 +15,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 export function serve() {
   const s = createServer((req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname));
+    if (path === "/index.html") return void res.writeHead(307, { Location: "/" }).end(); // as Cloudflare serves it
     const file = join(DIST, path.endsWith("/") ? `${path}index.html` : path);
     try {
       const body = readFileSync(file);

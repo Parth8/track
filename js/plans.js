@@ -14,7 +14,7 @@
 // Times are ISO strings; tz is the zone they were typed in (a train is India's; a flight's are
 // its airports', from Trips; anything else, the phone's when you added it).
 
-import { dtf, isZone } from "./util.js";
+import { dtf, isZone, keepDamaged } from "./util.js";
 
 const KEY = "plans";
 const MAX = 60;
@@ -42,6 +42,7 @@ export function legTitle(l) {
   if (isStay(l)) return placeOnly(l.from) || "Stay";
   if (l.mode === "flight" && l.no) return `Flight ${String(l.no).replace(/^([A-Z0-9]{2})(\d)/, "$1 $2")}`;
   if (l.mode === "train" && l.no) return `Train ${l.no}`;
+  if (l.line && (MODE_NAME[l.mode] || "").toLowerCase().includes(l.line.trim().toLowerCase())) return MODE_NAME[l.mode]; // "Cab": said by the way itself
   return l.line ? `${MODE_NAME[l.mode] || "Leg"} · ${l.line}` : MODE_NAME[l.mode] || "Leg";
 }
 
@@ -55,8 +56,11 @@ const newId = (p) => `${p}${Date.now().toString(36)}${Math.random().toString(36)
 export function loadPlans() {
   try {
     const list = JSON.parse(localStorage.getItem(KEY) || "[]");
-    return Array.isArray(list) ? list.filter((p) => p && p.id && Array.isArray(p.legs)).map(tidyPlan) : [];
+    const good = Array.isArray(list) ? list.filter((p) => p && p.id && Array.isArray(p.legs)) : [];
+    if (good.length !== list?.length) keepDamaged(KEY);
+    return good.map(tidyPlan);
   } catch {
+    keepDamaged(KEY);
     return [];
   }
 }
@@ -425,7 +429,8 @@ export function importPlans(list, tripIds = new Map()) {
   const added = [];
   for (const p of list.slice(0, 500)) {
     if (!p || typeof p.id !== "string" || !/^[a-z0-9]{4,24}$/i.test(p.id) || ids.has(p.id)) continue;
-    const clean = fromShared({ name: p.name, legs: p.legs }, 200);
+    // (one with no legs yet is still a journey you named)
+    const clean = Array.isArray(p.legs) && !p.legs.length ? { name: String(p.name || "").slice(0, 60) || "A journey", legs: [] } : fromShared({ name: p.name, legs: p.legs }, 200);
     if (!clean) continue;
     if (have.length + added.length >= MAX) {
       full = true;

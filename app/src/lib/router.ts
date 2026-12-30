@@ -61,7 +61,6 @@ export type Route = ReturnType<typeof readRoute>;
 
 let route = readRoute();
 let tab: Screen = TABS.includes(route.screen) ? route.screen : route.screen === "ask" ? "home" : "search";
-let popped = false;
 const subs = new Set<() => void>();
 const tell = () => subs.forEach((fn) => fn());
 const subscribe = (fn: () => void) => (subs.add(fn), () => void subs.delete(fn));
@@ -69,30 +68,75 @@ const subscribe = (fn: () => void) => (subs.add(fn), () => void subs.delete(fn))
 export const useRoute = () => useSyncExternalStore(subscribe, () => route);
 export const useTab = () => useSyncExternalStore(subscribe, () => tab);
 export const currentRoute = () => route;
-/** Did the last move come from Back or Forward? (A list then returns to where you were.) */
-export const cameBack = () => popped;
 export const onRoute = subscribe;
 
 const scrolls = new Map<string, number>();
 
+/** Fetches a screen's code (app.tsx): it's waited for, a moment, so nobody sees an empty page slide in. */
+let ready: (s: Screen) => Promise<unknown> | null = () => null;
+export const screensFrom = (fn: typeof ready) => void (ready = fn);
+
+/* The card that was tapped, when it has a [data-morph]: it grows into the next screen's [data-hero],
+   and Back shrinks it into its place again. */
+let tapped: HTMLElement | null = null;
+const cameFrom: string[] = [];
+addEventListener("click", (e) => {
+  const el = (e.target as Element).closest?.("a, button");
+  tapped = (el?.querySelector<HTMLElement>("[data-morph]") ?? el?.closest<HTMLElement>("[data-morph]")) || null;
+}, true);
+const named = (el: HTMLElement | null | undefined, name: string) => void (el && (el.style.viewTransitionName = name));
+const onScreen = (el: HTMLElement | null | undefined) => {
+  const b = el?.getBoundingClientRect();
+  return !!b && b.bottom > 0 && b.top < innerHeight;
+};
+let turn = 0;
+let settling: ReturnType<typeof setTimeout>;
+/** The new screen's cards settle in, once. */
+export function settleIn() {
+  document.documentElement.dataset.enter = "";
+  clearTimeout(settling);
+  settling = setTimeout(() => delete document.documentElement.dataset.enter, 900);
+}
+
 function go(opts: { pop?: boolean; instant?: boolean; back?: boolean; keepScroll?: boolean } = {}) {
   const from = route;
   const to = readRoute();
+  const me = ++turn;
   const apply = () => {
-    route = to;
-    popped = !!opts.pop;
+    if (me === turn) route = to;
     if (TABS.includes(to.screen)) tab = to.screen;
     else if (to.screen === "results") tab = "search";
+    if (!opts.pop && !opts.instant && from.screen !== to.screen) settleIn();
     flushSync(tell);
     if (!opts.keepScroll) window.scrollTo({ top: opts.pop ? scrolls.get(location.search) || 0 : 0, behavior: "instant" });
   };
   const same = from.screen === to.screen && from.no === to.no;
   if (!document.startViewTransition || prefersReducedMotion() || opts.instant || same || document.hidden) return apply();
+  const wait = ready(to.screen);
+  if (!wait) return move();
+  Promise.race([wait.catch(() => null), new Promise((r) => setTimeout(r, 1200))]).then(() => me === turn && move());
+
+  function move() {
   const deeper = DEPTH[to.screen] - DEPTH[from.screen];
-  document.documentElement.dataset.nav = deeper > 0 ? "push" : deeper < 0 || opts.back ? "pop" : "fade";
-  const t = document.startViewTransition(apply);
+  document.documentElement.dataset.nav = deeper > 0 ? "push" : deeper < 0 || opts.back ? "pop" : TABS.indexOf(to.screen) > TABS.indexOf(from.screen) ? "right" : TABS.indexOf(to.screen) >= 0 && TABS.indexOf(from.screen) >= 0 ? "left" : "fade";
+  // What was tapped, or on the way back, the top of the screen being left
+  const key = opts.pop ? cameFrom.pop() : (cameFrom.push(tapped?.dataset.morph || ""), tapped?.dataset.morph);
+  const hero = () => document.querySelector<HTMLElement>("[data-hero]");
+  const card = () => [...document.querySelectorAll<HTMLElement>("[data-morph]")].find((x) => x.dataset.morph === key);
+  const old = key ? (opts.pop ? hero() : tapped) : null;
+  let fresh: HTMLElement | null | undefined = null;
+  tapped = null;
+  if (onScreen(old)) (named(old, "hero"), (document.documentElement.dataset.nav = "morph"));
+  const t = document.startViewTransition(() => {
+    apply();
+    if (!onScreen(old) && !old) return;
+    named(old, "");
+    fresh = opts.pop ? card() : hero();
+    onScreen(fresh) ? named(fresh, "hero") : (document.documentElement.dataset.nav = opts.pop ? "pop" : "push");
+  });
   t.ready.catch(() => {}); // cancelled by the keyboard opening, say: the page has already changed
-  t.finished.catch(() => {}).finally(() => delete document.documentElement.dataset.nav);
+  t.finished.catch(() => {}).finally(() => (named(fresh, ""), me === turn && delete document.documentElement.dataset.nav));
+  }
 }
 
 export const hrefOf = (params: Params) => {
@@ -150,7 +194,6 @@ export function openOverlay(close: () => void) {
     });
   };
 }
-export const overlayOpen = () => overlays.length > 0;
 
 window.addEventListener("popstate", () => {
   depth = Math.max(0, depth - 1);

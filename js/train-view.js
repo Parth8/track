@@ -41,10 +41,12 @@ export function trainView(run, ctx = {}) {
   const boarding = boardStop && boardStop !== mine && !boardStop.passed && !boardStop.actual?.dep ? boardStop : null;
   const boardTime = boarding ? bestDep(boarding) : null;
   const boardUntil = boardTime ? Date.parse(boardTime) - Date.now() : null;
-  const boardIn = boarding ? (boardUntil > 0 ? `Leaves in ${duration(boardUntil)}` : "Due to leave") : null;
+  const notice = cancelNotice(j); // nothing is counted down to while the railway speaks of cancelling it
+  const boardIn = boarding ? notice ? "Timetable time" : (boardUntil > 0 ? `Leaves in ${duration(boardUntil)}` : "Due to leave") : null;
 
   let when;
   if (past) when = "Timetable times";
+  else if (notice) when = "Timetable time";
   else if (unreported) when = "Not reported";
   else if (mine.passed) when = mineIsOrigin ? "Departed" : "Arrived";
   else if (until != null && until > 0) when = `${mineIsOrigin ? "Departs" : "Arrives"} in ${duration(until)}`;
@@ -52,7 +54,7 @@ export function trainView(run, ctx = {}) {
 
   const chips = [];
   if (past) chips.push({ cls: "info", text: "No record for this day" });
-  else if (phase === "not_started" && !mine.passed) chips.push(cancelNotice(j) || { cls: "info", text: "Not started yet" });
+  else if (phase === "not_started" && !mine.passed) chips.push(notice || { cls: "info", text: "Not started yet" });
   // While it runs, the delay shown everywhere is the one in the latest report, not a forecast.
   const runDelay = !mine.passed && !unreported ? nowDelay(j) : null;
   const rc = delayChip(runDelay);

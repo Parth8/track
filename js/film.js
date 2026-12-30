@@ -9,21 +9,22 @@
 // Canvas only, in a space 1080 wide; H is as tall as the screen is (1920 for a story).
 
 import { drawBall } from "./globe.js";
+import { replay } from "./film-replay.js";
 
 export const W = 1080;
 const N = 420; // points along the line
 const TAU = Math.PI * 2;
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-const lerp = (a, b, k) => a + (b - a) * k;
-const out = (k) => 1 - (1 - clamp(k)) ** 4;
-const both = (k) => ((k = clamp(k)), k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2);
+export const lerp = (a, b, k) => a + (b - a) * k;
+export const out = (k) => 1 - (1 - clamp(k)) ** 4;
+export const both = (k) => ((k = clamp(k)), k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2);
 /** Past the mark a little, then back: things that land. */
 const land = (k) => ((k = clamp(k)), k === 1 ? 1 : 1 - 2 ** (-9 * k) * Math.cos(k * 9));
 export const MORPH = 1.15; // seconds the line takes from one shape to the next
 
 const font = (x, size, weight) => (x.font = `${weight} ${size}px "Geist Variable", system-ui, sans-serif`);
 /** The largest size up to `size` at which it fits. */
-function fit(x, text, size, weight, width) {
+export function fit(x, text, size, weight, width) {
   font(x, size, weight);
   const w = x.measureText(text).width;
   const s = w > width ? Math.floor((size * width) / w) : size;
@@ -164,7 +165,7 @@ export function rider(x, pts, at, kind, color, edge, size = 1) {
 /* ---------------- words ---------------- */
 
 /** Words that rise out of their own line, one after another. */
-function rise(x, text, px, py, size, weight, color, t, { width = 936, lead = 1.3, align = "left" } = {}) {
+export function rise(x, text, px, py, size, weight, color, t, { width = 936, lead = 1.3, align = "left" } = {}) {
   font(x, size, weight);
   const rows = [[]];
   let w = 0;
@@ -234,7 +235,7 @@ export function frame(x, { scene, prev, prevT = 60, t, H, C, mark = false, bleed
   const T = Math.min(t, 60);
   const k = prev ? clamp(T / MORPH) : 1;
   const low = scene.last && scene.kicker ? 140 : 0; // a button sits under these words
-  const at = { H, C, t: T, cx: W / 2, cy: (H - 380 - low) / 2, r: Math.min(400, (H - 900 - low) / 2), prevT: prev ? prevT : 0 };
+  const at = { H, C, t: T, cx: W / 2, cy: (H - 380 - low) / 2, r: Math.min(400, (H - 900 - low) / 2), bleed, prevT: prev ? prevT : 0 };
   const was = { ...at, t: prevT, prevT: 0 };
   const shape = scene.shape(at);
   const line = between(k < 1 && prev.shape(was), shape, k);
@@ -320,7 +321,8 @@ function ball(x, a, S, { lines, grow, near }) {
   x.beginPath();
   x.arc(a.cx, a.cy, a.r - 6, 0, TAU);
   x.clip();
-  drawBall(x, { cx: a.cx, cy: a.cy, r, w: W, h: a.H, lon: near.lon, lat: near.lat, land: S.land, lines, grow, scale: 3.4, col: { sea: alpha(a.C.mist, 0.08), land: alpha(a.C.mist, 0.45), train: a.C.tangerine, flight: a.C.sky } });
+  // (its sun stands to the left of the viewer: evening on one side, city lights on)
+  drawBall(x, { real: S.real, sun: [near.lon - 48, 12], fine: Math.min(1, x.getTransform().a), beat: a.t, cx: a.cx, cy: a.cy, r, w: W, h: a.H, lon: near.lon, lat: near.lat, land: S.land, lines, grow, scale: 3.4, col: { sea: alpha(a.C.mist, 0.08), land: alpha(a.C.mist, 0.45), train: a.C.tangerine, flight: a.C.sky } });
   x.restore();
 }
 
@@ -355,10 +357,11 @@ export function scenes(S) {
         const k = both(a.t / 2.2);
         const from = turning(Math.max(0, a.prevT - MORPH * 0.55));
         const spin = ((S.view.lon - from.lon + 540) % 360) - 180;
-        ball(x, a, S, { lines: S.lines, grow: clamp((a.t - 1.2) / 3.2), near: { lon: from.lon + spin * k + Math.max(0, a.t - 2.2) * 2, lat: lerp(from.lat, S.view.lat, k), zoom: lerp(1, S.view.zoom, k) } });
+        ball(x, a, S, { lines: S.lines, grow: clamp((a.t - 1.2) / 3.2), near: { lon: from.lon + spin * k + clamp(a.t - 2.2, 0, 5) * 2, lat: lerp(from.lat, S.view.lat, k), zoom: lerp(1, S.view.zoom, k) } });
       },
       kicker: "It took you to", num: S.placesText, sub: S.fromTo,
     });
+  if (S.legs?.length) list.push(replay(S));
   if (S.minutes > 0)
     add({
       id: "time", bg: "sun", line: "night", ink: "night", soft: "night", width: 30,
@@ -508,7 +511,7 @@ export function scenes(S) {
   });
   add({
     id: "end", bg: "night", dur: Infinity, width: 18, last: true,
-    shape: (a) => signature(S.sig, 800, 420, 190, (a.prevT + a.t) * 0.16),
+    shape: (a) => signature(S.sig, 830, 300, 150, (a.prevT + a.t) * 0.16),
     over: (x, a) => {
       rise(x, S.year, 72, 450, 200, 800, a.C.white, a.t, { width: 2000 });
       rise(x, S.endLine, 72, 530, 46, 700, a.C.white, a.t - 0.1);
@@ -576,13 +579,13 @@ export function duel(D) {
 const KINDS = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
 export const videoKind = () => (typeof MediaRecorder === "function" && HTMLCanvasElement.prototype.captureStream ? KINDS.find((k) => MediaRecorder.isTypeSupported(k)) || null : null);
 
-/** The film, cut to about 25 seconds and recorded on the phone. on(0..1): how far it has got. */
+/** The film, cut to about 30 seconds and recorded on the phone. on(0..1): how far it has got. */
 export async function record(list, C, { on, signal }) {
   const c = document.createElement("canvas");
   [c.width, c.height] = [1080, 1920];
   const x = c.getContext("2d", { alpha: false });
   const SPEED = 1.5;
-  const cut = list.map((s) => (s.last ? 5.2 : Math.min(s.dur, 4.4)));
+  const cut = list.map((s) => (s.last ? 5.2 : s.full ? s.dur : Math.min(s.dur, 4.4)));
   const total = cut.reduce((a, b) => a + b, 0);
   const type = videoKind();
   const rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 7e6 });

@@ -77,7 +77,7 @@ function AddPass({ trip, old, close, title }: { trip: any; old: boolean; close: 
     <>
       <input ref={file} hidden type="file" accept="image/*,application/pdf,.pdf,.pkpass,application/vnd.apple.pkpass" onChange={(e) => (read(e.target.files?.[0]), (e.target.value = ""))} />
       {step.at === "start" ? <Start old={old} err={err} pick={() => file.current?.click()} scan={() => (setErr(null), go({ at: "camera" }))} paste={(t) => found(readText(t))} /> : null}
-      {step.at === "reading" ? <p role="status" className="flex flex-col items-center gap-4 py-16 text-muted-foreground"><Spinner className="size-7 text-primary" />{step.text}</p> : null}
+      {step.at === "reading" ? <p role="status" className="flex flex-col items-center gap-4 py-16 text-muted-foreground"><Spinner className="size-7 text-link" />{step.text}</p> : null}
       {step.at === "camera" ? <Camera found={(c) => ((last.current = "camera"), found([c]))} cancel={start} lost={() => (go({ at: "start" }), setErr("The camera isn't available. Allow it in your browser's settings, or choose a screenshot instead."))} /> : null}
       {step.at === "review" ? <Review key={step.pass.text} pass={step.pass} img={step.img} trip={trip} retry={start} close={close} done={(p, trips, unsaved) => (added.current.push(...trips), alive.current && go({ at: "done", p, trips, unsaved }))} /> : null}
       {step.at === "done" ? <Done step={step} all={added.current} camera={last.current === "camera"} next={again} close={close} /> : null}
@@ -88,7 +88,7 @@ function AddPass({ trip, old, close, title }: { trip: any; old: boolean; close: 
 function Start({ old, err, pick, scan, paste }: { old: boolean; err: string | null; pick: () => void; scan: () => void; paste: (t: string) => void }) {
   const [text, setText] = React.useState("");
   const way = (I: any, title: string, sub: string, run: () => void, main: boolean) => (
-    <Item key={title} asChild className={cn("press flex-1 basis-40 rounded-3xl p-5", main ? "bg-primary text-primary-foreground" : "bg-card")}>
+    <Item key={title} asChild className={cn("press flex-1 basis-40 rounded-3xl p-5", main ? "rails bg-primary text-primary-foreground" : "bg-card")}>
       <button type="button" onClick={run} className="flex-col items-start text-left">
         <ItemMedia variant="icon" className={cn("size-12 rounded-2xl border-0", main ? "bg-primary-foreground/15" : "bg-flight-soft text-flight-foreground")}><I className="size-6" /></ItemMedia>
         <ItemContent className="basis-auto"><ItemTitle className="text-lg font-bold tracking-tight">{title}</ItemTitle><ItemDescription className={main ? "text-primary-foreground/90" : ""}>{sub}</ItemDescription></ItemContent>

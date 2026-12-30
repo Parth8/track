@@ -373,11 +373,12 @@ function hhmmToMin(hhmm) {
 /* Trains                                                              */
 /* ------------------------------------------------------------------ */
 
+const RUN_BACK = 4; // the longest runs take over three days, and can be late
 async function trainRoute(url, ctx) {
   const no = (url.searchParams.get("no") || "").trim();
   if (!/^\d{5}$/.test(no)) throw new ApiError(400, "invalid_train", "Train numbers have 5 digits.");
   const today = istToday();
-  const date = validDate(url.searchParams.get("date") || today, addDays(today, -3), today);
+  const date = validDate(url.searchParams.get("date") || today, addDays(today, -RUN_BACK), today);
   const offset = daysBetween(today, date);
 
   const fresh = url.searchParams.get("fresh") === "1";
@@ -802,13 +803,14 @@ async function askOnce(key, ask) {
  * doesn't change, so one lookup is made and its answer kept for over a year, for everyone.
  */
 /** "AI 0306" and "AI306" are one flight: one lookup, one copy. The answer says it as it was asked. */
+const FLIGHT_NO = /^(?=.?[A-Z])[A-Z0-9]{2}\d{1,4}[A-Z]?$/; // an airline's code has a letter in it
 const plainNo = (no) => no.replace(/^([A-Z0-9]{2})0+(?=\d)/, "$1");
 const asAsked = (flight, asked) => (plainNo(asked) === asked ? flight : { ...flight, number: `${asked.slice(0, 2)} ${asked.slice(2)}` });
 
 async function pastFlightRoute(url, env, ctx, request) {
   if (!env.ADB_KEY || !env.QUOTA?.get) throw new ApiError(503, "flights_not_configured", "Past flights are not switched on yet.");
   const asked = (url.searchParams.get("no") || "").toUpperCase().replace(/\s+/g, "");
-  if (!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(asked)) throw new ApiError(400, "invalid_flight", "Flight numbers look like 6E 6252 or AI 101.");
+  if (!FLIGHT_NO.test(asked)) throw new ApiError(400, "invalid_flight", "Flight numbers look like 6E 6252 or AI 101.");
   const raw = plainNo(asked);
   const [from, to] = ["from", "to"].map((k) => (url.searchParams.get(k) || "").toUpperCase());
   // Which leg, when it's known: a trip knows, a search by number doesn't
@@ -823,6 +825,8 @@ async function pastFlightRoute(url, env, ctx, request) {
     if (kept.none) throw none();
     return asAsked(kept, asked);
   }
+  // Legs nobody flew: two wrong guesses at one flight's airports, and the third isn't paid for
+  if (from && +(await env.QUOTA.get(`past/${raw}/${date}/misses`).catch(() => 0)) >= 2) throw none();
   return asAsked(await askOnce(key, () => unlessDown(ctx, key, () => askPast(env, ctx, request, { raw, date, from, to, key, none }))), asked);
 }
 
@@ -834,6 +838,8 @@ async function askPast(env, ctx, request, { raw, date, from, to, key, none }) {
   } catch (err) {
     if (err instanceof ApiError && err.code === "not_found") {
       await env.QUOTA.put(key, JSON.stringify({ none: true }), { expirationTtl: 30 * 86400 });
+      const misses = `past/${raw}/${date}/misses`;
+      if (from) await env.QUOTA.put(misses, String(+(await env.QUOTA.get(misses).catch(() => 0)) + 1), { expirationTtl: 30 * 86400 });
       throw none();
     }
     throw err;
@@ -875,7 +881,7 @@ async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
   // Link previews (a chat app fetching a shared link) never spend: free sources and kept copies only
   if (freeOnly) env = { ...env, FA_KEY: "", ADB_KEY: "" };
   const asked = (url.searchParams.get("no") || "").toUpperCase().replace(/\s+/g, "");
-  if (!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(asked)) throw new ApiError(400, "invalid_flight", "Flight numbers look like 6E 6252 or AI 101.");
+  if (!FLIGHT_NO.test(asked)) throw new ApiError(400, "invalid_flight", "Flight numbers look like 6E 6252 or AI 101.");
   const raw = plainNo(asked);
   const today = istToday();
   const date = validDate(url.searchParams.get("date") || today, addDays(today, -2), addDays(today, 7));
@@ -885,6 +891,7 @@ async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
   const fresh = url.searchParams.get("fresh") === "1";
   let flight = null;
   let liveDone = false;
+  let pageDown = false;
   // A copy from FlightAware's page that's still fresh for its stage (see flightTtl) is the answer:
   // no reading the page again, and never a paid lookup because the page was slow this time.
   if (!fresh) {
@@ -898,6 +905,7 @@ async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
       flight = await fromFaPage(ctx, raw, date, fresh, env);
     } catch (err) {
       if (err instanceof ApiError && err.code === "not_found") throw err; // known not to fly that day
+      pageDown = true;
       log("warn", "flightaware page", String(err.message || err.code || err).slice(0, 80));
     }
     if (flight) putFlight(ctx, key, flight); // the fallback copy, should the page stop answering
@@ -977,7 +985,7 @@ async function flightRoute(url, env, ctx, request, { freeOnly = false } = {}) {
       }
     }
     if (!flight && freeOnly) {
-      if (!old) throw new ApiError(404, "not_cached", "No free copy of this flight right now.");
+      if (!old) throw pageDown ? new ApiError(502, "upstream_unavailable", "The free flight source isn't answering right now. Try again in a few minutes.") : new ApiError(404, "not_cached", "No free copy of this flight right now.");
       flight = old;
       if (Date.now() - Date.parse(old.status.checkedAt || 0) > flightTtl(old) * 1000) flight.status.servedStale = true;
     }
@@ -2531,6 +2539,9 @@ async function spendOne(env, request, kind, item, { noCopy = false } = {}) {
       throw new ApiError(503, "flight_rest", "This flight has had its updates for today, so we're showing the latest we have.");
   }
   // Each visitor can bring in a few *new* flights or searches a day; refreshing ones they follow is free of that.
+  // Nobody uses more than half of what's left today: there's always something for the next person.
+  const share = Math.max(1, Math.ceil(left / 2));
+  const writes = [];
   if (kind !== "airport") {
     const who = await visitorKey(request, env);
     const vk = who && pk ? `${who}/past` : who;
@@ -2544,15 +2555,22 @@ async function spendOne(env, request, kind, item, { noCopy = false } = {}) {
       const id = item || `${kind}/${Date.now()}`;
       const tooMany = new ApiError(429, "visitor_limit", "You've looked up a few new flights today. Flights others have checked still work, and you can look up more tomorrow.");
       if (!pk && seen.length >= intEnv(env.FLIGHT_VISITOR_CALLS, VISITOR_CALLS_DAILY)) throw tooMany;
-      if (!seen.includes(id) && new Set(seen).size >= (pk ? PAST_VISITOR_DAILY : intEnv(env.FLIGHT_VISITOR_DAILY, VISITOR_DAILY_DEFAULT))) throw tooMany;
-      await kv.put(vk, JSON.stringify([...seen, id]), { expirationTtl: 2 * 86400 }); // (a flight asked for twice is there twice)
+      if (!seen.includes(id) && new Set(seen).size >= (pk ? PAST_VISITOR_DAILY : Math.min(share + 1, intEnv(env.FLIGHT_VISITOR_DAILY, VISITOR_DAILY_DEFAULT)))) throw tooMany;
+      writes.push([vk, JSON.stringify([...seen, id]), 2]); // (a flight asked for twice is there twice)
     }
   }
   // Counted only now: a refused visitor mustn't use up the flight's refreshes.
-  if (fk) await kv.put(fk, String(n + 1), { expirationTtl: 2 * 86400 });
-  if (pk) await kv.put(pk, String(past + 1), { expirationTtl: 45 * 86400 });
+  if (fk) writes.push([fk, String(n + 1), 2]);
+  if (pk) writes.push([pk, String(past + 1), 45]);
   // KV isn't atomic across Workers, so a busy minute can overshoot by a call or two. Fine for a monthly budget.
-  await kv.put(key, String(used + 1), { expirationTtl: 45 * 86400 });
+  writes.push([key, String(used + 1), 45]);
+  try {
+    for (const [k, v, days] of writes) await kv.put(k, v, { expirationTtl: days * 86400 });
+  } catch (err) {
+    // What can't be counted isn't spent
+    log("error", "budget store", String(err?.message || err).slice(0, 80));
+    throw new ApiError(503, kind === "search" ? "search_paused" : "flights_resting", "New flight lookups are resting for now. Flights someone already checked still show, and trains work as usual.");
+  }
 }
 
 const hmOf = (x) => (/^\d{4}-\d{2}-\d{2}[ T](\d{2}:\d{2})/.exec(x?.local || "") || [])[1] || null;
@@ -2573,7 +2591,7 @@ function flightsTo(departures, to) {
     if (f.codeshareStatus === "IsCodeshared" || f.isCargo) continue;
     const number = String(f.number || "").replace(/\s+/g, " ").trim().toUpperCase();
     const no = number.replace(/\s+/g, "");
-    if (!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(no) || seen.has(no)) continue;
+    if (!FLIGHT_NO.test(no) || seen.has(no)) continue;
     const depSched = t(dep.scheduledTime);
     if (!depSched) continue;
     seen.add(no);
@@ -3200,7 +3218,7 @@ export function cleanReg(v) {
   if (r.length < 4 || r.length > 8) return null;
   if (/^[A-Z0-9]{1,3}-[A-Z0-9]{1,5}$/.test(r)) return r; // with its dash: VT-IIK, A6-EUA
   if (/^N\d{1,5}[A-Z]{0,2}$/.test(r)) return r; // US registrations have none: N784AV
-  if (/^[A-Z][A-Z0-9]{3,6}$/.test(r) && !/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(r)) return r; // typed without it: VTIIK
+  if (/^[A-Z][A-Z0-9]{3,6}$/.test(r) && !FLIGHT_NO.test(r)) return r; // typed without it: VTIIK
   return null;
 }
 
@@ -3674,7 +3692,7 @@ async function dayOfRoute(url, ctx, env = {}) {
   if (!/^\d{5}$/.test(no)) throw new ApiError(400, "invalid_train", "Train numbers have 5 digits.");
   if (!/^[A-Z]{1,5}$/.test(at)) throw new ApiError(400, "invalid_station", "Station codes are 1 to 5 letters, like SBC.");
   const today = istToday();
-  const date = validDate(url.searchParams.get("date") || today, addDays(today, -3), today);
+  const date = validDate(url.searchParams.get("date") || today, addDays(today, -RUN_BACK), today);
   const offset = daysBetween(today, date);
   const fresh = url.searchParams.get("fresh") === "1";
   return cached(ctx, `dayof/${no}/${date}/${at}`, DAYOF_TTL, async () => {
@@ -4380,7 +4398,7 @@ async function sharePage(url, env, ctx, request) {
   const [, , kind, rawNo, date, rawStop] = url.pathname.split("/");
   const no = String(rawNo || "").toUpperCase();
   const stop = rawStop && /^[A-Z]{1,5}$/i.test(rawStop) ? rawStop.toUpperCase() : null;
-  const okKind = kind === "t" ? /^\d{5}$/.test(no) : kind === "f" ? /^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(no) : false;
+  const okKind = kind === "t" ? /^\d{5}$/.test(no) : kind === "f" ? FLIGHT_NO.test(no) : false;
   if (!okKind || !/^\d{4}-\d{2}-\d{2}$/.test(date || "")) throw new ApiError(404, "not_found", "Unknown share link.");
   const site = (env.SITE_URL || SITE_DEFAULT).replace(/\/?$/, "/");
   const app = `${site}?${new URLSearchParams({ m: kind === "t" ? "train" : "flight", no, d: date, ...(stop ? { s: stop } : {}) })}`;
@@ -4458,7 +4476,7 @@ export function checkShortData(value, depth = 0) {
     const keys = Object.keys(value);
     if (keys.length > 50) throw bad("Too many fields.");
     for (const k of keys) {
-      if (SHORT_FORBIDDEN.has(k.toLowerCase())) throw bad(`Personal details ("${k}") can't be put in a share link. Remove them before sending.`);
+      if (SHORT_FORBIDDEN.has(k.toLowerCase()) || /^(pnr|booking|passenger|note|seat|coach|berth)/.test(k.toLowerCase().replace(/[^a-z]/g, ""))) throw bad(`Personal details ("${k}") can't be put in a share link. Remove them before sending.`);
       if (k.length > SHORT.maxString) throw bad("A field name is too long.");
       checkShortData(value[k], depth + 1);
     }
@@ -4580,7 +4598,7 @@ async function shortRoute(request, url, env, cors) {
 /* ------------------------------------------------------------------ */
 
 // Free KV allows about 1,000 writes a day, so a phone's updates are spaced out here as well
-const RIDE = { maxBytes: 12 * 1024, maxSeen: 130, gapMs: 4 * 60000, ttlSec: 3 * 86400, newPerDay: 6, writesPerDay: 400 };
+const RIDE = { maxBytes: 12 * 1024, maxSeen: 130, gapMs: 4 * 60000, ttlSec: 3 * 86400, newPerDay: 6, writesPerDay: 150 };
 const rideLine = inLine();
 const rideWrites = new Map(); // visitor and day → updates sent, in this Worker's memory: counting them in the store would double them
 

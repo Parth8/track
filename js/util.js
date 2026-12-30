@@ -26,6 +26,16 @@ function append(el, children) {
 }
 
 const tpl = typeof document !== "undefined" ? document.createElement("template") : null; // none in tests run outside a browser
+/** Saved text that can't be read: a copy is put aside, once, before anything is written over it. */
+export function keepDamaged(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw && !localStorage.getItem(`${key}-damaged`)) localStorage.setItem(`${key}-damaged`, raw);
+  } catch {
+    /* no room, or no storage */
+  }
+}
+
 /** Parse a trusted, static SVG string from icons.js. */
 export function svg(markup) {
   tpl.innerHTML = markup.trim();
@@ -338,7 +348,7 @@ function reportedTime(f, sched, moved, said) {
 }
 
 /** A flight number as people write it: "6E 6254", "AI 2621". One format everywhere. */
-export const flightNo = (no) => String(no || "").replace(/^([A-Z0-9]{2})(\d)/, "$1 $2");
+export const flightNo = (no) => String(no || "").replace(/^(?=.?[A-Z])([A-Z0-9]{2})(\d)/, "$1 $2");
 
 /** A time zone this phone knows: one it doesn't stops a clock from being drawn at all. */
 export function isZone(z) {

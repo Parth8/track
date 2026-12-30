@@ -2,7 +2,7 @@ import * as React from "react";
 import { tripRoutes } from "~/places.js";
 import { ExpandIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Panel } from "@/components/app/bits";
+import { Card } from "@/components/ui/card";
 import { toast } from "@/components/app/toast";
 
 /** Every past trip as an arc between its two real places. Drawn again only when the places change. */
@@ -23,7 +23,7 @@ export function Globe({ past }: { past: any[] }) {
     let gone = false;
     import("~/globe.js").then(({ globe }) => {
       if (gone) return;
-      g = globe(got.routes, { label: `A globe with your ${n} route${n === 1 ? "" : "s"} drawn on it`, ink: { sea: "--globe-sea", land: "--globe-land", train: "--train", flight: "--primary" } });
+      g = globe(got.routes, { label: `A globe with your ${n} route${n === 1 ? "" : "s"} drawn on it`, ink: { sea: "--globe-sea", land: "--globe-land", train: "--band-5", flight: "--band-2" } });
       box.current?.replaceChildren(g.el);
     }, () => {});
     return () => ((gone = true), g?.destroy());
@@ -31,14 +31,21 @@ export function Globe({ past }: { past: any[] }) {
   if (!got?.routes.length) return null;
   const n = got.routes.length;
   const kinds = new Set(got.routes.map((r) => r.kind));
+  const trips = `${n} route${n === 1 ? "" : "s"}, on the earth as it's lit right now`;
   return (
-    <Panel role="region" aria-label="Your travel globe" className="gap-0">
-      <h2 className="text-lg font-bold tracking-tight">Your travel globe</h2>
-      <p className="text-sm text-muted-foreground">{n} route{n === 1 ? "" : "s"}. Drag to spin.</p>
-      <div ref={box} className="mx-auto my-3 aspect-square w-full max-w-md [&_canvas]:size-full [&_canvas]:cursor-grab [&_canvas]:touch-pan-y [&>div]:size-full" />
-      <Button variant="secondary" size="lg" className="mb-3 w-full" onClick={() => import("./earth").then((m) => m.openEarth(got.routes), () => toast("The 3D globe needs a connection the first time."))}><ExpandIcon />See it in 3D</Button>
-      {kinds.size > 1 ? <p className="flex justify-center gap-5 text-sm"><span className="flex items-center gap-2"><i aria-hidden className="size-2.5 rounded-full bg-train" />Trains</span><span className="flex items-center gap-2"><i aria-hidden className="size-2.5 rounded-full bg-primary" />Flights</span></p> : null}
-      {got.missing ? <p className="mt-2 text-center text-[0.8125rem] text-muted-foreground">{got.missing} trip{got.missing === 1 ? " isn't" : "s aren't"} drawn: Track hasn't read where {got.missing === 1 ? "its stations are" : "their stations are"} yet.</p> : null}
-    </Panel>
+    <Card data-theme="dark" role="region" aria-label="Your travel globe" className="relative h-[clamp(26rem,118vw,34rem)] justify-between gap-0 overflow-hidden border-0 bg-[#04060d] p-5 text-white shadow-none ring-0">
+      <div ref={box} className="absolute inset-0 [&_canvas]:size-full [&_canvas]:cursor-grab [&_canvas]:touch-pan-y [&_canvas]:active:cursor-grabbing [&>div]:size-full" />
+      <div className="pointer-events-none relative">
+        <h2 className="poster text-3xl">Your travel globe</h2>
+        <p className="text-sm text-white/75">{trips}</p>
+      </div>
+      <div className="pointer-events-none relative flex flex-wrap items-end justify-between gap-3">
+        <div className="text-sm text-white/85">
+          {kinds.size > 1 ? <p className="flex gap-4 font-medium"><span className="flex items-center gap-2"><i aria-hidden className="size-2.5 rounded-full bg-[var(--band-5)]" />Trains</span><span className="flex items-center gap-2"><i aria-hidden className="size-2.5 rounded-full bg-[var(--band-2)]" />Flights</span></p> : null}
+          {got.missing ? <p className="mt-1 max-w-56 text-[0.8125rem] text-white/70">{got.missing} trip{got.missing === 1 ? " isn't" : "s aren't"} drawn: Track hasn't read where {got.missing === 1 ? "its stations are" : "their stations are"} yet.</p> : null}
+        </div>
+        <Button size="lg" className="pointer-events-auto h-11 rounded-full border-0 bg-white/15 px-5 font-semibold text-white backdrop-blur-xl hover:bg-white/25" onClick={() => import("./earth").then((m) => m.openEarth(got.routes), () => toast("The 3D globe needs a connection the first time."))}><ExpandIcon />See it in 3D</Button>
+      </div>
+    </Card>
   );
 }

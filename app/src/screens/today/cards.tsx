@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowRightIcon, CalendarIcon, ChevronRightIcon, PlaneIcon, PlayIcon, PlusIcon, RouteIcon, TicketIcon, TrainFrontIcon } from "lucide-react";
+import { ArrowRightIcon, CalendarIcon, ChevronRightIcon, PlaneIcon, PlayIcon, RouteIcon, SparklesIcon, TicketIcon, TrainFrontIcon } from "lucide-react";
 import { clock, dayLabel, delayChip, IST } from "~/util.js";
 import { isFlight, isPast, journeyById, stopOf, updateJourney } from "~/journeys.js";
 import { knockOns, withExpected } from "~/knock-on.js";
@@ -9,14 +9,16 @@ import { replayOf } from "~/places.js";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
-import { Panel } from "@/components/app/bits";
+import { Panel, SectionTitle } from "@/components/app/bits";
 import { TrackMark } from "@/components/app/bands";
 import { Knock } from "@/components/app/knock";
+import { Poster } from "@/components/app/poster";
 import { Postmark } from "@/components/app/postmark";
 import { hrefOf, linkTo, navigate } from "@/lib/router";
 import { openAdd, openAddPass, openDetail, openReplay, openWallet } from "@/lib/sheets";
 import { justArrived, putAway } from "@/lib/stamped";
 import { passes, useNow, usePlans, useTrips } from "@/lib/store";
+import { cn } from "@/lib/utils";
 import { endOfTrip, flightNoOf, kindOf, shortName } from "@/lib/trip";
 
 /** One line that takes you somewhere: icon, what, and a little about it. */
@@ -32,7 +34,7 @@ export const Row = ({ Icon, title, sub, over, tint = "bg-accent text-accent-fore
       <ChevronRightIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
     </>
   );
-  const look = "press w-full flex-nowrap rounded-3xl border-transparent bg-card p-4 text-left shadow-[0_1px_2px_oklch(0.3_0.04_262/5%),0_8px_24px_oklch(0.3_0.04_262/5%)] dark:border-border dark:shadow-none";
+  const look = "press w-full flex-nowrap rounded-3xl border-transparent bg-card p-4 text-left shadow-[0_1px_2px_oklch(0.3_0.04_262/6%),0_10px_28px_-6px_oklch(0.3_0.06_262/12%)] dark:shadow-none";
   return <Item asChild className={look}>{"href" in p ? <a {...(p as React.ComponentProps<"a">)}>{inner}</a> : <button type="button" {...(p as React.ComponentProps<"button">)}>{inner}</button>}</Item>;
 };
 
@@ -40,7 +42,7 @@ export const FirstTrip = () => (
   <Panel className="items-start gap-5 p-6" aria-labelledby="first-trip">
     <TrackMark draw className="size-20" />
     <div>
-      <h2 id="first-trip" className="text-2xl font-bold tracking-tight">Save your first trip</h2>
+      <h2 id="first-trip" className="poster text-3xl">Save your first trip</h2>
       <p className="mt-1 text-muted-foreground">Today then shows it as a pass: live times, the platform or gate, and for flights, your boarding pass.</p>
     </div>
     <div className="grid w-full grid-cols-2 gap-2">
@@ -50,12 +52,62 @@ export const FirstTrip = () => (
   </Panel>
 );
 
-/** Nothing in the next 30 days: the next one after that, or a way to add one. */
+/** Nothing in the next 30 days: the next one after that if there is one, and somewhere to go. */
 export function Later() {
   const next: any = useTrips("upcoming").find((x: any) => !isPast(x));
-  if (!next) return <Row Icon={PlusIcon} title="Add your next trip" sub="Its times, platform or gate then show here" onClick={() => openAdd()} />;
-  return <Row Icon={CalendarIcon} title={`Next: ${[next.from.name, endOfTrip(next).name].map(shortName).filter(Boolean).join(" to ")}`} sub={`${dayLabel(next.dep, next.depTz || IST)} · ${isFlight(next) ? "Flight" : "Train"} ${flightNoOf(next.no)}`} onClick={() => openDetail(next.id)} />;
+  return (
+    <>
+      <Poster of="coast" title="Where to next?" text="Add it, and its times, platform or gate show here.">
+        <div className="flex flex-wrap gap-2">
+          <Button size="lg" className="px-4!" onClick={() => openAdd(null, { kind: "train" })}><TrainFrontIcon />Add a train</Button>
+          <Button size="lg" className="bg-white px-4! text-[#0d1033] hover:bg-white/90" onClick={() => openAdd(null, { kind: "flight" })}><PlaneIcon />Add a flight</Button>
+        </div>
+      </Poster>
+      {next ? <Row Icon={CalendarIcon} title={`Next: ${[next.from.name, endOfTrip(next).name].map(shortName).filter(Boolean).join(" to ")}`} sub={`${dayLabel(next.dep, next.depTz || IST)} · ${isFlight(next) ? "Flight" : "Train"} ${flightNoOf(next.no)}`} onClick={() => openDetail(next.id)} /> : null}
+    </>
+  );
 }
+
+/** The ways you've been, as stubs to go again: tap one to look it up. */
+export function Again() {
+  const past: any[] = useTrips("past").filter((j: any) => !j.for);
+  const ways = new Map<string, { j: any; n: number }>();
+  for (const j of past) {
+    const k = `${kindOf(j)}${j.from.code}${j.to.code}`;
+    ways.set(k, { j: ways.get(k)?.j || j, n: (ways.get(k)?.n || 0) + 1 });
+  }
+  const list = [...ways.values()].slice(0, 8);
+  if (!list.length) return null;
+  return (
+    <section aria-labelledby="again">
+      <SectionTitle id="again">Go again</SectionTitle>
+      <ul className="scrollbar-none -mx-4 mt-3 flex snap-x scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-3">
+        {list.map(({ j, n }) => (
+          <li key={kindOf(j) + j.from.code + j.to.code} className="snap-start">
+            <a {...linkTo({ m: kindOf(j), by: "route", from: j.from.code, to: j.to.code })} aria-label={`${shortName(j.from.name)} to ${shortName(j.to.name)}, ${n} trip${n === 1 ? "" : "s"}. Look it up again`} className={cn("press flex h-40 w-42 flex-col justify-between rounded-3xl p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60", isFlight(j) ? "hue-flight" : "hue-train")}>
+              <span className="flex items-center justify-between"><span aria-hidden className="sticker">{isFlight(j) ? <PlaneIcon className="fill-current" /> : <TrainFrontIcon />}</span><small className="tn rounded-full bg-white/50 px-2 py-0.5 text-xs font-semibold">{n} trip{n === 1 ? "" : "s"}</small></span>
+              <span><b className="flex items-center gap-1 text-xl leading-none font-bold tracking-tight">{j.from.code}<ArrowRightIcon className="size-4" />{j.to.code}</b><span className="mt-1.5 block truncate text-[0.8125rem] font-medium opacity-80">{shortName(j.from.name)} to {shortName(j.to.name)}</span></span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const SAY = ["When's my next trip?", "Is 6E 6254 usually late?", "How much have I travelled?"];
+/** Ask Track, with a few things to say. */
+export const AskCard = () => (
+  <section aria-labelledby="ask-card" className="hue-ask relative overflow-hidden rounded-3xl p-5">
+    <a {...linkTo({ v: "ask" })} className="press flex items-center justify-between outline-none focus-visible:underline">
+      <h2 id="ask-card" className="poster text-4xl">Ask Track</h2>
+      <span aria-hidden className="sticker"><SparklesIcon /></span>
+    </a>
+    <ul className="mt-4 flex flex-col items-start gap-2">
+      {SAY.map((q, i) => <li key={q} style={{ marginLeft: i * 22 }}><a {...linkTo({ v: "ask", q })} className="press inline-flex min-h-11 items-center rounded-3xl rounded-bl-md bg-white/65 px-4 text-[0.9375rem] font-semibold">{q}</a></li>)}
+    </ul>
+  </section>
+);
 
 /** A flight's boarding pass, a tap away; or a way to add it in the last 3 days. */
 export function PassButton({ j }: { j: any }) {

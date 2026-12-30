@@ -1,6 +1,7 @@
 // What people do in Track, done with real taps on a phone: add, change, delete and undo a trip, look
 // things up, plan a journey, back up and start over, move from the old address, share, go offline.
 //   npm run build && NODE_PATH=$(npm root -g) node tests/flows.e2e.mjs [part of a name]
+//   SLOW=4 does the same on a phone four times slower
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -33,6 +34,20 @@ const flows = {
     await p.waitForFunction((n) => JSON.parse(localStorage.journeys).length === n + 1, before);
     const j = (await saved(p)).find((x) => x.no === "12785" && x.coach === "B2" && x.seat === "34");
     assert.ok(j?.dep && j.from.code === "KCG", JSON.stringify(j));
+  },
+  async "on a slow phone, what's typed in From stays in From, and picking moves on to To"(p) {
+    await (await p.context().newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    await p.goto(`${site.url}?m=train&v=journeys`);
+    await button(p, "Add a trip").click();
+    const [from, to] = ["Board at", "Get off at"].map((n) => p.getByLabel(n, { exact: true }));
+    await p.getByText("Board at", { exact: true }).last().click(); // its name, not the box
+    await p.keyboard.type("KCG", { delay: 60 });
+    assert.deepEqual([await from.inputValue(), await to.inputValue()], ["KCG", ""]);
+    await p.getByRole("option", { name: /Kacheguda/ }).first().click();
+    await p.keyboard.type("SBC", { delay: 60 });
+    await p.getByRole("option", { name: /KSR Bengaluru/ }).first().click();
+    assert.match(await from.inputValue(), /Kacheguda/);
+    assert.match(await to.inputValue(), /Bengaluru/);
   },
   async "find a flight and save it; the form won't take nonsense"(p) {
     await p.goto(`${site.url}?m=train&v=journeys`);
@@ -221,6 +236,16 @@ const flows = {
     await p.waitForURL(/[?&]s=/);
     await p.getByRole("button", { name: `${name}. Your stop.` }).waitFor();
   },
+  async "only past trips: somewhere to go next, your ways again, and your year"(p) {
+    await p.goto(site.url);
+    await p.evaluate(() => localStorage.setItem("journeys", JSON.stringify(JSON.parse(localStorage.getItem("journeys")).filter((j) => Date.parse(j.arr || j.dep) < Date.now() - 864e5))));
+    await p.reload();
+    await p.getByRole("heading", { name: "Where to next?" }).waitFor();
+    await p.getByRole("button", { name: /^Play your \d+ in travel/ }).waitFor();
+    await p.getByRole("link", { name: /Look it up again/ }).first().click();
+    await p.getByRole("heading", { name: "Search", level: 1 }).waitFor();
+    assert.match(p.url(), /by=route&from=[A-Z]+&to=[A-Z]+/);
+  },
   async "with no signal, every tab and a saved trip still open"(p, c) {
     await p.goto(site.url);
     await p.waitForFunction(async () => { const list = await fetch("/offline.json").then((r) => r.json()); const k = await caches.open("track-offline-v3"); return (await Promise.all(list.map((u) => k.match(u)))).every(Boolean); }, null, { timeout: 25000, polling: 500 });
@@ -229,7 +254,7 @@ const flows = {
     await c.setOffline(true);
     await p.reload();
     for (const [tab, title] of [["Trips", "My trips"], ["Journeys", "Journeys"], ["Search", "Search"], ["You", "You"]]) {
-      await p.getByRole("link", { name: tab }).first().click();
+      await p.getByRole("navigation").getByRole("link", { name: tab }).click();
       await p.getByRole("heading", { name: title, level: 1 }).waitFor();
     }
     await p.getByRole("link", { name: "Trips" }).first().click();
@@ -249,7 +274,9 @@ await Promise.all([0, 1, 2].map(async () => {
     await api(c);
     await c.addInitScript(`if(window.name!=="seeded"&&/^localhost$|parth8/.test(location.hostname)){${TRIPS}${JOURNEY}window.name="seeded"}`);
     const p = await c.newPage();
-    p.setDefaultTimeout(8000);
+    const slow = +process.env.SLOW || 1; // SLOW=4: as a cheap phone would run it, where races show
+    if (slow > 1) await (await c.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: slow });
+    p.setDefaultTimeout(8000 * slow);
     const errors = [];
     p.on("pageerror", (e) => errors.push(String(e.stack).slice(0, 300)));
     const t = Date.now();

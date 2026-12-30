@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArmchairIcon, CalendarIcon, LinkIcon, PlusIcon, ScanLineIcon, TrainFrontIcon, Trash2Icon } from "lucide-react";
+import { ArmchairIcon, CalendarIcon, LinkIcon, PlaneIcon, PlusIcon, ScanLineIcon, TrainFrontIcon, Trash2Icon } from "lucide-react";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
 import { clock, dayShift, dtf, duration, longDate } from "~/util.js";
 import { bookingChip, boardDay, connection, isFlight, isPast, isTrackable, pastStats, removeJourney, sortedJourneys, tripStage } from "~/journeys.js";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Face, Panel, Time } from "@/components/app/bits";
 import { AirlineLogo } from "@/components/app/marks";
+import { Blank } from "@/components/app/blank";
 import { Page } from "@/components/app/screen";
 import { Pills, Segments } from "@/components/app/segments";
 import { toast } from "@/components/app/toast";
@@ -41,7 +42,7 @@ export function Trips() {
   const who = whose === "*" || whose === "" || names.some((n) => n.toLowerCase() === whose.toLowerCase()) ? whose : "*";
   const theirs = (j: any) => who === "*" || (who === "" ? !j.for : (j.for || "").toLowerCase() === who.toLowerCase());
   const list: any[] = sortedJourneys(filter).filter(theirs);
-  const count = (f: Filter) => sortedJourneys(f).length;
+  const count = (f: Filter) => sortedJourneys(f).filter(theirs).length;
 
   // By month, the way a diary reads
   const months = new Map<string, any[]>();
@@ -51,24 +52,19 @@ export function Trips() {
   }
   const tab = (value: Filter, label: string) => ({ value, label: <>{label}{count(value) ? <small className="tn text-xs font-medium opacity-70">{count(value)}</small> : null}</> });
   return (
-    <Page title="My trips" action={<Button size="icon" className="rounded-full" aria-label="Add a trip" onClick={() => openAdd()}><PlusIcon className="size-5" /></Button>}>
+    <Page scene="coast" title="My trips" lead={count("upcoming") ? `${count("upcoming")} coming up` : "Every train and flight"} action={<Button size="icon" className="rounded-full" aria-label="Add a trip" onClick={() => openAdd()}><PlusIcon className="size-5" /></Button>}>
       <Segments<Filter> label="Show trips" value={filter} onChange={setFilter} options={[tab("upcoming", "Upcoming"), tab("past", "Past"), tab("all", "All")]} />
       {names.length ? (
         <Pills label="Whose trips" value={who === "" ? "mine" : who} onChange={(v) => setWhose(v === "mine" ? "" : v || "*")} options={[{ value: "*", label: "Everyone" }, { value: "mine", label: <><Face className="-ml-1.5 size-6" />Mine</> }, ...names.map((n) => ({ value: n, label: <><Face name={n} className="-ml-1.5 size-6" />{n}</> }))]} />
       ) : null}
       {list.length ? null : (
-        <Empty className="rounded-3xl bg-card py-12">
-          <EmptyHeader>
-            <EmptyMedia variant="icon" className="size-14 rounded-2xl bg-primary/12 text-primary [&_svg]:size-7!"><CalendarIcon /></EmptyMedia>
-            <EmptyTitle className="text-xl font-bold tracking-tight">{NONE[filter][0]}</EmptyTitle>
-            <EmptyDescription className="text-base">{NONE[filter][1]}</EmptyDescription>
-          </EmptyHeader>
-          {filter !== "past" ? <EmptyContent><Button size="lg" onClick={() => openAdd()}><PlusIcon />Add a trip</Button></EmptyContent> : null}
-        </Empty>
+        <Blank scene={filter === "past" ? "peaks" : "hills"} title={NONE[filter][0]} text={NONE[filter][1]}>
+          {filter !== "past" ? <Button size="lg" onClick={() => openAdd()}><PlusIcon />Add a trip</Button> : null}
+        </Blank>
       )}
       {[...months].map(([month, items]) => (
         <section key={month} aria-label={month} className="flex flex-col gap-3">
-          <h2 className="px-1 pt-2 text-xl font-bold tracking-tight">{month}</h2>
+          <h2 className="poster px-1 pt-2 text-2xl">{month}</h2>
           <ol className="flex flex-col">
             <AnimatePresence initial={false}>
               {items.map((j, i) => {
@@ -154,8 +150,8 @@ function TripRow({ j }: { j: any }) {
   const seat = [seatText(j), pax > 1 ? `${pax} travellers` : null].filter(Boolean).join(" · ");
   const fl = isFlight(j);
   const arrives = Number.isFinite(Date.parse(arr));
-  // A past trip shows its real times, so its real length too
-  const mins = held?.dep && held.arr ? (Date.parse(held.arr) - Date.parse(held.dep)) / 60000 : rec?.travelMin > 0 ? rec.travelMin : tripMin(j);
+  // The length of the times shown beside it
+  const mins = !j.noTimes && arrives ? (Date.parse(arr) - Date.parse(dep)) / 60000 : tripMin(j);
   const facts = [j.noTimes && j.km ? `${Math.round(j.km).toLocaleString("en-US")} km` : null, mins > 0 ? duration(mins * 60000) : null].filter(Boolean).join(" · ");
   const ends = [j.noTimes ? j.from.name : `${j.from.name} at ${clock(dep, tzFrom(j))}`, arrives && !j.noTimes ? `${j.to.name} at ${clock(arr, tzTo(j))}` : j.to.name].filter(Boolean).join(" to ");
   const spoken = `${fl ? "Flight " : ""}${tripNumber(j)}, ${longDate(bd)}. ${ends}.${chip ? ` ${chip.text}.` : ""}${waiting ? ` Booking ${waiting.text}.` : ""}${seat ? ` ${seat}.` : ""} Opens details. Press Delete to remove it.`;
@@ -176,20 +172,22 @@ function TripRow({ j }: { j: any }) {
         onClick={() => (moved.current ? void (moved.current = false) : open ? settle(0) : openDetail(j.id))}
         onKeyDown={(e) => (e.key === "Delete" || e.key === "Backspace") && (e.preventDefault(), remove(j))}
         aria-label={spoken}
-        className="relative flex w-full touch-pan-y items-stretch gap-4 rounded-3xl bg-card p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset dark:ring-1 dark:ring-border dark:ring-inset"
+        className="group relative flex w-full touch-pan-y items-stretch text-left outline-none"
       >
-        <span aria-hidden className={cn("tn flex w-14 shrink-0 flex-col items-center justify-center self-start rounded-2xl py-2.5 leading-none", fl ? "bg-flight-soft text-flight-foreground" : "bg-train-soft text-train-foreground")}>
-          <small className="text-xs font-semibold">{day({ weekday: "short" })}</small>
-          <b className="my-1 text-2xl font-bold tracking-tight">{day({ day: "numeric" })}</b>
-          <small className="text-xs font-semibold">{day({ month: "short" })}</small>
+        {/* The stub you tear off: the day, in the colour of its way of going */}
+        <span aria-hidden className={cn("tn notch-r flex w-20 shrink-0 flex-col items-center justify-center rounded-l-3xl leading-none", fl ? "hue-flight" : "hue-train", past && "saturate-50")}>
+          <small className="text-sm font-semibold">{day({ weekday: "short" })}</small>
+          <b className="my-1 text-[2.5rem] leading-none font-bold tracking-tighter">{day({ day: "numeric" })}</b>
+          <small className="text-sm font-semibold">{day({ month: "short" })}</small>
+          {fl ? <PlaneIcon className="mt-3 size-5 rotate-45 fill-current" /> : <TrainFrontIcon className="mt-3 size-5" />}
         </span>
-        <span aria-hidden className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span aria-hidden className="notch-l flex min-w-0 flex-1 flex-col gap-1.5 rounded-r-3xl bg-card p-4 group-focus-visible:ring-[3px] group-focus-visible:ring-ring/60 group-focus-visible:ring-inset">
           <span className="flex min-h-6 items-center gap-2 text-[0.8125rem] text-muted-foreground">
             <Face name={j.for || null} className="size-6 text-sm" />
             <span className="min-w-0 flex-1 truncate">{j.for ? `${j.for}'s trip` : "Your trip"}</span>
             {chip ? <Badge variant={badge(chip.cls)}>{chip.text}</Badge> : null}
           </span>
-          <b className="text-lg leading-snug font-bold tracking-tight text-balance">{tripTitle(j)}</b>
+          <b className="text-xl leading-tight font-bold tracking-tight text-balance">{tripTitle(j)}</b>
           {j.noTimes ? null : (
             <span className="tn flex flex-wrap items-baseline gap-x-2 text-[0.9375rem] font-semibold">
               {arrives ? null : "Leaves "}<Time iso={dep} tz={tzFrom(j)} approx={held?.depSoft && off(dep, j.dep)} />

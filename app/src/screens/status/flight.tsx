@@ -22,6 +22,7 @@ import { HeightChart } from "@/components/app/height-chart";
 import { FlightInsight } from "@/components/app/insight";
 import { AirlineLogo } from "@/components/app/marks";
 import { RouteMap } from "@/components/app/route-map";
+import { Passing } from "@/components/app/passing";
 import { onSky, Sky } from "@/components/app/sky";
 import { toast } from "@/components/app/toast";
 import { weatherLook } from "@/components/app/weather";
@@ -63,7 +64,7 @@ export function Flight({ f, journey, now, after, head }: { head?: React.Ref<HTML
   };
   const [one, two] = (ORDER[phase] || "route | times map").split("|").map((s) => s.trim().split(/\s+/).map((k) => parts[k]).filter(Boolean));
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-4">
         {f.status.servedStale ? (
           <Alert className="rounded-2xl border-0 bg-secondary"><InfoIcon /><AlertDescription>Showing the update from {f.status.checkedAt ? clock(f.status.checkedAt, v.depTz) : "a while ago"}. {f.status.note || "Live data is catching up."}</AlertDescription></Alert>
@@ -85,10 +86,11 @@ export function Flight({ f, journey, now, after, head }: { head?: React.Ref<HTML
 
 function Hero({ v, onContext, head }: { head?: React.Ref<HTMLElement>; v: any; onContext: () => void }) {
   const { f, dep, arr, phase, banner: b } = v;
-  const spot = v.located ? f.position : phase === "landed" ? arr : dep;
-  const when = phase === "pre" ? Date.parse(v.depTime) : phase === "landed" ? Date.parse(v.arrTime) : v.now;
+  // The sky over where you're going, as on its pass; once landed, as it was when you got in
+  const when = phase === "landed" ? Date.parse(v.arrTime) : v.now;
   return (
-    <Sky ref={head} at={when || v.now} lat={spot.lat} lon={spot.lon} aria-live="polite" className="flex flex-col gap-5 p-5">
+    <Sky ref={head} data-hero at={when || v.now} lat={arr.lat} lon={arr.lon} aria-live="polite" className="flex flex-col gap-5 p-5 pb-24">
+      <Passing of="clouds" moving={phase === "air"} />
       <div className="flex items-center gap-3">
         <AirlineLogo no={f.number} day={f.date} />
         <div className="min-w-0 flex-1 leading-tight">
@@ -147,7 +149,7 @@ function End({ e }: { e: any }) {
             {e.chips.map((c: any) => {
               const C = CHIP[c.kind];
               return (
-                <span key={c.kind} className={cn("tn flex items-center gap-2 rounded-xl px-3 py-1.5", c.kind === "terminal" ? "bg-secondary" : "bg-warning-soft text-warning-foreground")}>
+                <span key={c.kind} className={cn("tn flex items-center gap-2 rounded-xl px-3 py-1.5", c.kind === "terminal" ? "bg-secondary" : "bg-flight-soft text-flight-foreground")}>
                   {C ? <C className="size-4" /> : null}<span className="text-[0.8125rem]">{c.label}</span><b className="text-lg leading-none font-bold">{c.value}</b>
                 </span>
               );
@@ -183,7 +185,7 @@ const Stats = ({ list }: { list: [string, string][] }) => (
 );
 
 const Belt = ({ belt }: { belt: string }) => (
-  <div className="flex items-center gap-4 rounded-3xl bg-warning p-5 text-[oklch(0.25_0.05_70)]">
+  <div className="flex items-center gap-4 rounded-3xl bg-flight-soft p-5 text-flight-foreground">
     <span className="tn text-6xl leading-none font-bold tracking-tighter">{belt}</span>
     <div><p className="font-semibold">Baggage belt</p><p className="text-[0.9375rem]">Your bags arrive here</p></div>
     <LuggageIcon aria-hidden className="ml-auto size-10 opacity-70" />

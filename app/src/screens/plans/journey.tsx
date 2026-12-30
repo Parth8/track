@@ -42,13 +42,14 @@ export function Journey({ plan, legs, sharedId }: { plan: any; legs: any[]; shar
     if (!mine) return;
     // Legs under way: ask for their latest, so a late train moves what's after it
     for (const { trip: j } of legs) if (j && isLiveNow(j)) get(isFlight(j) ? "flight" : "train", j.no, j.startDate).catch(() => null);
-    placeTrains(legs);
     if (r.add) {
       // Out of the address first, so Back or a reload doesn't open the sheet again
       navigate({ v: "plans", id: plan.id }, { replace: true, instant: true });
       openAddLeg(plan.id);
     }
   }, []);
+  // The trains' stations, for the map: again when a leg is added
+  React.useEffect(() => void (mine && placeTrains(legs)), [mine, legs.map((l) => l.id).join()]);
 
   const tz0 = legs[0]?.tz || IST;
   // Every time in one zone that isn't this phone's: said once here, not on each leg
@@ -60,7 +61,7 @@ export function Journey({ plan, legs, sharedId }: { plan: any; legs: any[]; shar
   const [me, follow, locate] = useFollow();
   const card = "[&_[data-leg]]:scroll-mt-32";
   return (
-    <Pushed wide title={mine ? "Journey" : "Shared journey"} back={{ v: "plans" }} actions={legs.length ? <Button variant="ghost" size="icon" aria-label="Share journey" onClick={() => share(plan, legs)}><ShareIcon className="size-5" /></Button> : null}>
+    <Pushed scene="road" wide title={mine ? "Journey" : "Shared journey"} back={{ v: "plans" }} actions={legs.length ? <Button variant="ghost" size="icon" aria-label="Share journey" onClick={() => share(plan, legs)}><ShareIcon className="size-5" /></Button> : null}>
       <header className="px-1">
         <Name plan={plan} name={name} mine={mine} />
         <p className="tn text-muted-foreground">{[spanOf(sum.start, sum.end, legs), legs.length ? countLegs(legs) : null, zoneOnce ? `Times in ${zoneWord(tz0)}` : null].filter(Boolean).join(" · ")}</p>
@@ -73,7 +74,7 @@ export function Journey({ plan, legs, sharedId }: { plan: any; legs: any[]; shar
           {drawn.length ? (
             <Panel className="relative h-80 overflow-hidden p-0 md:h-[28rem]">
               <Lost><React.Suspense fallback={<Skeleton className="size-full rounded-none" />}><JourneyMap legs={drawn.map((l) => ({ ...l, state: states[legs.indexOf(l)] }))} me={me} follow={follow} /></React.Suspense></Lost>
-              <Button variant="secondary" size="sm" aria-pressed={follow} onClick={locate} className="glass absolute top-3 left-3 z-10 rounded-full text-foreground">{follow ? <LocateFixedIcon className="text-primary" /> : <LocateIcon />}{follow ? "Following you" : "Show me on the map"}</Button>
+              <Button variant="secondary" size="sm" aria-pressed={follow} onClick={locate} className="glass absolute top-3 left-3 z-10 rounded-full text-foreground">{follow ? <LocateFixedIcon className="text-link" /> : <LocateIcon />}{follow ? "Following you" : "Show me on the map"}</Button>
             </Panel>
           ) : null}
           {off.length ? <p className="px-1 text-sm text-muted-foreground">{off.length === legs.length ? "Nothing here is on the map yet" : off.length === 1 ? `${legTitle(off[0])} isn't on the map` : `${countLegs(off).replace(" · ", " and ")} aren't on the map`}: a place typed by name goes on it when you pick it from the suggestions.</p> : null}
@@ -133,7 +134,7 @@ function Name({ plan, name, mine }: { plan: any; name: string; mine: boolean }) 
     return <Input autoFocus value={draft} maxLength={60} aria-label="Journey name" enterKeyHint="done" onFocus={(e) => e.target.select()} onChange={(e) => set(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); drop.current = true; } if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur(); }} className="h-12 text-2xl! font-bold tracking-tight" />;
   return (
     <div className="flex items-start gap-2">
-      <h2 className="min-w-0 flex-1 text-[1.75rem] leading-tight font-bold tracking-tight text-balance wrap-break-word">{name}</h2>
+      <h2 className="min-w-0 flex-1 poster text-3xl leading-tight text-balance wrap-break-word">{name}</h2>
       {mine ? <Button variant="secondary" size="icon" className="tap size-9 shrink-0 rounded-full" aria-label="Rename this journey" onClick={() => set(name)}><PencilIcon /></Button> : null}
     </div>
   );
@@ -154,7 +155,7 @@ function NowCard({ l, on, now }: { l: any; on: boolean; now: number }) {
   const when = on ? (l.arr ? `due at ${placeName(l.to)} ${timeIn(l.expArr || l.arr, l.arrTz || tz)}` : "on now") : mins < 60 * 36 ? `in ${duration(Math.max(0, mins) * 60000)}` : `on ${dayShort(dep, tz)}`;
   const kicker = on ? (stay ? "Staying at" : "On now") : "Next";
   return (
-    <Panel role="region" aria-label={kicker} className={cn("flex-row items-center gap-4", on && "bg-primary text-primary-foreground")}>
+    <Panel role="region" aria-label={kicker} className={cn("flex-row items-center gap-4", on ? "rails bg-primary text-primary-foreground" : "hue-journey border-0")}>
       <Dot mode={l.mode} className="size-12" />
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm", on ? "opacity-80" : "text-muted-foreground")}>{kicker}</p>
@@ -272,8 +273,11 @@ function useFollow(): [any, boolean, () => void] {
 
 /* ---------- what you can do with it ---------- */
 
+let sharing = false;
 async function share(plan: any, legs: any[]) {
-  const { url, short }: any = await shortLink("journey", shareable(plan, legs));
+  if (sharing) return; // a second tap would make a second link
+  sharing = true;
+  const { url, short }: any = await shortLink("journey", shareable(plan, legs)).finally(() => (sharing = false));
   if (legs.length > LINK_LEGS) toast(`A link holds ${LINK_LEGS} legs, so it has the first ${LINK_LEGS} of ${legs.length}.`);
   const a = legs[0];
   const text = `${plan.name || "Journey"}: ${wayOf(legs)}${a.dep ? `, from ${dayShort(a.dep, a.tz || IST)}` : ""}. ${countLegs(legs).replace(" · ", ", ")} on Track.`;

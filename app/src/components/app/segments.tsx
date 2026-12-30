@@ -23,7 +23,7 @@ export function Pills({ value, onChange, options, label, className }: { value: s
   return (
     <ToggleGroup type="single" value={value} onValueChange={(v) => onChange(v)} spacing={2} aria-label={label} className={cn("flex w-full flex-wrap justify-start", className)}>
       {options.map((o) => (
-        <ToggleGroupItem key={o.value} value={o.value} className="tap h-9 gap-1.5 rounded-full! bg-secondary px-3.5 text-sm font-semibold data-[state=on]:bg-foreground data-[state=on]:text-background">{o.label}</ToggleGroupItem>
+        <ToggleGroupItem key={o.value} value={o.value} className="tap h-9 gap-1.5 rounded-full! bg-secondary px-3.5 text-sm font-semibold data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">{o.label}</ToggleGroupItem>
       ))}
     </ToggleGroup>
   );

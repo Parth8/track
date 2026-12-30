@@ -1,3 +1,4 @@
+import { latest } from "~/trips.js";
 import * as React from "react";
 import { ArrowUpIcon, ChevronRightIcon, Trash2Icon } from "lucide-react";
 import { answer } from "~/ask.js";
@@ -29,13 +30,13 @@ const HELLO: Said = {
 const read = (): Said[] => {
   try {
     const l = JSON.parse(keep.get(KEY) || "[]");
-    return Array.isArray(l) ? l : [];
+    return Array.isArray(l) ? l.filter((m) => m && typeof m.text === "string") : [];
   } catch {
     return [];
   }
 };
 const deps = (memory: any) => ({
-  journeys: sortedJourneys("all"), isPast, now: Date.now(), today: today(), memory,
+  journeys: sortedJourneys("all"), latest, isPast, now: Date.now(), today: today(), memory,
   zones: (name: string) => (allZones() as string[]).find((z) => z.toLowerCase().split("/").pop() === name.trim().toLowerCase().replace(/\s+/g, "_")) || null,
   flight: (no: string, date?: string) => get("flight", no, date || today()),
   train: (no: string, date?: string) => get("train", no, date || today()),
@@ -54,11 +55,12 @@ export function Ask() {
   const [q, setQ] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const it = React.useRef({ memory: {} as any, busy: false, last: 0, talk: 0 }).current;
-  const add = (m: Said) => setLog((l) => {
-    const next = [...l, m].slice(-40);
+  // Saved first: an answer that comes after you've gone to another screen is there when you're back
+  const add = (m: Said) => {
+    const next = [...read(), m].slice(-40);
     keep.set(KEY, JSON.stringify(next));
-    return next;
-  });
+    setLog(next);
+  };
   // One question at a time, short ones, and no faster than one every 1.5 s, so nobody can turn the
   // chat into a way to hammer the live sources
   const ask = async (text: string) => {
@@ -98,7 +100,7 @@ export function Ask() {
   const list = log.length ? log : [HELLO];
   return (
     <div className="flex h-dvh flex-col">
-      <Pushed fill title="Ask Track" sub="Answered on this phone" actions={log.length ? <Button variant="ghost" size="icon" aria-label="Clear this conversation" onClick={clear}><Trash2Icon className="size-5" /></Button> : null}>
+      <Pushed scene="peaks" fill title="Ask Track" sub="Answered on this phone" actions={log.length ? <Button variant="ghost" size="icon" aria-label="Clear this conversation" onClick={clear}><Trash2Icon className="size-5" /></Button> : null}>
         <MessageScrollerProvider autoScroll defaultScrollPosition="end">
           <MessageScroller>
             <MessageScrollerViewport aria-label="Conversation" className="px-4">

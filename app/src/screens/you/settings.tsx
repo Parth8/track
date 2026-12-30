@@ -25,7 +25,7 @@ import { Pick } from "./people";
 
 const CHAI = "https://buymeacoffee.com/parth8";
 type LineProps = { Icon: LucideIcon; title: string; sub?: React.ReactNode; danger?: boolean; tint?: string } & ({ href: string } | { onClick: () => void } | { onFiles: (f: File[]) => void });
-function Line({ Icon, title, sub, danger, tint = "bg-accent text-primary", ...to }: LineProps) {
+function Line({ Icon, title, sub, danger, tint = "bg-accent text-link", ...to }: LineProps) {
   const inner = (
     <>
       <ItemMedia variant="icon" className={cn("size-9 rounded-xl border-0", danger ? "bg-danger-soft text-danger-foreground" : tint)}><Icon className="size-4.5" /></ItemMedia>
@@ -104,7 +104,7 @@ export function Settings() {
   looks.use();
   const [links, setLinks] = React.useState(() => linksMade().length);
   const [, again] = React.useReducer((x: number) => x + 1, 0);
-  React.useEffect(() => void onInstallChange(again), []); // the browser says a little later that it can install
+  React.useEffect(() => onInstallChange(again) as any, []); // the browser says a little later that it can install
   const size = sortedJourneys("all").length ? ` (${Math.max(1, Math.round(journeysSize() / 1024))} KB)` : "";
   const unlink = async () => {
     if (!(await ask({ title: "Delete your shared links?", body: "The journey links you've shared from this phone stop opening for anyone who has them.", action: "Delete links", danger: true }))) return;

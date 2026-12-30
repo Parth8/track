@@ -11,7 +11,8 @@
 // already kept is never fetched twice, and one no version uses any more is dropped.
 
 const CACHE = "track-offline-v3";
-const SHELL = ["/", "/index.html", "/theme.js", "/manifest.webmanifest", "/favicon.svg"];
+const SHELL = ["/theme.js", "/manifest.webmanifest", "/favicon.svg", "/earth/day.webp", "/earth/night.webp"];
+const PAGE = "./index.html"; // the page's place among the copies: the site itself sends that address on to /
 const SLOW_MS = 4000; // the page itself: longer than this, with a kept copy to hand, use the copy
 const fromCopy = new Set(); // pages (clients) that were opened from the kept copies
 const CLIENTS = "track-clients"; // the same list, kept: the browser stops an idle worker and forgets the Set
@@ -34,10 +35,14 @@ self.addEventListener("activate", (e) => {
   );
 });
 
-/** Every file of the newest build, fetched a few at a time; then the ones it no longer has are dropped. */
+/**
+ * Every file of the newest build, fetched a few at a time, then its page, then the ones it no longer
+ * has are dropped. In that order, and only here: the page kept is always one whose files are here.
+ */
 async function keepBuild(c) {
-  const list = await fetch("/offline.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null), () => null);
-  if (!Array.isArray(list)) return;
+  const fresh = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r : null), () => null);
+  const [list, page] = await Promise.all([fresh("/offline.json").then((r) => r?.json()).catch(() => null), fresh("/").then((r) => r?.text()).catch(() => null)]);
+  if (!Array.isArray(list) || !page || !list.some((u) => page.includes(u))) return; // halfway through a release: the two don't match yet
   const todo = [];
   for (const u of list) if (!(await c.match(u))) todo.push(u);
   let missed = 0;
@@ -48,7 +53,8 @@ async function keepBuild(c) {
     }
   };
   await Promise.all([next(), next(), next(), next()]);
-  if (missed) return; // cut off halfway: the older version's files stay until this one is whole
+  if (missed) return; // cut off halfway: the older version's page and files stay until this one is whole
+  await c.put(PAGE, new Response(page, { headers: { "Content-Type": "text/html; charset=utf-8" } }));
   const now = new Set(list);
   for (const r of await c.keys()) if (new URL(r.url).pathname.startsWith("/assets/") && !now.has(new URL(r.url).pathname)) await c.delete(r);
 }
@@ -94,7 +100,12 @@ async function page(e) {
   const atRoot = path === scope || path === `${scope}index.html`;
   const j = new RegExp(`^${scope.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}j(?:/([0-9A-Za-z]{7}))?/?$`).exec(path);
   const home = new URL(j ? `${scope}?v=journey${j[1] ? `&s=${j[1]}` : ""}` : scope, self.location.origin).href;
-  const kept = () => (atRoot ? cache.match("./index.html").then((r) => r || cache.match("./")) : cache.match("./index.html").then((r) => r && Response.redirect(home, 302)));
+  const kept = async () => {
+    const r = await cache.match(PAGE);
+    if (!r || !atRoot) return r && Response.redirect(home, 302);
+    // An older worker kept the answer to a redirect, which a browser won't open as a page
+    return r.redirected ? new Response(r.body, { headers: r.headers }) : r;
+  };
   const net = fetch(e.request);
   const copied = (res) => {
     if (e.resultingClientId) {
@@ -103,14 +114,13 @@ async function page(e) {
     }
     return res;
   };
-  // The network's answer, on its way to the screen. Only a page that's actually shown is kept: a
-  // late one would sit beside the old scripts (a mix). A site error gives way to the kept copy.
+  // The network's answer, on its way to the screen (keepBuild keeps it, once its files are here
+  // too). A site error gives way to the kept copy.
   const served = async (res) => {
     if (res.status >= 500) {
       const copy = await kept();
       if (copy) return copied(copy);
     }
-    if (atRoot && res.ok && res.type === "basic") e.waitUntil(cache.put("./index.html", res.clone()).catch(() => {}));
     return res;
   };
   try {

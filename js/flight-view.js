@@ -368,8 +368,9 @@ function facts(v) {
   for (const [m, when] of [[dep, "departures"], [arr, "arrivals"]])
     if (m.delays && (phase === "pre" || (phase === "air" && m === arr))) add("clock", `Delays at ${m.code}`, m.delays.minutes ? `About ${fmtMin(m.delays.minutes)} on ${when}` : `Some ${when} delayed`, m.delays.reasons.join(". ") || null, "warm");
   if (phase === "pre" && dep.checkIn) add("desk", "Check-in", `Desks ${dep.checkIn}`, `At ${dep.code}`);
-  const flew = phase === "landed" && dep.actual && arr.actual;
-  if (flew) add("timer", "Time in the air", duration(ms(arr.actual) - ms(dep.actual)), "Runway to runway");
+  const [up, down] = [f.times?.off?.actual || dep.runway, f.times?.on?.actual || arr.runway];
+  const flew = phase === "landed" && up && down && ms(down) > ms(up);
+  if (flew) add("timer", "Time in the air", duration(ms(down) - ms(up)), "Runway to runway");
   else if (f.plan?.eteMin) add("timer", "Planned air time", duration(f.plan.eteMin * MIN), [f.plan.speedKmh && `Cruise ${f.plan.speedKmh.toLocaleString("en-US")} km/h`, f.plan.altitudeFt && `${f.plan.altitudeFt.toLocaleString("en-US")} ft`].filter(Boolean).join(", ") || null);
   const seats = ["first", "business", "economy"].filter((k) => f.seats?.[k]).map((k) => `${f.seats[k]} ${k}`);
   if (seats.length) add("seat", "Seats", seats.join(", "));

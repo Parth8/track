@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 
 const BANDS = [1, 2, 3, 4, 5, 6].map((n) => `var(--band-${n})`);
-const RIBBON = `linear-gradient(${BANDS.map((c, i) => `${c} ${(i / 6) * 100}% ${((i + 1) / 6) * 100}%`).join(", ")})`;
+export const RIBBON = `linear-gradient(${BANDS.map((c, i) => `${c} ${(i / 6) * 100}% ${((i + 1) / 6) * 100}%`).join(", ")})`;
 
 /** The same six, round a ring, as far as `p` of the way. */
 export const RIBBON_RING = (p: number) => `conic-gradient(${BANDS.map((c, i) => `${c} ${(i / 6) * p * 360}deg ${((i + 1) / 6) * p * 360}deg`).join(", ")}, oklch(1 0 0 / 14%) 0)`;

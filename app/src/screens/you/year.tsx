@@ -1,9 +1,11 @@
 import * as React from "react";
 import { ClapperboardIcon, PauseIcon, PlayIcon, PlusIcon, ShareIcon, UsersIcon, XIcon } from "lucide-react";
 import { duel, frame, INK, record, scenes, videoKind, W } from "~/film.js";
+import { earth } from "~/earth.js";
 import { worldLines } from "~/globe.js";
+import { loadPlans } from "~/plans.js";
 import { myName } from "~/people.js";
-import { tripRoutes } from "~/places.js";
+import { tripLegs, tripRoutes } from "~/places.js";
 import { prefersReducedMotion } from "~/util.js";
 import { duelOf, film, packYear, readYear, yearFacts, yearText } from "~/year-facts.js";
 import { HOME } from "~/move.js";
@@ -19,7 +21,7 @@ const fonts = () => Promise.all([800, 700, 400].map((w) => document.fonts.load(`
 /** One scene as it ends up, 1080 by 1920: the size of a story. */
 function picture(scene: any) {
   const c = Object.assign(document.createElement("canvas"), { width: 1080, height: 1920 });
-  frame(c.getContext("2d", { alpha: false })!, { scene, t: scene.id === "open" ? 6 : 12, H: 1920, C: INK, mark: true } as any);
+  frame(c.getContext("2d", { alpha: false })!, { scene, t: scene.pose || (scene.id === "open" ? 6 : 12), H: 1920, C: INK, mark: true } as any);
   return new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
 }
 async function sendFile(blob: Blob | null, name: string, text: string) {
@@ -47,8 +49,8 @@ async function sendYear(text: string, packed: string) {
 
 export async function playYear(trips: any[], year: string) {
   const f: any = yearFacts(trips, year);
-  const [{ routes }, world]: any[] = await Promise.all([tripRoutes(f.list), worldLines(), fonts()]);
-  const list: any[] = scenes(film(f, routes, world));
+  const [{ routes }, legs, world, real]: any[] = await Promise.all([tripRoutes(f.list), tripLegs(f.list, loadPlans(), year), worldLines(), earth("-large").catch(() => null), fonts()]);
+  const list: any[] = scenes({ ...film(f, routes, world, legs), real });
   const text = yearText(f);
   show(list, `Your ${year} in travel`, (hold) => (
     <>
@@ -56,7 +58,7 @@ export async function playYear(trips: any[], year: string) {
       <Button size="lg" variant="secondary" className="bg-white/15 text-white hover:bg-white/25" onClick={async () => sendFile(await picture(list.at(-1)), `my-${year}-in-travel.png`, text)}><ShareIcon />Share the picture</Button>
       <Button size="lg" variant="ghost" className="text-white hover:bg-white/15 hover:text-white" onClick={() => sendYear(`${text} Put yours beside it:`, packYear(f, myName()))}><UsersIcon />Compare with a friend</Button>
     </>
-  ));
+  ), () => real?.end());
 }
 
 export async function playFriend(packed: string, trips: any[]) {
@@ -71,10 +73,10 @@ export async function playFriend(packed: string, trips: any[]) {
 }
 
 type Acts = (hold: (v: boolean) => void, close: () => void) => React.ReactNode;
-const show = (list: any[], label: string, acts: Acts) => void present({ title: label, full: "dark", body: (close) => <Player list={list} label={label} acts={acts} close={close} /> });
+const show = (list: any[], label: string, acts: Acts, end?: () => void) => void present({ title: label, full: "dark", body: (close) => <Player list={list} label={label} acts={acts} close={close} end={end} /> });
 
 /** Plays the scenes full screen. Tap right or left to move, hold to pause. */
-function Player({ list, label, acts, close }: { list: any[]; label: string; acts: Acts; close: () => void }) {
+function Player({ list, label, acts, close, end }: { list: any[]; label: string; acts: Acts; close: () => void; end?: () => void }) {
   const still = prefersReducedMotion();
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const bar = React.useRef<HTMLElement>(null);
@@ -121,7 +123,7 @@ function Player({ list, label, acts, close }: { list: any[]; label: string; acts
     if (!still) id = requestAnimationFrame(tick);
     const key = (e: KeyboardEvent) => (e.key === "ArrowRight" || e.key === "ArrowLeft") && go(it.at + (e.key === "ArrowRight" ? 1 : -1));
     addEventListener("keydown", key);
-    return () => (cancelAnimationFrame(id), size.disconnect(), removeEventListener("keydown", key));
+    return () => (cancelAnimationFrame(id), size.disconnect(), removeEventListener("keydown", key), end?.());
   }, []);
   // A tap turns the card; a longer hold only pauses
   const side = (by: number) => ({

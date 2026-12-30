@@ -65,12 +65,13 @@ export function Presenter() {
   const q = React.useSyncExternalStore((fn) => (subs.add(fn), () => void subs.delete(fn)), () => asking);
   const last = React.useRef<Ask | null>(null);
   if (q) last.current = q;
-  const answer = (yes: boolean) => {
+  const answer = React.useCallback((yes: boolean) => {
     const was = asking;
     asking = null;
     subs.forEach((fn) => fn());
     was?.done(yes);
-  };
+  }, []);
+  React.useEffect(() => (q ? openOverlay(() => answer(false)) : undefined), [q, answer]); // Back says no
   return (
     <>
       {list.map((it) => (
@@ -97,12 +98,16 @@ export function Presenter() {
 function Sheet({ it }: { it: Item }) {
   const wide = useWide();
   const close = React.useCallback(() => dismiss(it.id), [it.id]);
-  React.useEffect(() => (it.open ? openOverlay(close) : undefined), [it.open, close]);
+  const [stays, stay] = React.useReducer((n: number) => n + 1, 0);
+  const latest = React.useRef(() => {});
+  // Back asks too, before what you typed is lost; and if you stay, Back can close it again
+  React.useEffect(() => (it.open ? openOverlay(() => latest.current()) : undefined), [it.open, stays]);
   const leave = async (o: boolean) => {
     if (o) return;
-    if (it.dirty?.() && !(await ask({ title: "Close without saving?", body: "What you typed here will be lost.", action: "Close" }))) return;
+    if (it.dirty?.() && !(await ask({ title: "Close without saving?", body: "What you typed here will be lost.", action: "Close" }))) return stay();
     close();
   };
+  latest.current = () => void leave(false);
   const change = React.useCallback((patch: Partial<Spec>) => set(items.map((x) => (x.id === it.id ? { ...x, ...patch } : x))), [it.id]);
   const body = typeof it.body === "function" ? it.body(close, change) : it.body;
   const foot = it.foot ? <div className="border-t bg-background/80 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl">{it.foot}</div> : null;

@@ -163,11 +163,11 @@ function PlaceInput({ id, label, value, onChange, near, hint = "A place, station
   };
   return (
     <Field className="gap-2">
-      <div className="flex items-center justify-between gap-3"><FieldLabel htmlFor={id}>{label}</FieldLabel>{here ? <Button type="button" size="sm" variant="ghost" className="tap -my-1 h-7 text-primary" onClick={locate}><LocateFixedIcon />Use where I am</Button> : null}</div>
+      <div className="flex items-center justify-between gap-3"><FieldLabel htmlFor={id}>{label}</FieldLabel>{here ? <Button type="button" size="sm" variant="ghost" className="tap -my-1 h-7 text-link" onClick={locate}><LocateFixedIcon />Use where I am</Button> : null}</div>
       <Input id={id} value={text} maxLength={80} placeholder={hint} autoComplete="off" onChange={(e) => type(e.target.value)} onBlur={leave} />
       {list.length ? (
         <ul aria-label={`${label}: places`} className="overflow-hidden rounded-2xl bg-secondary/70 p-1">
-          {list.map((p, i) => <li key={i}><button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => pick(p)} className="press flex min-h-11 w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left text-[0.9375rem] outline-none focus-visible:bg-card"><MapPinIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />{p.label}</button></li>)}
+          {list.map((p, i) => <li key={i}><button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => pick(p)} className="press flex min-h-11 w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left text-[0.9375rem] outline-none focus-visible:bg-card"><MapPinIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-link" />{p.label}</button></li>)}
         </ul>
       ) : null}
       {note ? <FieldDescription role="status">{note}</FieldDescription> : null}

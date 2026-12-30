@@ -122,7 +122,7 @@ function Front({ j, next, dir, p, first, many }: { j: any; next: any; dir: 1 | -
   const a = usePass(j, first);
   return next ? <Turning a={a} j={next} dir={dir} p={p} /> : (
     <>
-      <PassTop p={a} />
+      <PassTop p={a} hero />
       <span className={cn("relative block", many && "touch-pan-x")}><PassStub p={a} /></span>
     </>
   );

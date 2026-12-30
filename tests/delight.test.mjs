@@ -6,10 +6,11 @@ globalThis.document ??= { documentElement: { dataset: {} }, querySelector: () =>
 const store = new Map();
 globalThis.localStorage ??= { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
 const { sunAt, sunOnTrip } = await import("../js/sun.js");
-const { replayOf, replayAt, latestYear } = await import("../js/places.js");
+const { replayOf, replayAt, latestYear, tripLegs } = await import("../js/places.js");
 const { rememberStations } = await import("../js/plans.js");
 const { yearFacts, roundText, yearKind, packYear, readYear } = await import("../js/year-facts.js");
 const { signature } = await import("../js/film.js");
+const { pace } = await import("../js/film-replay.js");
 const { sunWords, haltPath } = await import("../js/know.js");
 
 /** The minute the sun crosses the horizon at a place on a day (UTC), going up or down. */
@@ -126,4 +127,23 @@ test("a signature is the same for the same year, and differs for another", () =>
   assert.deepEqual(signature(a, 0, 0, 100), signature({ ...a }, 0, 0, 100));
   assert.notDeepEqual(signature(a, 0, 0, 100), signature({ ...a, places: 9 }, 0, 0, 100));
   assert.ok(signature(a, 0, 0, 100).pts.every(([x, y]) => Math.hypot(x, y) <= 101));
+});
+
+test("the year replayed: every trip in the order it was made, with that year's cabs and boats, never a stay or a place it can't put on a map", async () => {
+  rememberStations([{ code: "KCG", name: "Kacheguda", lat: 17.39, lon: 78.5 }, { code: "SBC", name: "KSR Bengaluru", lat: 12.98, lon: 77.57 }]);
+  const train = (no, dep, from, to) => ({ no, kind: "train", name: "Exp", dep, arr: dep, from: { code: from, name: from }, to: { code: to, name: "KSR Bengaluru City Jn (Bengaluru)" } });
+  const at = (lat, lon, name) => ({ lat, lon, name });
+  const leg = (mode, dep, from, to, more) => ({ mode, dep, arr: dep, tz: "Asia/Kolkata", from, to, ...more });
+  const plans = [{ legs: [leg("ferry", "2025-03-01T05:00:00Z", at(15.4, 73.8, "Panaji"), at(15.5, 73.8, "Betim")), leg("stay", "2025-03-01T05:00:00Z", at(1, 1, "Hotel"), at(1, 1, "Hotel")), leg("bus", "2025-04-01T05:00:00Z", { name: "Somewhere" }, at(1, 1, "X")), leg("train", "2025-04-01T05:00:00Z", at(1, 1, "A"), at(2, 2, "B"), { tripId: "t" }), leg("car", "2024-03-01T05:00:00Z", at(1, 1, "A"), at(2, 2, "B"))] }];
+  const legs = await tripLegs([train("2", "2025-05-01T05:00:00Z", "KCG", "SBC"), train("1", "2025-02-01T05:00:00Z", "KCG", "SBC"), train("3", "2025-02-02T05:00:00Z", "KCG", "ZZZ")], plans, "2025");
+  assert.deepEqual(legs.map((l) => [l.kind, l.title]), [["train", "KCG to KSR Bengaluru City"], ["ferry", "Panaji to Betim"], ["train", "KCG to KSR Bengaluru City"]]);
+  assert.equal(legs[0].date, "Sat 1 February");
+});
+test("the year replayed: no year runs long, and each trip sets off after the one before", () => {
+  for (const n of [1, 2, 7, 16, 17, 60, 400]) {
+    const p = pace(n);
+    assert.equal(p.legs.length, n);
+    assert.ok(p.end <= 14, `${n} trips take ${p.end}s`);
+    p.legs.forEach((g, i) => assert.ok(g.ride > 0.3 && (!i || g.at > p.legs[i - 1].at) && g.at + g.move + g.ride <= p.end + 0.01, `${n}:${i}`));
+  }
 });

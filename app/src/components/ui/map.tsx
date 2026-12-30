@@ -1017,8 +1017,8 @@ export const MapCompass = (props: ComponentProps<typeof Button>) => {
         ref={needleRef}
         viewBox="0 0 24 24"
       >
-        <path className="fill-primary" d="M12 2 16 12H12Z" />
-        <path className="fill-primary/60" d="M12 2 8 12H12Z" />
+        <path className="fill-link" d="M12 2 16 12H12Z" />
+        <path className="fill-link/60" d="M12 2 8 12H12Z" />
         <path className="fill-muted-foreground/50" d="M12 22 16 12H12Z" />
         <path className="fill-muted-foreground/30" d="M12 22 8 12H12Z" />
       </svg>

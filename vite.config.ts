@@ -17,7 +17,7 @@ const fixed = (): Plugin => ({
   transformIndexHtml: (html) => html.replace("%VERSION%", /VERSION = "([^"]+)"/.exec(js("version.js"))![1]),
   generateBundle(_, bundle) {
     for (const f of ["version.js", "links.js", "move.js"]) this.emitFile({ type: "asset", fileName: `js/${f}`, source: js(f) });
-    this.emitFile({ type: "asset", fileName: "offline.json", source: JSON.stringify(Object.keys(bundle).filter((f) => f.startsWith("assets/") && !/\.map$|earth-/.test(f)).map((f) => `/${f}`)) });
+    this.emitFile({ type: "asset", fileName: "offline.json", source: JSON.stringify(Object.keys(bundle).filter((f) => f.startsWith("assets/") && !/\.map$|earth-/.test(f)).map((f) => `/${f}`).concat("/earth/day.webp", "/earth/night.webp")) });
   },
 });
 
@@ -27,7 +27,7 @@ const fixed = (): Plugin => ({
  */
 const cesium = (): Plugin => {
   const from = path.resolve(import.meta.dirname, "node_modules/@cesium/engine/Build");
-  const files = new Set(["Textures/NaturalEarthII", "Textures/SkyBox", "IAU2006_XYS"].flatMap((d) => (readdirSync(path.join(from, "Assets", d), { recursive: true }) as string[]).filter((f) => /\.\w+$/.test(f)).map((f) => `Assets/${d}/${f}`)));
+  const files = new Set(["Textures/SkyBox", "IAU2006_XYS"].flatMap((d) => (readdirSync(path.join(from, "Assets", d), { recursive: true }) as string[]).filter((f) => /\.\w+$/.test(f)).map((f) => `Assets/${d}/${f}`)));
   files.add("Assets/Images/ion-credit.png");
   const add = (w: string) => {
     if (files.has(`Workers/${w}`)) return;

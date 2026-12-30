@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { present } from "@/components/app/present";
 import { toast } from "@/components/app/toast";
 
-const Steps = ({ list }: { list: React.ReactNode[] }) => <ol className="flex list-decimal flex-col gap-2 pl-5 marker:font-semibold marker:text-primary">{list.map((s, i) => <li key={i} className="pl-1">{s}</li>)}</ol>;
+const Steps = ({ list }: { list: React.ReactNode[] }) => <ol className="flex list-decimal flex-col gap-2 pl-5 marker:font-semibold marker:text-link">{list.map((s, i) => <li key={i} className="pl-1">{s}</li>)}</ol>;
 const here = () => location.origin + location.pathname;
 const add = <>Scroll down and choose <b>Add to Home Screen</b>.</>;
 

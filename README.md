@@ -448,10 +448,11 @@ To refresh the station list, save NTES's station list (the `arrStationList` arra
 | Component | Version | Licence |
 |---|---|---|
 | Geist | variable | SIL OFL 1.1 (`app/public/licenses/geist-OFL.txt`) |
+| Comfortaa | variable | SIL OFL 1.1 (`app/public/licenses/comfortaa-OFL.txt`) |
 | React, shadcn/ui, Radix, Motion, Tailwind, Recharts, Embla, Vaul, Sonner, cmdk | `package.json` | MIT |
 | shadcn.io pieces | copied into `app/src/components/ui` | Free pieces, open source |
 | Lucide icons | `package.json` | ISC |
-| CesiumJS (`@cesium/engine`) | 26.7 | Apache-2.0; its Natural Earth II picture is public domain |
+| CesiumJS (`@cesium/engine`) | 26.7 | Apache-2.0; the earth on it is NASA Earth Observatory's Blue Marble (August, topography and bathymetry) and Black Marble (2016), free to use with credit |
 | MapLibre GL JS | 6.11.2 | BSD-3-Clause (`app/public/vendor/maplibre/LICENSE.txt`) |
 | @zxing/library | 0.23.0 | Apache-2.0 (`app/public/vendor/zxing/LICENSE`) |
 | bwip-js | 4.11.4 | MIT (`app/public/vendor/bwip-js/LICENSE`) |

@@ -23,7 +23,7 @@ const DATA: [string, React.ReactNode][] = [
 ];
 const MADE: [string, React.ReactNode][] = [
   ["Components", <><Out href="https://ui.shadcn.com">shadcn/ui</Out> (MIT) and <Out href="https://www.shadcn.io">shadcn.io</Out>'s free components, on Radix UI, Base UI and Ark UI (MIT)</>],
-  ["The 3D globe", <><Out href="https://cesium.com/platform/cesiumjs/">CesiumJS</Out> (Apache 2.0), its earth from <Out href="https://www.naturalearthdata.com">Natural Earth</Out>, its stars from the Tycho-2 catalogue</>],
+  ["The 3D globe", <><Out href="https://cesium.com/platform/cesiumjs/">CesiumJS</Out> (Apache 2.0), its earth from NASA Earth Observatory: <Out href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">Blue Marble</Out> by day, <Out href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/">Black Marble</Out> by night, its stars from the Tycho-2 catalogue</>],
   ["Icons", <><Out href="https://lucide.dev">Lucide</Out>, ISC</>],
   ["Typeface", <><Out href="https://vercel.com/font">Geist</Out>, <a className="underline underline-offset-4" href="/licenses/geist-OFL.txt">Open Font License</a></>],
   ["Map drawing", <>MapLibre, <a className="underline underline-offset-4" href="/vendor/maplibre/LICENSE.txt">BSD 3-Clause</a></>],

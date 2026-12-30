@@ -25,7 +25,7 @@ function boot(stores, { net, slowMs = 4000, open = [] }) {
   const on = {};
   const self = { addEventListener: (type, fn) => (on[type] = fn), location: new URL(SCOPE), registration: { scope: SCOPE }, clients: { matchAll: async () => open.map((id) => ({ id })) } };
   vm.runInNewContext(source.replace("const SLOW_MS = 4000", `const SLOW_MS = ${slowMs}`), { self, caches, fetch: net, URL, Response, setTimeout });
-  return async (path, { mode = "no-cors", clientId = "", resultingClientId = "" } = {}) => {
+  const get = async (path, { mode = "no-cors", clientId = "", resultingClientId = "" } = {}) => {
     const waits = [];
     let reply;
     on.fetch({ request: { method: "GET", url: new URL(path, SCOPE).href, mode }, clientId, resultingClientId, respondWith: (p) => (reply = p), waitUntil: (p) => waits.push(p) });
@@ -33,6 +33,12 @@ function boot(stores, { net, slowMs = 4000, open = [] }) {
     await Promise.all(waits);
     return text;
   };
+  get.keep = async () => {
+    const waits = [];
+    on.message({ data: "keep", waitUntil: (p) => waits.push(p) });
+    await Promise.all(waits);
+  };
+  return get;
 }
 const kept = () => new Map([["track-offline-v3", new Map([[`${SCOPE}index.html`, "OLD page"], [`${SCOPE}js/main.js`, "OLD main"]])]]);
 const page = { mode: "navigate", resultingClientId: "tab" };
@@ -47,11 +53,22 @@ test("sw: a page that arrives too late isn't kept beside the old scripts", async
   assert.equal(stores.get("track-offline-v3").get(`${SCOPE}index.html`), "OLD page");
 });
 
-test("sw: a page served from the network is kept", async () => {
-  const stores = kept();
-  const get = boot(stores, { net: async () => basic("NEW page") });
-  assert.equal(await get("/", page), "NEW page");
-  assert.equal(stores.get("track-offline-v3").get(`${SCOPE}index.html`), "NEW page");
+test("sw: a new version's page is kept only once all its files are, and the old files go with the old page", async () => {
+  for (const [whole, wants] of [[true, ["NEW <script src=/assets/b.js>", false]], [false, ["OLD page", true]]]) {
+    const stores = kept();
+    stores.get("track-offline-v3").set(`${SCOPE}assets/a.js`, "A");
+    const get = boot(stores, { net: async (u) => {
+      const path = new URL(typeof u === "string" ? u : u.url, SCOPE).pathname;
+      if (path === "/offline.json") return basic(JSON.stringify(["/assets/b.js"]));
+      if (path === "/") return basic("NEW <script src=/assets/b.js>");
+      if (!whole) throw new Error("cut off");
+      return basic("B");
+    } });
+    assert.match(await get("/", page), /^NEW/);
+    await get.keep();
+    const c = stores.get("track-offline-v3");
+    assert.deepEqual([c.get(`${SCOPE}index.html`), c.has(`${SCOPE}assets/a.js`)], wants);
+  }
 });
 
 test("sw: a site error gives way to the kept copy", async () => {

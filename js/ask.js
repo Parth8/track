@@ -163,7 +163,9 @@ export async function answer(question, deps) {
   const underway = mine && Date.parse(mine.dep) <= now; // on it now: its live times, not the timetable's
   // "it", "that one": what we were just talking about. "the train" only means it if it was a train.
   const kindNamed = r.kind && mem.about?.kind && r.kind !== mem.about.kind;
-  const refersBack = !kindNamed && has(w, /\b(it|its|that|this (?:one|train|flight)|the flight|the train|same)\b/);
+  // (a few words with nobody and nothing named, "what gate", go on from what was just said)
+  const goesOn = !theOne && !who && !has(w, /\bmy\b/) && w.trim().split(/\s+/).length <= 4 && has(w, LIVE_WORDS);
+  const refersBack = !kindNamed && (goesOn || has(w, /\b(it|its|that|this (?:one|train|flight)|the flight|the train|same)\b/));
   const seatQuestion = !named && has(w, /\b(seat|coach|berth|booking|pnr|ticket|confirmed|waitlist|rac|chart)\b/);
   const theirs = who ? ofKind(upcoming)[0] || null : null;
   const aboutTheirs = theirs && (has(w, LIVE_WORDS) || (has(w, ARRIVING) && !has(w, WEATHER))) ? { kind: theirs.kind === "flight" ? "flight" : "train", no: theirs.no, date: theirs.startDate, journey: theirs } : null;
@@ -365,13 +367,17 @@ export async function answer(question, deps) {
     if (!j) return { text: `You don't have ${r.kind ? `a ${r.kind}` : "a trip"} coming up. Add one in Trips and I'll keep an eye on it.` };
     const fl = j.kind === "flight";
     const tz = j.depTz || IST;
+    // Its latest times when this phone has them, the timetable's beside them when they differ
+    const at = deps.latest?.(j) || {};
+    const [dep, arr] = [at.dep || j.dep, at.arr || j.arr];
+    const plan = (now_, was, z) => (Math.abs(Date.parse(now_) - Date.parse(was)) >= 60000 ? ` (planned ${clockIn(was, z)})` : "");
     const others = ofKind(upcoming).length - 1;
     const whose = j.for ? `${j.for}'s` : "Your";
     const mineOrTheirs = j.for ? `${j.for}'s` : "my";
     const atz = j.arrTz || tz;
     if (has(w, ARRIVING) && !has(w, WEATHER) && j.arr) {
       return {
-        text: `${whose} ${fl ? "flight" : "train"} ${fl ? fmtFlight(j.no) : j.no}${j.name ? ` ${j.name}` : ""} is due in ${j.to.name} at ${clockIn(j.arr, atz)} on ${dayIn(j.arr, atz)} by the timetable: ${untilWords(j.arr, now)}. It leaves ${j.from.name} at ${clockIn(j.dep, tz)}.`,
+        text: `${whose} ${fl ? "flight" : "train"} ${fl ? fmtFlight(j.no) : j.no}${j.name ? ` ${j.name}` : ""} is due in ${j.to.name} at ${clockIn(arr, atz)}${plan(arr, j.arr, atz)} on ${dayIn(arr, atz)}${at.arr ? "" : " by the timetable"}: ${untilWords(arr, now)}. It leaves ${j.from.name} at ${clockIn(dep, tz)}${plan(dep, j.dep, tz)}.`,
         action: { label: "Open live status", params: fl ? { m: "flight", no: j.no, d: j.startDate } : { m: "train", no: j.no, d: j.startDate, s: j.stopOverride?.code || j.to.code } },
         chips: [`Is ${mineOrTheirs} ${fl ? "flight" : "train"} late?`],
         about: { kind: fl ? "flight" : "train", no: j.no, date: j.startDate, journey: j },
@@ -381,14 +387,14 @@ export async function answer(question, deps) {
       const then = ofKind(upcoming).find((x) => Date.parse(x.dep) > now);
       const nm = (x) => `${x.kind === "flight" ? fmtFlight(x.no) : x.no}${x.name ? ` ${x.name}` : ""}, ${x.from.name} to ${x.to.name}`;
       return {
-        text: `${whose} ${fl ? "flight" : "train"} now is ${nm(j)}, due out at ${clockIn(j.dep, tz)} on ${dayIn(j.dep, tz)}. ${then ? `Next is ${nm(then)}, on ${dayIn(then.dep, then.depTz || IST)} at ${clockIn(then.dep, then.depTz || IST)}: ${untilWords(then.dep, now)}.` : "Nothing else is coming up."}`,
+        text: `${whose} ${fl ? "flight" : "train"} now is ${nm(j)}, due out at ${clockIn(dep, tz)}${plan(dep, j.dep, tz)} on ${dayIn(dep, tz)}. ${then ? `Next is ${nm(then)}, on ${dayIn(then.dep, then.depTz || IST)} at ${clockIn(then.dep, then.depTz || IST)}: ${untilWords(then.dep, now)}.` : "Nothing else is coming up."}`,
         action: { label: "Open live status", params: fl ? { m: "flight", no: j.no, d: j.startDate } : { m: "train", no: j.no, d: j.startDate, s: j.stopOverride?.code || j.to.code } },
         chips: [`Is ${mineOrTheirs} ${fl ? "flight" : "train"} late?`],
         about: { kind: fl ? "flight" : "train", no: j.no, date: j.startDate, journey: j },
       };
     }
     return {
-      text: `${whose} next ${fl ? "flight" : "train"} is ${fl ? fmtFlight(j.no) : j.no}${j.name ? ` ${j.name}` : ""}, ${j.from.name} to ${j.to.name}, on ${dayIn(j.dep, tz)} at ${clockIn(j.dep, tz)}: ${untilWords(j.dep, now)}.${others > 0 ? ` After that you have ${others} more.` : ""}`,
+      text: `${whose} next ${fl ? "flight" : "train"} is ${fl ? fmtFlight(j.no) : j.no}${j.name ? ` ${j.name}` : ""}, ${j.from.name} to ${j.to.name}, on ${dayIn(dep, tz)} at ${clockIn(dep, tz)}${plan(dep, j.dep, tz)}: ${untilWords(dep, now)}.${others > 0 ? ` After that you have ${others} more.` : ""}`,
       action: { label: "Open live status", params: fl ? { m: "flight", no: j.no, d: j.startDate } : { m: "train", no: j.no, d: j.startDate, s: j.to.code } },
       chips: [`What's ${mineOrTheirs} seat?`, `Is ${mineOrTheirs} ${fl ? "flight" : "train"} late?`],
       about: { kind: fl ? "flight" : "train", no: j.no, date: j.startDate, journey: j },

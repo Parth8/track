@@ -89,7 +89,8 @@ function TrainStory({ j }: { j: any }) {
   const st: any[] = r.stations || [];
   const legs: any[] = stretches(st);
   const kept = legs.filter((x) => Number.isFinite(x.lost));
-  const fastest = legs.filter((x) => x.km >= 20).sort((a, b) => b.kmh - a.kmh)[0];
+  // (times are to the minute: over a short hop that swings the speed too far to say)
+  const fastest = legs.filter((x) => x.km >= 20 && x.min >= 20).sort((a, b) => b.kmh - a.kmh)[0];
   const lost = [...kept].sort((a, b) => b.lost - a.lost)[0];
   const gained = [...kept].sort((a, b) => a.lost - b.lost)[0];
   const late = st.map((s) => s.d).filter(Number.isFinite);

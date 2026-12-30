@@ -302,7 +302,7 @@ function statusOf(j, run, now) {
             ? step(stopDelay(run, stopOf(j).code)) // the pass already says "Arrived": the chip says how late
             : end.state === "unreported"
               ? { cls: "info", text: "Not reported" }
-              : step(delay);
+              : ((c) => c && c.cls !== "ok" ? { ...c, text: `${c.text} now` } : c)(step(delay)); // where it is now: your own stop can differ
     // Times at your two stations, worked out the way the trip page does (projected from the latest report)
     const pj = projectRun(run, now);
     const pa = pj.stops.find((x) => x.code === j.from.code);

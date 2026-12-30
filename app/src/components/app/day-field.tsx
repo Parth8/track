@@ -40,7 +40,7 @@ export function DayField({ mode, value, onChange, label, adding, range }: { rang
       <div className="flex items-center gap-3 py-1 pr-1 pl-3">
         <div className="min-w-0 flex-1">
           <span id={id} className="block text-[0.8125rem] text-muted-foreground">{label}</span>
-          <b aria-live="polite" className="tn block text-lg leading-snug font-bold tracking-tight">{fmt(value, { weekday: "short", day: "numeric", month: "long", ...(value.slice(0, 4) !== today.slice(0, 4) ? { year: "numeric" } : {}) })}<span className={cn("ml-2 text-sm font-medium", value === today ? "text-primary" : "text-muted-foreground")}>{relative(value, today)}</span></b>
+          <b aria-live="polite" className="tn block text-lg leading-snug font-bold tracking-tight">{fmt(value, { weekday: "short", day: "numeric", month: "long", ...(value.slice(0, 4) !== today.slice(0, 4) ? { year: "numeric" } : {}) })}<span className={cn("ml-2 text-sm font-medium", value === today ? "text-link" : "text-muted-foreground")}>{relative(value, today)}</span></b>
         </div>
         <CollapsibleTrigger asChild><Button type="button" variant={open ? "default" : "secondary"} size="icon" aria-label="Pick any day" className={cn("rounded-full", !open && "bg-card")}><CalendarDaysIcon className="size-5" /></Button></CollapsibleTrigger>
       </div>
@@ -51,7 +51,7 @@ export function DayField({ mode, value, onChange, label, adding, range }: { rang
             {[0, 1, 2, 3, 4, 5, 6].map((n) => {
               const d = addDays(week, n);
               return (
-                <button key={n} type="button" disabled={d < lo || d > hi} aria-pressed={d === value} aria-label={fmt(d, { weekday: "long", day: "numeric", month: "long" })} onClick={() => onChange(d)} className={cn("press tn flex h-13 min-w-0 flex-col items-center justify-center rounded-xl leading-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-35", d === value ? "bg-primary text-primary-foreground" : d === today ? "text-primary" : "")}>
+                <button key={n} type="button" disabled={d < lo || d > hi} aria-pressed={d === value} aria-label={fmt(d, { weekday: "long", day: "numeric", month: "long" })} onClick={() => onChange(d)} className={cn("press tn flex h-13 min-w-0 flex-col items-center justify-center rounded-xl leading-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-35", d === value ? "bg-primary text-primary-foreground" : d === today ? "text-link" : "")}>
                   <small className="text-xs opacity-75">{fmt(d, { weekday: "narrow" })}</small><b className="font-semibold">{Number(d.slice(8))}</b>
                 </button>
               );
