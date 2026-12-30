@@ -197,8 +197,8 @@ Each meaning has three parts: the strong colour, a pastel (`-soft`) to put thing
 on one ground, deep violet with a violet, a magenta and a blue cloud. No letter on it. The name, where it's needed, is
 "track" on its own in Comfortaa. The same drawing makes the icon, the startup screen, a link's picture and the picture
 of a trip; none of them carries a slogan. Run `tools/build-icons.mjs` and `tools/build-previews.mjs` after a change.
-The startup screen (`app/index.html`, `lib/splash.ts`) shows once each time Track is opened, never on a reload, is over
-in a second and a half, and a tap skips it.
+The startup screen (`app/index.html`, `lib/splash.ts`) shows once each time Track is opened, never on a reload, plays
+once the app behind it is ready, takes three seconds from then, and a tap skips it.
 
 **The six tracks** are Track's own mark: six bands of colour, the sky from noon to sunset. They're the
 logo, the line a trip runs along, the tracks across every scene, the foot of a main button, the globe's
