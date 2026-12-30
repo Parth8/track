@@ -19,9 +19,11 @@ const FILES = {
 };
 const got = new Map<string, Promise<any>>();
 const here = new Map<string, any>();
+// In the seconds after a release some of Cloudflare's machines don't have the newest files yet: ask twice more
+const fetched = (k: keyof typeof FILES, left = 2): Promise<any> => FILES[k]().catch((e) => (left && navigator.onLine ? new Promise((go) => setTimeout(go, 1500)).then(() => fetched(k, left - 1)) : Promise.reject(e)));
 // One that didn't come stays failed for a while: asked again at each drawing, it would ask for ever
 const file = (k: keyof typeof FILES) => {
-  if (!got.has(k)) got.set(k, FILES[k]().then((m) => (here.set(k, m), m), (e) => (setTimeout(() => got.delete(k), 5000), Promise.reject(e))));
+  if (!got.has(k)) got.set(k, fetched(k).then((m) => (here.set(k, m), m), (e) => (setTimeout(() => got.delete(k), 5000), Promise.reject(e))));
   return got.get(k)!;
 };
 screensFrom((s) => (s === "home" || here.has(s) ? null : file(s as keyof typeof FILES)));

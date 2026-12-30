@@ -45,3 +45,11 @@ test("a journey link previews its name and legs; nothing private is asked for", 
   assert.match(html, /Delhi to Anjuna, 2 legs/);
   assert.equal(asked.o.headers.Origin, "https://trackapp.dev");
 });
+
+test("a file that isn't there is a 404 nobody keeps, and a person still gets the page that opens Track", async () => {
+  const ask = (path, accept) => handle(new Request(`https://trackapp.dev${path}`, { headers: { Accept: accept, "User-Agent": "Mozilla/5.0" } }), env);
+  const file = await ask("/assets/you-gone.js", "*/*");
+  assert.deepEqual([file.status, file.headers.get("Cache-Control"), await file.text()], [404, "no-store", "Not found"]);
+  const page = await ask("/anything", "text/html,*/*");
+  assert.deepEqual([page.status, page.headers.get("Cache-Control"), await page.text()], [404, "no-store", "<html>opener</html>"]);
+});

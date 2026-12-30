@@ -1,5 +1,5 @@
 // The site at trackapp.dev. Cloudflare serves the files in this folder as they are; this script
-// runs first only for share links (see wrangler.jsonc), so that:
+// runs first for share links, and last for what isn't there (see wrangler.jsonc), so that:
 //   - link previews (WhatsApp, iMessage, Slack) get a page with the trip's own title and live
 //     status, from the API's /s/ route, or a journey's name for /j/ links;
 //   - people get 404.html's redirect into the app, with a 200 status (it used to answer 404,
@@ -43,8 +43,20 @@ function previewPage({ title, line, image, to }) {
   return new Response(html, { status: 200, headers: { ...SECURE, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=60", Vary: "User-Agent" } });
 }
 
+/**
+ * No such file. Never to be kept: just after a release some of Cloudflare's machines don't have the
+ * newest files yet, and with the year that /assets/ files are kept for, one early 404 would stay on
+ * that phone, whatever it reloaded.
+ */
+async function missing(request, env) {
+  const headers = { ...SECURE, "Cache-Control": "no-store", "Content-Type": "text/html; charset=utf-8" };
+  const page = /text\/html/.test(request.headers.get("Accept") || "") ? (await opener(request, env)).body : "Not found";
+  return new Response(page, { status: 404, headers });
+}
+
 export async function handle(request, env, fetcher = fetch) {
   const url = new URL(request.url);
+  if (!/^\/[tfj]\//.test(url.pathname)) return missing(request, env);
   const bot = isPreviewBot(request.headers.get("User-Agent"));
   if (!bot) return opener(request, env);
 

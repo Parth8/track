@@ -246,15 +246,23 @@ const flows = {
     await p.getByRole("heading", { name: "Search", level: 1 }).waitFor();
     assert.match(p.url(), /by=route&from=[A-Z]+&to=[A-Z]+/);
   },
+  async "a screen whose file comes a moment late opens by itself"(p, c) {
+    await p.addInitScript(() => sessionStorage.setItem("reloaded-at", String(Date.now()))); // it has just started again already
+    let asked = 0;
+    await c.route(/assets\/you-/, (r) => (asked++ ? r.continue() : r.fulfill({ status: 404 })));
+    await p.goto(`${site.url}?v=profile`);
+    await p.getByRole("heading", { name: "You", level: 1 }).waitFor();
+    assert.equal(asked, 2);
+  },
   async "a screen whose file is gone (a release just now) says so, asks a few times at most, and opens on Reload"(p, c) {
     let asked = 0;
     await c.route(/assets\/you-/, (r) => (asked++, r.fulfill({ status: 404 })));
     await p.goto(site.url);
-    await p.waitForTimeout(2500); // (it starts again by itself, once)
+    await p.waitForTimeout(5000); // (it starts again by itself, once)
     await p.getByRole("navigation").getByRole("link", { name: "You" }).click();
     await p.getByText("This screen couldn't open").waitFor();
     await p.waitForTimeout(1500);
-    assert.ok(asked > 0 && asked < 8, `asked ${asked} times`);
+    assert.ok(asked > 0 && asked < 12, `asked ${asked} times`);
     await c.unroute(/assets\/you-/);
     await button(p, "Reload Track").click();
     await p.getByRole("heading", { name: "You", level: 1 }).waitFor();

@@ -3,14 +3,14 @@
 {
   "name": "trackapp",
   "compatibility_date": "2026-12-01",
-  // Runs only for share links (run_worker_first): previews for chat apps, a 200 for people
+  // Runs for share links (previews for chat apps, a 200 for people), and for files that aren't there
   "main": "site/worker.js",
   "build": { "command": "npm ci --no-audit --no-fund && npm run build && node site/keep-last.mjs" },
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
     "run_worker_first": ["/t/*", "/f/*", "/j/*"],
-    // Anything else that isn't a file: 404.html opens Track
-    "not_found_handling": "404-page"
+    // Anything else that isn't a file goes to site/worker.js too, which says so without letting it be kept
+    "not_found_handling": "none"
   }
 }
