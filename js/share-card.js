@@ -18,7 +18,7 @@ const C = {
   fair: "#8a4b00",
   bad: "#b3123a",
 };
-import { GROUND, lift, TEE, TRACK, TRACKS } from "./mark.js";
+import { GROUND, lift, STROKE, TRACKS } from "./mark.js";
 const TONE = { ok: C.good, early: C.good, good: C.good, info: C.soft, accent: C.good, late: C.fair, warn: C.fair, bad: C.bad };
 const F = (size, weight = 700) => `${weight} ${size}px "Geist Variable", system-ui, sans-serif`;
 // Lucide's plane and train, the ones used all over Track (ISC)
@@ -262,12 +262,9 @@ function logo(ctx, x, y, size) {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 512, 512);
   }
-  ctx.lineWidth = TRACK + 0.7;
+  ctx.lineWidth = STROKE;
+  ctx.lineCap = "butt";
   lift().forEach((d, i) => ((ctx.strokeStyle = TRACKS[i]), ctx.stroke(new Path2D(d))));
-  ctx.lineWidth = TEE.width;
-  ctx.lineCap = "round";
-  ctx.strokeStyle = "#fff";
-  ctx.stroke(new Path2D(TEE.d));
   ctx.restore();
 }
 

@@ -193,15 +193,15 @@ Screens use the names (`bg-card`, `text-muted-foreground`, `bg-train-soft`), nev
 Each meaning has three parts: the strong colour, a pastel (`-soft`) to put things on, and an ink
 (`-foreground`) that reads on the pastel. Pastel surface, dark ink, one strong accent: that's the look.
 
-**The mark** (`js/mark.js`) is a round "t", Comfortaa's shape, whose crossbar is the six tracks: they come in level
-like a train and lift off as they cross it, like a plane. It stands on one ground: deep violet with a violet, a
-magenta and a blue cloud. The same drawing makes the icon, the startup screen, a link's picture and the picture of a
-trip. As a word, "track", the t keeps a short crossbar. Run `tools/build-icons.mjs` and `tools/build-previews.mjs`
-after a change to it. The startup screen (`app/index.html`, `lib/splash.ts`) shows once each time Track is opened,
-never on a reload, is over in a second and a half, and a tap skips it.
+**The mark** (`js/mark.js`) is the six tracks: they come in level like a train and lift off like a plane, edge to edge
+on one ground, deep violet with a violet, a magenta and a blue cloud. No letter on it. The name, where it's needed, is
+"track" on its own in Comfortaa. The same drawing makes the icon, the startup screen, a link's picture and the picture
+of a trip; none of them carries a slogan. Run `tools/build-icons.mjs` and `tools/build-previews.mjs` after a change.
+The startup screen (`app/index.html`, `lib/splash.ts`) shows once each time Track is opened, never on a reload, is over
+in a second and a half, and a tap skips it.
 
 **The six tracks** are Track's own mark: six bands of colour, the sky from noon to sunset. They're the
-logo's crossbar, the line a trip runs along, the tracks across every scene, the foot of a main button, the globe's
+logo, the line a trip runs along, the tracks across every scene, the foot of a main button, the globe's
 arcs and the year film.
 
 **The year film** (`js/film.js`) is the same place at its loudest. Every card stands on a ground: at night the
@@ -223,6 +223,10 @@ at least 4.5:1 where they sit; where the title is at the top, add `hue-low` and 
 One deep card to an area: the tiles, tools and rows beside it add `hue-soft`, the same colours as a light tint of
 the card, with the page's own ink. Their icon is a `sticker`: a crooked piece of glass, or the hue itself on a quiet one. Train and flight keep one hue each; a journey has a colour
 of its own (`hueOf`), the same wherever it's shown.
+
+**Stamps** (`Postmark`) are round from a flight and square from a train, in their country's ink (`js/countries.js`): one
+hue a country, near its flag's where that's free. You shows one page of eight; the whole passport is a sheet by
+country, with flags.
 
 What a delay's colour means is decided once, in `js/util.js` (`delayTone`), for every screen.
 

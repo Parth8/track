@@ -16,8 +16,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   writeFileSync(new URL("favicon.svg", OUT), icon({ round: 116, grain: false }));
   const { chromium } = require("playwright");
   const browser = await chromium.launch();
-  // iOS and Android round the corners themselves; Android may cut to a circle, so there the t comes in a little
-  for (const [file, size, look] of [["track-180", 180, {}], ["track-192", 192, { round: 116 }], ["track-512", 512, { round: 116 }], ["track-maskable-512", 512, { small: 0.86 }]]) {
+  // (iOS and Android round the corners themselves, and the tracks run edge to edge, so any crop works)
+  for (const [file, size, look] of [["track-180", 180, {}], ["track-192", 192, { round: 116 }], ["track-512", 512, { round: 116 }], ["track-maskable-512", 512, {}]]) {
     const page = await browser.newPage({ viewport: { width: size, height: size } });
     await page.setContent(`<body style="margin:0">${icon(look).replace("<svg ", `<svg width="${size}" height="${size}" style="display:block" `)}`);
     await page.screenshot({ path: new URL(`icons/${file}.png`, OUT).pathname, omitBackground: true });
@@ -29,7 +29,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor });
     await page.route(/assets\/|theme\.js/, (r) => r.abort()); // the startup screen alone, at its first moment
     await page.goto(site.url);
-    await page.addStyleTag({ content: "#splash,#splash *{animation:none!important}#splash .s-fly,#splash .s-word{display:none}" });
+    await page.addStyleTag({ content: "#splash,#splash *{animation:none!important}#splash svg{display:none}" });
     await page.screenshot({ path: new URL(`startup/${width}x${height}@${deviceScaleFactor}.jpg`, OUT).pathname, quality: 86 });
     await page.close();
   }

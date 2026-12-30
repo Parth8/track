@@ -3,19 +3,18 @@ import { ArmchairIcon, CalendarClockIcon, PlaneIcon, ClockCheckIcon, TicketCheck
 import { Bar, BarChart, XAxis } from "recharts";
 import { travelInsights } from "~/insights.js";
 import { calledOff, pastStats } from "~/journeys.js";
-import { placesBeen, travelFacts } from "~/travel.js";
+import { travelFacts } from "~/travel.js";
 import { dtf, duration, fmtMin, LATE_FROM } from "~/util.js";
 import { ChartContainer } from "@/components/ui/chart";
 import { Film } from "@/components/app/film-card";
-import { Panel, SectionTitle } from "@/components/app/bits";
+import { Panel } from "@/components/app/bits";
 import { Insight } from "@/components/app/insight";
-import { Postmark } from "@/components/app/postmark";
 import { Page } from "@/components/app/screen";
 import { Tiles } from "@/components/app/tiles";
 import { useTrips } from "@/lib/store";
-import { shortName } from "@/lib/trip";
 import { Globe } from "./globe";
 import { Me, People } from "./people";
+import { Passport } from "./passport";
 import { Settings } from "./settings";
 import { openFriendsYear } from "./open-year";
 
@@ -47,7 +46,7 @@ export function You() {
       <Totals soon={soon} />
       <Film past={past} />
       <Globe past={past} />
-      <Stamps past={past} />
+      <Passport past={past} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
       <Year trips={mine} />
@@ -78,25 +77,6 @@ function Totals({ soon }: { soon: number }) {
       ]} />
       {usual ? <p className="px-1 text-sm font-medium text-foreground/75">{usual}</p> : null}
     </section>
-  );
-}
-
-function Stamps({ past }: { past: any[] }) {
-  const places: any[] = placesBeen(past);
-  if (!places.length) return null;
-  const first = (at: string) => dtf("en-GB", { month: "short", year: "numeric" }).format(new Date(at));
-  return (
-    <>
-      <SectionTitle>{places.length} {places.length === 1 ? "place" : "places"} stamped</SectionTitle>
-      <Panel className="p-0"><ul className="scrollbar-none flex snap-x gap-4 overflow-x-auto overscroll-x-contain p-5">
-        {places.map((p) => (
-          <li key={p.kind + p.code} className="relative flex w-24 shrink-0 snap-center flex-col items-center gap-3 text-center">
-            <Postmark code={p.code} kind={p.kind} at={p.at} />
-            <span className="w-full truncate text-[0.8125rem] leading-snug text-muted-foreground">{shortName(p.name)}<span className="sr-only">, first {first(p.at)}{p.n > 1 ? `, ${p.n} times` : ""}</span></span>
-          </li>
-        ))}
-      </ul></Panel>
-    </>
   );
 }
 
