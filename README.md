@@ -129,6 +129,7 @@ app/
 js/                   What Track knows: live copies, delays, saved trips, journeys, passes, places, sharing, Ask. No screens
 data/                 Stations, airports, airlines, world outlines (built by tools/)
 site/worker.js        trackapp.dev: share links and their previews
+site/keep-last.mjs     a release carries the files of the one before, for a Track that is already open
 worker/worker.js      The data service (journey-api)
 tools/                Scripts that build the data lists, icons and preview pictures
 tests/                Unit tests, and two browser runs: every screen, and what people do
