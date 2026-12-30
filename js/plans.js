@@ -387,6 +387,16 @@ export function fromShared(data, maxLegs = LINK_LEGS) {
 
 const GEO_KEY = "station-geo";
 let geoCache = null;
+// Where nearly every station is, shipped with Track (tools/build-station-geo.mjs). What this phone has
+// read in a run lies over it, so a place the list doesn't have is still learned.
+const shipped = {};
+let shipping = null;
+/** Every station's place. Wait for it before a train trip is put on a map. */
+export const loadStationGeo = () =>
+  (shipping ||= fetch(new URL("../data/station-geo.json", import.meta.url))
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`stations ${r.status}`))))
+    .then((all) => void Object.assign(shipped, all))
+    .catch(() => void (shipping = null)));
 /** Remember where stations are, from any train run Track reads (its stops carry coordinates). */
 export function rememberStations(stops) {
   if (!Array.isArray(stops) || !stops.length) return;
@@ -409,10 +419,11 @@ export function rememberStations(stops) {
 }
 export function stationGeo() {
   if (geoCache) return geoCache;
+  geoCache = Object.create(shipped);
   try {
-    geoCache = JSON.parse(localStorage.getItem(GEO_KEY) || "{}") || {};
+    Object.assign(geoCache, JSON.parse(localStorage.getItem(GEO_KEY) || "{}"));
   } catch {
-    geoCache = {};
+    /* nothing learned here */
   }
   return geoCache;
 }

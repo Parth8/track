@@ -27,7 +27,7 @@ export function TrainCard({ t, q, next, fastest, open, onSeats, off, onOff }: { 
   const past = !live && t.startDate < today();
   const from = stationName(t.from.code, t.from.name);
   const to = stationName(t.to.code, t.to.name);
-  const about = [premiumOf(t.name), t.special ? "Special" : null, runsText(t.runDays), t.onTimeRating != null ? `RailYatri rates it ${t.onTimeRating} out of 10 for punctuality` : null].filter(Boolean);
+  const about = [premiumOf(t.name), t.special ? "Special" : null, runsText(t.runDays), t.onTimeRating != null ? `Punctuality ${t.onTimeRating}/10 on RailYatri` : null].filter(Boolean);
   // A train using a station near the one asked for says so, with how far it is
   const away = (end: any, asked: string) => (end.nearKm ? `, ${end.nearKm} km from ${stationName(asked)}` : `, not ${stationName(asked)}`);
   const near = [t.from.code !== q.from ? `Leaves from ${from}${away(t.from, q.from)}` : null, t.to.code !== q.to ? `Ends at ${to}${away(t.to, q.to)}` : null].filter(Boolean);
@@ -55,7 +55,7 @@ export function TrainCard({ t, q, next, fastest, open, onSeats, off, onOff }: { 
       ) : null}
       <div className="flex min-h-9 items-center justify-between gap-3 border-t pt-3 text-sm">
         {past ? <span /> : <Button variant={saved ? "secondary" : "ghost"} size="sm" className={cn("relative", !saved && "-ml-3")} aria-label={saved ? `${t.number} is in My trips. Open it` : `Save ${t.number} to My trips`} onClick={() => (saved ? openDetail(saved.id) : openAdd({ no: t.number, name: t.name, startDate: t.startDate, from: t.from, to: t.to, dep: t.dep, arr: t.arr, schedMin: t.durationMin, km: t.distanceKm ?? null, classes: t.classes || [] }))}>{saved ? <BookmarkCheckIcon /> : <BookmarkIcon />}{saved ? "Saved" : "Save"}</Button>}
-        {live ? <span aria-hidden className="flex items-center gap-1.5 font-semibold text-link">{left ? <><i className="live-dot" />Left at <Time iso={t.dep} />. Track live</> : "Track live"}<ChevronRightIcon className="size-4" /></span> : <span className="flex items-center gap-1.5 text-muted-foreground"><ClockIcon className="size-4" />{later}</span>}
+        {live ? <span aria-hidden className="flex items-center gap-1.5 text-muted-foreground">{left ? <><i className="live-dot" />Left at <Time iso={t.dep} /></> : null}<ChevronRightIcon className="size-5" /></span> : <span className="flex items-center gap-1.5 text-muted-foreground"><ClockIcon className="size-4" />{later}</span>}
       </div>
     </Leg>
   );

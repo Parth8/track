@@ -39,16 +39,23 @@ export function You() {
     return () => removeEventListener("hashchange", look);
   }, []);
   return (
-    <Page scene="peaks" title="You" lead="Everywhere you've been">
+    <Page scene="peaks" className="lg:max-w-5xl" title="You" lead="Everywhere you've been">
+      {/* Your travel on the left and what's behind it on the right, where there's room for two */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+      <div className="flex min-w-0 flex-col gap-4">
       <Me all={all} />
       <Totals soon={soon} />
       <Film past={past} />
       <Globe past={past} />
       <Stamps past={past} />
+      </div>
+      <div className="flex min-w-0 flex-col gap-4">
       <Year trips={mine} />
       <Facts past={past} />
       <People />
       <Settings />
+      </div>
+      </div>
     </Page>
   );
 }

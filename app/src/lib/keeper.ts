@@ -9,6 +9,7 @@ import { resumeOnboard } from "~/onboard.js";
 import { rideIn } from "~/links.js";
 import { checkRides, followRide } from "~/ride.js";
 import { withTravellerReports } from "~/run-end.js";
+import { loadStationGeo } from "~/plans.js";
 import { VERSION } from "~/version.js";
 import { toast } from "@/components/app/toast";
 import { keepPin, pinToday } from "./pin";
@@ -161,5 +162,6 @@ export function start() {
     if (!movedAway()) keepForOffline();
     pinToday();
     checkBookings();
+    void loadStationGeo(); // train trips can go on a map, with no signal too
   }, 1200);
 }

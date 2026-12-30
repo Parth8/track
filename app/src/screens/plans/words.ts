@@ -3,7 +3,7 @@ import { clock, dtf, flightNo, IST } from "~/util.js";
 import { isTrackable, journeyById } from "~/journeys.js";
 import { withExpected } from "~/knock-on.js";
 import { airportGeo } from "~/places.js";
-import { endsOf, isStay, legFromTrip, legTitle, MODE_NAME, resolveLeg, stationGeo } from "~/plans.js";
+import { endsOf, isStay, legFromTrip, legTitle, loadStationGeo, MODE_NAME, resolveLeg, stationGeo } from "~/plans.js";
 import { deviceZone, offsetMin, zoneCity } from "~/zones.js";
 import { shortName } from "@/lib/trip";
 
@@ -26,7 +26,7 @@ export const NO_ROOM = "Couldn't save on this device. Storage may be full or blo
 /* ---- where places are ---- */
 let airports: any = null;
 /** Airports' places, needed before a journey is drawn. */
-export const loadGeo = () => airportGeo().then((g: any) => void (airports = g));
+export const loadGeo = () => Promise.all([airportGeo(), loadStationGeo()]).then(([g]: any) => void (airports = g));
 export function geo(code?: string | null, flight?: boolean) {
   const g = code ? (flight ? airports?.[code] : (stationGeo() as any)[code]) : null;
   return g ? { lat: g[0], lon: g[1] } : null;

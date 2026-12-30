@@ -1,7 +1,7 @@
-// Where a saved trip's two ends are on the map: airports from the bundled list, stations from the
-// runs Track has read. A place it doesn't know is null, never a guess.
+// Where a saved trip's two ends are on the map: airports and stations from the bundled lists, and any
+// other station from the runs Track has read. A place it doesn't know is null, never a guess.
 
-import { legTitle, stationGeo } from "./plans.js";
+import { legTitle, loadStationGeo, stationGeo } from "./plans.js";
 import { dtf, flightNo, IST } from "./util.js";
 import { boardDay, stopOf } from "./journeys.js";
 import { runRecord } from "./trip-record.js";
@@ -15,19 +15,22 @@ export const airportGeo = () =>
 
 /** [lon, lat] of each end of a trip, or null for one that isn't known. */
 export async function tripEnds(j) {
-  const g = j.kind === "flight" ? await airportGeo() : stationGeo();
+  const g = j.kind === "flight" ? await airportGeo() : (await loadStationGeo(), stationGeo());
   const at = (p) => (g[p?.code] ? [g[p.code][1], g[p.code][0]] : null);
   return { from: at(j.from), to: at(j.kind === "flight" ? j.to : stopOf(j)) };
 }
 
-/** The trips that can be drawn, one arc for each pair of places (either way): { routes: [{ from, to, kind, ends, trips }], missing } */
+/** The trips that can be drawn, one arc for each pair of places (either way): { routes: [{ from, to, kind, ends, trips }], missing: how many can't, unknown: the places Track has no spot for } */
 export async function tripRoutes(trips) {
   const seen = new Map();
   let missing = 0;
+  const unknown = new Set();
   for (const j of trips) {
     const { from, to } = await tripEnds(j);
-    if (!from || !to) missing++;
-    else {
+    if (!from || !to) {
+      missing++;
+      for (const [at, p] of [[from, j.from], [to, stopOf(j)]]) if (!at) unknown.add(p?.name || p?.code || "a place with no name");
+    } else {
       const [a, b] = [j.from, stopOf(j)];
       const key = [a.code, b.code].sort().join("-") + (j.kind === "flight");
       const r = seen.get(key) || { from, to, kind: j.kind === "flight" ? "flight" : "train", ends: [a, b].map((p) => ({ code: p.code, name: p.city || p.name || p.code })), trips: 0 };
@@ -35,7 +38,7 @@ export async function tripRoutes(trips) {
       seen.set(key, r);
     }
   }
-  return { routes: [...seen.values()], missing };
+  return { routes: [...seen.values()], missing, unknown: [...unknown] };
 }
 
 /**

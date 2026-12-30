@@ -51,7 +51,7 @@ export function Trips() {
   }
   const tab = (value: Filter, label: string) => ({ value, label: <>{label}{count(value) ? <small className="tn text-xs font-medium">{count(value)}</small> : null}</> });
   return (
-    <Page scene="coast" title="My trips" lead={count("upcoming") ? `${count("upcoming")} coming up` : "Every train and flight"} action={<Button size="icon" className="rounded-full" aria-label="Add a trip" onClick={() => openAdd()}><PlusIcon className="size-5" /></Button>}>
+    <Page scene="coast" className={list.length > 1 ? "lg:max-w-5xl" : ""} title="My trips" lead={count("upcoming") ? `${count("upcoming")} coming up` : "Every train and flight"} action={<Button size="icon" className="rounded-full" aria-label="Add a trip" onClick={() => openAdd()}><PlusIcon className="size-5" /></Button>}>
       <Segments<Filter> label="Show trips" value={filter} onChange={setFilter} options={[tab("upcoming", "Upcoming"), tab("past", "Past"), tab("all", "All")]} />
       {names.length ? (
         <Pills label="Whose trips" value={who === "" ? "mine" : who} onChange={(v) => setWhose(v === "mine" ? "" : v || "*")} options={[{ value: "*", label: "Everyone" }, { value: "mine", label: <><Face className="-ml-1.5 size-6" />Mine</> }, ...names.map((n) => ({ value: n, label: <><Face name={n} className="-ml-1.5 size-6" />{n}</> }))]} />
@@ -64,13 +64,13 @@ export function Trips() {
       {[...months].map(([month, items]) => (
         <section key={month} aria-label={month} className="flex flex-col gap-3">
           <h2 className="poster px-1 pt-2 text-2xl">{month}</h2>
-          <ol className="flex flex-col">
+          <ol className={cn("flex flex-col", two(items) && "lg:grid lg:grid-cols-2 lg:gap-4")}>
             <AnimatePresence initial={false}>
               {items.map((j, i) => {
                 const prev = items[i - 1];
                 const c: any = prev && !isPast(j) && (connection(prev, j) || connection(j, prev));
                 return (
-                  <motion.li key={j.id} layout="position" exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.32, ease: [0.32, 0.72, 0, 1] }} className="overflow-hidden rounded-3xl not-first:mt-3">
+                  <motion.li key={j.id} layout="position" exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.32, ease: [0.32, 0.72, 0, 1] }} className={cn("overflow-hidden rounded-3xl not-first:mt-3", two(items) && "lg:not-first:mt-0")}>
                     {c ? <Between c={c} /> : null}
                     <TripRow j={j} />
                   </motion.li>
@@ -85,6 +85,9 @@ export function Trips() {
     </Page>
   );
 }
+
+/** Side by side on a wide screen, but for trips that join up: those read one under the other. */
+const two = (items: any[]) => items.length > 1 && !items.some((j, i) => i && !isPast(j) && (connection(items[i - 1], j) || connection(j, items[i - 1])));
 
 /** The numbers for whoever the list shows, in one line; the full count is on You. */
 function Sums({ title, keep }: { title: string; keep: (j: any) => boolean }) {

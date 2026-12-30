@@ -94,12 +94,17 @@ const found = new Map();
 let n = 0;
 for (const [width, height, colorScheme = "light", zoom = 1] of groups) {
   const phone = width < 700 || height < 500;
-  const c = await browser.newContext({ viewport: { width, height }, colorScheme, hasTouch: phone, isMobile: phone, timezoneId: "Asia/Kolkata", locale: "en-IN", serviceWorkers: "block", reducedMotion: "reduce" });
-  await api(c);
-  await c.addInitScript(TRIPS + JOURNEY + (zoom > 1 ? `addEventListener("DOMContentLoaded",()=>document.documentElement.style.fontSize="${zoom * 100}%");` : ""));
+  const open = async () => {
+    const c = await browser.newContext({ viewport: { width, height }, colorScheme, hasTouch: phone, isMobile: phone, timezoneId: "Asia/Kolkata", locale: "en-IN", serviceWorkers: "block", reducedMotion: "reduce" });
+    await api(c);
+    await c.addInitScript(TRIPS + JOURNEY + (zoom > 1 ? `addEventListener("DOMContentLoaded",()=>document.documentElement.style.fontSize="${zoom * 100}%");` : ""));
+    return c;
+  };
+  const c = await open();
   await Promise.all([0, 1].map(async (lane) => {
     for (const [name, q, act, when] of SCREENS.filter((s) => !only || only.includes(s[0])).filter((_, i) => i % 2 === lane)) {
-      const p = await c.newPage();
+      const own = when ? await open() : null; // the clock is the whole context's: another screen's page must not share it
+      const p = await (own || c).newPage();
       p.setDefaultTimeout(4000);
       const t0 = Date.now();
       const where = name;
@@ -118,7 +123,7 @@ for (const [width, height, colorScheme = "light", zoom = 1] of groups) {
       }
       n++;
       if (process.env.TIME) console.log(name, width, Date.now() - t0);
-      await p.close();
+      await (own || p).close();
     }
   }));
   await c.close();

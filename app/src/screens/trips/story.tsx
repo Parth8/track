@@ -4,7 +4,7 @@ import { clock, delayChip, delayTone, duration, fmtMin, IST, LATE_FROM, tzOffset
 import { makerOf, typeLine, typeName } from "~/plane-facts.js";
 import { planeInfo } from "~/api.js";
 import { isTrackable, stopOf } from "~/journeys.js";
-import { stationGeo } from "~/plans.js";
+import { loadStationGeo, stationGeo } from "~/plans.js";
 import { airportGeo, replayOf } from "~/places.js";
 import { keepRunRecord, runRecord, stretches } from "~/trip-record.js";
 import { PAST_NOTE, tzFrom, tzTo } from "~/trips.js";
@@ -85,6 +85,8 @@ function Minutes({ j }: { j: any }) {
 }
 
 function TrainStory({ j }: { j: any }) {
+  const [, placed] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => void loadStationGeo().then(placed), []);
   const r = j.result || {};
   const st: any[] = r.stations || [];
   const legs: any[] = stretches(st);

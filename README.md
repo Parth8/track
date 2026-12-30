@@ -50,7 +50,7 @@ Track is built on one idea: **show what matters to the traveller right now, and 
 - A stay is a leg too: a hotel or a home, with check-in and check-out days (times optional). It sits after whatever brings you there, and its details never go into a shared link or a calendar file
 - Every leg's times are in its own place's zone, and say which when the journey crosses zones
 - Add to calendar makes one event for each leg and stay
-- A map drawn by the app that works offline: land and borders are bundled (`data/world.json`, 103 KB, 37 KB sent, Natural Earth via world-atlas), airports come from `data/airport-geo.json`, and stations are placed from train runs Track has read. Pills mark each leg; pan and pinch work inside the map only
+- A map drawn by the app that works offline: land and borders are bundled (`data/world.json`, 103 KB, 37 KB sent, Natural Earth via world-atlas), airports come from `data/airport-geo.json`, stations from `data/station-geo.json` (8,236 of 8,677), and any other station from the train runs Track has read. Pills mark each leg; pan and pinch work inside the map only
 - Show me on the map follows you while the screen is open, after saying that your location stays on the phone
 - Share a whole journey as a `trackapp.dev/j/…` short link (or, when short links are off, a link that carries the journey itself). It holds places, times, and train and flight numbers only: never a PNR, booking code, seat, notes or whose trip it is. Whoever opens it sees it and can save it
 - Today shows the journey you're on, or one starting within a day and a half, with its next leg
@@ -438,6 +438,7 @@ To refresh the station list, save NTES's station list (the `arrStationList` arra
 | Older station names (search only) | [datameet/railways](https://github.com/datameet/railways) | CC0 |
 | Seat availability and fares | IRCTC, via the crowd-sourced feed's seat enquiry | Public pages, unofficial use |
 | Airport names and codes | [OurAirports](https://ourairports.com/data/) | Public domain |
+| Where stations are | [Wikidata](https://www.wikidata.org) | CC0 |
 | Flight schedules, gates, belts | [AeroDataBox](https://aerodatabox.com) | Attribution required (shown on every flight screen) |
 | Gates, belts, times, cancellations | [Hyderabad](https://www.hyderabad.aero), [Delhi](https://www.newdelhiairport.in), [Hong Kong](https://data.gov.hk/en-data/dataset/aahk-team1-flight-info) and [Taoyuan](https://www.taoyuan-airport.com) airports; [Avinor](https://partner.avinor.no/en/services/flight-data/) | Public boards; Avinor asks for "Flight data from Avinor" linked beside the data, and a read at most every 3 minutes |
 | Live aircraft positions | [adsb.lol](https://adsb.lol), [adsb.fi](https://adsb.fi) | ODbL (adsb.lol); non-commercial with credit (adsb.fi) |

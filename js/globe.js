@@ -1,6 +1,6 @@
 // Your travel on a globe: every past trip an arc between its two real places, on the earth as it's
 // lit this minute (earth.js), or on a dotted one where a phone can't paint that. Works offline.
-// Drag it sideways to spin it; left alone it turns slowly, and it rests when it's off the screen.
+// Drag it sideways to spin it; left alone it sways slowly over your places, and it rests when it's off the screen.
 
 import { h, greatCircle, prefersReducedMotion } from "./util.js";
 import { earth } from "./earth.js";
@@ -8,7 +8,7 @@ import { sunOver } from "./sun.js";
 import { decodeWorld } from "./world.js";
 
 const R = Math.PI / 180;
-const TURN = 0.004; // degrees a millisecond, left alone
+const TURN = 0.0035; // degrees a millisecond, left alone, at its quickest
 let worldLoad = null;
 
 /** Land and borders as [[lon, lat], ...] lines, once. Null with no signal and no copy. */
@@ -171,8 +171,8 @@ export function globe(routes, { label, ink }) {
   const x = canvas.getContext("2d");
   const still = prefersReducedMotion();
   const lines = arcs(routes);
-  // Start over the middle of your places, close enough that short trips are more than a dot
-  const home = viewOf(lines);
+  // Start over the middle of your places
+  const home = { ...viewOf(lines), zoom: 1.06 }; // the whole earth in its card; the 3D one goes close
   let [lon, lat, zoom] = still ? [home.lon, home.lat, home.zoom] : [home.lon - 130, 12, 0.9];
   let [grow, spin, held, seen, frame, last, gone] = [still ? 1 : 0, 0, null, false, 0, 0, false];
   let land = null;
@@ -201,7 +201,7 @@ export function globe(routes, { label, ink }) {
         x.fillRect(px < 0 ? px + w * 1.2 : px, (((i * 104729) % 991) / 991) * hgt, 1 + (i % 7 === 0), 1 + (i % 7 === 0));
       }
     x.globalAlpha = 1;
-    drawBall(x, { cx: w / 2, cy: hgt / 2, r: (Math.min(w, hgt) / 2) * 0.84 * zoom, w, h: hgt, lon, lat, land, lines, grow, col, real, sun: sunOver(Date.now()), fine: dpr, beat: still ? null : born / 1000 });
+    drawBall(x, { cx: w / 2, cy: hgt / 2 + 12, r: (Math.min(w, hgt) / 2) * 0.84 * zoom, w, h: hgt, lon, lat, land, lines, grow, col, real, sun: sunOver(Date.now()), fine: dpr, beat: still ? null : born / 1000 });
   }
   const ease = (k) => 1 - (1 - k) ** 3;
   function tick(now) {
@@ -217,7 +217,7 @@ export function globe(routes, { label, ink }) {
         // A flick runs on; then it sways gently over your places rather than turning them out of sight
         lon += spin * dt;
         spin *= 0.95 ** (dt / 16);
-        if (Math.abs(spin) < 0.002) lon += home.zoom > 1.3 ? Math.sin(born / 2600) * 0.0012 * dt : TURN * dt;
+        if (Math.abs(spin) < 0.002) lon += Math.cos((born - 2300) / 7000) * TURN * dt;
       }
       grow = Math.min(1, Math.max(0, (born - 1300) / (900 + lines.length * 160)));
     }
