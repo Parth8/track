@@ -6,7 +6,7 @@ globalThis.document ??= { documentElement: { dataset: {} }, querySelector: () =>
 const store = new Map();
 globalThis.localStorage ??= { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
 const { sunAt, sunOnTrip } = await import("../js/sun.js");
-const { replayOf, replayAt, latestYear, tripLegs } = await import("../js/places.js");
+const { replayOf, replayAt, mainYear, yearsOf, inYear, tripLegs } = await import("../js/places.js");
 const { rememberStations } = await import("../js/plans.js");
 const { yearFacts, roundText, yearKind, packYear, readYear } = await import("../js/year-facts.js");
 const { signature } = await import("../js/film.js");
@@ -90,14 +90,14 @@ test("replay: only stations with a place and a reported time, and none at all wi
 test("your year: counts only that year, from what was recorded", () => {
   const old = { ...train, id: "b", startDate: "2025-01-02", dep: "2025-01-02T08:00:00+05:30" };
   const plan = { ...train, id: "c", kind: "flight", km: 1000, result: null, schedMin: 120 };
-  assert.equal(latestYear([old, train]), "2026");
+  assert.equal(mainYear([old, train]), "2026");
   const f = yearFacts([old, train, plan], "2026");
   assert.deepEqual([f.list.length, f.trains, f.flights, f.km, f.minutes, f.onTime, f.seen.length], [2, 1, 1, 1400, 510, 0, 1]);
   assert.equal(f.latest.min, 30);
   assert.equal(f.longest.j.id, "c");
   assert.equal(roundText(0.5), "50% of the way round the Earth");
   assert.equal(roundText(1.25), "1.3 times round the Earth");
-  assert.equal(latestYear([]), null);
+  assert.equal(mainYear([]), null);
 });
 
 test("a year in a link: totals and places only, and nothing in it is trusted", () => {
@@ -146,4 +146,14 @@ test("the year replayed: no year runs long, and each trip sets off after the one
     assert.ok(p.end <= 14, `${n} trips take ${p.end}s`);
     p.legs.forEach((g, i) => assert.ok(g.ride > 0.3 && (!i || g.at > p.legs[i - 1].at) && g.at + g.move + g.ride <= p.end + 0.01, `${n}:${i}`));
   }
+});
+
+test("years: a new year waits until it has something to say, and no year is ever out of reach", () => {
+  const t = (d) => ({ kind: "flight", no: "6E1", startDate: d, dep: `${d}T06:00:00Z`, depTz: "UTC", from: { code: "DEL" }, to: { code: "BLR" } });
+  const old = ["2026-02-01", "2026-05-01", "2026-08-01"].map(t);
+  assert.equal(mainYear([...old, t("2027-01-03")]), "2026", "one trip in January doesn't push last year out");
+  assert.equal(mainYear([...old, ...["2027-01-03", "2027-01-09", "2027-02-01"].map(t)]), "2027");
+  assert.equal(mainYear([t("2025-01-03"), t("2026-01-03")]), "2026");
+  assert.deepEqual(yearsOf([...old, t("2027-01-03")]), ["2027", "2026"]);
+  assert.deepEqual([inYear([...old, t("2027-01-03")], "2026").length, inYear([...old, t("2027-01-03")], "all").length], [3, 4]);
 });

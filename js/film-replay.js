@@ -152,8 +152,10 @@ export function replay(S) {
     fill: (a) => clamp(state(Math.min(a.t, plan.end)).parts.reduce((s, p) => s + p, 0) / n, 0.004, 1),
     under: (x, a) => {
       const { parts, i, eye, zoom } = state(a.t);
-      const [lat, lon] = [Math.asin(eye[1]) * D, Math.atan2(eye[0], eye[2]) * D];
-      const r = 430 * zoom;
+      const [lat, lon] = [Math.asin(eye[1]) * D, Math.atan2(eye[0], eye[2]) * D + (a.from === "places" ? 2 * clamp(a.prevT - 2.83, 0, 5) * (1 - both(a.t / 1.1)) : 0)];
+      // Out of the ring and the angle the last story ended on
+      const go = a.from === "places" ? both(a.t / 1.1) : 1;
+      const r = lerp(a.r, 430, go) * zoom;
       const cy = lerp(a.cy, (a.H - 700) / 2 + 40, both(a.t / 1));
       x.save();
       // It opens out of the ring the last story ended on
@@ -191,7 +193,7 @@ export function replay(S) {
       const { i, back } = state(a.t);
       if (back > 0.25) {
         const t = a.t - plan.end - 0.4;
-        rise(x, `That was ${S.year}`, 72, y, 46, 700, a.C.sun, t);
+        rise(x, S.thatWas, 72, y, 46, 700, a.C.sun, t);
         rise(x, S.tripsText, 72, y + 150, fit(x, S.tripsText, 150, 800, 936), 800, a.C.white, t - 0.1, { width: 2000 });
         return rise(x, S.kindsText, 72, y + 250, 44, 400, a.C.mist, t - 0.25);
       }

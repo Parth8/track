@@ -257,6 +257,21 @@ const flows = {
     await button(p, "Close").click();
     await p.getByRole("dialog").waitFor({ state: "detached" });
   },
+  async "years: one choice for the totals, the film, the globe and its 3D, and a lifetime of them"(p) {
+    await p.goto(site.url);
+    await p.evaluate(() => { const all = JSON.parse(localStorage.journeys); const old = all.filter((j) => Date.parse(j.arr || j.dep) < Date.now() - 864e5)[0]; const move = (s) => s && s.replace(/^\d{4}/, "2023"); localStorage.journeys = JSON.stringify([...all, { ...old, id: "jold2023", startDate: move(old.startDate), dep: move(old.dep), arr: move(old.arr), result: null }]); });
+    await p.goto(`${site.url}?v=profile`);
+    await button(p, /^Play your travel life/).waitFor();
+    await p.getByRole("radio", { name: "2023" }).first().click();
+    await button(p, /^Play your 2023 in travel/).waitFor();
+    const globe = p.getByRole("region", { name: "Your travel globe" });
+    await globe.getByText(/^1 route,/).waitFor();
+    await globe.getByRole("button", { name: "See it in 3D" }).click();
+    const all = p.getByRole("dialog");
+    await all.getByRole("radio", { name: "Lifetime" }).click();
+    await all.getByRole("button", { name: /^All \d+ routes/ }).waitFor();
+    await all.getByRole("button", { name: "Close" }).click();
+  },
   async "a boarding pass: pasted as text, opened, kept"(p) {
     await p.goto(`${site.url}?m=train&v=journeys`);
     await p.getByRole("button", { name: /^Flight 6E 901 IndiGo/ }).click();

@@ -207,10 +207,11 @@ arcs and the year film.
 
 **The year film** (`js/film.js`) is the same place at its loudest. Every card stands on a ground: at night the
 sky with a slow aurora and stars, by day one of four meshes (sun, mint, coral, cobalt): clouds of neighbouring
-hues melting into each other under the grain of film. Every card is staged for a hit: the picture fills the
-width, a few ask first, then the number fills the screen and slams into place with the six colours behind it and
-sparks (`js/film-punch.js`). The six tracks wipe each card off, never twice from the same side. After a hit, about two
-seconds to read it. One thing moves per card and it is
+hues melting into each other under the grain of film. It is one shot, never a run of slides:
+each picture becomes the next (through the 0 of the year to the earth in it, the longest delay's label into the sun, the
+sun into the first stamp, the stamps into the petals of your signature) while one colour melts into the other. Each
+number arrives in a way its own picture gives it (`enter`, js/film-punch.js), no two alike in a row, and only the opening
+slams. After it lands, about two seconds to read it. One thing moves per card and it is
 always the thing being counted: a clock's hand sweeps the hours on board, the months are a hill the sun stands
 over, places are stamps, and the last card is your own earth with the year's routes on it. Words are Comfortaa,
 drawn a touch heavier; numbers that are facts stay in Geist. Ink is night (`#0d1033`) on every daylight ground.

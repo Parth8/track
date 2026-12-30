@@ -1,6 +1,7 @@
 import * as React from "react";
 import { type LucideIcon, PlaneIcon, PlayIcon, ShareIcon, SquareIcon, SunMoonIcon, TrainFrontIcon, XIcon } from "lucide-react";
 import { fromMap, space } from "~/space.js";
+import { inYear, LIFETIME, tripLegs, tripRoutes } from "~/places.js";
 import { videoKind } from "~/record.js";
 import { prefersReducedMotion } from "~/util.js";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import { Carousel, type CarouselApi, CarouselContent, CarouselItem } from "@/com
 import { Spinner } from "@/components/ui/spinner";
 import { Toggle } from "@/components/ui/toggle";
 import { present } from "@/components/app/present";
+import { yearName, Years } from "@/components/app/years";
 import { Video } from "@/components/app/video";
 import { sendFile } from "@/lib/share";
 import { shortName } from "@/lib/trip";
@@ -17,17 +19,34 @@ type Route = { from: [number, number]; to: [number, number]; kind: "train" | "fl
 
 const BANDS = ["#2f5dff", "#4fc3ff", "#3fdca4", "#ffd23f", "#ff8a35", "#ff4d6d"];
 
-/** Your travel from space (js/space.js draws it), a card for each route at its foot. `title`: what its picture is called. `trips`: each trip in turn (tripLegs), to play one after another. */
-export const openEarth = (routes: Route[], title = "My travels", trips?: Promise<any[]>) => present({ title: `${title} in 3D`, full: "dark", body: (close) => <Earth title={title} trips={trips} routes={routes.map((r) => ({ ...r, ends: r.ends.map((e) => ({ ...e, name: shortName(e.name).replace(/ (Jn|Junction)$/i, "") })) }))} close={close} /> });
+/** Your travel from space (js/space.js draws it), a card for each route at its foot. `title`: what its picture is called. */
+export const openEarth = (routes: Route[], title = "My travels") => present({ title: `${title} in 3D`, full: "dark", body: (close) => <Earth title={title} routes={routes.map(tidy)} close={close} /> });
+const tidy = (r: Route): Route => ({ ...r, ends: r.ends.map((e) => ({ ...e, name: shortName(e.name).replace(/ (Jn|Junction)$/i, "") })) });
 
+/** Your travels, a year at a time or all of them. */
+export const openTravels = (past: any[], year: string) => present({ title: "Your travels in 3D", full: "dark", body: (close) => <Travels past={past} first={year} close={close} /> });
+function Travels({ past, first, close }: { past: any[]; first: string; close: () => void }) {
+  const [year, pick] = React.useState(first);
+  const [got, set] = React.useState<{ year: string; routes: Route[]; legs: any[] } | null>(null);
+  React.useEffect(() => {
+    let on = true;
+    const mine = inYear(past, year);
+    Promise.all([tripRoutes(mine), tripLegs(mine)]).then(([r, legs]: any[]) => on && set({ year, routes: r.routes, legs }));
+    return () => void (on = false);
+  }, [year]);
+  const bar = <Years dark past={past} year={year} onChange={pick} className="pointer-events-auto px-4" />;
+  if (!got) return <div className="flex-1 bg-[#02030a]" />;
+  if (!got.routes.length)
+    return <div className="relative grid flex-1 place-items-center bg-[#02030a] p-8 text-center text-white/75"><div className="absolute inset-x-0 top-0 flex flex-col gap-3 pt-[max(1rem,env(safe-area-inset-top))]"><Button size="icon" variant="ghost" aria-label="Close" className="mr-4 size-11 self-end rounded-full bg-white/10 text-white hover:bg-white/20 hover:text-white" onClick={close}><XIcon /></Button>{bar}</div>No routes to draw in {yearName(got.year)}.</div>;
+  return <Earth key={got.year} title={got.year === LIFETIME ? "My travels" : `My ${got.year} travels`} routes={got.routes.map(tidy)} legs={got.legs} bar={bar} close={close} />;
+}
 /** The run or flight on a live map, on its real path. */
 export const openMap = (opts: any, kind: "train" | "flight", title: string, note: string) => openEarth([fromMap(opts, kind, note)], title);
 
 const words = (r: Route) => r.note || `${r.trips} trip${r.trips === 1 ? "" : "s"}`;
 
-function Earth({ routes, title, trips: each, close }: { routes: Route[]; title: string; trips?: Promise<any[]>; close: () => void }) {
-  const [legs, setLegs] = React.useState<any[]>([]);
-  React.useEffect(() => void each?.then(setLegs, () => {}), [each]);
+/** legs: each trip in turn (tripLegs), to play one after another. bar: what stands under the buttons. */
+function Earth({ routes, title, legs = [], bar, close }: { routes: Route[]; title: string; legs?: any[]; bar?: React.ReactNode; close: () => void }) {
   const [playing, setPlaying] = React.useState<string | null>(null); // and what its button says
   const box = React.useRef<HTMLDivElement>(null);
   const globe = React.useRef<Awaited<ReturnType<typeof space>> | null>(null);
@@ -101,6 +120,7 @@ function Earth({ routes, title, trips: each, close }: { routes: Route[]; title: 
           <Button size="icon" variant="ghost" aria-label="Close" className={cn(glass, "size-11 [&_svg]:size-5")} onClick={close}><XIcon /></Button>
         </div>
       </div>
+      {bar && !playing ? <div className="pointer-events-none absolute inset-x-0 top-[calc(max(1rem,env(safe-area-inset-top))+3.5rem)]">{bar}</div> : null}
       <div ref={foot} className={cn(playing && "invisible", "pointer-events-none absolute inset-x-0 bottom-0 [&_button]:pointer-events-auto [&_[data-slot=carousel]]:pointer-events-auto bg-gradient-to-t from-[#04060d]/85 to-transparent pt-16 pb-[max(0.75rem,env(safe-area-inset-bottom))]")}>
         {!r && legs.length > 1 && state === "ready" ? (
           <div className="mb-3 flex justify-center gap-2 px-4">

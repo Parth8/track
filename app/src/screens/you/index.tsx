@@ -3,6 +3,7 @@ import { ArmchairIcon, CalendarClockIcon, PlaneIcon, ClockCheckIcon, TicketCheck
 import { Bar, BarChart, XAxis } from "recharts";
 import { travelInsights } from "~/insights.js";
 import { calledOff, pastStats } from "~/journeys.js";
+import { inYear, LIFETIME, yearOf, yearsOf } from "~/places.js";
 import { travelFacts } from "~/travel.js";
 import { dtf, duration, fmtMin, LATE_FROM } from "~/util.js";
 import { ChartContainer } from "@/components/ui/chart";
@@ -11,6 +12,7 @@ import { Panel } from "@/components/app/bits";
 import { Insight } from "@/components/app/insight";
 import { Page } from "@/components/app/screen";
 import { Tiles } from "@/components/app/tiles";
+import { Years } from "@/components/app/years";
 import { useTrips } from "@/lib/store";
 import { Globe } from "./globe";
 import { Me, People } from "./people";
@@ -29,7 +31,12 @@ export function You() {
   const all = useTrips("all");
   const mine = React.useMemo(() => all.filter((j: any) => !j.for), [all]);
   const past = useTrips("past").filter((j: any) => !j.for && !calledOff(j));
-  const soon = useTrips("upcoming").filter((j: any) => !j.for).length;
+  // One choice of year for the totals, the film, the globe and the passport
+  const years = yearsOf(past) as string[];
+  const [picked, pick] = React.useState<string>(LIFETIME);
+  const year = years.length < 2 ? years[0] || LIFETIME : years.includes(picked) ? picked : LIFETIME;
+  const shown = React.useMemo(() => inYear(past, year), [past.map((j: any) => j.id).join(), year]);
+  const soon = inYear(useTrips("upcoming").filter((j: any) => !j.for), years.length < 2 ? LIFETIME : year).length;
   // A friend's year, from their link
   React.useEffect(() => {
     const look = () => /^#y1\./.test(location.hash) && openFriendsYear();
@@ -43,14 +50,15 @@ export function You() {
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
       <div className="flex min-w-0 flex-col gap-4">
       <Me all={all} />
-      <Totals soon={soon} />
-      <Film past={past} />
-      <Globe past={past} />
-      <Passport past={past} />
+      <Years past={past} year={year} onChange={pick} />
+      <Totals soon={soon} keep={(j) => year === LIFETIME || yearOf(j) === year} />
+      <Film past={past} year={year} />
+      <Globe past={past} year={year} pick={pick} />
+      <Passport past={shown} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
       <Year trips={mine} />
-      <Facts past={past} />
+      <Facts past={shown} />
       <People />
       <Settings />
       </div>
@@ -59,8 +67,8 @@ export function You() {
   );
 }
 
-function Totals({ soon }: { soon: number }) {
-  const st: any = (pastStats as any)((j: any) => !j.for);
+function Totals({ soon, keep }: { soon: number; keep: (j: any) => boolean }) {
+  const st: any = (pastStats as any)((j: any) => !j.for && keep(j));
   const trains = st.count - st.flights;
   if (!st.count && !soon) return <Panel><h2 className="text-lg font-bold tracking-tight">Your travel, added up</h2><p className="text-muted-foreground">Save trips in Trips and they'll count here: kilometres, flights, and how often you arrived within 15 minutes.</p></Panel>;
   // The middle arrival, from 3 or more followed trips: said as what it is, the typical arrival
@@ -69,7 +77,7 @@ function Totals({ soon }: { soon: number }) {
     <section aria-label="Your travel, added up" className="flex flex-col gap-4">
       <Tiles list={[
         { Icon: TicketCheckIcon, value: n0(st.count), label: st.count === 1 ? "trip taken" : "trips taken", tone: "track", big: true },
-        { Icon: CalendarClockIcon, value: n0(soon), label: "coming up", tone: "journey" },
+        soon || !st.count ? { Icon: CalendarClockIcon, value: n0(soon), label: "coming up", tone: "journey" } : null,
         trains ? { Icon: TrainFrontIcon, tone: "train", ...far(st.km, trains, "by train", "trip") } : null,
         st.flights ? { Icon: PlaneIcon, tone: "flight", ...far(st.kmAir, st.flights, "flown", "flight") } : null,
         st.minutes > 0 ? { Icon: ArmchairIcon, value: duration(st.minutes * 60000), label: "on board", tone: "you" } : null,

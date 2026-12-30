@@ -7,7 +7,7 @@ import { earth } from "~/earth.js";
 import { worldLines } from "~/globe.js";
 import { loadPlans } from "~/plans.js";
 import { myName } from "~/people.js";
-import { tripLegs, tripRoutes } from "~/places.js";
+import { LIFETIME, tripLegs, tripRoutes } from "~/places.js";
 import { prefersReducedMotion } from "~/util.js";
 import { duelOf, film, packYear, readYear, yearFacts, yearText } from "~/year-facts.js";
 import { HOME } from "~/move.js";
@@ -44,11 +44,13 @@ export async function playYear(trips: any[], year: string) {
   const [{ routes }, legs, world, real]: any[] = await Promise.all([tripRoutes(f.list), tripLegs(f.list, loadPlans(), year), worldLines(), earth("-large").catch(() => null), fonts(), loadAirports().catch(() => null)]);
   const list: any[] = scenes({ ...film(f, routes, world, legs), real });
   const text = yearText(f);
-  show(list, `Your ${year} in travel`, (hold) => (
+  const all = year === LIFETIME;
+  const file = all ? "my-travel-life" : `my-${year}-in-travel`;
+  show(list, all ? "Your travel life" : `Your ${year} in travel`, (hold) => (
     <>
-      {videoKind() ? <Video make={(o) => record(list, INK, o)} name={`my-${year}-in-travel`} text={text} hold={hold} /> : null}
-      <Button size="lg" variant="secondary" className="bg-white/15 text-white hover:bg-white/25" onClick={async () => sendFile(await picture(list.at(-1)), `my-${year}-in-travel.png`, text)}><ShareIcon />Share the picture</Button>
-      <Button size="lg" variant="ghost" className="text-white hover:bg-white/15 hover:text-white" onClick={() => sendYear(`${text} Put yours beside it:`, packYear(f, myName()))}><UsersIcon />Compare with a friend</Button>
+      {videoKind() ? <Video make={(o) => record(list, INK, o)} name={file} text={text} hold={hold} /> : null}
+      <Button size="lg" variant="secondary" className="bg-white/15 text-white hover:bg-white/25" onClick={async () => sendFile(await picture(list.at(-1)), `${file}.png`, text)}><ShareIcon />Share the picture</Button>
+      {all ? null : <Button size="lg" variant="ghost" className="text-white hover:bg-white/15 hover:text-white" onClick={() => sendYear(`${text} Put yours beside it:`, packYear(f, myName()))}><UsersIcon />Compare with a friend</Button>}
     </>
   ), () => real?.end());
 }

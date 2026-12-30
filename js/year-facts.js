@@ -4,7 +4,7 @@
 import { dtf, duration, fmtMin, IST } from "./util.js";
 import { calledOff, stopOf } from "./journeys.js";
 import { placesBeen, stampTilt } from "./travel.js";
-import { yearOf } from "./places.js";
+import { inYear, LIFETIME, yearOf, yearsOf } from "./places.js";
 import { countryOf, flagOf, inkOf } from "./countries.js";
 import { arcs, coastOf, landDots, viewOf } from "./globe.js";
 
@@ -14,9 +14,9 @@ const kmOf = (j) => j.result?.km ?? j.km ?? 0;
 const minOf = (j) => (j.result?.travelMin > 0 ? j.result.travelMin : j.schedMin > 0 ? j.schedMin : 0);
 const plural = (n, w) => `${n0(n)} ${w}${n === 1 ? "" : "s"}`;
 
-/** What one year adds up to. */
+/** What one year adds up to, or all of them (LIFETIME). */
 export function yearFacts(trips, year) {
-  const list = trips.filter((j) => yearOf(j) === year && !calledOff(j)).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep));
+  const list = inYear(trips, year).filter((j) => !calledOff(j)).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep));
   const flights = list.filter((j) => j.kind === "flight");
   const seen = list.filter((j) => j.result?.arrActual && Number.isFinite(j.result.arrDelay));
   const long = [...list].sort((a, b) => kmOf(b) - kmOf(a))[0];
@@ -104,14 +104,29 @@ const stampLook = (p) => {
 /** What the film needs, in the words it will say. (Its stamps' countries need the airports' list: airports.js.) */
 export function film(f, routes, world, legs = []) {
   const lines = arcs(routes);
-  const months = Array.from({ length: 12 }, (_, m) => f.list.filter((j) => +String(j.startDate || j.dep).slice(5, 7) === m + 1).length);
+  const all = f.year === LIFETIME;
+  // A year by its months; a lifetime by its years, the last twelve of them
+  const years = all ? yearsOf(f.list) : [];
+  const from = all ? Math.max(+years.at(-1), +years[0] - 11) : 0;
+  const slots = all ? Array.from({ length: Math.max(2, +years[0] - from + 1) }, (_, i) => String(from + i)) : Array.from({ length: 12 }, (_, m) => m);
+  const months = slots.map((v) => f.list.filter((j) => (all ? yearOf(j) === v : +String(j.startDate || j.dep).slice(5, 7) === v + 1)).length);
   const top = Math.max(...months);
   const only = f.list.length > 2 && months.filter((m) => m === top).length === 1 ? months.indexOf(top) : -1;
   const at = (p) => p.name.replace(/\s*\([^)]*\)\s*$/, "");
   const [first, end] = [f.list[0], f.list.at(-1)];
   return {
     year: f.year,
-    owner: "Your year in travel",
+    // The opening: the year itself, or how many trips there have been
+    written: all ? String(f.list.length) : f.year,
+    openText: all ? (f.list.length === 1 ? "trip" : "trips") : plural(f.list.length, "trip"),
+    openSub: `${all ? `Since ${new Date(first.dep).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}: ` : ""}${[f.trains ? plural(f.trains, "train") : null, f.flights ? plural(f.flights, "flight") : null].filter(Boolean).join(" and ")}`,
+    owner: all ? "Your travel life" : "Your year in travel",
+    thatWas: all ? "That's you so far" : `That was ${f.year}`,
+    endTitle: all ? "Lifetime" : f.year,
+    // What a number says on its way up
+    kmAt: (k) => `${n0(f.km * k)} km`,
+    minutesAt: (k) => duration(Math.round(f.minutes * k) * 60000),
+    placesAt: (n) => plural(n, "place"),
     ride: f.flights > f.trains ? "flight" : "train",
     tripsText: plural(f.list.length, "trip"),
     kindsText: [f.trains ? plural(f.trains, "train") : null, f.flights ? plural(f.flights, "flight") : null].filter(Boolean).join(" and "),
@@ -138,11 +153,12 @@ export function film(f, routes, world, legs = []) {
     latest: f.latest && `${fmtMin(f.latest.min)} late`,
     latestAt: f.latest && at(stopOf(f.latest.j)),
     months,
-    busiest: only < 0 ? null : { i: only, name: new Date(Date.UTC(2026, only, 15)).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" }), text: `${plural(top, "trip")} set off` },
+    busiest: only < 0 ? null : { i: only, name: new Date(Date.UTC(2026, only, 15)).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" }), text: `${plural(top, "trip")} set off`, ...(all ? { kicker: "Your biggest year", name: slots[only] } : { kicker: "Your busiest month" }) },
+    ticks: all ? slots.map((y) => (slots.length > 7 ? `’${y.slice(2)}` : y)) : [..."JFMAMJJASOND"],
     who: yearKind(f),
     sig: signOf(f),
     sigText: `Drawn from your ${plural(f.list.length, "trip")}, ${plural(f.places.length, "place")} and ${n0(f.km)} km`,
-    endLine: yearKind(f)?.name || "in travel",
+    endLine: yearKind(f)?.name || (all ? "of travel" : "in travel"),
     sum: summary(f),
   };
 }
@@ -184,4 +200,4 @@ const summary = (f) =>
   ].filter(Boolean);
 
 /** The words that go with a year when it's sent. */
-export const yearText = (f) => `My ${f.year} in travel: ${plural(f.list.length, "trip")}, ${n0(f.km)} km, ${plural(f.places.length, "place")}.`;
+export const yearText = (f) => `${f.year === LIFETIME ? "My travel life" : `My ${f.year} in travel`}: ${plural(f.list.length, "trip")}, ${n0(f.km)} km, ${plural(f.places.length, "place")}.`;

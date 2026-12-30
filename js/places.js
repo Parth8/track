@@ -47,7 +47,7 @@ export async function tripRoutes(trips) {
  */
 export async function tripLegs(trips, plans = [], year = null) {
   const bare = (p) => (p.city || p.name || p.code || "").replace(/\s*\([^)]*\)\s*$/, "").replace(/ (Jn|Junction)$/i, "");
-  const day = (iso, timeZone) => dtf("en-GB", { ...(year ? { weekday: "short" } : { year: "numeric" }), day: "numeric", month: "long", timeZone }).format(new Date(iso));
+  const day = (iso, timeZone) => dtf("en-GB", { ...(year && year !== LIFETIME ? { weekday: "short" } : { year: "numeric" }), day: "numeric", month: "long", timeZone }).format(new Date(iso));
   const legs = [];
   for (const j of trips) {
     const { from, to } = await tripEnds(j);
@@ -56,7 +56,7 @@ export async function tripLegs(trips, plans = [], year = null) {
     legs.push({ kind: fl ? "flight" : "train", from, to, from_: bare(j.from), to_: bare(stopOf(j)), at: Date.parse(j.dep), date: day(j.dep, j.depTz || IST), title: `${bare(j.from)} to ${bare(stopOf(j))}`, sub: [fl ? flightNo(j.no) : j.no, j.name || j.airline].filter(Boolean).join(" ") });
   }
   for (const l of plans.flatMap((p) => p.legs)) {
-    if (l.tripId || !["bus", "car", "metro", "ferry"].includes(l.mode) || !l.dep || String(l.dep).slice(0, 4) !== year || !(Date.parse(l.arr || l.dep) < Date.now())) continue;
+    if (l.tripId || !year || !["bus", "car", "metro", "ferry"].includes(l.mode) || !l.dep || (year !== LIFETIME && String(l.dep).slice(0, 4) !== year) || !(Date.parse(l.arr || l.dep) < Date.now())) continue;
     if (![l.from?.lat, l.from?.lon, l.to?.lat, l.to?.lon].every(Number.isFinite)) continue;
     legs.push({ kind: l.mode, from_: bare(l.from), to_: bare(l.to), from: [l.from.lon, l.from.lat], to: [l.to.lon, l.to.lat], at: Date.parse(l.dep), date: day(l.dep, l.tz), title: `${bare(l.from)} to ${bare(l.to)}`, sub: legTitle(l) });
   }
@@ -104,4 +104,14 @@ export function replayAt(pts, t) {
 
 /** The year a trip counts in, and the newest you've travelled in. trips: your own past ones. */
 export const yearOf = (j) => boardDay(j).slice(0, 4); // the day you board, as Trips lists it: a train can have set out the year before
-export const latestYear = (trips) => trips.map(yearOf).sort().at(-1) || null;
+/** Every year with a finished trip, the newest first. */
+export const yearsOf = (trips) => [...new Set(trips.map(yearOf))].sort().reverse();
+/** All of them, where a year is asked for. */
+export const LIFETIME = "all";
+export const inYear = (trips, year) => (year === LIFETIME ? trips : trips.filter((j) => yearOf(j) === year));
+/** The year to show unasked: the newest, but not a new one until it has 3 trips, when the one before had. */
+export function mainYear(trips) {
+  const years = yearsOf(trips);
+  const n = (y) => inYear(trips, y).length;
+  return !years.length ? null : years[1] && n(years[0]) < 3 && n(years[1]) >= 3 ? years[1] : years[0];
+}
