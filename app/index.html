@@ -62,21 +62,28 @@
   <script src="/theme.js"></script>
   <!-- The startup screen, here so it's up before anything else has loaded. lib/splash.ts takes it away. -->
   <style>
-    #splash { position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; display: grid; place-items: center; background: radial-gradient(90vmax 70vmax at 0 0, #6b39fff2, #6b39ff66 45%, #6b39ff00), radial-gradient(80vmax 64vmax at 100% 88%, #c22b86e6, #c22b8666 45%, #c22b8600), radial-gradient(80vmax 64vmax at 0 100%, #2440e0f2, #2440e066 45%, #2440e000), #150c3f; animation: s-out .3s 9s forwards; }
+    #splash { position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; animation: s-gone .3s 9s forwards; }
+    #splash .s-ground { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(90vmax 70vmax at 0 0, #6b39fff2, #6b39ff66 45%, #6b39ff00), radial-gradient(80vmax 64vmax at 100% 88%, #c22b86e6, #c22b8666 45%, #c22b8600), radial-gradient(80vmax 64vmax at 0 100%, #2440e0f2, #2440e066 45%, #2440e000), #150c3f; }
+    #splash .s-edge { position: absolute; top: 0; bottom: 0; left: 0; width: max(34vw, 220px); visibility: hidden; background: linear-gradient(90deg, #ff4d6d 0 16.7%, #ff8a35 0 33.4%, #ffd23f 0 50%, #3fdca4 0 66.7%, #4fc3ff 0 83.4%, #2f5dff 0); }
     [data-opened] #splash { display: none; }
     /* Nothing moves until the app behind it is ready ("go", lib/splash.ts): a busy phone would skip most of it */
     #splash svg { width: min(58vw, 460px); overflow: visible; visibility: hidden; }
     #splash.go svg { visibility: visible; }
     #splash .s-fly path { stroke-dasharray: 1 1; }
-    #splash.go .s-fly path { animation: s-fly 2s cubic-bezier(.45,.05,.35,1) both; }
-    #splash.go .s-word path { animation: s-rise .7s cubic-bezier(.2,.9,.3,1) both; }
-    #splash.go .s-word path:nth-child(1) { animation-delay: .6s; } #splash.go .s-word path:nth-child(2) { animation-delay: .72s; } #splash.go .s-word path:nth-child(3) { animation-delay: .84s; }
-    #splash.go .s-word path:nth-child(4) { animation-delay: .96s; } #splash.go .s-word path:nth-child(5) { animation-delay: 1.08s; }
-    #splash.out { animation: s-out .5s ease-in-out forwards; pointer-events: none; }
-    @keyframes s-fly { from { stroke-dashoffset: .8; } to { stroke-dashoffset: 0; } }
-    @keyframes s-rise { from { opacity: 0; transform: translateY(160px); } }
-    @keyframes s-out { to { opacity: 0; visibility: hidden; } }
-    @media (prefers-reduced-motion: reduce) { #splash.go .s-fly path, #splash.go .s-word path { animation: none; } }
+    #splash.go .s-fly path { animation: s-fly 1.05s cubic-bezier(.3,.15,.25,1) both; }
+    #splash.go .s-word path { animation: s-rise .5s cubic-bezier(.2,1,.3,1) both; }
+    #splash.go .s-word path:nth-child(1) { animation-delay: .2s; } #splash.go .s-word path:nth-child(2) { animation-delay: .27s; } #splash.go .s-word path:nth-child(3) { animation-delay: .34s; }
+    #splash.go .s-word path:nth-child(4) { animation-delay: .41s; } #splash.go .s-word path:nth-child(5) { animation-delay: .48s; }
+    /* Away: one slanted edge crossing left to right, the six tracks on it */
+    #splash.out { pointer-events: none; }
+    #splash.out .s-ground { animation: s-wipe .62s cubic-bezier(.55,.1,.35,1) both; }
+    #splash.out .s-edge { visibility: visible; animation: s-edge .62s cubic-bezier(.55,.1,.35,1) both; }
+    @keyframes s-fly { from { stroke-dashoffset: .72; } to { stroke-dashoffset: 0; } }
+    @keyframes s-rise { from { opacity: 0; transform: translate(-190px, 60px); } }
+    @keyframes s-wipe { from { clip-path: polygon(calc(-12vh + 10.6vh) 0, 250vw 0, 250vw 100%, calc(-12vh - 10.6vh) 100%); } to { clip-path: polygon(calc(100vw + 12vh + max(34vw, 220px) + 10.6vh) 0, 250vw 0, 250vw 100%, calc(100vw + 12vh + max(34vw, 220px) - 10.6vh) 100%); } }
+    @keyframes s-edge { from { transform: translateX(calc(-12vh - 100%)) skewX(-12deg); } to { transform: translateX(calc(100vw + 12vh)) skewX(-12deg); } }
+    @keyframes s-gone { to { opacity: 0; visibility: hidden; } }
+    @media (prefers-reduced-motion: reduce) { #splash.go .s-fly path, #splash.go .s-word path { animation: none; } #splash.out .s-ground { animation: s-gone .3s forwards; } #splash.out .s-edge { display: none; } }
   </style>
 </head>
 <body>

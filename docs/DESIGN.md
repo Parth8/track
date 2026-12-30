@@ -198,7 +198,8 @@ on one ground, deep violet with a violet, a magenta and a blue cloud. No letter 
 "track" on its own in Comfortaa. The same drawing makes the icon, the startup screen, a link's picture and the picture
 of a trip; none of them carries a slogan. Run `tools/build-icons.mjs` and `tools/build-previews.mjs` after a change.
 The startup screen (`app/index.html`, `lib/splash.ts`) shows once each time Track is opened, never on a reload, plays
-once the app behind it is ready, takes three seconds from then, and a tap skips it.
+once the app behind it is ready, takes two seconds, and leaves as it came: the tracks sweep left to right and uncover
+the app. A tap skips it. The name is in `DAWN`, gold into rose, never white.
 
 **The six tracks** are Track's own mark: six bands of colour, the sky from noon to sunset. They're the
 logo, the line a trip runs along, the tracks across every scene, the foot of a main button, the globe's
@@ -206,7 +207,10 @@ arcs and the year film.
 
 **The year film** (`js/film.js`) is the same place at its loudest. Every card stands on a ground: at night the
 sky with a slow aurora and stars, by day one of four meshes (sun, mint, coral, cobalt): clouds of neighbouring
-hues melting into each other under the grain of film. One thing moves per card and it is
+hues melting into each other under the grain of film. Every card is staged for a hit: the picture fills the
+width, a few ask first, then the number fills the screen and slams into place with the six colours behind it and
+sparks (`js/film-punch.js`). The six tracks wipe each card off, never twice from the same side. After a hit, about two
+seconds to read it. One thing moves per card and it is
 always the thing being counted: a clock's hand sweeps the hours on board, the months are a hill the sun stands
 over, places are stamps, and the last card is your own earth with the year's routes on it. Words are Comfortaa,
 drawn a touch heavier; numbers that are facts stay in Geist. Ink is night (`#0d1033`) on every daylight ground.

@@ -4,7 +4,7 @@
 // than it gives a web page; this keeps to four pictures of 2048 dots. Pictures: NASA's Blue Marble and Black Marble.
 
 import { greatCircle, prefersReducedMotion } from "./util.js";
-import { filmed } from "./record.js";
+import { film as filmed, FPS, HIGH, WIDE } from "./record.js";
 import { sunOver } from "./sun.js";
 
 const R = Math.PI / 180;
@@ -546,7 +546,7 @@ export async function space(box, routes, inks, on) {
     if (tour.at !== i) {
       tour.at = i; // sharper ground for where this one goes
       const [lon, lat] = over ? [tour.home.lon, tour.home.lat] : lonLat(unit(way[i].pts[40]));
-      void earth.look({ lon, lat }, 0);
+      tour.ground = earth.look({ lon, lat }, 0);
     }
     let goal;
     if (over) goal = tour.home;
@@ -669,7 +669,7 @@ export async function space(box, routes, inks, on) {
 
   function tick(t) {
     frame = 0;
-    if (gone || document.hidden) return;
+    if (gone || document.hidden || tour?.filming) return;
     if (earth.lost()) return on.lost?.();
     const dt = Math.min(200, t - (last || t)); // a slow phone sees fewer frames, not slower ones
     last = t;
@@ -715,7 +715,7 @@ export async function space(box, routes, inks, on) {
     if (dirty) (earth.draw(c, size, mid, ease(real), dpr), (rested = 0));
     else if ((rested += dt) > 120 && rested - dt <= 120) sharpen();
     dirty = false;
-    if (tour) (overTour(c), tour.shoot?.());
+    if (tour) overTour(c);
     else overlay(c, t);
     if (!still || held.size || going || realTo !== real || rested <= 120) ask();
   }
@@ -883,24 +883,44 @@ export async function space(box, routes, inks, on) {
       const ends = [];
       for (const s of paceOf(way.map((a) => a.far))) ends.push((ends.at(-1) || 0.9) + s);
       going = drift = ride = null;
-      const run = (shoot) => new Promise((ok) => {
-        if (film) {
-          size = { w: 390, h: 693 };
-          dpr = 1080 / 390;
-          for (const c of [under, over]) ([c.width, c.height] = [1080, 1920]), (c.style.objectFit = "cover");
-        }
-        const [lon, lat] = legs[0].from;
-        const spread = fit(way.flatMap((a) => [a.pts[0], a.pts[72]]), size, { l: 30, r: size.w - 30, t: 60, b: size.h * 0.74 });
-        cam = { lon: lon - 30, lat: lat * 0.5, d: 2.6, h: 0 };
-        tour = { legs, title, arcs: way, ends, total: ends.at(-1) + 5, T: 0, home: spread, shoot, on: say, done: ok };
-        signal?.addEventListener("abort", () => stopTour(false), { once: true });
-        void earth.look({ lon, lat }, 0);
-        poke();
-      });
-      if (!film) return run();
-      const c = Object.assign(document.createElement("canvas"), { width: 1080, height: 1920 });
+      if (film) {
+        size = { w: 390, h: (390 * HIGH) / WIDE };
+        dpr = WIDE / 390;
+        for (const c of [under, over]) ([c.width, c.height] = [WIDE, HIGH]), (c.style.objectFit = "cover");
+      }
+      const [lon, lat] = legs[0].from;
+      const home = fit(way.flatMap((a) => [a.pts[0], a.pts[72]]), size, { l: 30, r: size.w - 30, t: 60, b: size.h * 0.74 });
+      cam = { lon: lon - 30, lat: lat * 0.5, d: 2.6, h: 0 };
+      let ended = () => {};
+      const over_ = new Promise((ok) => (ended = ok));
+      tour = { legs, title, arcs: way, ends, total: ends.at(-1) + 5, T: 0, home, on: film ? null : say, done: ended, filming: film };
+      signal?.addEventListener("abort", () => stopTour(false), { once: true });
+      if (!film) return void earth.look({ lon, lat }, 0), poke(), over_;
+      // A video: each frame drawn for itself, its ground waited for
+      const mine = tour;
+      const c = Object.assign(document.createElement("canvas"), { width: WIDE, height: HIGH });
       const y = c.getContext("2d", { alpha: false });
-      return filmed(c, () => run(() => (y.drawImage(under, 0, 0), y.drawImage(over, 0, 0))));
+      const stopped = new AbortController();
+      void over_.then(() => stopped.abort());
+      await earth.look({ lon, lat }, 0);
+      try {
+        return await filmed(c, mine.total - 0.05, async (t) => {
+          if (tour !== mine) return;
+          const dt = Math.max(0, t - mine.T) * 1000 || 1000 / FPS;
+          born += dt;
+          fly(dt);
+          if (mine.ground) (await mine.ground, (mine.ground = null));
+          if (tour !== mine) return;
+          earth.fade(dt);
+          const view = cameraAt(cam, size, mid);
+          earth.draw(view, size, mid, ease(real), dpr);
+          overTour(view);
+          y.drawImage(under, 0, 0);
+          y.drawImage(over, 0, 0);
+        }, { on: say, signal: stopped.signal });
+      } finally {
+        if (tour === mine) stopTour(true);
+      }
     },
     stop: () => stopTour(false),
     /** What's on the screen as a picture, with words at its foot. → a PNG, or null */
@@ -908,6 +928,8 @@ export async function space(box, routes, inks, on) {
       await document.fonts.load('700 34px "Comfortaa Variable"').catch(() => {});
       if (gone) return null;
       const was = foot;
+      dpr = Math.min(4, 1440 / size.w); // sharper than the screen: it's kept
+      for (const c of [under, over]) [c.width, c.height] = [Math.round(size.w * dpr), Math.round(size.h * dpr)];
       foot = 70; // names may go where the cards were
       const c = cameraAt(cam, size, mid);
       earth.draw(c, size, mid, ease(real), dpr);
@@ -917,7 +939,6 @@ export async function space(box, routes, inks, on) {
       y.drawImage(under, 0, 0);
       y.drawImage(over, 0, 0);
       foot = was;
-      poke();
       y.scale(dpr, dpr);
       const dark = y.createLinearGradient(0, size.h - 220, 0, size.h);
       dark.addColorStop(0, "rgba(2,3,10,0)");
@@ -935,6 +956,7 @@ export async function space(box, routes, inks, on) {
       y.font = '500 12px "Geist Variable", system-ui, sans-serif';
       y.globalAlpha = 0.6;
       y.fillText("trackapp.dev · Earth by NASA Earth Observatory", 24, size.h - 22);
+      measure();
       return new Promise((ok) => out.toBlob(ok, "image/png"));
     },
     end() {

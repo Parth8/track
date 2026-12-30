@@ -10,7 +10,8 @@
 
 import { drawBall } from "./globe.js";
 import { replay } from "./film-replay.js";
-import { videoKind } from "./record.js";
+import { after, burst, HIT, hitOf, QUESTION, REEL, rush, skyAt, slam, wall, wipe } from "./film-punch.js";
+import { film as filmed, HIGH, WIDE } from "./record.js";
 
 export const W = 1080;
 const N = 420; // points along the line
@@ -26,9 +27,9 @@ export const MORPH = 1.15; // seconds the line takes from one shape to the next
 const font = (x, size, weight) => (weight === VOICE ? voice(x, size) : (x.font = `${weight} ${size}px "Geist Variable", system-ui, sans-serif`));
 /** Track's own voice, for the celebration. Facts that have to be read (times, codes) stay in Geist. */
 const voice = (x, size) => (x.font = `700 ${size}px "Comfortaa Variable", "Geist Variable", system-ui, sans-serif`);
-const VOICE = "voice"; // a weight for rise(), fit() and roll(): Comfortaa
+export const VOICE = "voice"; // a weight for rise(), fit() : Comfortaa
 /** Words in the font set. Track's voice is drawn a little bolder than its boldest, as in the app (poster, index.css). */
-const say = (x, text, px, py) => {
+export const say = (x, text, px, py) => {
   if (x.font.includes("Comfortaa")) {
     x.strokeStyle = x.fillStyle;
     x.lineJoin = "round";
@@ -66,16 +67,17 @@ const STROKES = [
   "M50 76C24 76 10 60 10 38C10 14 26 0 50 0C74 0 90 14 90 38C90 60 76 76 50 76C20 76 2 94 2 118C2 144 22 160 50 160C78 160 98 144 98 118C98 94 80 76 50 76",
   "M22 156C60 146 96 104 96 52C96 20 78 0 50 0C22 0 4 20 4 48C4 76 22 94 48 94C72 94 92 78 96 52",
 ];
-const wrote = new Map(); // measuring a path is slow: once per size, not once per frame
-/** A number written out by the line, lifted only between its figures. */
+const wrote = new Map(); // measuring a path is slow: once, not once per frame
+/** A year written out by the line in two rows, lifted only between its figures: cx, cy its middle, width across. */
 export function written(text, cx, cy, width) {
-  const key = [text, cx, cy, width].join();
-  if (!wrote.has(key)) wrote.set(key, write(text, cx, cy, width));
-  return wrote.get(key);
+  if (!wrote.has(text)) wrote.set(text, write(text));
+  const { pts, gaps } = wrote.get(text);
+  return { pts: pts.map(([u, v]) => [cx + u * width, cy + v * width]), gaps };
 }
-function write(text, cx, cy, width) {
+function write(text) {
   const n = text.length;
-  const s = width / (n * 100 + (n - 1) * 36);
+  const across = Math.ceil(n / 2);
+  const [w, h] = [across * 100 + (across - 1) * 44, 160 * 2 + 52];
   const each = Math.floor(N / n);
   const pts = [];
   const gaps = [];
@@ -86,7 +88,7 @@ function write(text, cx, cy, width) {
     const count = i === n - 1 ? N - pts.length : each;
     for (let k = 0; k < count; k++) {
       const at = p.getPointAtLength((len * k) / (count - 1));
-      pts.push([cx - width / 2 + (i * 136 + at.x) * s, cy + (at.y - 80) * s]);
+      pts.push([((i % across) * 144 + at.x - w / 2) / w, (Math.floor(i / across) * 212 + at.y - h / 2) / w]);
     }
     if (i < n - 1) gaps.push(pts.length - 1);
   });
@@ -125,7 +127,7 @@ function between(a, b, k) {
 }
 /** The film's own colours, the same whatever Track is wearing: the six tracks, night and white. */
 export const INK = { night: "#0d1033", white: "#ffffff", mist: "#b9c4f2", cobalt: "#2f5dff", sky: "#4fc3ff", mint: "#3fdca4", sun: "#ffd23f", tangerine: "#ff8a35", coral: "#ff4d6d" };
-const TRACKS = ["cobalt", "sky", "mint", "sun", "tangerine", "coral"].map((k) => INK[k]);
+export const TRACKS = ["cobalt", "sky", "mint", "sun", "tangerine", "coral"].map((k) => INK[k]);
 /** The colour of each track: the six, or all of them one ink. */
 const tracksOf = (scene) => (scene.line ? TRACKS.map(() => INK[scene.line]) : TRACKS);
 
@@ -205,39 +207,6 @@ export function rise(x, text, px, py, size, weight, color, t, { width = 936, lea
   });
   return rows.length;
 }
-/** A figure whose digits roll up to it like a station board's. */
-function roll(x, text, px, py, size, color, t) {
-  if (t <= 0) return;
-  const s = fit(x, text, size, VOICE, 936);
-  x.fillStyle = color;
-  x.textAlign = "left";
-  x.save();
-  x.beginPath();
-  x.rect(0, py - s * 0.95, W, s * 1.22);
-  x.clip();
-  py += (1 - out(t / 0.6)) * s * 1.25;
-  let at = px;
-  let n = 0;
-  const wide = x.measureText("0").width;
-  for (const c of text) {
-    const digit = /\d/.test(c);
-    const k = out((t - n * 0.07) / 1.5);
-    const own = x.measureText(c).width;
-    const cw = digit ? lerp(wide, own, k) : own; // even cells while it rolls, its own width once it stops
-    if (digit && k < 1) {
-      const v = +c - (1 - k) * (10 + n * 3);
-      const lo = Math.floor(v);
-      for (const [d, off] of [[lo, v - lo], [lo + 1, v - lo - 1]]) {
-        const g = String(((d % 10) + 10) % 10);
-        say(x, g, at + (cw - x.measureText(g).width) / 2, py - off * s * 1.1);
-      }
-    } else say(x, c, at + (cw - own) / 2, py + (digit ? 0 : (1 - k) * s * 1.3));
-    at += cw;
-    if (c !== " ") n++;
-  }
-  x.restore();
-}
-
 /* ---------------- what's behind it all ---------------- */
 
 // Each colour as three neighbours on the wheel, lit from the top left: they turn, they never just darken
@@ -308,84 +277,149 @@ export function frame(x, { scene, prev, prevT = 60, t, H, C, mark = false, bleed
   const T = Math.min(t, 60);
   const k = prev ? clamp(T / MORPH) : 1;
   const low = scene.last && scene.kicker ? 140 : 0; // a button sits under these words
-  const at = { H, C, t: T, cx: W / 2, cy: (H - 380 - low) / 2, r: Math.min(400, (H - 900 - low) / 2), bleed, prevT: prev ? prevT : 0 };
+  const room = H - 760 - low; // above the words
+  const at = { H, C, t: T, cx: W / 2, cy: room / 2 + 30, r: Math.min(500, room / 2 - 60), bleed, prevT: prev ? prevT : 0 };
   const was = { ...at, t: prevT, prevT: 0 };
   const shape = scene.shape(at);
   const line = between(k < 1 && prev.shape(was), shape, k);
-  // The new colour opens out from the head of the line, and has covered everything by k = 0.8
-  const opening = prev && k < 0.8 && prev.bg !== scene.bg;
+  // The six tracks cross the screen, and what they have passed is the new card; not where the two share one ball
+  const opening = prev && k < WIPED && !prev.keep;
+  const pass = opening && wipe(H, bleed, k / WIPED, scene.turn || 0);
   // (one clock for the ground, so it doesn't jump as a scene hands over to one of its own colour)
   ground(x, opening ? prev.bg : scene.bg, H, bleed, opening ? prevT + T : (prev && prev.bg === scene.bg ? prevT : 0) + T, C);
-  if (prev && k < 0.45) {
-    // What was there goes as the line leaves it
+  if (prev && (opening || k < 0.45)) {
     const gone = { ...was, t: Math.max(0, prevT - MORPH * 0.55), pts: line.pts };
     x.save();
-    x.globalAlpha = 1 - k / 0.45;
+    x.globalAlpha = opening ? 1 : 1 - k / 0.45;
     if (!prev.keep) prev.under?.(x, gone); // (the next scene carries on with the same ball)
     prev.over?.(x, gone);
     words(x, prev, H, C, 60);
     x.restore();
   }
+  const s = Math.max(0, T - (prev ? MORPH * 0.55 : 0)); // the scene's own time, once the line is nearly there
+  const [hit, own] = [hitOf(scene), scene.jolt?.(s) || 0];
+  const { shake, kick } = after(hit == null ? -1 : s - hit);
+  const jolt = shake + own;
+  /** The camera: always leaning in a little, knocked by a hit. */
+  const lens = () => {
+    const z = 1 + 0.03 * Math.min(1, s / 6) + (prev ? 0.03 * (1 - both(k)) : 0) + kick;
+    x.translate(at.cx + Math.sin(T * 90) * jolt, at.cy + Math.cos(T * 70) * jolt);
+    x.scale(z, z);
+    x.translate(-at.cx, -at.cy);
+  };
   x.save(); // what the new scene draws stays inside its own colour
   if (opening) {
-    const o = line.pts[N - 1];
-    x.beginPath();
-    x.rect(-bleed, 0, W + 2 * bleed, H);
-    x.clip();
-    x.beginPath();
-    x.arc(o[0], o[1], both(k * 1.25) * (H + W + bleed), 0, TAU);
-    x.clip();
+    pass.clip(x);
     ground(x, scene.bg, H, bleed, T, C);
   }
-  const s = Math.max(0, T - (prev ? MORPH * 0.55 : 0)); // the scene's own time, once the line is nearly there
-  const jolt = scene.jolt?.(s) || 0;
-  if (jolt) x.translate(Math.sin(T * 90) * jolt, Math.cos(T * 70) * jolt);
+  lens();
   scene.under?.(x, { ...at, t: s });
+  if (opening) scene.over?.(x, { ...at, t: s, pts: line.pts });
   x.restore();
+  if (opening) (x.save(), pass.bands(x), x.restore());
   x.save();
-  if (jolt) x.translate(Math.sin(T * 90) * jolt, Math.cos(T * 70) * jolt);
+  lens();
   const [inkWas, inkNow] = [prev && k < 1 ? tracksOf(prev) : null, tracksOf(scene)];
   const tracks = inkWas ? inkNow.map((c, i) => mix(inkWas[i], c, k)) : inkNow;
   const done = scene.fill ? lerp(prev ? (prev.fill ? prev.fill({ ...was, t: Math.max(0, prevT - MORPH * 0.55) }) : 1) : 0, scene.fill({ ...at, t: s }), both(k)) : 1;
-  const width = lerp(prev?.width || 30, scene.width || 30, both(k));
+  const thick = (of, a) => (typeof of?.width === "function" ? of.width(a) : of?.width || 30);
+  const width = lerp(thick(prev, was), thick(scene, { ...at, t: s }), both(k));
   if (done < 1 && scene.fill && scene.rest !== false) stroke(x, line, 0, 1, width, alpha(C[scene.ink || "mist"], 0.2 * k));
   stroke(x, line, 0, done, width, null, tracks);
-  if (scene.rider) rider(x, line.pts, Math.max(0.01, done), scene.rider, C[scene.ink || "white"], C[scene.bg], k < 1 && prev && !prev.rider ? k : 1);
+  if (scene.rider) rider(x, line.pts, Math.max(0.01, done), scene.rider, C[scene.ink || "white"], C[scene.bg], (scene.ridden || 1.6) * (k < 1 && prev && !prev.rider ? k : 1));
   if (!opening) scene.over?.(x, { ...at, t: s, pts: line.pts });
   x.restore();
-  // The words, at the foot
   words(x, scene, H, C, s);
   if (mark) ((x.textAlign = "right"), font(x, 38, 700), (x.fillStyle = C[scene.soft || "mist"]), x.fillText("trackapp.dev", W - 72, H - 72));
 }
+const WIPED = 0.82; // of the line's way over, when the tracks have crossed
+/** The words, at the foot: a question first, on the cards that have one; then the answer comes down hard. */
 function words(x, scene, H, C, s) {
   const [ink, soft] = [C[scene.ink || "white"], C[scene.soft || "mist"]];
-  const y = H - 510 - (scene.last ? 140 : 0); // the last one has a button under its words
-  if (scene.kicker) rise(x, scene.kicker, 72, y, 46, 700, C[scene.line || scene.soft || "sun"], s);
-  if (scene.num) roll(x, scene.num, 72, y + 170, 168, ink, s - 0.1);
-  else if (scene.big) rise(x, scene.big, 72, y + 150, fit(x, scene.big, 150, VOICE, 936), VOICE, ink, s - 0.1, { width: 2000 });
-  if (scene.sub) rise(x, scene.sub, 72, y + 250, 44, 400, soft, s - 0.35);
+  const foot = H - 250 - (scene.last ? 140 : 0); // the last one has a button under its words
+  const text = scene.num || scene.big;
+  let t = s - (scene.wait || 0);
+  if (scene.ask && t < QUESTION) {
+    if (t <= 0) return;
+    x.save();
+    x.globalAlpha *= clamp((QUESTION - t) / 0.12);
+    rise(x, scene.ask, 72, foot - 330, 132, VOICE, ink, t, { width: 936, lead: 1.12 });
+    return x.restore();
+  }
+  if (scene.ask) t -= QUESTION;
+  if (!text) return;
+  const size = fit(x, text, 330, VOICE, 936);
+  const y = foot - 150;
+  if (scene.reel) {
+    if (t < REEL) {
+      // The other answers go by, slower and slower
+      const n = Math.floor(11 * out(t / REEL / 1.05));
+      const name = scene.reel[n % scene.reel.length];
+      x.globalAlpha = 0.9;
+      x.fillStyle = TRACKS[n % 6];
+      x.textAlign = "left";
+      fit(x, name, 330, VOICE, 936);
+      say(x, name, 72, y);
+      x.globalAlpha = 1;
+      return rise(x, scene.kicker, 72, y - 330, 50, 700, C[scene.line || scene.soft || "sun"], t);
+    }
+    t -= REEL;
+  }
+  const landed = t - 0.1 - HIT;
+  if (scene.kicker) rise(x, scene.kicker, 72, y - (scene.reel ? 330 : size * 0.78 + 44), 50, 700, C[scene.line || scene.soft || "sun"], scene.reel ? 9 : landed);
+  burst(x, W / 2, y - size * 0.35, landed, scene.party ? 64 : 22, scene.party ? 900 : 560);
+  slam(x, text, 72, y, size, ink, t - 0.1, H);
+  if (scene.sub) rise(x, scene.sub, 72, y + 90, 46, 400, soft, landed - 0.12);
 }
 
 /* ---------------- the scenes ---------------- */
 
-const stamp = (x, code, small, px, py, r, tilt, solid, k) => {
+/** A stamp on its own paper, in its country's ink: round from a flight, square from a train. since: seconds after it hit. */
+const stamp = (x, p, px, py, r, k, since) => {
   if (k <= 0) return;
-  const s = k < 1 ? lerp(3, 1, k ** 2) : 1;
+  const s = k < 1 ? lerp(4.2, 1, k ** 2) : 1;
+  const box = (q) => (x.beginPath(), p.kind === "flight" ? x.arc(0, 0, q, 0, TAU) : x.roundRect(-q * 0.92, -q * 0.92, q * 1.84, q * 1.84, q * 0.34));
   x.save();
-  x.globalAlpha = clamp(k * 1.6);
   x.translate(px, py);
-  x.rotate(tilt);
+  if (since > 0 && since < 0.5) {
+    x.globalAlpha = 1 - since / 0.5; // the thump of it
+    x.strokeStyle = "#fff";
+    x.lineWidth = 16 * (1 - since / 0.5);
+    box(r * (1 + since * 1.1));
+    x.stroke();
+  }
+  x.globalAlpha = clamp(k * 1.6);
+  x.rotate(p.tilt);
   x.scale(s, s);
-  // Airports are filled, stations are an outline: both night ink, which reads on any of the ground
-  x.strokeStyle = x.fillStyle = INK.night;
-  if (solid) (x.beginPath(), x.arc(0, 0, r, 0, TAU), x.fill(), (x.strokeStyle = x.fillStyle = "#fff6e6"));
-  for (const [q, w] of (solid ? [[r - 14, 3]] : [[r, 6], [r - 16, 2]])) ((x.lineWidth = w), x.beginPath(), x.arc(0, 0, q, 0, TAU), x.stroke());
+  x.shadowColor = "rgba(20,8,40,.35)";
+  x.shadowBlur = 34;
+  x.shadowOffsetY = 14;
+  x.fillStyle = "#fffaf0";
+  box(r);
+  x.fill();
+  x.shadowColor = "transparent";
+  x.strokeStyle = x.fillStyle = p.ink || INK.night;
+  x.lineWidth = r * 0.05;
+  box(r * 0.93);
+  x.stroke();
+  x.lineWidth = r * 0.022;
+  x.setLineDash([r * 0.06, r * 0.06]);
+  box(r * 0.81);
+  x.stroke();
+  x.setLineDash([]);
   x.textAlign = "center";
-  fit(x, code, r * 0.52, 800, r * 1.4);
-  x.fillText(code, 0, r * 0.12);
-  font(x, r * 0.26, 700);
-  x.fillText(small, 0, r * 0.48);
+  if (p.flag) (font(x, r * 0.36, 400), x.fillText(p.flag, 0, -r * 0.32));
+  fit(x, p.code, r * 0.56, 800, r * 1.35);
+  x.fillText(p.code, 0, r * (p.flag ? 0.24 : 0.14));
+  font(x, r * 0.24, 700);
+  x.fillText(p.month, 0, r * (p.flag ? 0.54 : 0.48));
   x.restore();
+};
+/** A point of the ball on the screen, or null behind it. */
+const spotOn = (p, { lon, lat }, cx, cy, r) => {
+  const [a, b] = [(-lon * Math.PI) / 180, (lat * Math.PI) / 180];
+  const z = p[2] * Math.cos(a) - p[0] * Math.sin(a);
+  return p[1] * Math.sin(b) + z * Math.cos(b) > 0.05 ? [cx + (p[0] * Math.cos(a) + p[2] * Math.sin(a)) * r, cy - (p[1] * Math.cos(b) - z * Math.sin(b)) * r] : null;
 };
 /** The places on the ball, seen from closer as it turns to them. Clipped to the ring, like a window. */
 function ball(x, a, S, { lines, grow, near }) {
@@ -405,20 +439,27 @@ function ball(x, a, S, { lines, grow, near }) {
  */
 export function scenes(S) {
   const list = [];
-  const add = (s) => list.push({ dur: 5, say: [s.kicker, s.num || s.big, s.sub].filter(Boolean).join(". "), ...s });
-  const turning = (t) => ({ lon: S.view.lon - 200 + t * 26, lat: 14, zoom: 1 });
+  const add = (s) => list.push({ dur: 5, turn: list.length, say: [s.kicker, s.num || s.big, s.sub].filter(Boolean).join(". "), ...s, hits: [...(s.hits || []), hitOf(s)].filter((h) => h != null) });
+  // Spun hard, then turning
+  const turning = (t) => ({ lon: S.view.lon - 200 + t * 26 - 620 * (1 - out(t / 2.6)), lat: 14, zoom: 1 });
 
   add({
-    id: "open", bg: "night", dur: 4.4, width: 74, rider: S.ride, rest: false,
-    shape: (a) => written(S.year, a.cx, a.cy, 860),
-    fill: (a) => both(a.t / 2.4),
+    id: "open", bg: "night", dur: 5.4, rider: S.ride, ridden: 2.4, rest: false,
+    // The year is written over the whole screen, then pulls back to let the number in
+    shape: (a) => {
+      const k = both((a.t - 2.05) / 0.7);
+      return written(S.year, a.cx, lerp(a.H * 0.47, a.cy, k), lerp(850, Math.min(700, a.r * 1.28), k));
+    },
+    width: (a) => lerp(168, 128, both((a.t - 2.05) / 0.7)),
+    wait: 2.3, party: true,
+    fill: (a) => both(a.t / 2),
     kicker: S.owner, num: S.tripsText, sub: S.kindsText,
   });
   if (S.km > 0)
     add({
-      id: "distance", bg: "night", keep: true, width: 54, rider: S.ride,
+      id: "distance", bg: "night", keep: true, dur: 5.4, width: 54, rider: S.ride, ask: "How far did you go?",
       shape: (a) => ring(a.cx, a.cy, a.r),
-      fill: (a) => Math.max(0.012, Math.min(1, S.round) * out((a.t - 0.2) / 2.4)),
+      fill: (a) => Math.max(0.012, Math.min(1, S.round) * out((a.t - 0.2) / 3)),
       under: (x, a) => ball(x, a, S, { lines: [], grow: 0, near: turning(a.t) }),
       kicker: "You covered", num: S.kmText, sub: S.roundText,
     });
@@ -432,22 +473,49 @@ export function scenes(S) {
         const spin = ((S.view.lon - from.lon + 540) % 360) - 180;
         ball(x, a, S, { lines: S.lines, grow: clamp((a.t - 1.2) / 3.2), near: { lon: from.lon + spin * k + clamp(a.t - 2.2, 0, 5) * 2, lat: lerp(from.lat, S.view.lat, k), zoom: lerp(1, S.view.zoom, k) } });
       },
+      over: (x, a) => {
+        // Each place says its code as its line lands
+        const k = both(a.t / 2.2);
+        if (k < 1 || !S.codes) return;
+        const near = { lon: S.view.lon + clamp(a.t - 2.2, 0, 5) * 2, lat: S.view.lat };
+        const taken = [];
+        const seen = new Set();
+        S.codes.forEach(([from, to], i) => [[from, 0], [to, 40]].forEach(([code, n]) => {
+          if (seen.has(code)) return;
+          seen.add(code);
+          const p = spotOn(S.lines[i].pts[n], near, a.cx, a.cy, a.r * S.view.zoom);
+          if (!p || Math.hypot(p[0] - a.cx, p[1] - a.cy) > a.r - 70 || taken.some((q) => Math.abs(q[0] - p[0]) < 128 && Math.abs(q[1] - p[1]) < 62)) return;
+          taken.push(p);
+          const z = land((a.t - 2.2 - taken.length * 0.13) / 0.5);
+          if (a.t < 2.2 + taken.length * 0.13) return;
+          x.save();
+          x.translate(p[0], p[1] - 46);
+          x.scale(z, z);
+          x.beginPath();
+          x.roundRect(-58, -30, 116, 58, 29);
+          x.fillStyle = a.C.white;
+          x.fill();
+          font(x, 38, 800);
+          x.fillStyle = a.C.night;
+          x.textAlign = "center";
+          x.fillText(code, 0, 13);
+          x.restore();
+        }));
+      },
       kicker: "It took you to", num: S.placesText, sub: S.fromTo,
     });
   if (S.legs?.length) list.push(replay(S));
   if (S.minutes > 0)
     add({
-      id: "time", bg: "sun", line: "night", ink: "night", soft: "night", width: 30,
-      shape: (a) => ring(a.cx, a.cy, a.r * 0.86),
+      id: "time", bg: "sun", line: "night", ink: "night", soft: "night", dur: 5.2, width: 34, wait: 0.9,
+      shape: (a) => ring(a.cx, a.cy, a.r * 0.96),
       over: (x, a) => {
         const e = both(a.t / 3);
         // The hands stop where that many hours would leave them, after three times round at most
         const hours = S.minutes / 60 > 36 ? 24 + ((S.minutes / 60) % 12) : S.minutes / 60;
         const c = out((a.t - 0.1) / 0.8);
-        x.fillStyle = "rgba(255,255,255,.34)";
-        x.beginPath();
-        x.arc(a.cx, a.cy, a.r * 0.82 * c, 0, TAU);
-        x.fill();
+        // The days and nights those hours went through
+        skyAt(x, a.cx, a.cy, a.r * 0.93 * c, 6 + hours * e, a.t);
         // The long hand leaves the way it came behind it, gone once it stops
         const going = clamp((3 - a.t) / 0.8) * 0.5;
         for (let i = 0; i < 26 && going > 0; i++) {
@@ -456,21 +524,21 @@ export function scenes(S) {
           x.fillStyle = alpha(a.C.coral, going * (1 - i / 26) ** 1.6);
           x.beginPath();
           x.moveTo(a.cx, a.cy);
-          x.arc(a.cx, a.cy, a.r * 0.6 * c, q - Math.PI / 2 - 0.078, q - Math.PI / 2);
+          x.arc(a.cx, a.cy, a.r * 0.7 * c, q - Math.PI / 2 - 0.078, q - Math.PI / 2);
           x.fill();
         }
         x.lineCap = "round";
         for (let i = 0; i < 12; i++) {
           const g = out((a.t - i * 0.04) / 0.6) * (i % 3 ? 22 : 44);
           const [u, v] = [Math.sin((i * TAU) / 12), -Math.cos((i * TAU) / 12)];
-          x.strokeStyle = a.C.night;
-          x.lineWidth = 10;
+          x.strokeStyle = a.C.white;
+          x.lineWidth = 12;
           x.beginPath();
-          x.moveTo(a.cx + u * a.r * 0.74, a.cy + v * a.r * 0.74);
-          x.lineTo(a.cx + u * (a.r * 0.74 - g), a.cy + v * (a.r * 0.74 - g));
+          x.moveTo(a.cx + u * a.r * 0.86, a.cy + v * a.r * 0.86);
+          x.lineTo(a.cx + u * (a.r * 0.86 - g), a.cy + v * (a.r * 0.86 - g));
           x.stroke();
         }
-        for (const [turns, len, w, col] of [[hours / 12, 0.4, 26, "night"], [hours, 0.6, 16, "coral"]]) {
+        for (const [turns, len, w, col] of [[hours / 12, 0.42, 34, "white"], [hours, 0.7, 20, "coral"]]) {
           const q = turns * TAU * e;
           x.strokeStyle = a.C[col];
           x.lineWidth = w;
@@ -484,24 +552,27 @@ export function scenes(S) {
     });
   if (S.longest)
     add({
-      id: "longest", bg: "cobalt", line: "white", soft: "white", width: 26, rider: S.longest.kind,
-      shape: (a) => spread((k) => [130 + 820 * k, a.cy + 150 - Math.sin(k * Math.PI) * (S.longest.kind === "flight" ? a.r * 0.95 : 60 + 26 * Math.sin(k * 21))]),
-      fill: (a) => both((a.t - 0.2) / 2.8),
+      id: "longest", bg: "cobalt", line: "white", soft: "white", dur: 5.4, width: 30, wait: 1.5, rider: S.longest.kind, ridden: 2.3,
+      under: (x, a) => rush(x, a.H, a.bleed, a.t, S.longest.kind === "flight" ? -0.35 : 0, clamp(a.t / 0.3) * (1 - 0.75 * both((a.t - 2) / 1))),
+      shape: (a) => spread((k) => [130 + 820 * k, a.cy + 230 - Math.sin(k * Math.PI) * (S.longest.kind === "flight" ? a.r * 1.25 : 60 + 26 * Math.sin(k * 21))]),
+      fill: (a) => both((a.t - 0.1) / 2.3),
       over: (x, a) => {
         S.longest.ends.forEach((e, i) => {
           const px = i ? 950 : 130;
           x.fillStyle = a.C.white;
           x.beginPath();
-          x.arc(px, a.cy + 150, 18 * land((a.t - i * 2.6) / 0.7), 0, TAU);
+          x.arc(px, a.cy + 230, 26 * land((a.t - i * 2.1) / 0.7), 0, TAU);
           x.fill();
-          rise(x, e.code, i ? 72 + 936 - 240 : 72, a.cy + 290, 96, 800, a.C.white, a.t - i * 2.6, { width: 2000 });
+          font(x, 150, 800);
+          rise(x, e.code, i ? 1008 - x.measureText(e.code).width : 72, a.cy + 425, 150, 800, a.C.white, a.t - i * 2.1, { width: 2000 });
         });
       },
       kicker: "Your longest trip", num: S.longest.text, sub: S.longest.names,
     });
   if (S.delays.length > 1)
     add({
-      id: "rhythm", bg: "night", dur: 5.6, width: 42,
+      id: "rhythm", bg: "night", dur: 5.4, width: 54, wait: 1.6,
+      hits: S.latest ? [1.35] : [], jolt: (t) => (S.latest && t > 1.35 ? 16 * Math.exp(-(t - 1.35) * 9) : 0),
       shape: (a) => {
         const n = S.delays.length;
         const top = Math.max(30, ...S.delays);
@@ -514,13 +585,13 @@ export function scenes(S) {
           return [px, y];
         });
       },
-      fill: (a) => both(a.t / 2.4),
+      fill: (a) => both(a.t / 2),
       over: (x, a) => {
         // Its light falls below it, as far as the line has been drawn
         const foot = a.cy + a.r * 1.25;
         x.save();
         x.beginPath();
-        x.rect(0, 0, 72 + 936 * both(a.t / 2.4), foot);
+        x.rect(0, 0, 72 + 936 * both(a.t / 2), foot);
         x.clip();
         const g = x.createLinearGradient(0, a.cy - a.r * 0.7, 0, foot);
         for (const [at, ink, see] of [[0, "coral", 0.5], [0.45, "tangerine", 0.24], [0.75, "cobalt", 0.2], [1, "cobalt", 0]]) g.addColorStop(at, alpha(a.C[ink], see));
@@ -534,27 +605,27 @@ export function scenes(S) {
         const i = S.delays.indexOf(Math.max(...S.delays));
         if (!S.latest) return;
         const px = 72 + (936 * (i + 0.5)) / S.delays.length;
-        const k = land((a.t - 2) / 0.9);
-        if (a.t < 2) return;
-        font(x, 52, 800);
+        const k = land((a.t - 1.35) / 0.8);
+        if (a.t < 1.35) return;
+        font(x, 76, 800);
         const half = x.measureText(S.latest).width / 2 + 34;
         x.save();
-        x.translate(clamp(px, 72 + half, 1008 - half), a.cy - a.r * 0.75 - 70);
+        x.translate(clamp(px, 72 + half, 1008 - half), a.cy - a.r * 0.75 - 96);
         x.scale(k, k);
         x.fillStyle = a.C.sun;
         x.beginPath();
-        x.roundRect(-half, -52, half * 2, 104, 52);
+        x.roundRect(-half, -74, half * 2, 148, 74);
         x.fill();
         x.fillStyle = a.C.night;
         x.textAlign = "center";
-        x.fillText(S.latest, 0, 18);
+        x.fillText(S.latest, 0, 27);
         x.restore();
       },
       kicker: "The rhythm of your arrivals", num: S.onTime, sub: S.latest ? `arrived within 15 minutes. The tallest peak: ${S.latestAt}` : "arrived within 15 minutes",
     });
   if (S.busiest)
     add({
-      id: "months", bg: "mint", line: "night", ink: "night", soft: "night", width: 16,
+      id: "months", bg: "mint", line: "night", ink: "night", soft: "night", dur: 4.2, width: 20, wait: 0.5,
       shape: (a) => {
         const top = Math.max(...S.months);
         return spread((k) => {
@@ -564,6 +635,7 @@ export function scenes(S) {
         });
       },
       under: (x, a) => {
+        wall(x, S.busiest.name, a.cy + a.r * 0.7, a.bleed, a.t, a.C.night, 0.085);
         const px = 72 + (936 * S.busiest.i) / 11;
         const k = out((a.t - 0.2) / 1.8);
         const [sx, sy] = [clamp(px, 220, 860), a.cy + a.r * 0.3 - k * a.r * 1.05];
@@ -606,32 +678,35 @@ export function scenes(S) {
     });
   if (S.places.length) {
     const nine = S.places.slice(-9);
-    const when = (i) => 0.5 + i * 0.3;
+    const when = (i) => 0.25 + i * 0.25; // two to the half second
+    const across = nine.length < 5 ? Math.min(2, nine.length) : 3;
+    const size = across < 3 ? 214 : 160;
     const cell = (i, a) => {
-      const row = Math.floor(i / 3);
-      const inRow = Math.min(3, nine.length - row * 3);
-      const rows = Math.ceil(nine.length / 3);
-      return [a.cx + ((i % 3) - (inRow - 1) / 2) * 310, a.cy + (row - (rows - 1) / 2) * 290];
+      const row = Math.floor(i / across);
+      const inRow = Math.min(across, nine.length - row * across);
+      const rows = Math.ceil(nine.length / across);
+      return [a.cx + ((i % across) - (inRow - 1) / 2) * size * 2.06, a.cy + (row - (rows - 1) / 2) * size * 2];
     };
     add({
-      id: "stamps", bg: "coral", line: "night", ink: "night", soft: "night", dur: 5.6, width: 6,
-      shape: (a) => ring(...cell(nine.length - 1, a), 128),
-      hits: nine.map((_, i) => when(i) + 0.26),
-      jolt: (t) => nine.reduce((n, _, i) => n + (t > when(i) + 0.26 ? 13 * Math.exp(-(t - when(i) - 0.26) * 13) : 0), 0),
-      over: (x, a) => nine.forEach((p, i) => stamp(x, p.code, p.month, ...cell(i, a), 128, p.tilt, p.kind === "flight", clamp((a.t - when(i)) / 0.26))),
+      id: "stamps", bg: "coral", line: "night", ink: "night", soft: "night", dur: 3.6 + nine.length * 0.25, width: 6, wait: 0.35 + nine.length * 0.25,
+      shape: (a) => ring(...cell(nine.length - 1, a), size),
+      hits: nine.map((_, i) => when(i) + 0.2),
+      jolt: (t) => nine.reduce((n, _, i) => n + (t > when(i) + 0.2 ? 18 * Math.exp(-(t - when(i) - 0.2) * 13) : 0), 0),
+      over: (x, a) => nine.forEach((p, i) => stamp(x, p, ...cell(i, a), size, clamp((a.t - when(i)) / 0.2), a.t - when(i) - 0.2)),
       kicker: "Stamped into your collection", num: S.placesText, sub: S.places.length > 9 ? "Here are the last nine" : "Every station and airport you passed through",
     });
   }
   add({
-    id: "you", bg: "night", dur: 6, width: 30,
-    shape: (a) => signature(S.sig, a.cx, a.cy, a.r * 0.98 * (1 + 0.015 * Math.sin(a.t * 1.7)), a.t * 0.16),
+    id: "you", bg: "night", dur: S.who ? 7 : 5, width: 46, party: true,
+    ...(S.who ? { ask: "So what kind of traveller were you?", reel: S.kinds.filter((k) => k !== S.who.name) } : {}),
+    shape: (a) => signature(S.sig, a.cx, a.cy, a.r * 0.98 * (1 + 0.015 * Math.sin(a.t * 1.7)), a.t * 0.16 + 5 * out(a.t / 3)),
     fill: (a) => both(a.t / 2.6),
     rest: false,
     kicker: S.who ? "Your travel type" : "Your year, as one line", big: S.who?.name || "Yours alone", sub: S.who?.why || S.sigText,
   });
   add({
     id: "end", bg: "night", dur: Infinity, width: 18, last: true,
-    shape: (a) => signature(S.sig, 830, 350, 150, (a.prevT + a.t) * 0.16),
+    shape: (a) => signature(S.sig, 830, 350, 150, (a.prevT + a.t) * 0.16 + 5),
     // Your earth comes up from the foot of the card, every trip lit
     under: (x, a) => {
       const top = 740 + Math.ceil(S.sum.length / 2) * 180 + 90;
@@ -645,7 +720,8 @@ export function scenes(S) {
       x.fillRect(-a.bleed, a.H - 760, W + 2 * a.bleed, 760);
     },
     over: (x, a) => {
-      rise(x, S.year, 72, 450, 200, VOICE, a.C.white, a.t, { width: 2000 });
+      burst(x, 400, 380, a.t - 0.35, 64, 900);
+      rise(x, S.year, 72, 450, 220, VOICE, a.C.white, a.t, { width: 2000 });
       rise(x, S.endLine, 72, 530, 46, 700, a.C.white, a.t - 0.1);
       S.sum.forEach(([key, val], i) => {
         const [px, py] = [72 + (i % 2) * 480, 740 + Math.floor(i / 2) * 180];
@@ -708,46 +784,16 @@ export function duel(D) {
 
 /* ---------------- a video of it ---------------- */
 
-/** The film, cut to about 30 seconds and recorded on the phone. on(0..1): how far it has got. */
-export async function record(list, C, { on, signal }) {
-  const c = document.createElement("canvas");
-  [c.width, c.height] = [1080, 1920];
+/** The film as a video, a little quicker than on the screen. on(0..1): how far it has got. → the video, or null when stopped. */
+export function record(list, C, { on, signal }) {
+  const c = Object.assign(document.createElement("canvas"), { width: WIDE, height: HIGH });
   const x = c.getContext("2d", { alpha: false });
-  const SPEED = 1.5;
-  const cut = list.map((s) => (s.last ? 5.2 : s.full ? s.dur : Math.min(s.dur, 4.4)));
-  const total = cut.reduce((a, b) => a + b, 0);
-  const type = videoKind();
-  const rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 7e6 });
-  const parts = [];
-  rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
-  const ended = new Promise((ok, no) => ((rec.onstop = ok), (rec.onerror = no)));
-  let [t, last] = [0, 0];
-  frame(x, { scene: list[0], t: 0, H: 1920, C, mark: true });
-  rec.start(1000);
-  await new Promise((ok) => {
-    const step = (now) => {
-      if (signal?.aborted) return ok();
-      if (document.hidden) {
-        // Behind another app nothing is drawn: hold the recording rather than film a still
-        if (rec.state === "recording") rec.pause();
-        last = 0;
-        return void document.addEventListener("visibilitychange", () => requestAnimationFrame(step), { once: true });
-      }
-      if (rec.state === "paused") rec.resume();
-      t += (Math.min(80, now - (last || now)) / 1000) * SPEED;
-      last = now;
-      if (t >= total) return ok();
-      let i = 0;
-      let s = t;
-      while (s > cut[i]) s -= cut[i++];
-      frame(x, { scene: list[i], prev: list[i - 1], prevT: cut[i - 1], t: s, H: 1920, C, mark: true });
-      on(t / total);
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  });
-  rec.stop();
-  await ended;
-  if (signal?.aborted) return null;
-  return new Blob(parts, { type: type.split(";")[0] });
+  const PACE = 1.1;
+  const cut = list.map((s) => (s.last ? 5.6 : s.full ? s.dur : Math.max(4, s.dur - 0.7)));
+  return filmed(c, cut.reduce((a, b) => a + b, 0) / PACE, (at) => {
+    let i = 0;
+    let t = at * PACE;
+    while (i < cut.length - 1 && t > cut[i]) t -= cut[i++];
+    frame(x, { scene: list[i], prev: list[i - 1], prevT: cut[i - 1], t, H: HIGH, C, mark: true });
+  }, { on, signal });
 }

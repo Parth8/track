@@ -5,6 +5,7 @@ import { dtf, duration, fmtMin, IST } from "./util.js";
 import { calledOff, stopOf } from "./journeys.js";
 import { placesBeen, stampTilt } from "./travel.js";
 import { yearOf } from "./places.js";
+import { countryOf, flagOf, inkOf } from "./countries.js";
 import { arcs, coastOf, landDots, viewOf } from "./globe.js";
 
 const EARTH_KM = 40075; // round the equator
@@ -95,7 +96,12 @@ export function readYear(text) {
   }
 }
 
-/** What the film needs, in the words it will say. */
+const stampLook = (p) => {
+  const { cc } = countryOf(p.kind, p.code);
+  const { h, quiet } = inkOf(cc);
+  return { flag: flagOf(cc), ink: `oklch(0.47 ${quiet ? 0.09 : 0.165} ${h})` };
+};
+/** What the film needs, in the words it will say. (Its stamps' countries need the airports' list: airports.js.) */
 export function film(f, routes, world, legs = []) {
   const lines = arcs(routes);
   const months = Array.from({ length: 12 }, (_, m) => f.list.filter((j) => +String(j.startDate || j.dep).slice(5, 7) === m + 1).length);
@@ -119,7 +125,9 @@ export function film(f, routes, world, legs = []) {
     view: lines.length ? viewOf(lines) : { lon: 78, lat: 20, zoom: 1 },
     land: world ? landDots(world.land) : null,
     fromTo: f.list.length > 1 ? `${at(first.from)} first, ${at(stopOf(end))} last` : `${at(first.from)} to ${at(stopOf(first))}`,
-    places: f.places.map((p) => ({ code: p.code, kind: p.kind, month: new Date(p.at).toLocaleDateString("en-US", { month: "short" }), tilt: (parseFloat(stampTilt(p.code)) * Math.PI) / 180 })),
+    codes: routes.map((r) => (r.ends || []).map((e) => e.code)),
+    kinds: ["Night mover", "Route regular", "Long hauler", "Sky person", "Rail loyal", "Place collector", "Rail and sky", "First-light leaver"],
+    places: f.places.map((p) => ({ code: p.code, kind: p.kind, ...stampLook(p), month: new Date(p.at).toLocaleDateString("en-US", { month: "short" }), tilt: (parseFloat(stampTilt(p.code)) * Math.PI) / 180 })),
     placesText: plural(f.places.length, "place"),
     minutes: f.minutes,
     minutesText: duration(f.minutes * 60000),

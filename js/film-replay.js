@@ -170,7 +170,7 @@ export function replay(S) {
         if (l.kind === "train" || l.kind === "metro") train(x, (f) => at(k, f), parts[k], size, a.C);
         else {
           const [p, u, v] = [at(k, parts[k]), at(k, Math.min(1, parts[k] + 0.01)), at(k, Math.max(0, parts[k] - 0.01))];
-          if (p && u && v) vehicle(x, l.kind, p, Math.atan2(u[0] - v[0], v[1] - u[1]), size * 1.15, a.C);
+          if (p && u && v) vehicle(x, l.kind, p, Math.atan2(u[0] - v[0], v[1] - u[1]), size * 1.5, a.C);
         }
         x.globalAlpha = 1;
       });
@@ -198,7 +198,7 @@ export function replay(S) {
       const l = legs[i];
       const quick = plan.crowd ? 9 : a.t - plan.legs[i].at; // too many to roll each one in
       rise(x, l.date, 72, y, 46, 700, a.C.sun, quick);
-      rise(x, l.title, 72, y + 118, fit(x, l.title, 96, 800, 936), 800, a.C.white, quick - 0.06, { width: 2000 });
+      rise(x, l.title, 72, y + 128, fit(x, l.title, 140, 800, 936), 800, a.C.white, quick - 0.06, { width: 2000 });
       rise(x, l.sub, 72, y + 205, 44, 400, a.C.mist, quick - 0.14);
       const count = `${i + 1} of ${n}`;
       x.font = '700 46px "Geist Variable", system-ui, sans-serif';

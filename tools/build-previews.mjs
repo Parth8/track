@@ -4,7 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { GROUND, lift, TRACKS, WORD_W, word } from "../js/mark.js";
+import { DAWN, GROUND, lift, TRACKS, WORD_W, word } from "../js/mark.js";
 
 const require = createRequire(import.meta.url);
 const font = readFileSync(new URL("../node_modules/@fontsource-variable/comfortaa/files/comfortaa-latin-wght-normal.woff2", import.meta.url)).toString("base64");
@@ -16,7 +16,7 @@ const page = (title) => `<!doctype html><style>
 @font-face { font-family: Comfortaa; src: url(data:font/woff2;base64,${font}); font-weight: 300 700; }
 body { margin: 0; width: 1200px; height: 630px; overflow: hidden; position: relative; background: ${ground}; color: #fff; }
 svg { position: absolute; overflow: visible; fill: none; }
-h1 { position: absolute; left: 76px; top: 64px; margin: 0; font: 700 104px/1.08 Comfortaa; letter-spacing: -.045em; -webkit-text-stroke: .034em currentColor; white-space: pre-line; }
+h1 { position: absolute; left: 76px; top: 64px; margin: 0; font: 700 104px/1.08 Comfortaa; letter-spacing: -.045em; white-space: pre-line; padding: 0 .2em .2em 0; background: linear-gradient(110deg, ${DAWN.join(", ")}); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 </style>${sweep({ from: -20, y: 500, turn: 620, bend: 330, far: 900, track: 26 })}${title ? `<h1>${title}</h1>` : `<svg viewBox="0 0 ${WORD_W} 800" style="width:560px;left:76px;top:84px">${word()}</svg>`}`;
 
 const { chromium } = require("playwright");

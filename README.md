@@ -59,7 +59,7 @@ Track is built on one idea: **show what matters to the traveller right now, and 
 ### Looking back, and looking out
 - Arrived: Today stamps your pass with the place and the time you really got in, and the stamp joins your collection in You
 - Replay a past trip: the train through its halts at the times it was there, or the plane along the path it flew. Only recorded times and places are used; a trip without enough of them has no replay
-- Your year in travel: one drawn line tells the year from your own trips, from the globe to a signature made of your own numbers. It leaves as a video made on the phone (where the browser can record one), a picture of any scene, or a link that puts a friend's year beside yours. The link holds totals, place codes and your first name if you've given it, after the `#`, so no server sees it; no trips, dates or bookings
+- Your year in travel: a film made of your own trips. The six tracks write the year, wipe from card to card and turn into a globe, a clock, your arrivals and a signature of your own; each number slams in. It leaves as a 1080 by 1920 video at 60 frames a second, every frame drawn and encoded on the phone
 - Bring your trips from another app: any CSV (Flighty, myFlightradar24, OpenFlights, a spreadsheet you typed). Each column is read by what's in it, not its name; airports' own time zones are worked out; what it finds is shown first, and what it can't read is said. All on the phone
 - Out of your window: the rivers your train or plane crosses, the cities, peaks and lakes on each side, sunrise, sunset and the moon, each with about when, on the 3D earth. "Where am I?" uses the phone's own GPS, in the air too. Works with no signal
 - A globe in You with every past trip drawn on it, offline, and the same trips from space: the earth filling the screen, lines thicker where you go more, a flight along any of them, and day and night as they are now. A live train or flight, a past trip and a whole journey open there too, on the path they really took, and any of it can be shared as a picture. "Play every trip" flies through all of them in order, and makes a video of it on the phone
@@ -457,6 +457,7 @@ To refresh the station list, save NTES's station list (the `arrStationList` arra
 | Comfortaa | variable | SIL OFL 1.1 (`app/public/licenses/comfortaa-OFL.txt`) |
 | React, shadcn/ui, Radix, Motion, Tailwind, Recharts, Embla, Vaul, Sonner, cmdk | `package.json` | MIT |
 | shadcn.io pieces | copied into `app/src/components/ui` | Free pieces, open source |
+| mp4-muxer | `package.json` | MIT |
 | Lucide icons | `package.json` | ISC |
 | Earth pictures | n/a | NASA Earth Observatory's Blue Marble (August, topography and bathymetry; close up, from NASA GIBS) and Black Marble (2016), free to use with credit. Drawn by `js/space.js` and `js/earth.js`, no map engine |
 | MapLibre GL JS | 6.11.2 | BSD-3-Clause (`app/public/vendor/maplibre/LICENSE.txt`) |

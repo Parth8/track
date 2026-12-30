@@ -1,8 +1,8 @@
 import { prefersReducedMotion } from "~/util.js";
 import { strip } from "./looks";
 
-/** How long it's up once it starts: the tracks and the name take 2 seconds, then it's still for a moment. */
-const UP = 2900;
+/** From its first move to the sweep that takes it away: a second for the tracks and the name, a beat to read it. */
+const UP = 1350;
 
 /** Plays the startup screen (index.html, js/mark.js) once the first screen is ready behind it, then takes it away. A tap skips it. */
 export function splash() {
@@ -23,7 +23,7 @@ export function splash() {
     tell();
     strip();
     el.classList.add("out");
-    setTimeout(() => el.remove(), 550);
+    setTimeout(() => el.remove(), 660);
   };
   el.addEventListener("pointerdown", away);
   // Timed from when it starts, not from when Track was opened: loading never eats into it

@@ -2,6 +2,7 @@ import * as React from "react";
 import { PauseIcon, PlayIcon, PlusIcon, ShareIcon, UsersIcon, XIcon } from "lucide-react";
 import { duel, frame, INK, record, scenes, W } from "~/film.js";
 import { videoKind } from "~/record.js";
+import { loadAirports } from "~/airports.js";
 import { earth } from "~/earth.js";
 import { worldLines } from "~/globe.js";
 import { loadPlans } from "~/plans.js";
@@ -23,7 +24,7 @@ const fonts = () => Promise.all([800, 700, 400].map((w) => document.fonts.load(`
 /** One scene as it ends up, 1080 by 1920: the size of a story. */
 function picture(scene: any) {
   const c = Object.assign(document.createElement("canvas"), { width: 1080, height: 1920 });
-  frame(c.getContext("2d", { alpha: false })!, { scene, t: scene.pose || (scene.id === "open" ? 6 : 12), H: 1920, C: INK, mark: true } as any);
+  frame(c.getContext("2d", { alpha: false })!, { scene, t: scene.pose || 12, H: 1920, C: INK, mark: true } as any);
   return new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
 }
 /** A year as a link: everything in it sits after the #, which a browser never sends anywhere. */
@@ -40,7 +41,7 @@ async function sendYear(text: string, packed: string) {
 
 export async function playYear(trips: any[], year: string) {
   const f: any = yearFacts(trips, year);
-  const [{ routes }, legs, world, real]: any[] = await Promise.all([tripRoutes(f.list), tripLegs(f.list, loadPlans(), year), worldLines(), earth("-large").catch(() => null), fonts()]);
+  const [{ routes }, legs, world, real]: any[] = await Promise.all([tripRoutes(f.list), tripLegs(f.list, loadPlans(), year), worldLines(), earth("-large").catch(() => null), fonts(), loadAirports().catch(() => null)]);
   const list: any[] = scenes({ ...film(f, routes, world, legs), real });
   const text = yearText(f);
   show(list, `Your ${year} in travel`, (hold) => (
