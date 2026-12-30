@@ -9,7 +9,7 @@ import { api, chromium, flightWorld, JOURNEY, run, serve, TRIPS } from "./world.
 
 const { day } = flightWorld();
 const site = await serve();
-const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream"] });
+const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const saved = (p, key = "journeys") => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || "null"), key);
 const said = (p, text) => p.locator("[data-sonner-toast]").filter({ hasText: text }).first().waitFor();
 const button = (p, name) => p.getByRole("button", { name }).first();
@@ -277,6 +277,21 @@ const flows = {
     await stop.click();
     await p.waitForURL(/[?&]s=/);
     await p.getByRole("button", { name: `${name}. Your stop.` }).waitFor();
+  },
+  async "the 3D earth: opens, a route, a ride along it, all of them, close; and again"(p) {
+    await p.goto(`${site.url}?v=profile`);
+    for (let i = 0; i < 2; i++) {
+      await button(p, "See it in 3D").click();
+      const all = p.getByRole("dialog");
+      await all.getByText("Bringing the earth").waitFor({ state: "detached" });
+      await all.getByRole("button", { name: /1 trip/ }).first().click();
+      await all.getByRole("button", { name: /^(Fly|Ride) this route$/ }).click();
+      await all.getByRole("button", { name: "Stop" }).click();
+      await all.getByRole("button", { name: /^All \d+ route/ }).click();
+      await all.getByRole("button", { name: "Close" }).click();
+      await p.waitForFunction(() => !document.querySelector("[role=dialog]"));
+    }
+    assert.equal(await p.evaluate(() => "covered" in document.documentElement.dataset), false);
   },
   async "only past trips: somewhere to go next, your ways again, and your year"(p) {
     await p.goto(site.url);

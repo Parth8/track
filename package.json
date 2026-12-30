@@ -31,7 +31,6 @@
     "vaul": "^1.1.2"
   },
   "devDependencies": {
-    "@cesium/engine": "^26.7.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

@@ -206,7 +206,7 @@ export function globe(routes, { label, ink }) {
   const ease = (k) => 1 - (1 - k) ** 3;
   function tick(now) {
     frame = 0;
-    if (gone || !seen || document.hidden || !(real || land)) return;
+    if (gone || !seen || document.hidden || document.documentElement.dataset.covered != null || !(real || land)) return;
     const dt = Math.min(50, now - (last || now));
     last = now;
     if (!still) {
@@ -255,6 +255,7 @@ export function globe(routes, { label, ink }) {
   const size = new ResizeObserver(() => col && draw());
   size.observe(el);
   document.addEventListener("visibilitychange", wake);
+  document.addEventListener("uncovered", wake); // the 3D one over it has closed
   const theme = new MutationObserver(() => (colours(), draw()));
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   // The painted earth, or the dotted one if it can't be; the trips wait for whichever it is
@@ -275,6 +276,7 @@ export function globe(routes, { label, ink }) {
       size.disconnect();
       theme.disconnect();
       document.removeEventListener("visibilitychange", wake);
+      document.removeEventListener("uncovered", wake);
     },
   };
 }

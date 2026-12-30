@@ -218,6 +218,13 @@ What a delay's colour means is decided once, in `js/util.js` (`delayTone`), for 
 
 ---
 
+### The 3D earth
+
+The earth fills the screen, its curve near the top. Each route is one of the six tracks: a solid line
+with a thin dark edge, no glow, no outlines on the coasts. A line is 2.6, 3.6 or 4.8px for 1, 2 to 9,
+or 10 and more trips, and its places grow with it. A card for each route swipes along the foot. It opens
+in daylight; "Day and night now" is a choice. The earth is drawn again only when it moves.
+
 ## 7. Depth
 
 Page, card, then what floats: the tab bar and the island (glass), sheets, toasts. Only what floats has

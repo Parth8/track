@@ -47,8 +47,7 @@ async function keepBuild(c) {
   const asks = page?.match(/\/assets\/[\w.-]+/g) || [];
   if (!Array.isArray(list) || !asks.length || !asks.every((u) => list.includes(u))) return; // halfway through a release: the two don't match yet
   const kept = (await c.keys()).map((r) => new URL(r.url).pathname);
-  const globe = (u) => u.startsWith("/assets/earth-"); // big, so only for someone who has opened it
-  const todo = list.filter((u) => !kept.includes(u) && (!globe(u) || kept.some(globe)));
+  const todo = list.filter((u) => !kept.includes(u));
   let missed = 0;
   const next = async () => {
     for (let u; (u = todo.shift()); ) {

@@ -109,19 +109,16 @@ test("sw: a wrong \"not there\" the browser held on to is asked again, past its 
   assert.equal(asked.length, 3, "kept: not asked for again");
 });
 
-test("sw: files the site no longer has go, and the 3D globe is fetched only for someone who's opened it", async () => {
-  for (const opened of [false, true]) {
-    const stores = kept();
-    const c = stores.get("track-offline-v3");
-    c.set(`${SCOPE}vendor/dead.js`, "x").set(`${SCOPE}vendor/live.js`, "x");
-    if (opened) c.set(`${SCOPE}assets/earth-1.js`, "x");
-    const get = boot(stores, { net: async (u) => {
-      const path = new URL(typeof u === "string" ? u : u.url, SCOPE).pathname;
-      if (path === "/offline.json") return basic(JSON.stringify(["/assets/b.js", "/assets/earth-2.js"]));
-      if (path === "/files.json") return basic(JSON.stringify(["/vendor/live.js"]));
-      return basic(path === "/" ? "NEW /assets/b.js" : "B");
-    } });
-    await get.keep();
-    assert.deepEqual([...c.keys()].map((k) => k.slice(SCOPE.length)).sort(), ["assets/b.js", ...(opened ? ["assets/earth-2.js"] : []), "index.html", "vendor/live.js"]);
-  }
+test("sw: files the site no longer has go", async () => {
+  const stores = kept();
+  const c = stores.get("track-offline-v3");
+  c.set(`${SCOPE}vendor/dead.js`, "x").set(`${SCOPE}vendor/live.js`, "x");
+  const get = boot(stores, { net: async (u) => {
+    const path = new URL(typeof u === "string" ? u : u.url, SCOPE).pathname;
+    if (path === "/offline.json") return basic(JSON.stringify(["/assets/b.js"]));
+    if (path === "/files.json") return basic(JSON.stringify(["/vendor/live.js"]));
+    return basic(path === "/" ? "NEW /assets/b.js" : "B");
+  } });
+  await get.keep();
+  assert.deepEqual([...c.keys()].map((k) => k.slice(SCOPE.length)).sort(), ["assets/b.js", "index.html", "vendor/live.js"]);
 });

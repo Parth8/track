@@ -12,7 +12,7 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 # Files that rarely change. A vendor upgrade must use a new folder name (no versions in file names).
-/cesium/*
+/earth/*
   Cache-Control: public, max-age=2592000
 /icons/*
   Cache-Control: public, max-age=2592000

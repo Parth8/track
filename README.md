@@ -60,7 +60,7 @@ Track is built on one idea: **show what matters to the traveller right now, and 
 - Arrived: Today stamps your pass with the place and the time you really got in, and the stamp joins your collection in You
 - Replay a past trip: the train through its halts at the times it was there, or the plane along the path it flew. Only recorded times and places are used; a trip without enough of them has no replay
 - Your year in travel: one drawn line tells the year from your own trips, from the globe to a signature made of your own numbers. It leaves as a video made on the phone (where the browser can record one), a picture of any scene, or a link that puts a friend's year beside yours. The link holds totals, place codes and your first name if you've given it, after the `#`, so no server sees it; no trips, dates or bookings
-- A globe in You with every past trip drawn on it, offline, and the same trips on a 3D Earth (CesiumJS) with day and night as they are now
+- A globe in You with every past trip drawn on it, offline, and the same trips from space: the earth filling the screen, lines thicker where you go more, a flight along any of them, and day and night as they are now
 - Which side the sun is on: sunrise and sunset, left or right, worked out on the phone from the route and the sun's position (trains by the timetable, planes on the straight route)
 - The pass on Today shows the light and weather at your destination now
 
@@ -453,7 +453,7 @@ To refresh the station list, save NTES's station list (the `arrStationList` arra
 | React, shadcn/ui, Radix, Motion, Tailwind, Recharts, Embla, Vaul, Sonner, cmdk | `package.json` | MIT |
 | shadcn.io pieces | copied into `app/src/components/ui` | Free pieces, open source |
 | Lucide icons | `package.json` | ISC |
-| CesiumJS (`@cesium/engine`) | 26.7 | Apache-2.0; the earth on it is NASA Earth Observatory's Blue Marble (August, topography and bathymetry) and Black Marble (2016), free to use with credit |
+| Earth pictures | n/a | NASA Earth Observatory's Blue Marble (August, topography and bathymetry; close up, from NASA GIBS) and Black Marble (2016), free to use with credit. Drawn by `js/space.js` and `js/earth.js`, no map engine |
 | MapLibre GL JS | 6.11.2 | BSD-3-Clause (`app/public/vendor/maplibre/LICENSE.txt`) |
 | @zxing/library | 0.23.0 | Apache-2.0 (`app/public/vendor/zxing/LICENSE`) |
 | bwip-js | 4.11.4 | MIT (`app/public/vendor/bwip-js/LICENSE`) |
