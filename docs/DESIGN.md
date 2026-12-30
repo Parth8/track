@@ -211,7 +211,7 @@ stands between the sky and the land, so the land hides its feet, and it sets beh
 
 **Things you hold** (a ticket, a tile, a tool) wear a `hue-*`: light coming through deep colour. Four soft
 clouds over a dark ground melt into each other, brightest at the top and away from the words, under the grain
-of film, and drift slowly. Never rings, never a flat two-colour fade. Words on them are white in both themes and
+of film. Nothing in a tile moves: an iPhone lets a moving layer out of its card's round corners. Never rings, never a flat two-colour fade. Words on them are white in both themes and
 at least 4.5:1 where they sit; where the title is at the top, add `hue-low` and the light comes from below.
 One deep card to an area: the tiles, tools and rows beside it add `hue-soft`, the same colours as a light tint of
 the card, with the page's own ink. Their icon is a `sticker`: a crooked piece of glass, or the hue itself on a quiet one. Train and flight keep one hue each; a journey has a colour

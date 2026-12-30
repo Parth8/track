@@ -92,30 +92,32 @@ svg[data-away] * { animation-play-state: paused !important; }
 
 /* The colours of things you hold: a train's ticket, a flight's, a journey's, a question, you, a pass.
    Light coming through deep colour: four soft clouds of it over a dark ground, brightest at the top and
-   away from the words, melting into each other, with the grain of film. It drifts, slowly. Words on it
+   away from the words, melting into each other, with the grain of film. Words on it
    are white in both themes. */
 :is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk) {
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  --pa: 94% -4%; --pb: 66% 21%; --pc: 4% 10%; --pd: 110% 104%;
   background: var(--h0);
   color: #fff;
   &::before {
     content: "";
     position: absolute;
-    inset: -22%;
+    inset: 0;
+    border-radius: inherit; /* its own corners: an iPhone lets a moving layer out of its card's */
     z-index: -20;
     background:
-      radial-gradient(58% 48% at 80% 12%, color-mix(in oklab, var(--h4) 42%, transparent), color-mix(in oklab, var(--h4) 20%, transparent) 42%, transparent 78%),
-      radial-gradient(62% 52% at 62% 30%, var(--h3), color-mix(in oklab, var(--h3) 52%, transparent) 40%, transparent 76%),
-      radial-gradient(70% 60% at 18% 22%, var(--h2), color-mix(in oklab, var(--h2) 55%, transparent) 42%, transparent 78%),
-      radial-gradient(75% 62% at 92% 88%, var(--h1), color-mix(in oklab, var(--h1) 55%, transparent) 45%, transparent 80%);
-    animation: hue-drift 16s ease-in-out infinite alternate;
+      radial-gradient(84% 70% at var(--pa), color-mix(in oklab, var(--h4) 42%, transparent), color-mix(in oklab, var(--h4) 20%, transparent) 42%, transparent 78%),
+      radial-gradient(90% 76% at var(--pb), var(--h3), color-mix(in oklab, var(--h3) 52%, transparent) 40%, transparent 76%),
+      radial-gradient(100% 86% at var(--pc), var(--h2), color-mix(in oklab, var(--h2) 55%, transparent) 42%, transparent 78%),
+      radial-gradient(108% 90% at var(--pd), var(--h1), color-mix(in oklab, var(--h1) 55%, transparent) 45%, transparent 80%);
   }
   &::after {
     content: "";
     position: absolute;
     inset: 0;
+    border-radius: inherit;
     z-index: -15;
     pointer-events: none;
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 180px;
@@ -123,7 +125,6 @@ svg[data-away] * { animation-play-state: paused !important; }
     opacity: 0.34;
   }
 }
-@keyframes hue-drift { to { transform: translate(-7%, 5%) scale(1.12) rotate(4deg); } }
 /* ground, far corner, near cloud, middle, light */
 .hue-train { --h0: #1c0a1e; --h1: #5b1a6b; --h2: #a3215a; --h3: #e2502f; --h4: #ffd36b; }
 .hue-flight { --h0: #0c1236; --h1: #5a2d74; --h2: #2f49c9; --h3: #6f93f5; --h4: #ffe0ee; }
@@ -133,12 +134,10 @@ svg[data-away] * { animation-play-state: paused !important; }
 .hue-sun { --h0: #260c14; --h1: #6b1b4d; --h2: #b23a22; --h3: #f08a2c; --h4: #fff09a; }
 .hue-aurora { --h0: #071a2e; --h1: #3c2a96; --h2: #0f6c86; --h3: #3fd0b8; --h4: #d9fff0; }
 .hue-dusk { --h0: #14102b; --h1: #8a2f5e; --h2: #3f3aa8; --h3: #8f6ce0; --h4: #ffc9d6; }
-:nth-child(3n + 2):is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk)::before { scale: -1 1; }
-:nth-child(3n):is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk)::before { inset: -10% -45% -45% -10%; }
+:nth-child(3n + 2):is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk) { --pa: 6% -4%; --pb: 34% 21%; --pc: 96% 10%; --pd: -10% 104%; }
+:nth-child(3n):is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk) { --pa: 72% -12%; --pb: 88% 34%; --pc: 20% -6%; --pd: 60% 118%; }
 /* Words at the top: the light comes from below */
-.hue-low.hue-low::before { scale: 1 -1; inset: -14% -22% -34%; }
-@media (prefers-reduced-motion: reduce) { :is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk)::before { animation: none; } }
-html[data-covered] #root :is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk)::before { animation-play-state: paused; }
+.hue-low.hue-low { --pa: 94% 112%; --pb: 66% 92%; --pc: 4% 100%; --pd: 110% -4%; }
 /* On them, an icon is a piece of glass */
 :is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk) .sticker { background: oklch(1 0 0 / 18%); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px oklch(1 0 0 / 26%), 0 6px 14px -4px oklch(0 0 0 / 40%); }
 /* The quiet ones: the same colours as a tint of the card they're on, words in the page's own ink. One deep card

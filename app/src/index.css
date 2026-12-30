@@ -212,6 +212,8 @@
     overflow-x: clip;
     overscroll-behavior-y: none;
   }
+  /* On an iPhone, a round card only keeps what moves inside it in its corners when it's a layer of its own */
+  .overflow-hidden[class*="rounded"] { isolation: isolate; }
   h1, h2, h3 {
     text-wrap: balance;
   }
