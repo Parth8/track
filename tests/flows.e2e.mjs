@@ -246,6 +246,19 @@ const flows = {
     await p.getByRole("heading", { name: "Search", level: 1 }).waitFor();
     assert.match(p.url(), /by=route&from=[A-Z]+&to=[A-Z]+/);
   },
+  async "a screen whose file is gone (a release just now) says so, asks a few times at most, and opens on Reload"(p, c) {
+    let asked = 0;
+    await c.route(/assets\/you-/, (r) => (asked++, r.fulfill({ status: 404 })));
+    await p.goto(site.url);
+    await p.waitForTimeout(2500); // (it starts again by itself, once)
+    await p.getByRole("navigation").getByRole("link", { name: "You" }).click();
+    await p.getByText("This screen couldn't open").waitFor();
+    await p.waitForTimeout(1500);
+    assert.ok(asked > 0 && asked < 8, `asked ${asked} times`);
+    await c.unroute(/assets\/you-/);
+    await button(p, "Reload Track").click();
+    await p.getByRole("heading", { name: "You", level: 1 }).waitFor();
+  },
   async "with no signal, every tab and a saved trip still open"(p, c) {
     await p.goto(site.url);
     await p.waitForFunction(async () => { const list = await fetch("/offline.json").then((r) => r.json()); const k = await caches.open("track-offline-v3"); return (await Promise.all(list.map((u) => k.match(u)))).every(Boolean); }, null, { timeout: 25000, polling: 500 });

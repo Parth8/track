@@ -19,8 +19,9 @@ const FILES = {
 };
 const got = new Map<string, Promise<any>>();
 const here = new Map<string, any>();
+// One that didn't come stays failed for a while: asked again at each drawing, it would ask for ever
 const file = (k: keyof typeof FILES) => {
-  if (!got.has(k)) got.set(k, FILES[k]().then((m) => (here.set(k, m), m), (e) => (got.delete(k), Promise.reject(e))));
+  if (!got.has(k)) got.set(k, FILES[k]().then((m) => (here.set(k, m), m), (e) => (setTimeout(() => got.delete(k), 5000), Promise.reject(e))));
   return got.get(k)!;
 };
 screensFrom((s) => (s === "home" || here.has(s) ? null : file(s as keyof typeof FILES)));
