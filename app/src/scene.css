@@ -146,10 +146,27 @@ html[data-covered] #root :is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .h
 .hue-soft.hue-soft {
   background: var(--card);
   color: var(--foreground);
-  &::before { opacity: 0.34; }
+  /* light and clear, not a faded version of the deep one */
+  &::before {
+    opacity: 0.78;
+    background:
+      radial-gradient(75% 65% at 85% 10%, color-mix(in oklab, var(--h4) 85%, #fff), transparent 78%),
+      radial-gradient(80% 70% at 12% 20%, color-mix(in oklab, var(--h3) 62%, #fff), transparent 80%),
+      radial-gradient(85% 75% at 90% 95%, color-mix(in oklab, var(--h2) 42%, #fff), transparent 82%),
+      color-mix(in oklab, var(--h3) 34%, #fff);
+  }
   &::after { opacity: 0.16; }
   & .sticker { background: var(--h2); color: #fff; backdrop-filter: none; box-shadow: 0 0 0 3px oklch(1 0 0 / 70%), 0 5px 12px -4px oklch(0.2 0.06 262 / 35%); }
-  :is([data-theme="dark"]) & { &::before { opacity: 0.4; } & .sticker { box-shadow: inset 0 0 0 1px oklch(1 0 0 / 22%); } }
+  :is([data-theme="dark"]) & {
+    &::before {
+      opacity: 0.62;
+      background:
+        radial-gradient(70% 60% at 85% 8%, color-mix(in oklab, var(--h3) 62%, transparent), transparent 78%),
+        radial-gradient(80% 70% at 12% 18%, var(--h2), transparent 82%),
+        radial-gradient(85% 75% at 92% 95%, var(--h1), transparent 84%),
+        var(--h0);
+    }
+    & .sticker { box-shadow: inset 0 0 0 1px oklch(1 0 0 / 22%); } }
 }
 /* A soft card in its tab's colour, turning a little towards the paper */
 .world-card { background: radial-gradient(100% 120% at 0% 0%, var(--world-soft), transparent 75%), radial-gradient(90% 120% at 100% 100%, color-mix(in oklab, var(--world) 42%, var(--card)), transparent 80%), var(--card); color: var(--world-ink); }
