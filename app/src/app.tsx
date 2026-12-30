@@ -14,6 +14,9 @@ const Status = React.lazy(() => import("@/screens/status").then((m) => ({ defaul
 const Search = React.lazy(() => import("@/screens/search/form").then((m) => ({ default: m.Search })));
 const Results = React.lazy(() => import("@/screens/search/results").then((m) => ({ default: m.Results })));
 const Plane = React.lazy(() => import("@/screens/search/plane").then((m) => ({ default: m.Plane })));
+const You = React.lazy(() => import("@/screens/you").then((m) => ({ default: m.You })));
+const Ask = React.lazy(() => import("@/screens/ask").then((m) => ({ default: m.Ask })));
+const Plans = React.lazy(() => import("@/screens/plans").then((m) => ({ default: m.Plans })));
 const Trips = React.lazy(() => import("@/screens/trips").then((m) => ({ default: m.Trips })));
 
 function Screen({ r }: { r: Route }) {
@@ -23,8 +26,10 @@ function Screen({ r }: { r: Route }) {
     case "search": return <Search />;
     case "results": return <Results key={`${r.mode}|${r.from}|${r.to}|${r.date}`} />;
     case "plane": return <Plane key={r.reg} />;
-    case "home": return <Today />;
-    default: return <Page title="Track">{null}</Page>;
+    case "profile": return <You />;
+    case "ask": return <Ask />;
+    case "plans": return <Plans />;
+    default: return <Today />;
   }
 }
 

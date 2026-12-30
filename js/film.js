@@ -3,6 +3,9 @@
 // without ever being lifted between scenes. Every scene is a pure function of its own time, so the
 // same film plays on the screen, stops as a picture and is recorded as a video.
 //
+// The line is Track's own mark: six tracks side by side, midnight blue to coral. On a scene in one of
+// those colours it draws in a single ink instead (scene.line).
+//
 // Canvas only, in a space 1080 wide; H is as tall as the screen is (1920 for a story).
 
 import { drawBall } from "./globe.js";
@@ -18,7 +21,7 @@ const both = (k) => ((k = clamp(k)), k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 
 const land = (k) => ((k = clamp(k)), k === 1 ? 1 : 1 - 2 ** (-9 * k) * Math.cos(k * 9));
 export const MORPH = 1.15; // seconds the line takes from one shape to the next
 
-const font = (x, size, weight) => (x.font = `${weight} ${size}px Manrope, system-ui, sans-serif`);
+const font = (x, size, weight) => (x.font = `${weight} ${size}px "Geist Variable", system-ui, sans-serif`);
 /** The largest size up to `size` at which it fits. */
 function fit(x, text, size, weight, width) {
   font(x, size, weight);
@@ -105,18 +108,38 @@ function between(a, b, k) {
   const m = both(k);
   return { pts, gaps: [...a.gaps.map((i) => [i, m]), ...b.gaps.map((i) => [i, 1 - m])] };
 }
-function stroke(x, { pts, gaps }, from, to, width, color) {
+/** The film's own colours, the same whatever Track is wearing: the six tracks, night and white. */
+export const INK = { night: "#0d1033", white: "#ffffff", mist: "#b9c4f2", cobalt: "#2f5dff", sky: "#4fc3ff", mint: "#3fdca4", sun: "#ffd23f", tangerine: "#ff8a35", coral: "#ff4d6d" };
+const TRACKS = ["cobalt", "sky", "mint", "sun", "tangerine", "coral"].map((k) => INK[k]);
+/** The colour of each track: the six, or all of them one ink. */
+const tracksOf = (scene) => (scene.line ? TRACKS.map(() => INK[scene.line]) : TRACKS);
+
+/** One line, or with `tracks` six of them side by side, each a sixth of the way across. */
+function stroke(x, { pts, gaps }, from, to, width, color, tracks = null) {
   const [a, b] = [Math.floor(from * (N - 1)), Math.ceil(to * (N - 1))];
   if (b <= a) return;
   x.lineCap = x.lineJoin = "round";
-  x.lineWidth = width;
-  x.strokeStyle = color;
-  x.beginPath();
-  x.moveTo(...pts[a]);
   const lifts = new Map(gaps);
-  for (let i = a + 1; i <= b; i++) x[lifts.has(i - 1) ? "moveTo" : "lineTo"](...pts[i]);
-  x.stroke();
-  for (const [i, see] of gaps) if (see > 0.01 && i >= a && i < b) ((x.globalAlpha = see), x.beginPath(), x.moveTo(...pts[i]), x.lineTo(...pts[i + 1]), x.stroke(), (x.globalAlpha = 1));
+  const go = (list, w, ink) => {
+    x.lineWidth = w;
+    x.strokeStyle = ink;
+    x.beginPath();
+    x.moveTo(...list[a]);
+    for (let i = a + 1; i <= b; i++) x[lifts.has(i - 1) ? "moveTo" : "lineTo"](...list[i]);
+    x.stroke();
+    for (const [i, see] of gaps) if (see > 0.01 && i >= a && i < b) ((x.globalAlpha = see), x.beginPath(), x.moveTo(...list[i]), x.lineTo(...list[i + 1]), x.stroke(), (x.globalAlpha = 1));
+  };
+  if (!tracks) return go(pts, width, color);
+  // Square to the way the line runs, looking a little either side so the tracks bend together
+  const side = pts.map((_, i) => {
+    let [p, q] = [Math.max(0, i - 2), Math.min(N - 1, i + 2)];
+    for (const [g] of gaps) (g >= p && g < i && (p = g + 1), g >= i && g < q && (q = g));
+    const [u, v] = [pts[q][0] - pts[p][0], pts[q][1] - pts[p][1]];
+    const len = Math.hypot(u, v) || 1;
+    return [-v / len, u / len];
+  });
+  const w = width / 6;
+  tracks.forEach((ink, n) => go(pts.map(([px, py], i) => [px + side[i][0] * (n - 2.5) * w, py + side[i][1] * (n - 2.5) * w]), w * 1.12, ink));
 }
 /** The train or plane at the head of the line, facing the way it's going. */
 export function rider(x, pts, at, kind, color, edge, size = 1) {
@@ -249,23 +272,23 @@ export function frame(x, { scene, prev, prevT = 60, t, H, C, mark = false, bleed
   x.restore();
   x.save();
   if (jolt) x.translate(Math.sin(T * 90) * jolt, Math.cos(T * 70) * jolt);
-  const inkTo = C[scene.line || "sand"];
-  const color = prev && k < 1 ? mix(C[prev.line || "sand"], inkTo, k) : inkTo;
+  const [inkWas, inkNow] = [prev && k < 1 ? tracksOf(prev) : null, tracksOf(scene)];
+  const tracks = inkWas ? inkNow.map((c, i) => mix(inkWas[i], c, k)) : inkNow;
   const done = scene.fill ? lerp(prev ? (prev.fill ? prev.fill({ ...was, t: Math.max(0, prevT - MORPH * 0.55) }) : 1) : 0, scene.fill({ ...at, t: s }), both(k)) : 1;
-  const width = lerp(prev?.width || 14, scene.width || 14, both(k));
-  if (done < 1 && scene.fill && scene.rest !== false) stroke(x, line, 0, 1, width, alpha(C[scene.ink || "mercury"], 0.2 * k));
-  stroke(x, line, 0, done, width, color);
-  if (scene.rider) rider(x, line.pts, Math.max(0.01, done), scene.rider, C[scene.ink || "chalk"], C[scene.bg], k < 1 && prev && !prev.rider ? k : 1);
+  const width = lerp(prev?.width || 30, scene.width || 30, both(k));
+  if (done < 1 && scene.fill && scene.rest !== false) stroke(x, line, 0, 1, width, alpha(C[scene.ink || "mist"], 0.2 * k));
+  stroke(x, line, 0, done, width, null, tracks);
+  if (scene.rider) rider(x, line.pts, Math.max(0.01, done), scene.rider, C[scene.ink || "white"], C[scene.bg], k < 1 && prev && !prev.rider ? k : 1);
   if (!opening) scene.over?.(x, { ...at, t: s, pts: line.pts });
   x.restore();
   // The words, at the foot
   words(x, scene, H, C, s);
-  if (mark) ((x.textAlign = "right"), font(x, 38, 700), (x.fillStyle = C[scene.soft || "mercury"]), x.fillText("trackapp.dev", W - 72, H - 72));
+  if (mark) ((x.textAlign = "right"), font(x, 38, 700), (x.fillStyle = C[scene.soft || "mist"]), x.fillText("trackapp.dev", W - 72, H - 72));
 }
 function words(x, scene, H, C, s) {
-  const [ink, soft] = [C[scene.ink || "chalk"], C[scene.soft || "mercury"]];
+  const [ink, soft] = [C[scene.ink || "white"], C[scene.soft || "mist"]];
   const y = H - 510 - (scene.last ? 140 : 0); // the last one has a button under its words
-  if (scene.kicker) rise(x, scene.kicker, 72, y, 46, 700, C[scene.line || "sand"], s);
+  if (scene.kicker) rise(x, scene.kicker, 72, y, 46, 700, C[scene.line || scene.soft || "sun"], s);
   if (scene.num) roll(x, scene.num, 72, y + 170, 176, ink, s - 0.1);
   else if (scene.big) rise(x, scene.big, 72, y + 150, fit(x, scene.big, 150, 800, 936), 800, ink, s - 0.1, { width: 2000 });
   if (scene.sub) rise(x, scene.sub, 72, y + 250, 44, 400, soft, s - 0.35);
@@ -297,7 +320,7 @@ function ball(x, a, S, { lines, grow, near }) {
   x.beginPath();
   x.arc(a.cx, a.cy, a.r - 6, 0, TAU);
   x.clip();
-  drawBall(x, { cx: a.cx, cy: a.cy, r, w: W, h: a.H, lon: near.lon, lat: near.lat, land: S.land, lines, grow, scale: 3.4, col: { sea: alpha(a.C.mercury, 0.07), land: alpha(a.C.mercury, 0.42), train: a.C.sand, flight: a.C.chalk } });
+  drawBall(x, { cx: a.cx, cy: a.cy, r, w: W, h: a.H, lon: near.lon, lat: near.lat, land: S.land, lines, grow, scale: 3.4, col: { sea: alpha(a.C.mist, 0.08), land: alpha(a.C.mist, 0.45), train: a.C.tangerine, flight: a.C.sky } });
   x.restore();
 }
 
@@ -311,14 +334,14 @@ export function scenes(S) {
   const turning = (t) => ({ lon: S.view.lon - 200 + t * 26, lat: 14, zoom: 1 });
 
   add({
-    id: "open", bg: "green", dur: 4.4, width: 26, rider: S.ride, rest: false,
+    id: "open", bg: "night", dur: 4.4, width: 74, rider: S.ride, rest: false,
     shape: (a) => written(S.year, a.cx, a.cy, 860),
     fill: (a) => both(a.t / 2.4),
     kicker: S.owner, num: S.tripsText, sub: S.kindsText,
   });
   if (S.km > 0)
     add({
-      id: "distance", bg: "night", keep: true, width: 20, rider: S.ride,
+      id: "distance", bg: "night", keep: true, width: 54, rider: S.ride,
       shape: (a) => ring(a.cx, a.cy, a.r),
       fill: (a) => Math.max(0.012, Math.min(1, S.round) * out((a.t - 0.2) / 2.4)),
       under: (x, a) => ball(x, a, S, { lines: [], grow: 0, near: turning(a.t) }),
@@ -326,7 +349,7 @@ export function scenes(S) {
     });
   if (S.lines.length)
     add({
-      id: "places", bg: "night", dur: 6.4, width: 8,
+      id: "places", bg: "night", dur: 6.4, width: 36,
       shape: (a) => ring(a.cx, a.cy, a.r),
       under: (x, a) => {
         const k = both(a.t / 2.2);
@@ -338,7 +361,7 @@ export function scenes(S) {
     });
   if (S.minutes > 0)
     add({
-      id: "time", bg: "sand", line: "green", ink: "night", soft: "night", width: 26,
+      id: "time", bg: "sun", line: "night", ink: "night", soft: "night", width: 30,
       shape: (a) => ring(a.cx, a.cy, a.r * 0.86),
       over: (x, a) => {
         const e = both(a.t / 3);
@@ -349,14 +372,14 @@ export function scenes(S) {
         for (let i = 0; i < 12; i++) {
           const g = out((a.t - i * 0.04) / 0.6) * (i % 3 ? 22 : 44);
           const [u, v] = [Math.sin((i * TAU) / 12), -Math.cos((i * TAU) / 12)];
-          x.strokeStyle = a.C.green;
+          x.strokeStyle = a.C.night;
           x.lineWidth = 10;
           x.beginPath();
           x.moveTo(a.cx + u * a.r * 0.74, a.cy + v * a.r * 0.74);
           x.lineTo(a.cx + u * (a.r * 0.74 - g), a.cy + v * (a.r * 0.74 - g));
           x.stroke();
         }
-        for (const [turns, len, w, col] of [[hours / 12, 0.4, 26, "night"], [hours, 0.6, 16, "nutmeg"]]) {
+        for (const [turns, len, w, col] of [[hours / 12, 0.4, 26, "night"], [hours, 0.6, 16, "coral"]]) {
           const q = turns * TAU * e;
           x.strokeStyle = a.C[col];
           x.lineWidth = w;
@@ -370,24 +393,24 @@ export function scenes(S) {
     });
   if (S.longest)
     add({
-      id: "longest", bg: "brown", width: 14, rider: S.longest.kind,
+      id: "longest", bg: "cobalt", line: "white", soft: "white", width: 26, rider: S.longest.kind,
       shape: (a) => spread((k) => [130 + 820 * k, a.cy + 150 - Math.sin(k * Math.PI) * (S.longest.kind === "flight" ? a.r * 0.95 : 60 + 26 * Math.sin(k * 21))]),
       fill: (a) => both((a.t - 0.2) / 2.8),
       over: (x, a) => {
         S.longest.ends.forEach((e, i) => {
           const px = i ? 950 : 130;
-          x.fillStyle = a.C.chalk;
+          x.fillStyle = a.C.white;
           x.beginPath();
           x.arc(px, a.cy + 150, 18 * land((a.t - i * 2.6) / 0.7), 0, TAU);
           x.fill();
-          rise(x, e.code, i ? 72 + 936 - 240 : 72, a.cy + 290, 96, 800, a.C.chalk, a.t - i * 2.6, { width: 2000 });
+          rise(x, e.code, i ? 72 + 936 - 240 : 72, a.cy + 290, 96, 800, a.C.white, a.t - i * 2.6, { width: 2000 });
         });
       },
       kicker: "Your longest trip", num: S.longest.text, sub: S.longest.names,
     });
   if (S.delays.length > 1)
     add({
-      id: "rhythm", bg: "nutmeg", dur: 5.6, width: 16,
+      id: "rhythm", bg: "night", dur: 5.6, width: 42,
       shape: (a) => {
         const n = S.delays.length;
         const top = Math.max(30, ...S.delays);
@@ -412,7 +435,7 @@ export function scenes(S) {
         x.save();
         x.translate(clamp(px, 72 + half, 1008 - half), a.cy - a.r * 0.75 - 70);
         x.scale(k, k);
-        x.fillStyle = a.C.sand;
+        x.fillStyle = a.C.sun;
         x.beginPath();
         x.roundRect(-half, -52, half * 2, 104, 52);
         x.fill();
@@ -425,7 +448,7 @@ export function scenes(S) {
     });
   if (S.busiest)
     add({
-      id: "months", bg: "sand", line: "nutmeg", ink: "night", soft: "night", width: 14,
+      id: "months", bg: "mint", line: "night", ink: "night", soft: "night", width: 16,
       shape: (a) => {
         const top = Math.max(...S.months);
         return spread((k) => {
@@ -437,7 +460,7 @@ export function scenes(S) {
       under: (x, a) => {
         const px = 72 + (936 * S.busiest.i) / 11;
         const k = out((a.t - 0.2) / 1.8);
-        x.fillStyle = alpha(a.C.nutmeg, 0.28);
+        x.fillStyle = a.C.sun;
         x.beginPath();
         x.arc(clamp(px, 220, 860), a.cy + a.r * 0.3 - k * a.r * 1.05, a.r * 0.34, 0, TAU);
         x.fill();
@@ -451,7 +474,7 @@ export function scenes(S) {
         x.lineTo(1008, a.cy + a.r * 0.74);
         x.closePath();
         x.globalAlpha = k;
-        x.fillStyle = a.C.nutmeg;
+        x.fillStyle = a.C.cobalt;
         x.fill();
         x.restore();
         "JFMAMJJASOND".split("").forEach((m, i) => rise(x, m, 72 + (936 * i) / 11, a.cy + a.r * 0.74 + 70, 38, i === S.busiest.i ? 800 : 400, a.C.night, a.t - 0.4 - i * 0.05, { align: "center" }));
@@ -468,32 +491,32 @@ export function scenes(S) {
       return [a.cx + ((i % 3) - (inRow - 1) / 2) * 310, a.cy + (row - (rows - 1) / 2) * 290];
     };
     add({
-      id: "stamps", bg: "green", dur: 5.6, width: 6,
+      id: "stamps", bg: "coral", line: "night", ink: "night", soft: "night", dur: 5.6, width: 6,
       shape: (a) => ring(...cell(nine.length - 1, a), 128),
       hits: nine.map((_, i) => when(i) + 0.26),
       jolt: (t) => nine.reduce((n, _, i) => n + (t > when(i) + 0.26 ? 13 * Math.exp(-(t - when(i) - 0.26) * 13) : 0), 0),
-      over: (x, a) => nine.forEach((p, i) => stamp(x, p.code, p.month, ...cell(i, a), 128, p.tilt, p.kind === "flight" ? a.C.mercury : a.C.sand, clamp((a.t - when(i)) / 0.26))),
+      over: (x, a) => nine.forEach((p, i) => stamp(x, p.code, p.month, ...cell(i, a), 128, p.tilt, p.kind === "flight" ? a.C.white : a.C.night, clamp((a.t - when(i)) / 0.26))),
       kicker: "Stamped into your collection", num: S.placesText, sub: S.places.length > 9 ? "Here are the last nine" : "Every station and airport you passed through",
     });
   }
   add({
-    id: "you", bg: "night", dur: 6, width: 9,
+    id: "you", bg: "night", dur: 6, width: 30,
     shape: (a) => signature(S.sig, a.cx, a.cy, a.r * 0.98 * (1 + 0.015 * Math.sin(a.t * 1.7)), a.t * 0.16),
     fill: (a) => both(a.t / 2.6),
     rest: false,
     kicker: S.who ? "Your travel type" : "Your year, as one line", big: S.who?.name || "Yours alone", sub: S.who?.why || S.sigText,
   });
   add({
-    id: "end", bg: "green", dur: Infinity, width: 6, last: true,
+    id: "end", bg: "night", dur: Infinity, width: 18, last: true,
     shape: (a) => signature(S.sig, 800, 420, 190, (a.prevT + a.t) * 0.16),
     over: (x, a) => {
-      rise(x, S.year, 72, 450, 200, 800, a.C.sand, a.t, { width: 2000 });
-      rise(x, S.endLine, 72, 530, 46, 700, a.C.chalk, a.t - 0.1);
+      rise(x, S.year, 72, 450, 200, 800, a.C.white, a.t, { width: 2000 });
+      rise(x, S.endLine, 72, 530, 46, 700, a.C.white, a.t - 0.1);
       S.sum.forEach(([key, val], i) => {
         const [px, py] = [72 + (i % 2) * 480, 740 + Math.floor(i / 2) * 180];
-        rise(x, key, px, py, 38, 400, a.C.mercury, a.t - 0.25 - i * 0.07, { width: 440 });
+        rise(x, key, px, py, 38, 400, a.C.mist, a.t - 0.25 - i * 0.07, { width: 440 });
         font(x, 72, 800);
-        rise(x, val, px, py + 84, fit(x, val, 72, 800, 440), 800, a.C.chalk, a.t - 0.3 - i * 0.07, { width: 2000 });
+        rise(x, val, px, py + 84, fit(x, val, 72, 800, 440), 800, a.C.white, a.t - 0.3 - i * 0.07, { width: 2000 });
       });
     },
     say: `Your ${S.year}. ${S.sum.map(([k, v]) => `${k}: ${v}`).join(". ")}`,
@@ -515,10 +538,10 @@ export function duel(D) {
     const every = (p) => Array.from({ length: h }, (_, i) => p[Math.round((i * (N - 1)) / (h - 1))]);
     return { pts: [...every(one), ...every(other)], gaps: [h - 1] };
   };
-  const list = [{ id: "meet", bg: "night", width: 7, shape: (a) => signs(a, two ? a.r * 0.62 : a.r, a.t * 0.16), fill: (a) => both(a.t / 2.8), rest: false, kicker: D.year, big: D.title, sub: D.sub }];
+  const list = [{ id: "meet", bg: "night", width: 24, shape: (a) => signs(a, two ? a.r * 0.62 : a.r, a.t * 0.16), fill: (a) => both(a.t / 2.8), rest: false, kicker: D.year, big: D.title, sub: D.sub }];
   for (const r of D.races)
     list.push({
-      id: r.id, bg: r.bg, line: r.line, ink: r.ink, soft: r.ink, width: 10,
+      id: r.id, bg: r.bg, line: r.line, ink: r.ink, soft: r.ink, width: 26,
       shape: (a) => spread((k) => [72 + 936 * k, a.cy]),
       over: (x, a) => {
         // Two lanes, and how far down its lane each of you got
@@ -539,7 +562,7 @@ export function duel(D) {
     });
   if (D.both)
     list.push({
-      id: "both", bg: "green", width: 8, shape: (a) => signs(a, a.r * 0.62, a.t * 0.16),
+      id: "both", bg: "night", width: 24, shape: (a) => signs(a, a.r * 0.62, a.t * 0.16),
       kicker: "Places you've both been", num: D.both.n, sub: D.both.text,
     });
   const last = list.at(-1);

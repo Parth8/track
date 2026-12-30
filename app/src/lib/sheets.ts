@@ -2,7 +2,7 @@ import { toast } from "@/components/app/toast";
 
 /** Sheets opened from anywhere, each fetched the first time it's asked for. */
 const lost = () => void toast("That needs a connection the first time.");
-export type AddOpts = { kind?: "train" | "flight"; pnr?: string; pre?: { from?: string; to?: string; date?: string } };
+export type AddOpts = { kind?: "train" | "flight"; pnr?: string; then?: (j: any) => void; pre?: { from?: string; to?: string; date?: string } };
 
 export const openDetail = (id: string) => void import("@/screens/trips/detail").then((m) => m.openDetail(id)).catch(lost);
 export const openAdd = (from?: any, opts?: AddOpts) => void import("@/screens/trips/add").then((m) => m.openAdd(from, opts)).catch(lost);

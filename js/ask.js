@@ -409,9 +409,10 @@ export async function answer(question, deps) {
     const yours = journeys.filter((j) => !j.for);
     const t = travelInsights(yours, new Date(now));
     const year = t.months.reduce((n, m) => n + m.train + m.flight, 0);
+    const far = [t.kmTrain && `${t.kmTrain.toLocaleString("en-US")} km by train`, t.kmAir && `${t.kmAir.toLocaleString("en-US")} km flown`].filter(Boolean).join(" and ");
     if (!yours.length) return { text: journeys.length ? "The trips saved here are all for other people. Trips of your own count here." : "Nothing saved yet. Trips you add in Trips count here." };
     return {
-      text: `In the last 12 months: ${year} trip${year === 1 ? "" : "s"}, ${t.kmTrain.toLocaleString("en-US")} km by train and ${t.kmAir.toLocaleString("en-US")} km flown.${t.recorded ? ` ${t.onTime} of ${t.recorded} arrived within 15 min of plan.` : ""}`,
+      text: `In the last 12 months: ${year} trip${year === 1 ? "" : "s"}${far ? `, ${far}` : ""}.${t.recorded ? ` ${t.onTime} of ${t.recorded} arrived within 15 min of plan.` : ""}`,
       points: t.points,
       action: { label: "See it all in You", params: { v: "profile" } },
     };

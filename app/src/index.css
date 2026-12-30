@@ -295,3 +295,18 @@
 @utility notch-t {
   mask: radial-gradient(9px at 0 0, #0000 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(9px at 100% 0, #0000 97%, #000) 100% 0 / 51% 100% no-repeat;
 }
+
+/* The globe on You (drawn on canvas by js/globe.js) */
+:root, [data-theme="light"] { --globe-sea: oklch(0.955 0.03 240); --globe-land: oklch(0.74 0.07 245); }
+[data-theme="dark"] { --globe-sea: oklch(0.255 0.05 262); --globe-land: oklch(0.52 0.09 255); }
+
+/* The drawings that show how to install Track (js/guide.js) */
+.guide-art svg { width: 100%; height: auto; }
+.guide-art .d { fill: var(--card); stroke: var(--border); stroke-width: 1.5; }
+.guide-art .s { fill: var(--secondary); }
+.guide-art .hl { fill: var(--accent); }
+.guide-art .i { fill: none; stroke: var(--foreground); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.guide-art .t { fill: var(--foreground); font: 600 7px var(--font-sans); }
+.guide-art .t.sm { font-size: 5px; }
+.guide-art .m { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linecap: round; }
+.guide-art .p { fill: var(--primary); opacity: 0.14; }
