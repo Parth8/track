@@ -20,6 +20,8 @@
   root.dataset.themeChoice = choice;
   root.dataset.theme = choice === "dark" || (choice === "auto" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
   root.dataset.clock = clock;
+  var bar = document.querySelector('meta[name="theme-color"]');
+  if (bar && root.dataset.theme === "dark") bar.setAttribute("content", "#04060d");
   // Text follows the size set on the phone. Android and computers do it through rem alone; an
   // iPhone or iPad only tells a page through its own body style, which is 17px at the usual size.
   if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)) {

@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { Presenter } from "@/components/app/present";
 import { Island } from "@/components/app/island";
 import { Page } from "@/components/app/screen";
+import { toast } from "@/components/app/toast";
 import { TabBar } from "@/components/app/tabbar";
 import { type Route, useRoute } from "@/lib/router";
 import { Today } from "@/screens/today";
@@ -35,6 +36,11 @@ function Screen({ r }: { r: Route }) {
 
 export function App() {
   const r = useRoute();
+  React.useEffect(() => {
+    const name = ({ home: "Track a train or flight", journeys: "Trips · Track", search: "Search · Track", profile: "You · Track", ask: "Ask Track" } as Record<string, string>)[r.screen];
+    if (name) document.title = name;
+  }, [r.screen]);
+  React.useEffect(() => void (r.badDate && toast("That link's date didn't look right, so this is today.")), [r.badDate, r.no]);
   return (
     <MotionConfig reducedMotion="user">
       <TooltipProvider>

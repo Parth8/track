@@ -62,26 +62,6 @@ export const icons = {
   sunset: '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17a7 7 0 0 1 14 0z" fill="#e3bd90" stroke="#a57956" stroke-width="1.8"/><path d="M3 20h18M12 4v3M4.9 8.9l1.4 1.4M19.1 8.9l-1.4 1.4" stroke="#a57956" stroke-width="1.8"/></svg>',
 };
 
-export const art = {
-  train: `<svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <rect x="16" y="6" width="32" height="40" rx="11" fill="var(--card)" stroke="currentColor" stroke-width="2.2"/>
-    <rect x="21" y="13" width="22" height="12" rx="4" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="2.2"/>
-    <path d="M32 6v7" stroke="currentColor" stroke-width="2.2"/>
-    <circle class="art-light" cx="24" cy="36" r="2.6" fill="#FFD98A" stroke="currentColor" stroke-width="1.6"/>
-    <circle class="art-light r" cx="40" cy="36" r="2.6" fill="#FFD98A" stroke="currentColor" stroke-width="1.6"/>
-    <path d="M22 46l-7 11M42 46l7 11M11 57h42M17 52h30" stroke="currentColor" stroke-width="2.2"/></svg>`,
-  plane: `<svg viewBox="0 0 88 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path class="art-cloud" d="M58 22a6 6 0 0 1 11-3a5 5 0 0 1 9 4h-20" fill="var(--card)" stroke="currentColor" stroke-width="2.2"/>
-    <path class="art-cloud two" d="M6 46a5 5 0 0 1 9-3a4 4 0 0 1 8 3h-17" fill="var(--card)" stroke="currentColor" stroke-width="2.2"/>
-    <path class="art-plane" d="M36 8c2.4 0 3 4 3 7v10l19 11v5l-19-6v11l6 5v4l-9-3-9 3v-4l6-5V30l-19 6v-5l19-11V15c0-3 .6-7 3-7z" fill="var(--card)" stroke="currentColor" stroke-width="2.2"/></svg>`,
-  empty: `<svg viewBox="0 0 200 150" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <circle cx="100" cy="62" r="54" fill="var(--well)"/>
-    <path d="M84 26h32a10 10 0 0 1 10 10v38H74V36a10 10 0 0 1 10-10z" fill="var(--card)" stroke="var(--accent)" stroke-width="3"/>
-    <rect x="82" y="34" width="36" height="16" rx="5" fill="var(--well)" stroke="var(--accent)" stroke-width="3"/>
-    <path d="M80 74l-22 60M120 74l22 60M40 134h120M66 112h68M72 94h56" stroke="var(--line)" stroke-width="3"/></svg>`,
-  slow: `<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14" fill="none" stroke="var(--well)" stroke-width="4"/><path class="arc" d="M18 4a14 14 0 0 1 14 14" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/></svg>`,
-};
-
 /** WMO weather code to label and icon. */
 export function weatherLook(code, isDay = true) {
   if (code == null) return { label: "Weather unavailable", icon: icons.cloud };
@@ -125,21 +105,6 @@ Object.assign(icons, {
   heart: t('<path d="M12 20s-7.5-4.6-7.5-10.1A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>'),
 });
 
-/** Rough body type from an aircraft model string. */
-export function bodyType(model) {
-  const m = (model || "").toUpperCase();
-  if (!m) return null;
-  if (/ATR|Q400|DASH ?8|DHC|TURBOPROP|SAAB|KING AIR|CARAVAN|TWIN OTTER|DO ?228/.test(m)) return { label: "Turboprop", icon: icons.turboprop };
-  if (/A3[3-8]\d|A350|A380|747|767|777|787|A300|A310|MD-11|IL-96/.test(m)) return { label: "Wide-body jet", icon: icons.jetWide };
-  if (/E1[79]\d|EMBRAER|CRJ|ERJ|SUPERJET|SSJ|E-JET/.test(m)) return { label: "Regional jet", icon: icons.jetNarrow };
-  return { label: "Narrow-body jet", icon: icons.jetNarrow };
-}
-
-// Track's own mark (the app icon): the rail line rising into a flight path. Ask Track's face.
-// Ask Track's mark: a sand speech bubble on Lunar Green, a dotted route between two stops inside.
-export const buddy = () =>
-  `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="32" fill="#3c4d3a"/><path d="M19 15h26a8 8 0 0 1 8 8v12a8 8 0 0 1-8 8H30l-9 7.5V43h-2a8 8 0 0 1-8-8V23a8 8 0 0 1 8-8z" fill="#e3bd90"/><path d="M22 34c5-9 10 3 14-4s5-6 6-6" fill="none" stroke="#302e2d" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="0.1 4.2"/><circle cx="21.5" cy="34.5" r="3.4" fill="#302e2d"/><circle cx="43" cy="23.5" r="3.4" fill="none" stroke="#302e2d" stroke-width="2.4"/></svg>`;
-
 // Filled tab icons in Apple's style, for the selected tab on iPhone, iPad and Mac. Drawn for
 // Track: Apple's SF Symbols are licensed for apps on Apple platforms only, not the web.
 const fill = (body) => `<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${body}</svg>`;
@@ -156,31 +121,3 @@ const platform = typeof document !== "undefined" ? document.documentElement?.dat
 if (platform === "android" || platform === "windows") Object.assign(icons, platformIcons[platform]);
 else Object.assign(icons, appleIcons);
 
-/**
- * The icon for an action button, from what it says (docs/DESIGN.md, "Main button"): every action
- * shows what it does; a button that only dismisses (Cancel, Not now, Close) shows nothing.
- */
-export function actionIcon(label) {
-  const t = String(label || "").toLowerCase();
-  if (/^(cancel|not now|close|no thanks|dismiss|don't ask)/.test(t)) return null;
-  const pick = [
-    [/try again|retry|refresh|check again|try another/, "refresh"],
-    [/run that started|^try (mon|tue|wed|thu|fri|sat|sun)|usual (timetable|schedule)/, "calendar"],
-    [/change|edit/, "edit"],
-    [/search|find/, "search"],
-    [/timetable|schedule|calendar/, "calendar"],
-    [/share/, "share"],
-    [/copy/, "copy"],
-    [/save|keep/, "bookmark"],
-    [/add|new/, "plus"],
-    [/delete|remove/, "trash"],
-    [/live status|track a |track by/, "signal"],
-    [/journey/, "route"],
-    [/my trips|trips|booking/, "ticket"],
-    [/plane/, "plane"],
-    [/train/, "trainFront"],
-    [/today|home|back/, "home"],
-  ];
-  const hit = pick.find(([re]) => re.test(t));
-  return hit ? icons[hit[1]] || null : null;
-}

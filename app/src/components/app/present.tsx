@@ -110,7 +110,7 @@ function Sheet({ it }: { it: Item }) {
   if (it.full)
     return (
       <Dialog open={it.open} onOpenChange={leave}>
-        <DialogContent showCloseButton={false} {...(it.full === "dark" ? { "data-theme": "dark" } : {})} aria-describedby={undefined} className="inset-0 flex size-full max-w-none translate-0 flex-col gap-0 rounded-none border-0 bg-background p-0 text-foreground sm:max-w-none">
+        <DialogContent showCloseButton={false} data-full {...(it.full === "dark" ? { "data-theme": "dark" } : {})} aria-describedby={undefined} className="inset-0 flex size-full max-w-none translate-0 flex-col gap-0 rounded-none border-0 bg-background p-0 text-foreground sm:max-w-none">
           <DialogTitle className="sr-only">{it.title}</DialogTitle>
           {body}
         </DialogContent>

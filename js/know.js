@@ -11,15 +11,12 @@
 // Flights more than two days off are read from today's run of the same number: that comes
 // from the free FlightAware page and never spends the paid flight-data quota.
 
-import { atLocal, clock, greatCircle, hm, median, dtf, h, svg, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip, cancelNotice } from "./util.js";
-import { icons, weatherLook } from "./icons.js";
+import { atLocal, clock, dtf, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip, cancelNotice } from "./util.js";
+import { weatherLook } from "./icons.js";
 import { weatherAt } from "./api.js";
 import { sunOnTrip } from "./sun.js";
-import { airportGeo } from "./places.js";
 import { stopOf, isFlight, recordFlight, recordRun, isPast } from "./journeys.js";
 import { runEnd } from "./run-end.js";
-import { flightInsights, lateText } from "./insights.js";
-import { delayBars } from "./charts.js";
 import { logRun, runsAt } from "./run-log.js";
 import { nowDelay, projectRun } from "./projection.js";
 import { get as getLive, peek, stampOf } from "./live.js";
@@ -120,28 +117,6 @@ export function delayOnRun(run, toCode) {
 
 /* ---------------- the section ---------------- */
 
-const tile = (n) => h("div", { class: "kn-tile" }, h("span", { class: "kn-ic" }, svg(icons[n.icon] || icons.info)), h("b", { text: n.value }), h("small", { text: n.label }));
-
-export function knowBefore(j) {
-  const fl = isFlight(j);
-  const status = h("p", { class: "kn-status", role: "status" }, h("span", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")), h("span", { text: fl ? "Reading this flight's last two weeks…" : "Reading this train's last few runs…" }));
-  const more = h("div", { class: "kn-more" });
-  const node = h(
-    "section",
-    { class: `know ${fl ? "flight" : "train"}`, "aria-label": "Know before you go" },
-    h("p", { class: "in-kicker", text: "Know before you go" }),
-    h("div", { class: "kn-tiles" }, tripNuggets(j).map(tile)),
-    more,
-    status
-  );
-  const add = (...kids) => node.isConnected && more.append(...kids.filter(Boolean));
-  const say = (text) => (status.lastChild.textContent = text);
-  const done = () => status.remove();
-  // Start once the sheet has drawn; stop quietly if it closes.
-  setTimeout(() => (fl ? flightPart(j, add, say) : trainPart(j, add, say)).catch(() => {}).finally(done), 250);
-  return node;
-}
-
 /** The forecast at a place for an arrival time: { temp, label, icon, dark, sunrise, sunset } or null. */
 export async function arrivalWeather(lat, lon, arrIso) {
   if (lat == null || lon == null || !arrIso) return null;
@@ -173,26 +148,6 @@ export async function arrivalPlace(j) {
   return s?.lat != null ? { lat: s.lat, lon: s.lon } : null;
 }
 
-async function weatherBlock(lat, lon, arrIso, placeName) {
-  if (lat == null || lon == null || !arrIso) return null;
-  const ahead = Date.parse(arrIso) - Date.now();
-  if (ahead > 3.5 * 86400000 || ahead < -3 * 3600000)
-    return h("div", { class: "kn-card kn-wx" }, h("span", { class: "kn-wx-ic" }, svg(icons.cloud)), h("div", {}, h("b", { text: `Weather in ${placeName}` }), h("small", { text: "The forecast for when you arrive opens about 3 days before." })));
-  const x = await arrivalWeather(lat, lon, arrIso);
-  if (!x) return null;
-  const { dark, sunrise, sunset } = x;
-  const wall = (t) => hm(t.slice(11)); // already the place's own time, in the clock you chose
-  const look = { icon: x.icon, label: x.label };
-  const temp = x.temp;
-  const light = sunrise && sunset ? (dark ? `It'll be dark: sunrise ${wall(sunrise)}, sunset ${wall(sunset)}.` : `Daylight: the sun sets at ${wall(sunset)}.`) : "";
-  return h(
-    "div",
-    { class: `kn-card kn-wx ${dark ? "night" : "day"}` },
-    h("span", { class: "kn-wx-ic" }, svg(look.icon)),
-    h("div", {}, h("b", {}, `${temp}°C in ${placeName}`), h("small", { text: `When you arrive: ${look.label}. ${light}` }))
-  );
-}
-
 /**
  * Which side the sun is on: the sunrises and sunsets on the way, else where it sits for most of a
  * day trip. path: [{ lon, lat, t, name? }]. Null when it's dark all the way, or on neither side.
@@ -211,16 +166,6 @@ export function sunWords(path, tz = IST) {
   const about = (m) => duration(Math.round(m / 5) * 5 * 60000);
   return { kind: "sun", side, title: `Sun mostly on the ${side}`, text: s[side] > s.day * 0.95 ? `For all of the ${about(s.day)} it's up.` : `For about ${about(s[side])} of the ${about(s.day)} it's up.` };
 }
-function sunCard(path, fl, tz) {
-  const w = sunWords(path, tz);
-  if (!w) return null;
-  return h(
-    "div",
-    { class: `kn-card kn-sun ${w.side} ${w.kind}` },
-    h("div", { class: "sun-art", "aria-hidden": "true" }, h("i", { class: "sun-orb" }), svg(fl ? icons.jetNarrow : icons.trainFront)),
-    h("div", {}, h("b", { text: w.title }), h("small", { text: `${w.text} Facing the way the ${fl ? "plane flies, on the straight route" : "train goes, by the timetable"}.` }))
-  );
-}
 /** A train's halts from your station to your stop, moved to your day. */
 export function haltPath(run, j, to) {
   const halts = (run?.stops || []).filter((s) => s.halts);
@@ -231,109 +176,6 @@ export function haltPath(run, j, to) {
   return halts.slice(a, b + 1).flatMap((s, i, all) =>
     [i ? s.sched?.arr : null, i < all.length - 1 ? s.sched?.dep : null].filter(Boolean).map((t) => ({ lon: s.lon ?? NaN, lat: s.lat ?? NaN, t: Date.parse(t) + shift, name: s.name.replace(/\s*\(.*\)$/, "") }))
   );
-}
-
-async function trainPart(j, add, say) {
-  const to = stopOf(j).code;
-  const today = todayIn(IST);
-  const dates = [today, addDays(today, -1), addDays(today, -2), addDays(today, -3)];
-  const runs = [];
-  for (const d of dates) {
-    const run = await sharedRun("train", j.no, d);
-    if (run) runs.push({ date: d, run });
-    if (runs.length === 1 && d === today) {
-      // The first one carries the timetable: show the route straight away
-      const f = routeFacts(run, j.from.code, to);
-      if (f) add(routeCard(f, j));
-    }
-    await pause(GAP_MS);
-  }
-  if (!runs.length) return say("No recent runs to read yet.");
-  const facts = routeFacts(runs[0].run, j.from.code, to);
-  if (facts && !runs.some((r) => r.date === today)) add(routeCard(facts, j));
-  add(sunCard(haltPath(runs[0].run, j, to), false, IST));
-  // Recent runs at your station
-  const rows = runs
-    .map((r) => ({ r, d: delayOnRun(r.run, to) }))
-    .filter((x) => x.d && x.r.run.status?.phase !== "not_started")
-    .reverse();
-  if (rows.length) {
-    const wd = (iso) => dtf("en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
-    const usual = median(rows.map((x) => x.d.delay));
-    const readout = h("p", { class: "in-readout", text: "Tap a day to see it." });
-    add(
-      h(
-        "div",
-        { class: "kn-card kn-chart" },
-        h("b", { text: rows.length === 1 ? `Last run: ${lateText(usual)}` : `Recent runs: usually ${lateText(usual)}` }),
-        h("small", { text: rows.every((x) => x.d.mine) ? `At ${stopOf(j).name}, the last ${rows.length} days` : `At ${stopOf(j).name} where reported, else the last station reported that day` }),
-        delayBars(
-          rows.map((x) => ({ label: wd(x.r.date), value: x.d.delay, spoken: `${wd(x.r.date)}: ${lateText(x.d.delay)} at ${x.d.where}` })),
-          { usual, height: 96, label: `Recent runs at ${stopOf(j).name}`, onPick: (row) => (readout.textContent = row.spoken) }
-        ),
-        readout
-      )
-    );
-  }
-  if (facts?.rating != null) add(h("div", { class: "kn-card kn-line" }, svg(icons.check), h("span", {}, h("b", { text: `${facts.rating}/10` }), ` on-time rating at ${facts.to.name}, RailYatri's, from many more runs.`)));
-  // Weather when you arrive
-  if (facts?.to?.lat != null) {
-    say("Checking the weather where you arrive…");
-    await pause(GAP_MS);
-    add(await weatherBlock(facts.to.lat, facts.to.lon, j.arr, stopOf(j).name.replace(/\s*\(.*\)$/, "")).catch(() => null));
-  }
-}
-
-function routeCard(f, j) {
-  const bits = [
-    h("span", {}, h("b", { text: String(f.stops) }), f.stops === 1 ? " stop on your stretch" : " stops on your stretch"),
-    f.longest ? h("span", {}, "Longest halt: ", h("b", { text: `${f.longest.min} min` }), ` at ${f.longest.name}`) : null,
-    f.fromPf ? h("span", {}, "Usually leaves ", j.from.name.replace(/\s*\(.*\)$/, ""), " from ", h("b", { text: `platform ${f.fromPf}` })) : null,
-    f.toPf ? h("span", {}, "Usually arrives on ", h("b", { text: `platform ${f.toPf}` })) : null,
-  ].filter(Boolean);
-  return h("div", { class: "kn-card kn-route" }, h("span", { class: "kn-route-ic" }, svg(icons.ends)), h("div", { class: "kn-route-lines" }, bits));
-}
-
-async function flightPart(j, add, say) {
-  const g = await airportGeo();
-  const [from, to] = [g[j.from.code], g[j.to.code]];
-  const [t0, t1] = [Date.parse(j.dep), Date.parse(j.arr)];
-  if (from && to && t1 > t0 && !j.noTimes) {
-    const line = greatCircle([from[1], from[0]], [to[1], to[0]], 48);
-    add(sunCard(line.map(([lon, lat], i) => ({ lon, lat, t: t0 + ((t1 - t0) * i) / (line.length - 1) })), true, j.depTz || IST));
-  }
-  const today = todayIn(IST);
-  const near = Math.abs((Date.parse(`${j.startDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000) <= 2;
-  const date = near ? j.startDate : today; // never a far date: that would reach the paid source
-  const f = await sharedRun("flight", j.no, date);
-  if (!f) return say("This flight's recent days aren't available right now.");
-  const ins = flightInsights(f);
-  if (ins) {
-    const rows = (f.history || [])
-      .filter((x) => x.cancelled || Number.isFinite(x.depDelay))
-      .slice()
-      .reverse()
-      .map((x) => {
-        const label = dtf("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${x.date}T12:00:00Z`));
-        return { label, value: x.cancelled ? null : x.depDelay, cancelled: x.cancelled, spoken: x.cancelled ? `${label}: cancelled` : `${label}: left ${lateText(x.depDelay)}` };
-      });
-    const readout = h("p", { class: "in-readout", text: "Tap a day to see it." });
-    add(
-      h(
-        "div",
-        { class: "kn-card kn-chart" },
-        h("b", { text: ins.forecast }),
-        h("small", { text: `${ins.headline}. ${ins.basis}.` }),
-        delayBars(rows, { usual: ins.typical, height: 96, label: `Departure delay over the last ${ins.days} days`, onPick: (row) => (readout.textContent = row.spoken) }),
-        readout
-      ),
-      ins.points.length ? h("ul", { class: "in-points kn-points" }, ins.points.slice(0, 4).map((p) => h("li", { class: `t-${p.tone}` }, h("span", { class: "in-mark" }, svg(icons[p.icon] || icons.info)), h("span", { text: p.text })))) : null
-    );
-  }
-  if (f.aircraft?.model) add(h("div", { class: "kn-card kn-line" }, svg(icons.plane), h("span", {}, "Today it's ", h("b", { text: f.aircraft.model }), ". Planes can change on the day; Track tells you if yours does.")));
-  say("Checking the weather where you land…");
-  await pause(GAP_MS);
-  add(await weatherBlock(f.arrival?.lat, f.arrival?.lon, j.arr, j.to.name).catch(() => null));
 }
 
 /** The last runs before this one at your station: { rows: [{ date, delay, where, mine }], own }, or null. */
@@ -360,59 +202,6 @@ export async function recentRuns({ no, date, stopCode, stopName }) {
   const rows = own ? kept : [...kept, ...live.filter((x) => !days.has(x.date))].sort((a, b) => a.date.localeCompare(b.date));
   return rows.length ? { rows, own } : null;
 }
-
-/**
- * For the train's live page: the last three runs before this one, at your station, as a chart.
- * Read once per session (the page redraws on every refresh; this doesn't refetch).
- */
-export function recentRunsCard({ no, date, stopCode, stopName }) {
-  const body = h("div", { class: "kn-more" }, h("p", { class: "kn-status" }, h("span", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")), h("span", { text: "Reading the last few runs" })));
-  const kicker = h("p", { class: "in-kicker", text: "Recent runs" });
-  const node = h("section", { class: "insight kn-runs", "aria-label": "Recent runs" }, kicker, body);
-  const key = `runs|${no}|${date}|${stopCode}`;
-  (async () => {
-    const live = await cached(key, async () => {
-      const out = [];
-      for (const n of [1, 2, 3]) {
-        const d = addDays(date, -n);
-        // The live source keeps 3 days: an older day can only fail, so it isn't asked for
-        if (d < addDays(todayIn(IST), -3)) continue;
-        const run = await sharedRun("train", no, d);
-        logRun(no, d, run);
-        const x = run && run.status?.phase !== "not_started" ? delayOnRun(run, stopCode) : null;
-        if (x) out.push({ date: d, ...x });
-        if (n < 3) await pause(GAP_MS);
-      }
-      return out.reverse();
-    });
-    // Older runs Track has read on this phone, where they reported your station
-    const at = String(stopName).replace(/\s*\(.*\)$/, "");
-    const kept = runsAt(no, stopCode, date).map((x) => ({ ...x, where: stopName, mine: true }));
-    const days = new Set(kept.map((x) => x.date));
-    // With enough of them, only real reports from your station count; else the last few days as they are
-    const own = kept.length > 3;
-    const rows = own ? kept : [...kept, ...live.filter((x) => !days.has(x.date))].sort((a, b) => a.date.localeCompare(b.date));
-    if (!rows.length) return node.remove();
-    const wd = (iso) => dtf("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
-    const long = (iso) => dtf("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
-    const usual = median(rows.map((x) => x.delay));
-    const shown = rows.slice(-7); // a bar each, wide enough to tap
-    const readout = h("p", { class: "in-readout", text: "Tap a day to see it." });
-    const sub = own
-      ? `${rows.length} runs Track has read on this phone since ${long(rows[0].date)}`
-      : rows.every((x) => x.mine)
-        ? rows.length === 1 ? "Read from the live source" : `The last ${rows.length} runs, read from the live source`
-        : "Where a day's run didn't report your station, its last reported stop is used";
-    body.replaceChildren(
-      h("h3", { class: "in-title", text: rows.length === 1 ? `Last run: ${lateText(usual)} at ${rows[0].where}` : `Usually ${lateText(usual)} at ${at}` }),
-      h("p", { class: "in-sub", text: sub }),
-      h("div", { class: "in-chart" }, delayBars(shown.map((x) => ({ label: wd(x.date), value: x.delay, spoken: `${wd(x.date)}: ${lateText(x.delay)} at ${x.where}` })), { usual, height: 96, label: `Recent runs at ${stopName}`, onPick: (row) => (readout.textContent = row.spoken) })),
-      readout
-    );
-  })().catch(() => node.remove());
-  return node;
-}
-
 
 /* ---------------- the boarding pass, live ---------------- */
 

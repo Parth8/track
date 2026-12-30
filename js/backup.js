@@ -23,6 +23,9 @@ export async function writeBackup() {
   return exportJourneys({ passes: await passesForBackup().catch(() => []), plans: loadPlans(), records: allRecords(), runs: allRuns(), settings });
 }
 
+/** Boarding passes that came with something else (a move from the old address): { n, missed } */
+export const bringPasses = (list) => readPasses((Array.isArray(list) ? list : []).filter((p) => p && typeof p.raw === "string"));
+
 /** Each boarding pass's barcode read again, as of when it was first added, and its picture redrawn. */
 async function readPasses(list) {
   if (!list.length) return { n: 0, missed: 0 };

@@ -2,29 +2,28 @@
 // portrait that chat apps show large). Drawn from the live screen's summary plus your saved
 // trip, if there is one: whose trip it is and their photo, coach and seat, the stop you get off at.
 //
-// Colours are the app's palette, the font is Manrope, and it's always the light look so it
-// reads the same in any chat.
+// A pass in night blue, its line drawn as Track's six tracks. The same whatever Track is wearing, so
+// it reads the same in any chat.
 
 const W = 1080;
 const H = 1350;
 const C = {
-  paper: "#eee8dc",
-  card: "#fbfbf9",
-  ink: "#302e2d",
-  soft: "#5b5545",
-  hair: "#ded3b5",
-  sand: "#e3bd90",
-  train: "#3c4d3a",
-  flight: "#675547",
-  good: "#3c4d3a",
-  fair: "#a57956",
-  bad: "#743b30",
+  paper: "#f2f5f8",
+  card: "#ffffff",
+  ink: "#0b1020",
+  soft: "#566074",
+  hair: "#d5dbe6",
+  pass: "#0d1033",
+  good: "#0c6b45",
+  fair: "#8a4b00",
+  bad: "#b3123a",
 };
+const TRACKS = ["#2f5dff", "#4fc3ff", "#3fdca4", "#ffd23f", "#ff8a35", "#ff4d6d"];
 const TONE = { ok: C.good, early: C.good, good: C.good, info: C.soft, accent: C.good, late: C.fair, warn: C.fair, bad: C.bad };
-const F = (size, weight = 700) => `${weight} ${size}px Manrope, system-ui, sans-serif`;
-const PLANE =
-  "M12 2c.9 0 1.4 1.8 1.4 3.2v4.3l7.6 4.5v2.2l-7.6-2.5v4.6l2.5 2v1.7l-3.9-1.2-3.9 1.2v-1.7l2.5-2v-4.6L3 16.2V14l7.6-4.5V5.2C10.6 3.8 11.1 2 12 2z";
-const TRAIN = "M8 3h8a4 4 0 0 1 4 4v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a4 4 0 0 1 4-4zm-1 5v3h10V8zm1.5 6.2a1.3 1.3 0 1 0 0 .1zm7 0a1.3 1.3 0 1 0 0 .1zM8 18l-2 3h2.4l1.4-2zm8 0l2 3h-2.4l-1.4-2z";
+const F = (size, weight = 700) => `${weight} ${size}px "Geist Variable", system-ui, sans-serif`;
+// Lucide's plane and train, the ones used all over Track (ISC)
+const PLANE = "M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z";
+const TRAIN = "M8 3.1V7a4 4 0 0 0 8 0V3.1M9 15l-1-1M15 15l1-1M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5ZM8 19l-2 3M16 19l2 3";
 
 /**
  * summary (from train.js or flight.js, enriched in main.js):
@@ -43,7 +42,7 @@ export async function renderShareImage(s) {
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d");
-  const pass = s.mode === "flight" ? C.flight : C.train;
+  const pass = C.pass;
 
   ctx.fillStyle = C.paper;
   ctx.fillRect(0, 0, W, H);
@@ -76,9 +75,8 @@ export async function renderShareImage(s) {
   l.fillStyle = C.card;
   l.fillRect(px, py + topH, pw, stubH);
   l.restore();
-  // a sand rule at the tear, then the perforation
-  l.fillStyle = C.sand;
-  l.fillRect(px, py + topH - 6, pw, 6);
+  // the six tracks at the tear, then the perforation
+  TRACKS.forEach((c, i) => ((l.fillStyle = c), l.fillRect(px, py + topH - 24 + i * 4, pw, 4.5)));
   l.fillStyle = C.hair;
   for (let x = px + 44; x < px + pw - 44; x += 28) l.fillRect(x, py + topH + 8, 14, 4);
   l.globalCompositeOperation = "destination-out";
@@ -89,7 +87,7 @@ export async function renderShareImage(s) {
   }
   l.globalCompositeOperation = "source-over";
   ctx.save();
-  ctx.shadowColor = "rgba(48, 46, 45, 0.16)";
+  ctx.shadowColor = "rgba(13, 16, 51, 0.22)";
   ctx.shadowBlur = 36;
   ctx.shadowOffsetY = 14;
   ctx.drawImage(layer, 0, 0);
@@ -110,11 +108,11 @@ export async function renderShareImage(s) {
     ctx.fillStyle = "rgba(255,255,255,0.14)";
     round(ctx, fx, fy - 34, 68, 68, 20);
     ctx.fill();
-    glyph(ctx, s.mode, fx + 14, fy - 20, 40, "#ffffff", s.mode === "flight");
+    glyph(ctx, s.mode, fx + 14, fy - 20, 40, "#ffffff");
   }
   ctx.fillStyle = "rgba(255,255,255,0.78)";
-  ctx.font = F(26, 800);
-  spaced(ctx, (s.who ? `${s.who}'s ${s.mode}` : `${s.mine ? "Your" : "Live"} ${s.mode}`).toUpperCase(), fx + 92, fy - 4, 2.5);
+  ctx.font = F(28, 500);
+  ctx.fillText(s.who ? `${s.who}'s ${s.mode}` : `${s.mine ? "Your" : "Live"} ${s.mode}`, fx + 92, fy - 4);
   ctx.fillStyle = "#ffffff";
   ctx.font = F(30, 700);
   ctx.fillText(fit(ctx, s.day || "", 400), fx + 92, fy + 34);
@@ -123,18 +121,18 @@ export async function renderShareImage(s) {
     const tw = Math.min(360, ctx.measureText(s.status.text).width);
     const cw = tw + 56;
     const cx = px + pw - 56 - cw;
-    ctx.fillStyle = "#f8f7f3";
+    ctx.fillStyle = "#ffffff";
     round(ctx, cx, fy - 32, cw, 64, 32);
     ctx.fill();
     ctx.fillStyle = TONE[s.status.cls] || C.ink;
     ctx.fillText(fit(ctx, s.status.text, 360), cx + 28, fy + 12);
   }
 
-  // Codes, big, in sand
+  // Codes, big
   const codeY = py + 300;
   const half = pw / 2 - 80;
   const size = Math.min(shrink(ctx, s.fromCode || "", half, (n) => F(n, 800), 168, 80), shrink(ctx, s.toCode || "", half, (n) => F(n, 800), 168, 80));
-  ctx.fillStyle = C.sand;
+  ctx.fillStyle = "#ffffff";
   ctx.font = F(size, 800);
   ctx.fillText(s.fromCode || "", px + 52, codeY);
   ctx.textAlign = "right";
@@ -153,10 +151,8 @@ export async function renderShareImage(s) {
   const f = Math.min(1, Math.max(0, Number(s.fraction) || 0));
   const vx = rx0 + (rx1 - rx0) * f;
   if (f > 0) {
-    ctx.strokeStyle = C.sand;
-    ctx.lineWidth = 6;
-    ctx.lineCap = "round";
-    line(ctx, rx0, ry, vx, ry);
+    ctx.lineWidth = 4.5;
+    TRACKS.forEach((c, i) => ((ctx.strokeStyle = c), line(ctx, rx0, ry - 10 + i * 4, vx, ry - 10 + i * 4)));
   }
   for (const x of [rx0, rx1]) {
     ctx.beginPath();
@@ -166,10 +162,10 @@ export async function renderShareImage(s) {
   }
   ctx.beginPath();
   ctx.arc(vx, ry, 32, 0, Math.PI * 2);
-  ctx.fillStyle = C.sand;
+  ctx.fillStyle = "#ffffff";
   ctx.fill();
   ring(ctx, vx, ry, 32, pass, 6);
-  glyph(ctx, s.mode, vx - 18, ry - 18, 36, C.ink, s.mode === "flight");
+  glyph(ctx, s.mode, vx - 18, ry - 18, 36, C.ink);
 
   // Places and times
   const nameY = ry + 84;
@@ -191,8 +187,8 @@ export async function renderShareImage(s) {
     fields.forEach((x, i) => {
       const cx = px + 56 + colW * i;
       ctx.fillStyle = C.soft;
-      ctx.font = F(24, 800);
-      spaced(ctx, x.label.toUpperCase(), cx, sy, 2.5);
+      ctx.font = F(28, 500);
+      ctx.fillText(x.label, cx, sy);
       ctx.fillStyle = C.ink;
       ctx.font = F(shrink(ctx, String(x.value), colW - 24, (n) => F(n, 800), 64, 34), 800);
       ctx.fillText(String(x.value), cx, sy + 70);
@@ -206,10 +202,7 @@ export async function renderShareImage(s) {
 
   // Footer
   const by = H - 92;
-  ctx.fillStyle = pass;
-  round(ctx, 60, by - 52, 76, 76, 24);
-  ctx.fill();
-  glyph(ctx, s.mode, 78, by - 34, 40, "#ffffff", s.mode === "flight");
+  logo(ctx, 60, by - 52, 76);
   ctx.fillStyle = C.ink;
   ctx.font = F(36, 800);
   ctx.fillText("Follow it live on Track", 160, by - 10);
@@ -241,17 +234,36 @@ function timeText(ctx, t, x, y, align) {
   }
 }
 
-function glyph(ctx, mode, x, y, size, color, rotate = false) {
+/** An icon in lines, as Lucide draws them. */
+function glyph(ctx, mode, x, y, size, color) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size / 24, size / 24);
-  if (rotate) {
-    ctx.translate(12, 12);
-    ctx.rotate(Math.PI / 2);
-    ctx.translate(-12, -12);
-  }
-  ctx.fillStyle = color;
-  ctx.fill(new Path2D(mode === "flight" ? PLANE : TRAIN), "evenodd");
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.setLineDash([]);
+  ctx.stroke(new Path2D(mode === "flight" ? PLANE : TRAIN));
+  ctx.restore();
+}
+
+/** Track's mark: six tracks climbing one bend (as tools/build-icons.mjs draws it). */
+function logo(ctx, x, y, size) {
+  ctx.save();
+  round(ctx, x, y, size, size, size * 0.24);
+  ctx.clip();
+  ctx.fillStyle = C.pass;
+  ctx.fillRect(x, y, size, size);
+  ctx.translate(x, y);
+  ctx.scale(size / 64, size / 64);
+  ctx.lineWidth = 5.2;
+  ctx.lineCap = "butt";
+  TRACKS.forEach((c, i) => {
+    const r = 4 + i * 5;
+    const w = 33 - r;
+    ctx.strokeStyle = c;
+    ctx.stroke(new Path2D(`M-4 ${32 + r}H15.5A${r} ${r} 0 0 0 ${15.5 + r} 32A${w} ${w} 0 0 1 48.5 ${32 - w}H68`));
+  });
   ctx.restore();
 }
 
@@ -261,14 +273,6 @@ function ring(ctx, x, y, r, color, w) {
   ctx.strokeStyle = color;
   ctx.lineWidth = w;
   ctx.stroke();
-}
-
-function spaced(ctx, text, x, y, gap) {
-  let cx = x;
-  for (const ch of text) {
-    ctx.fillText(ch, cx, y);
-    cx += ctx.measureText(ch).width + gap;
-  }
 }
 
 function wrap(ctx, text, x, y, maxW, lh, maxLines) {

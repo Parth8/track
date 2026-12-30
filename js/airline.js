@@ -2,8 +2,6 @@
 // the plane icon in it when there's no logo we're sure of. The pictures are on trackapp.dev itself
 // (tools/build-airline-logos.py), so they show offline and nobody else learns which flight it is.
 
-import { h, svg } from "./util.js";
-import { icons } from "./icons.js";
 import codes from "./airline-codes.js";
 
 const known = new Set(codes.match(/../g));
@@ -31,14 +29,3 @@ const formerly = (code, day) => (day && FORMER[code] && day <= FORMER[code][0] ?
 /** Its logo on our own site, or null when there's none we're sure of (or the code belonged to someone else that day). */
 export const airlineLogo = (no, day = "") => ((code) => (known.has(code) && !formerly(code, day) ? `icons/airlines/${code}.webp` : null))(carrierOf(no));
 
-/** The tile. size: "s" (20px, in a line of text), "m" (28px) or "l" (40px, on a pass). Always beside the airline's name. day: when it flew, as codes change hands. */
-export function airlineMark(no, size = "s", day = "") {
-  const code = carrierOf(no);
-  const plane = () => svg(icons.plane);
-  const tile = h("span", { class: `al-mark al-${size}`, "aria-hidden": "true" });
-  if (!known.has(code) || formerly(code, day)) return tile.classList.add("none"), tile.append(plane()), tile;
-  const img = h("img", { src: `icons/airlines/${code}.webp`, alt: "", width: "132", height: "132", decoding: "async" });
-  img.addEventListener("error", () => (tile.classList.add("none"), img.replaceWith(plane())), { once: true });
-  tile.append(img);
-  return tile;
-}

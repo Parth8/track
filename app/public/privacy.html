@@ -3,29 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Privacy and terms · Track</title>
   <meta name="description" content="What Track keeps, what it sends and to whom. No accounts, no cookies, no ads, no analytics.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <style>
-    @font-face { font-family: "Manrope"; src: url("fonts/manrope.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
-    :root { --bg: #eee8dc; --card: #fbfbf9; --ink: #302e2d; --soft: #675547; --line: #ded3b5; --accent: #3c4d3a; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #302e2d; --card: #3b3b3b; --ink: #eee8dc; --soft: #e3bd90; --line: #675547; --accent: #e3bd90; } }
+    :root { color-scheme: light dark; --bg: #f2f5f8; --card: #fff; --ink: #0b1020; --soft: #566074; --line: transparent; --accent: #0a5cf5; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #04060d; --card: #12151d; --ink: #f3f6fb; --soft: #a3abbb; --line: #262b36; --accent: #6ba4ff; } }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15.5px/1.5 "Manrope", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 400 1rem/1.5 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
     main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
-    h1 { font-size: 34px; font-weight: 800; margin: 8px 0 4px; letter-spacing: -0.01em; }
-    h2 { font-size: 20px; line-height: 1.25; font-weight: 800; margin: 0 0 8px; }
+    h1 { font-size: 2rem; font-weight: 700; margin: 8px 0 4px; letter-spacing: -0.01em; }
+    h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 700; margin: 0 0 8px; }
     .lede { color: var(--soft); margin: 0 0 20px; }
-    section { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 16px; margin: 0 0 12px; }
+    section { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 20px; margin: 0 0 16px; }
     ul { margin: 0; padding-left: 20px; }
     li { margin: 4px 0; }
     p { margin: 0 0 8px; }
     p:last-child { margin: 0; }
-    a { color: var(--accent); font-weight: 700; }
+    a { color: var(--accent); font-weight: 600; }
     .back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 4px; }
-    small { color: var(--soft); font-size: 13.5px; }
+    small { color: var(--soft); font-size: .8125rem; }
   </style>
 </head>
 <body>

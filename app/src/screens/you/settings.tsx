@@ -7,7 +7,7 @@ import { clearPasses, restorePasses } from "~/passes.js";
 import { clearRecords } from "~/trip-record.js";
 import { VERSION } from "~/version.js";
 import { readBackup, writeBackup } from "~/backup.js";
-import { installPlace, installWay } from "~/install.js";
+import { installPlace, installWay, onInstallChange } from "~/install.js";
 import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Out, Panel, SectionTitle } from "@/components/app/bits";
 import { ask } from "@/components/app/present";
@@ -104,6 +104,7 @@ export function Settings() {
   looks.use();
   const [links, setLinks] = React.useState(() => linksMade().length);
   const [, again] = React.useReducer((x: number) => x + 1, 0);
+  React.useEffect(() => void onInstallChange(again), []); // the browser says a little later that it can install
   const size = sortedJourneys("all").length ? ` (${Math.max(1, Math.round(journeysSize() / 1024))} KB)` : "";
   const unlink = async () => {
     if (!(await ask({ title: "Delete your shared links?", body: "The journey links you've shared from this phone stop opening for anyone who has them.", action: "Delete links", danger: true }))) return;

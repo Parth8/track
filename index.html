@@ -1,433 +1,86 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <!-- Track's old address (parth8.github.io/track): GitHub Pages serves this folder. It isn't the app
+       (that's app/, built and served at trackapp.dev). It hands a phone's trips over to the new address. -->
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-
-  <!-- 1. Your Worker address. Edit here AND in connect-src below if it changes. -->
-  <meta name="api-base" content="https://journey-api.8parthaggarwal1999.workers.dev">
-  <!-- Must match js/version.js: a page and code from two releases notice it and reload once -->
-  <meta name="app-version" content="2026.12.30.2">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://t.plnspttrs.net; font-src 'self'; connect-src 'self' https://journey-api.8parthaggarwal1999.workers.dev https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Track has a new address</title>
   <meta name="referrer" content="no-referrer">
-
-  <title>Track a train or flight</title>
-  <meta name="description" content="Live train + flight status. No ads, no cookies, and free.">
-
-<!-- Link preview: LinkedIn, WhatsApp, X, iMessage, Slack -->
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Track">
-<meta property="og:title" content="Track: is my train late? Probably. Ads? Never.">
-<meta property="og:description" content="Live train + flight status. No ads, no cookies, no sign-ups, and no tracking. Built out of pure spite for pop-ups.">
-<meta property="og:url" content="https://trackapp.dev/">
-<link rel="canonical" href="https://trackapp.dev/">
-<meta property="og:image" content="https://trackapp.dev/Track.jpg">
-<meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Track: trains and flights, live. Delays, platforms and gates. No ads, no sign-ups.">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Track: is my train late? Probably. Ads? Never.">
-<meta name="twitter:description" content="Live train + flight status. No ads, no cookies, no sign-ups, and no tracking. Built out of pure spite for pop-ups.">
-<meta name="twitter:image" content="https://trackapp.dev/Track.jpg">
-  <meta name="theme-color" content="#eee8dc">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-
-  <!-- Add to home screen: opens full-screen, like an app -->
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <meta name="apple-mobile-web-app-title" content="Track">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <link rel="preload" href="fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
-  <script src="js/theme.js"></script>
-  <link rel="stylesheet" href="tokens.css">
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="platforms.css">
-  <link rel="stylesheet" href="flavour.css">
-  <link rel="stylesheet" href="theme.css">
-  <link rel="stylesheet" href="plan.css">
-  <link rel="stylesheet" href="adaptive.css">
-  <link rel="modulepreload" href="js/util.js">
-  <link rel="modulepreload" href="js/icons.js">
-  <link rel="modulepreload" href="js/api.js">
-  <link rel="modulepreload" href="js/links.js">
-  <link rel="modulepreload" href="js/sheet-drag.js">
-  <link rel="modulepreload" href="js/version.js">
-  <link rel="modulepreload" href="js/move.js">
-  <link rel="modulepreload" href="js/people.js">
-  <link rel="modulepreload" href="js/dates.js">
-  <link rel="modulepreload" href="js/datefield.js">
-  <link rel="modulepreload" href="js/loader.js">
-  <link rel="modulepreload" href="js/share-card.js">
-  <link rel="modulepreload" href="js/train.js">
-  <link rel="modulepreload" href="js/flight.js">
-  <link rel="modulepreload" href="js/aircraft.js">
-  <link rel="modulepreload" href="js/tz.js">
-  <link rel="modulepreload" href="js/platform.js">
-  <link rel="modulepreload" href="js/insight-ui.js">
-  <link rel="modulepreload" href="js/insights.js">
-  <link rel="modulepreload" href="js/ask.js">
-  <link rel="modulepreload" href="js/know.js">
-  <link rel="modulepreload" href="js/live.js">
-  <link rel="modulepreload" href="js/stats-ui.js">
-  <link rel="modulepreload" href="js/plan-day.js">
-  <link rel="modulepreload" href="js/charts.js">
-  <link rel="modulepreload" href="js/install.js">
-  <link rel="modulepreload" href="js/guide.js">
-  <link rel="modulepreload" href="js/finder.js">
-  <link rel="modulepreload" href="js/flight-finder.js">
-  <link rel="modulepreload" href="js/island.js">
-  <link rel="modulepreload" href="js/run-end.js">
-  <link rel="modulepreload" href="js/cadence.js">
-  <link rel="modulepreload" href="js/wallet.js">
-  <link rel="modulepreload" href="js/passes.js">
-  <link rel="modulepreload" href="js/journeys-ui.js">
-  <link rel="modulepreload" href="js/plans.js">
-  <link rel="modulepreload" href="js/knock-on.js">
-  <link rel="modulepreload" href="js/onboard.js">
-  <link rel="modulepreload" href="js/ride.js">
-  <link rel="modulepreload" href="js/airline.js">
-  <link rel="modulepreload" href="js/airline-codes.js">
-  <link rel="modulepreload" href="js/catch-up.js">
-  <link rel="modulepreload" href="js/knock-ui.js">
-  <link rel="modulepreload" href="js/journeys.js">
-  <link rel="modulepreload" href="js/icons-platform.js">
-  <link rel="modulepreload" href="js/vcard.js">
-  <link rel="modulepreload" href="js/tell.js">
-  <link rel="modulepreload" href="js/projection.js">
-  <link rel="modulepreload" href="js/marks.js">
-  <link rel="modulepreload" href="js/airwx.js">
-  <link rel="modulepreload" href="js/flight-insights.js">
-  <link rel="modulepreload" href="js/airports.js">
-  <link rel="modulepreload" href="js/trip-record.js">
-  <link rel="modulepreload" href="js/stations.js">
-  <link rel="modulepreload" href="js/pass-scan.js">
-  <link rel="modulepreload" href="js/ics.js">
-  <link rel="modulepreload" href="js/run-log.js">
-  <link rel="modulepreload" href="js/trip-story.js">
-  <link rel="modulepreload" href="js/bcbp.js">
-  <link rel="modulepreload" href="js/arrive.js">
-  <link rel="modulepreload" href="js/motion.js">
-  <link rel="modulepreload" href="js/places.js">
-  <link rel="modulepreload" href="js/sky.js">
-  <link rel="modulepreload" href="js/sun.js">
-  <script type="module" src="js/main.js"></script>
+  <meta name="theme-color" content="#0d1033">
+  <meta name="description" content="Track now lives at trackapp.dev.">
+  <link rel="canonical" href="https://trackapp.dev/">
+  <link rel="icon" href="app/public/favicon.svg" type="image/svg+xml">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 24px 24px; background: #0d1033; color: #c3ccf5; font: 400 1rem/1.5 -apple-system, system-ui, sans-serif; }
+    main { max-width: 26rem; }
+    img { width: 72px; height: 72px; }
+    h1 { margin: 20px 0 8px; color: #fff; font-size: 1.75rem; line-height: 1.2; letter-spacing: -.02em; }
+    a, b { color: #fff; }
+    ol { margin: 20px 0; padding-left: 1.25rem; }
+    li { margin: 8px 0; }
+    button { width: 100%; min-height: 50px; margin-top: 8px; border: 0; border-radius: 25px; background: #fff; color: #0d1033; font: inherit; font-weight: 600; }
+    button.quiet { background: rgb(255 255 255 / .14); color: #fff; }
+    small { display: block; margin-top: 16px; font-size: .8125rem; }
+    [hidden] { display: none; }
+  </style>
 </head>
-<body data-mode="home">
-  <a class="skip" href="#app">Skip to content</a>
-
-  <main id="app">
-    <!-- ============ Today (home) ============ -->
-    <section id="view-home" class="view" aria-labelledby="home-title">
-      <header class="home-head"><h1 class="display" id="home-title" tabindex="-1" data-focus>Hello</h1></header>
-
-      <div class="col">
-        <div id="home-knock"></div>
-        <div id="home-journey"></div>
-        <div id="home-ended"></div>
-      </div>
-      <div class="col">
-      <div id="home-plan"></div>
-      <h2 class="home-ask" id="omni-title">What are we tracking?</h2>
-
-      <!-- One box for anything: a train, a flight, a PNR or a plane -->
-      <form class="omni" id="omni" role="search" novalidate>
-        <label class="sr-only" for="omni-q">Train number, flight number, PNR or plane registration</label>
-        <span class="omni-icon" data-icon="search"></span>
-        <input class="omni-input" id="omni-q" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"
-               placeholder="Train, flight or PNR" aria-describedby="omni-hint omni-error">
-        <button type="submit" class="omni-go" aria-label="Look it up" data-icon="next"></button>
-      </form>
-      <p class="omni-hint" id="omni-hint"><span class="hint-pill" data-rail>12786</span><span class="hint-pill">6E 6254</span><span class="hint-pill" data-rail>PNR</span><span class="hint-pill">VT-IIK</span></p>
-      <p class="omni-error" id="omni-error" role="alert" hidden></p>
-
-      <a class="ask-entry" href="?v=ask" id="ask-entry"><span class="ask-spark buddy"></span><span><strong>Ask Track</strong><small>"When's my next trip?" "Is 6E 6254 usually late?"</small></span><span class="x-chev" data-icon="next"></span></a>
-      </div>
-
-      <footer class="home-foot">
-        <button type="button" class="link-quiet" data-open="sources">Sources and credits</button>
-        <div id="home-credit"></div>
-      </footer>
-    </section>
-
-    <!-- ============ Ask Track ============ -->
-    <section id="view-ask" class="view" hidden aria-labelledby="ask-title">
-      <div class="topbar">
-        <a class="icon-btn" id="ask-back" href="./" aria-label="Back" data-icon="back"></a>
-        <div class="topbar-title"><strong id="ask-title" role="heading" aria-level="1" tabindex="-1" data-focus>Ask Track</strong><span>Answered on this phone</span></div>
-        <button type="button" class="icon-btn" id="ask-clear" aria-label="Clear this conversation" data-icon="trash" hidden></button>
-      </div>
-      <ol class="ask-log" id="ask-log" aria-live="polite" aria-label="Conversation"></ol>
-      <form class="ask-bar" id="ask-form" novalidate>
-        <label class="sr-only" for="ask-q">Ask about a trip, a train, a flight or a PNR</label>
-        <input class="ask-input" id="ask-q" autocomplete="off" enterkeyhint="send" maxlength="300" placeholder="Ask about a trip, train or flight">
-        <button type="submit" class="ask-send" aria-label="Send" data-icon="send"></button>
-      </form>
-    </section>
-
-    <!-- ============ Profile ============ -->
-    <section id="view-profile" class="view" hidden aria-labelledby="profile-title">
-      <header class="page-head">
-        <h1 class="display" id="profile-title" tabindex="-1" data-focus>You</h1>
-      </header>
-
-      <div class="col">
-        <div class="me-card" id="me-card"></div>
-        <div id="profile-stats"></div>
-        <div id="profile-story"></div>
-        <div id="profile-globe"></div>
-        <div id="profile-stamps"></div>
-        <div class="card me-year">
-          <div id="profile-year"></div>
-          <div id="profile-facts"></div>
-        </div>
-      </div>
-
-      <div class="col">
-      <div id="profile-people"></div>
-
-      <p class="section-label" id="p-appearance-label">Appearance</p>
-      <div class="segmented theme-seg" role="radiogroup" aria-labelledby="p-appearance-label">
-        <button type="button" role="radio" data-theme="light">Light</button>
-        <button type="button" role="radio" data-theme="dark">Dark</button>
-        <button type="button" role="radio" data-theme="auto">Device</button>
-      </div>
-
-      <p class="section-label" id="p-clock-label">Clock</p>
-      <div class="segmented two clock-seg" role="radiogroup" aria-labelledby="p-clock-label">
-        <button type="button" role="radio" data-clock="12" aria-label="12-hour, like 4:30 PM"><span>4:30</span><small>PM</small></button>
-        <button type="button" role="radio" data-clock="24" aria-label="24-hour, like 16:30"><span>16:30</span></button>
-      </div>
-
-      <p class="section-label">Your data</p>
-      <div class="x-list">
-        <button type="button" class="x-row" id="data-export"><span class="x-icon" data-icon="share"></span><span class="x-text"><strong>Export your data</strong><small>Trips, boarding passes, journeys, people and settings, in one file to keep or move to another phone</small></span><span class="x-chev" data-icon="next"></span></button>
-        <label class="x-row" for="data-import-file"><span class="x-icon" data-icon="plus"></span><span class="x-text"><strong>Import from a file</strong><small>From a file you exported. What's already on this phone is kept.</small></span><span class="x-chev" data-icon="next"></span><input type="file" id="data-import-file" accept="application/json,.json" class="sr-only"></label>
-        <button type="button" class="x-row danger" id="data-links" hidden><span class="x-icon" data-icon="trash"></span><span class="x-text"><strong>Delete shared links</strong><small id="data-links-n"></small></span></button>
-        <button type="button" class="x-row danger" id="data-clear"><span class="x-icon" data-icon="trash"></span><span class="x-text"><strong>Delete all trips</strong><small>From this phone. There's no copy anywhere else.</small></span></button>
-        <button type="button" class="x-row danger" id="data-wipe"><span class="x-icon" data-icon="trash"></span><span class="x-text"><strong>Delete everything on this phone</strong><small>Trips, journeys, boarding passes, people, photos and settings. Track starts fresh.</small></span></button>
-      </div>
-
-      <p class="section-label">About Track</p>
-      <div class="x-list">
-        <a class="x-row" href="privacy.html"><span class="x-icon" data-icon="info"></span><span class="x-text"><strong>Privacy and terms</strong><small>What stays on this phone, and what's sent where</small></span><span class="x-chev" data-icon="next"></span></a>
-        <a class="x-row" href="https://github.com/Parth8/track/issues/new" rel="noopener noreferrer" target="_blank"><span class="x-icon" data-icon="message"></span><span class="x-text"><strong>Report a problem</strong><small>Opens GitHub, where anyone can read it: leave out PNRs</small></span><span class="x-chev" data-icon="next"></span></a>
-        <button type="button" class="x-row" data-open="sources"><span class="x-icon" data-icon="info"></span><span class="x-text"><strong>Sources and credits</strong><small>Where every number comes from, and how fresh it is</small></span><span class="x-chev" data-icon="next"></span></button>
-        <a class="x-row" href="https://buymeacoffee.com/parth8" rel="noopener noreferrer" target="_blank"><span class="x-icon" data-icon="cup"></span><span class="x-text"><strong>Chip in for a chai</strong><small>Track is free, with no ads</small></span><span class="x-chev" data-icon="next"></span></a>
-        <button type="button" class="x-row" id="app-refresh"><span class="x-icon" data-icon="refresh"></span><span class="x-text"><strong>Update Track</strong><small id="p-version"></small></span><span class="x-chev" data-icon="next"></span></button>
-      </div>
-      <p class="p-note">No accounts, no cookies, no analytics. Your trips<span id="p-size"></span>, PNRs, settings and your conversation with Ask Track stay on this phone. A PNR leaves it when you ask for its booking status, and again as Track rechecks that booking until the seat chart is out. Track's server doesn't log it, and keeps the answer for 5 minutes.</p>
-      </div>
-    </section>
-
-    <!-- ============ Search ============ -->
-    <section id="view-search" class="view" hidden aria-labelledby="search-title">
-      <div class="topbar">
-        <a class="icon-btn" id="search-back" href="./" aria-label="Back" data-icon="back"></a>
-      </div>
-      <h1 class="display" id="search-title" tabindex="-1" data-focus>Which train?</h1>
-      <div class="col">
-      <form id="search-form" class="search-form" novalidate>
-        <div class="mode-switch" id="mode-switch" role="tablist" aria-label="Train or flight">
-          <a class="ms-tab" role="tab" href="?m=train" data-mode="train"><span data-icon="trainFront"></span>Train</a>
-          <a class="ms-tab" role="tab" href="?m=flight" data-mode="flight"><span data-icon="plane"></span>Flight</a>
-        </div>
-
-        <div class="by-toggle" id="by-toggle" role="radiogroup" aria-label="Find your train by" data-by="number" hidden>
-          <button type="button" role="radio" data-by="number" aria-checked="true"><span data-icon="hash"></span><span id="by-number-label">Train number</span></button>
-          <button type="button" role="radio" data-by="route" aria-checked="false"><span data-icon="ends"></span>From and to</button>
-        </div>
-
-        <div class="by-panel" id="panel-number">
-          <label class="field-label" for="q" id="q-label">Train number</label>
-          <input class="q-input" id="q" name="q" autocomplete="off" spellcheck="false" enterkeyhint="go"
-                 aria-describedby="q-hint q-error">
-          <p class="field-hint" id="q-hint"></p>
-          <p class="field-error" id="q-error" role="alert" hidden></p>
-        </div>
-
-        <!-- Route finder: every train between two stations -->
-        <div class="by-panel" id="panel-route" hidden>
-          <div class="journey">
-            <div class="jf" data-end="from">
-              <label class="jf-label" for="st-from">From</label>
-              <div class="jf-box">
-                <input class="jf-input" id="st-from" type="text" placeholder="Station name or code" autocomplete="off"
-                       autocapitalize="words" spellcheck="false" enterkeyhint="next" role="combobox" aria-autocomplete="list"
-                       aria-expanded="false" aria-controls="st-from-list" aria-describedby="route-error">
-                <span class="jf-code" id="st-from-code" hidden></span>
-              </div>
-              <ul class="st-list" id="st-from-list" role="listbox" aria-label="Stations to leave from" hidden></ul>
-            </div>
-            <div class="jf" data-end="to">
-              <label class="jf-label" for="st-to">To</label>
-              <div class="jf-box">
-                <input class="jf-input" id="st-to" type="text" placeholder="Station name or code" autocomplete="off"
-                       autocapitalize="words" spellcheck="false" enterkeyhint="done" role="combobox" aria-autocomplete="list"
-                       aria-expanded="false" aria-controls="st-to-list" aria-describedby="route-error">
-                <span class="jf-code" id="st-to-code" hidden></span>
-              </div>
-              <ul class="st-list" id="st-to-list" role="listbox" aria-label="Stations to go to" hidden></ul>
-            </div>
-            <button type="button" class="jf-swap" id="jf-swap" aria-label="Swap From and To" data-icon="swap"></button>
-          </div>
-          <p class="field-error" id="route-error" role="alert" hidden></p>
-          <p class="sr-only" id="st-status" aria-live="polite"></p>
-        </div>
-
-        <fieldset class="date-set">
-          <legend class="fieldset-legend" id="date-q">When did it leave its first station?</legend>
-          <div class="flips" id="flip"></div>
-          <p class="date-readout" aria-live="polite">
-            <span id="date-long"></span>
-            <span class="chip accent" id="date-rel"></span>
-          </p>
-        </fieldset>
-
-        <div class="time-set" id="time-set" hidden>
-          <div class="time-head">
-            <span class="field-label" id="t-label">Leaving after</span>
-            <input class="time-input" id="t-after" type="time" step="300" aria-labelledby="t-label" hidden>
-          </div>
-          <div class="time-chips" id="time-chips" role="group" aria-labelledby="t-label"></div>
-        </div>
-
-        <button class="cta trail" type="submit"><span id="cta-text">Check live status</span><span data-icon="next"></span></button>
-      </form>
-
-      </div>
-      <!-- More than live status: what Explore used to hold -->
-      <div class="col">
-      <p class="section-label" id="more-label">More</p>
-      <form class="x-card x-plane" id="x-plane" novalidate>
-        <span class="x-icon flight" data-icon="plane"></span>
-        <div class="x-body">
-          <label class="x-title" for="x-reg">Look up a plane</label>
-          <p class="x-sub">What it is, who flies it, a photo and its day, by its registration</p>
-          <div class="x-field">
-            <input class="x-input" id="x-reg" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="VT-IIK" enterkeyhint="go" aria-describedby="x-reg-error">
-            <button type="submit" class="x-go" aria-label="Look up this plane" data-icon="next"></button>
-          </div>
-          <p class="omni-error" id="x-reg-error" role="alert" hidden></p>
-        </div>
-      </form>
-      <div class="x-list x-more">
-        <button type="button" class="x-row" id="x-tz"><span class="x-icon" data-icon="globe"></span><span class="x-text"><strong>Time zone converter</strong><small>Any time, in your zone and the cities you add. Daylight saving included.</small></span><span class="x-chev" data-icon="next"></span></button>
-      </div>
-      </div>
-    </section>
-
-    <!-- ============ Route results ============ -->
-    <section id="view-results" class="view" hidden aria-labelledby="results-title">
-      <div class="topbar">
-        <a class="icon-btn" id="results-back" href="./" aria-label="Change search" data-icon="back"></a>
-        <div class="topbar-title">
-          <strong id="results-title" role="heading" aria-level="1" tabindex="-1" data-focus></strong>
-          <span id="results-sub"></span>
-        </div>
-        <button type="button" class="icon-btn" id="results-swap" aria-label="Show the return journey" data-icon="swap"></button>
-      </div>
-      <div id="results-root" aria-live="polite" aria-busy="true"></div>
-    </section>
-
-    <!-- ============ My trips ============ -->
-    <section id="view-plans" class="view" hidden aria-labelledby="plans-title"></section>
-
-    <section id="view-journeys" class="view" hidden aria-labelledby="journeys-title">
-      <header class="page-head trips-head">
-        <h1 class="display" id="journeys-title" tabindex="-1" data-focus>My trips</h1>
-        <button type="button" class="icon-btn" id="journeys-add" aria-label="Add a trip" data-icon="plus"></button>
-      </header>
-      <div id="journeys-root"></div>
-    </section>
-
-    <!-- ============ Status ============ -->
-    <section id="view-status" class="view" hidden aria-labelledby="status-title">
-      <div class="topbar">
-        <a class="icon-btn" id="status-back" href="./" aria-label="Back to search" data-icon="back"></a>
-        <div class="topbar-title">
-          <strong id="status-title" role="heading" aria-level="1" tabindex="-1" data-focus></strong>
-          <span id="status-sub"></span>
-        </div>
-        <span class="tb-group">
-          <button type="button" class="icon-btn pin-btn" id="status-pin" aria-pressed="false" aria-label="Pin to the top, even after closing the app" data-icon="pushpin"></button>
-          <button type="button" class="icon-btn" id="status-share" aria-label="Share this page" data-icon="share"></button>
-          <button type="button" class="icon-btn" id="status-refresh" aria-label="Refresh now" data-icon="refresh"></button>
-        </span>
-      </div>
-      <div id="status-root" aria-live="polite" aria-busy="true"></div>
-    </section>
+<body>
+  <main>
+    <img src="app/public/favicon.svg" alt="">
+    <h1 id="title">Track has a new address</h1>
+    <p id="say">Taking you to <a id="go" href="https://trackapp.dev/">trackapp.dev</a>, with your trips.</p>
+    <div id="steps" hidden>
+      <button id="copy">Copy my trips</button>
+      <button id="file" class="quiet">Save my trips as a file</button>
+      <ol>
+        <li id="first">Tap <b>Copy my trips</b>.</li>
+        <li id="open">Open <b>trackapp.dev</b> in this browser.</li>
+        <li>In the new Track, tap the search box on Today and paste. (Saved a file? Open You, then Import from a file.)</li>
+      </ol>
+      <small>Your trips, boarding passes, journeys, people, photos and settings all come along. They stay here too, until you delete this copy of Track.</small>
+      <small id="note" role="status"></small>
+    </div>
   </main>
+  <script type="module">
+    import { HOME, movedAway, packAll } from "./js/move.js";
+    const $ = (id) => document.getElementById(id);
+    const iPhone = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const homeScreen = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
-  <!-- ============ Tabs ============ -->
-  <nav class="tabbar" id="tabbar" aria-label="Main">
-    <a class="tab" href="./" data-tab="home"><span class="tab-ic" data-icon="home"></span><span>Today</span></a>
-    <a class="tab" href="?m=train&amp;v=journeys" data-tab="journeys"><span class="tab-ic" data-icon="ticket"></span><span>Trips</span><i class="tab-badge" id="tab-trips-badge" hidden></i></a>
-    <a class="tab" href="?v=plans" data-tab="plans"><span class="tab-ic" data-icon="route"></span><span>Journeys</span></a>
-    <a class="tab" href="?m=train" data-tab="search"><span class="tab-ic" data-icon="search"></span><span>Search</span></a>
-    <a class="tab" href="?v=profile" data-tab="profile"><span class="tab-ic" data-icon="user"></span><span>You</span></a>
-  </nav>
+    // The old app's offline copy would keep opening the old app: sw.js here only clears it away
+    navigator.serviceWorker?.getRegistrations().then((all) => all.forEach((r) => r.update().catch(() => {})), () => {});
 
-  <button type="button" class="jump" id="jump"><i></i><span class="pill-label">Jump to train</span></button>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    const passes = await import("./js/passes.js").then((m) => m.passesForBackup()).catch(() => []);
+    const parcel = localStorage.length || passes.length ? await packAll(localStorage, passes).catch(() => null) : "";
+    const to = new URL(location.search + (parcel ? "" : location.hash), HOME).href;
+    $("go").href = to;
 
-  <!-- ============ Share preview (desktop and older phones) ============ -->
-  <dialog class="sheet" id="share-sheet" aria-labelledby="share-title">
-    <div class="sheet-inner">
-      <span class="sheet-grab" aria-hidden="true"></span>
-      <div class="sheet-head">
-        <h2 class="display" id="share-title">Share</h2>
-        <button type="button" class="icon-btn" id="share-close" aria-label="Close" data-icon="close"></button>
-      </div>
-      <img class="share-img" id="share-img" alt="">
-      <div class="share-actions">
-        <button type="button" class="cta" id="share-copy-img" data-icon="copy">Copy picture</button>
-        <button type="button" class="cta secondary" id="share-download" data-icon="download">Save picture</button>
-        <button type="button" class="cta secondary" id="share-copy-link" data-icon="link">Copy link</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- ============ Sources and credits ============ -->
-  <dialog class="sheet" id="sources" aria-labelledby="sources-title">
-    <div class="sheet-inner">
-      <span class="sheet-grab" aria-hidden="true"></span>
-      <div class="sheet-head">
-        <h2 class="display" id="sources-title">Sources and credits</h2>
-        <button type="button" class="icon-btn" id="sources-close" aria-label="Close" data-icon="close"></button>
-      </div>
-      <p class="sheet-label">Where the data comes from</p>
-      <div class="src-row"><span>Train running status</span><span>Crowd-sourced and public railway data</span></div>
-      <div class="src-row"><span>Seat availability and fares</span><span>IRCTC, via public railway data</span></div>
-      <div class="src-row"><span>PNR booking status</span><span>RailYatri's public PNR status</span></div>
-      <div class="src-row"><span>Coach order</span><span>erail.in, ConfirmTkt and etrain.info, cross-checked</span></div>
-      <div class="src-row"><span>Times and platforms at stations</span><span>RailYatri's and ConfirmTkt's timetables, cross-checked</span></div>
-      <div class="src-row"><span>Flights: airline estimates, gate and runway times, the plane flying in, recent days (read on demand)</span><span>FlightAware</span></div>
-      <div class="src-row"><span>Where the plane is, its registration and type</span><span>adsb.lol, adsb.fi</span></div>
-      <div class="src-row"><span>A plane's exact model and owner</span><span>hexdb.io</span></div>
-      <div class="src-row"><span>Photos of the actual plane, credited to their photographers</span><span>Planespotters.net</span></div>
-      <div class="src-row"><span>Airport weather: what the airport reports now, and its forecast for your take-off and landing</span><span>NOAA Aviation Weather Center</span></div>
-      <div class="src-row"><span>Gates, belts, latest times and cancellations, from the airports themselves</span><span>Hyderabad, Delhi, Hong Kong, Taoyuan (Taipei) and Norway's airports (Avinor)</span></div>
-      <div class="src-row"><span>Gates and belts elsewhere, when nothing free has them (at most twice per flight)</span><span>AeroDataBox</span></div>
-      <div class="src-row"><span>Flight schedules and gates</span><span>AeroDataBox</span></div>
-      <div class="src-row"><span>Airport names and codes</span><span>OurAirports, public domain</span></div>
-      <div class="src-row"><span>Live aircraft positions</span><span>adsb.lol, adsb.fi</span></div>
-      <div class="src-row"><span>Maps</span><span>OpenFreeMap, OpenMapTiles, OpenStreetMap</span></div>
-      <div class="src-row"><span>Places in Journeys</span><span>Photon, OpenStreetMap</span></div>
-      <div class="src-row"><span>Weather</span><span>Open-Meteo, CC BY 4.0</span></div>
-      <div class="src-row"><span>Typeface</span><span>Manrope, <a href="fonts/OFL.txt">Open Font License</a></span></div>
-      <div class="src-row"><span>Map drawing</span><span>MapLibre, <a href="vendor/maplibre/LICENSE.txt">BSD 3-Clause</a></span></div>
-      <div class="src-row"><span>Reading and drawing boarding passes</span><span>ZXing, <a href="vendor/zxing/LICENSE">Apache 2.0</a>; PDF.js, <a href="vendor/pdfjs/LICENSE">Apache 2.0</a>; bwip-js, <a href="vendor/bwip-js/LICENSE">MIT</a></span></div>
-      <div class="src-row"><span>Icons on Android, and on Windows</span><span>Material Symbols (Google, Apache 2.0); Fluent UI System Icons (Microsoft, MIT)</span></div>
-      <p>Flight data by <a href="https://www.flightaware.com" rel="noopener noreferrer" target="_blank">FlightAware</a> and <a href="https://aerodatabox.com" rel="noopener noreferrer" target="_blank">AeroDataBox</a>. Aircraft positions from <a href="https://adsb.lol" rel="noopener noreferrer" target="_blank">adsb.lol</a> (ODbL) and <a href="https://adsb.fi" rel="noopener noreferrer" target="_blank">adsb.fi</a>. Map data © <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap</a> contributors. Weather by <a href="https://open-meteo.com" rel="noopener noreferrer" target="_blank">Open-Meteo</a>. <a href="https://www.avinor.no" rel="noopener noreferrer" target="_blank">Flight data from Avinor</a> for Norway. Airline logos belong to their airlines. Places in Journeys found by <a href="https://photon.komoot.io" rel="noopener noreferrer" target="_blank">Photon</a> in OpenStreetMap data, or by Open-Meteo (GeoNames) when that's down.</p>
-      <p class="sheet-label">How fresh is it?</p>
-      <p>Live data costs us a little every time we check, so Track checks at a calm pace and speeds up when it matters: as a train nears your stop, and in the hours before a flight leaves. A plane in the air is followed live for free. Keeping it gentle is how Track stays free, with no ads, for everyone.</p>
-      <p>Not affiliated with Indian Railways, any airline, or the providers above. Times can be wrong, so confirm at the station or with your airline.</p>
-      <p>What Track saves stays on your device: your trips, journeys, boarding passes, people, photo and settings, how runs you looked at went, and your last 40 messages in Ask Track (with any PNR you typed there) until you clear them. A PNR leaves your device when you ask for its booking status, and again as Track rechecks that booking until the seat chart is out. It goes through Track's server, which doesn't log it and keeps the answer for 5 minutes. Public PNR status shows seats, not names. No accounts, no cookies, no analytics.</p>
-      <p>Track is free and has no ads. If you'd like to help with running costs, you can <a href="https://buymeacoffee.com/parth8" rel="noopener noreferrer" target="_blank">chip in for a chai</a>.</p>
-    </div>
-  </dialog>
+    // A browser tab, or Android (where the new app shares Chrome's storage): carried in the link, after the #,
+    // which is never sent to any server. An iPhone's home-screen app keeps its own storage, and a lot of photos
+    // don't fit in a link: those are copied and pasted.
+    const byHand = parcel === null || parcel.length >= 1_500_000 || (parcel && iPhone && homeScreen);
+    if (!byHand && movedAway()) location.replace(parcel ? `${to}#${parcel}` : to);
+    else if (byHand) {
+      $("say").innerHTML = "It now lives at <b>trackapp.dev</b>. Bring everything with you in three steps:";
+      $("steps").hidden = false;
+      if (iPhone) $("open").innerHTML = "Open <b>trackapp.dev</b> in Safari, then Share, Add to Home Screen.";
+      if (!parcel) ($("copy").hidden = true), ($("first").innerHTML = "Tap <b>Save my trips as a file</b>.");
+      $("copy").onclick = () => navigator.clipboard.writeText(parcel).then(() => ($("copy").textContent = "Copied"), () => ($("note").textContent = "Couldn't copy. Save your trips as a file instead."));
+      $("file").onclick = async () => {
+        try {
+          const text = await (await import("./js/backup.js")).writeBackup();
+          const file = new File([text], "track-trips.json", { type: "application/json" });
+          if (navigator.canShare?.({ files: [file] })) return void (await navigator.share({ files: [file], title: "Track trips" }));
+          const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name });
+          a.click();
+          $("note").textContent = "Saved. Import it in the new Track, under You.";
+        } catch (e) {
+          if (e?.name !== "AbortError") $("note").textContent = "Couldn't save the file. Try Copy my trips instead.";
+        }
+      };
+    }
+  </script>
 </body>
 </html>

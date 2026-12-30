@@ -32,8 +32,6 @@ export function svg(markup) {
   return tpl.content.firstElementChild.cloneNode(true);
 }
 
-export const $ = (sel, root = document) => root.querySelector(sel);
-
 /** Replace an element's children, skipping empty ones. (The browser's own replaceChildren prints null as "null".) */
 export const put = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false && k !== ""));
 
@@ -107,21 +105,6 @@ export function dayShift(iso, baseDate, tz = IST) {
   return Math.round((Date.parse(`${dateKey(iso, tz)}T00:00:00Z`) - Date.parse(`${baseDate}T00:00:00Z`)) / 86400000);
 }
 
-/**
- * A time for display: AM/PM set small, and "+1" when it falls on a later day.
- * Screen readers hear "4:30 PM, next day".
- */
-export function timeNode(iso, tz = IST, { shift = 0, cls = "", text = null } = {}) {
-  const label = text ?? clock(iso, tz);
-  const m = /^(.*) (AM|PM)$/.exec(label);
-  return h(
-    "span",
-    { class: `tm${cls ? ` ${cls}` : ""}` },
-    m ? [m[1], h("small", { class: "ampm", text: ` ${m[2]}` })] : label,
-    shift > 0 ? [h("sup", { class: "plus", "aria-hidden": "true", text: `+${shift}` }), h("span", { class: "sr-only", text: shift === 1 ? ", next day" : `, ${shift} days later` })] : null
-  );
-}
-
 export function dayLabel(iso, tz = IST) {
   if (!iso) return "";
   return dtf("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
@@ -173,14 +156,6 @@ export function ago(iso) {
   const hrs = Math.floor(mins / 60);
   const days = Math.floor(hrs / 24);
   return hrs < 24 ? `${hrs}h ${mins % 60}m ago` : days === 1 ? "a day ago" : `${days} days ago`;
-}
-
-export function relativeDay(isoDate, today) {
-  const diff = Math.round((Date.parse(`${isoDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
-  if (diff === 0) return "Today";
-  if (diff === 1) return "Tomorrow";
-  if (diff === -1) return "Yesterday";
-  return diff > 0 ? `In ${diff} days` : `${-diff} days ago`;
 }
 
 /**
@@ -296,11 +271,6 @@ export function pointAtKm(stations, km) {
 
 export const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** True when the page is showing its dark palette (chosen, or the device's: see theme.js). */
-export function isDarkTheme() {
-  return document.documentElement.dataset.theme === "dark";
-}
-
 /** Initial compass bearing in degrees from a to b ([lon, lat]). */
 export function bearing(a, b) {
   const [l1, p1, l2, p2] = [rad(a[0]), rad(a[1]), rad(b[0]), rad(b[1])];
@@ -369,17 +339,6 @@ function reportedTime(f, sched, moved, said) {
 
 /** A flight number as people write it: "6E 6254", "AI 2621". One format everywhere. */
 export const flightNo = (no) => String(no || "").replace(/^([A-Z0-9]{2})(\d)/, "$1 $2");
-
-/** A tap outside a sheet closes it, except the second tap of a double tap on the button that opened it. */
-export function closeOnBackdrop(d, { ask = false } = {}) {
-  let openedAt = 0;
-  // ask: a form you've typed in isn't thrown away by a stray tap beside it
-  let typed = false;
-  if (ask) d.addEventListener("input", () => (typed = true));
-  const sure = () => !typed || confirm("Close without saving what you typed?");
-  new MutationObserver(() => ((typed = false), d.open && (openedAt = performance.now()))).observe(d, { attributes: true, attributeFilter: ["open"] });
-  d.addEventListener("click", (e) => e.target === d && performance.now() - openedAt > 400 && sure() && d.close());
-}
 
 /** A time zone this phone knows: one it doesn't stops a clock from being drawn at all. */
 export function isZone(z) {

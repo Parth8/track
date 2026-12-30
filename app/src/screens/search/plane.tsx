@@ -2,7 +2,7 @@ import * as React from "react";
 import { InfoIcon, PlaneIcon, SignalIcon, WifiOffIcon } from "lucide-react";
 import { ApiError, planeInfo } from "~/api.js";
 import { makerOf, typeLine } from "~/plane-facts.js";
-import { zoneName } from "~/tz.js";
+import { zoneName } from "~/zones.js";
 import { clock, dayLabel } from "~/util.js";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";

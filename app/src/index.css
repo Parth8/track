@@ -198,6 +198,7 @@
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
     scrollbar-gutter: stable;
+    &:has([data-full]) { scrollbar-gutter: auto; } /* a screen of its own covers the whole window */
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;

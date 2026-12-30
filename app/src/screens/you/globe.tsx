@@ -1,6 +1,9 @@
 import * as React from "react";
 import { tripRoutes } from "~/places.js";
+import { ExpandIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/app/bits";
+import { toast } from "@/components/app/toast";
 
 /** Every past trip as an arc between its two real places. Drawn again only when the places change. */
 export function Globe({ past }: { past: any[] }) {
@@ -33,6 +36,7 @@ export function Globe({ past }: { past: any[] }) {
       <h2 className="text-lg font-bold tracking-tight">Your travel globe</h2>
       <p className="text-sm text-muted-foreground">{n} route{n === 1 ? "" : "s"}. Drag to spin.</p>
       <div ref={box} className="mx-auto my-3 aspect-square w-full max-w-md [&_canvas]:size-full [&_canvas]:cursor-grab [&_canvas]:touch-pan-y [&>div]:size-full" />
+      <Button variant="secondary" size="lg" className="mb-3 w-full" onClick={() => import("./earth").then((m) => m.openEarth(got.routes), () => toast("The 3D globe needs a connection the first time."))}><ExpandIcon />See it in 3D</Button>
       {kinds.size > 1 ? <p className="flex justify-center gap-5 text-sm"><span className="flex items-center gap-2"><i aria-hidden className="size-2.5 rounded-full bg-train" />Trains</span><span className="flex items-center gap-2"><i aria-hidden className="size-2.5 rounded-full bg-primary" />Flights</span></p> : null}
       {got.missing ? <p className="mt-2 text-center text-[0.8125rem] text-muted-foreground">{got.missing} trip{got.missing === 1 ? " isn't" : "s aren't"} drawn: Track hasn't read where {got.missing === 1 ? "its stations are" : "their stations are"} yet.</p> : null}
     </Panel>

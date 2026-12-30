@@ -4,8 +4,12 @@ const root = document.documentElement.dataset;
 const dark = matchMedia("(prefers-color-scheme: dark)");
 export type Theme = "light" | "dark" | "auto";
 
+/** The strip around the page (the status bar, the browser's own bar) in the page's own colour. */
+const strip = () => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", root.theme === "dark" ? "#04060d" : "#f2f5f8");
+
 function apply() {
   root.theme = root.themeChoice === "dark" || (root.themeChoice === "auto" && dark.matches) ? "dark" : "light";
+  strip();
   looks.bump();
 }
 dark.addEventListener("change", () => root.themeChoice === "auto" && apply());

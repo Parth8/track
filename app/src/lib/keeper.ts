@@ -6,12 +6,12 @@ import { sharedRun } from "~/know.js";
 import { peek, put, watchAll } from "~/live.js";
 import { movedAway } from "~/move.js";
 import { resumeOnboard } from "~/onboard.js";
-import { checkRides } from "~/ride.js";
+import { checkRides, followRide } from "~/ride.js";
 import { withTravellerReports } from "~/run-end.js";
 import { VERSION } from "~/version.js";
 import { toast } from "@/components/app/toast";
 import { keepPin, pinToday } from "./pin";
-import { today } from "./router";
+import { onRoute, today } from "./router";
 
 /** What Track does by itself while it's open: trips recorded, filled in and checked, quietly and a few at a time. */
 
@@ -83,6 +83,16 @@ const lookForRides = () => {
   });
 };
 
+/** A link from someone on board: follow their phone's times, and take the code out of the address. */
+function takeRide() {
+  const at = new URL(location.href);
+  const code = at.searchParams.get("f");
+  if (!code) return;
+  if (followRide(at.searchParams.get("no") || "", at.searchParams.get("d") || "", code)) lookForRides();
+  at.searchParams.delete("f");
+  history.replaceState(history.state, "", at);
+}
+
 /* ---- a newer Track ---- */
 export async function updateApp() {
   try {
@@ -126,6 +136,8 @@ export function start() {
     const [, no, date] = key.split("|");
     kind === "flight" ? recordFlight(data) : recordRun(no, date, data);
   });
+  takeRide();
+  onRoute(takeRide);
   resumeOnboard();
   keepPin();
   setInterval(lookForRides, 5 * 60000);
