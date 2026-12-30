@@ -255,7 +255,7 @@ export function globe(routes, { label, ink }) {
   const size = new ResizeObserver(() => col && draw());
   size.observe(el);
   document.addEventListener("visibilitychange", wake);
-  document.addEventListener("uncovered", wake); // the 3D one over it has closed
+  document.addEventListener("covered", wake); // a screen over it opened, or closed
   const theme = new MutationObserver(() => (colours(), draw()));
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   // The painted earth, or the dotted one if it can't be; the trips wait for whichever it is
@@ -276,7 +276,7 @@ export function globe(routes, { label, ink }) {
       size.disconnect();
       theme.disconnect();
       document.removeEventListener("visibilitychange", wake);
-      document.removeEventListener("uncovered", wake);
+      document.removeEventListener("covered", wake);
     },
   };
 }

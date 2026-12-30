@@ -74,13 +74,41 @@ export function fit(points, size, box) {
   return { lon, lat, d: b, h: 0 };
 }
 
-/** A route as points off the ground: an arc for a flight, along the ground for a train. */
+const angle = (a, b) => Math.acos(clamp(dot(a, b), -1, 1));
+/** A path of any points as 73 evenly spaced ones; `upto` of its points in, how far along that is, 0 to 1. */
+export function evenly(line, upto = 0) {
+  const pts = line.map(([x, y]) => ball(x, y));
+  const sum = [0];
+  for (let i = 1; i < pts.length; i++) sum.push(sum[i - 1] + angle(pts[i - 1], pts[i]));
+  const all = sum.at(-1);
+  if (!all) return { pts: Array(73).fill(pts[0]), at: 0 };
+  let k = 0;
+  const out = Array.from({ length: 73 }, (_, i) => {
+    const want = (all * i) / 72;
+    while (k < pts.length - 2 && sum[k + 1] < want) k++;
+    return unit(mix(pts[k], pts[k + 1], clamp((want - sum[k]) / (sum[k + 1] - sum[k] || 1), 0, 1)));
+  });
+  return { pts: out, at: sum[Math.min(upto, sum.length - 1)] / all };
+}
+
+/** A route as points off the ground: an arc for a flight, along the ground for a train. `line`: the way it really goes. */
 export function arcOf(r) {
-  const flat = greatCircle(r.from, r.to, 72);
-  const pts = flat.length > 2 ? flat.map(([x, y]) => ball(x, y)) : Array(73).fill(ball(...r.from));
-  const far = Math.acos(clamp(dot(pts[0], pts.at(-1)), -1, 1));
+  const { pts } = evenly(r.line?.length > 1 ? r.line : greatCircle(r.from, r.to, 72));
+  const far = angle(pts[0], pts.at(-1));
   const lift = r.kind === "flight" ? Math.min(0.16, far * 0.2) : 0.0015;
   return { far, pts: pts.map((p, i) => p.map((v) => v * (1.0008 + lift * Math.sin((i / 72) * Math.PI)))) };
+}
+
+/** A live map's route (flight-view.js, train-view.js) for here: the way it really goes, and how far along it is while it's going. */
+export function fromMap(opts, kind, note) {
+  const ends = opts.ends || opts.stops;
+  const [a, b] = [ends[0], ends.at(-1)];
+  const here = opts.hideMarker ? null : opts.position;
+  const f = opts.fraction;
+  const done = opts.done || (here && f > 0 && f < 1 ? greatCircle(a.at, here, 48) : null);
+  const line = done ? [...done, ...(opts.ahead || greatCircle(here, b.at, 48))] : opts.line;
+  const at = done && here ? evenly(line, done.length - 1).at : null;
+  return { from: a.at, to: b.at, kind, ends: [a, b].map((s) => ({ code: s.name, name: s.name })), trips: 1, note, line, ...(at > 0.002 && at < 0.998 ? { at } : {}) };
 }
 
 /* ---------- the earth ---------- */
@@ -271,7 +299,8 @@ const often = (n) => (n >= 10 ? 2 : n >= 2 ? 1 : 0);
 const PLANE = "M10 0c0 .8-.9 1.2-2 1.2H4.6L.4 7.6h-2L.5 1.2h-4.3L-5.6 3.4h-1.7L-6.2 0l-1.1-3.4h1.7l1.8 2.2H.5L-1.6-7.6h2l4.2 6.4H8c1.1 0 2 .4 2 1.2z";
 
 /**
- * box: an element to fill. inks: a colour for each route in turn. routes: [{ from, to: [lon, lat], kind, trips, ends: [{ code, name }] }].
+ * box: an element to fill. inks: a colour for each route in turn. routes: [{ from, to: [lon, lat], kind, trips, ends: [{ code, name }] }],
+ * with { line: its real path, at: how far along it is now, 0 to 1 } for one on its way.
  * on: { ready(), pick(n), lost() }.
  */
 export async function space(box, routes, inks, on) {
@@ -346,14 +375,22 @@ export async function space(box, routes, inks, on) {
       if (!upto) continue;
       x.globalAlpha = chosen < 0 || chosen === i ? 1 : 0.28;
       const wide = [2.6, 3.6, 4.8][often(r.trips)] + (chosen === i ? 0.8 : 0);
-      x.beginPath();
-      let pen = false;
-      for (let k = 0; k <= upto; k++) {
-        const p = seen[i][k];
-        if (p) x[pen ? "lineTo" : "moveTo"](p[0], p[1]);
-        pen = !!p;
-      }
-      for (const [w, c] of [[wide + 2.4, EDGE], [wide, ink(i)]]) (x.lineWidth = w), (x.strokeStyle = c), x.stroke();
+      const trace = (a, b) => {
+        x.beginPath();
+        let pen = false;
+        for (let k = a; k <= b; k++) {
+          const p = seen[i][k];
+          if (p) x[pen ? "lineTo" : "moveTo"](p[0], p[1]);
+          pen = !!p;
+        }
+        for (const [w, c] of [[wide + 2.4, EDGE], [wide, ink(i)]]) (x.lineWidth = w), (x.strokeStyle = c), x.stroke();
+      };
+      const done = r.at == null ? 72 : Math.round(r.at * 72);
+      trace(0, Math.min(upto, done));
+      if (upto <= done) continue;
+      x.setLineDash([1, 9]); // still to come
+      trace(done, upto);
+      x.setLineDash([]);
     }
     // Places, then the plane or train on its way
     for (const t of towns.slice().reverse()) {
@@ -377,22 +414,24 @@ export async function space(box, routes, inks, on) {
     x.globalAlpha = 1;
     // On the route you picked, or a few of them, something is on its way
     const moving = ride ? [ride.i] : chosen >= 0 ? [chosen] : routes.length <= 6 ? order : [];
-    for (const i of still ? [] : moving) {
+    for (const i of moving) {
+      const now_ = !ride && routes[i].at != null; // where it really is
+      if (still && !now_) continue;
       const ms = 5200 + arcs[i].far * 5200;
-      const k = ride ? ride.at : ((now + i * 1700) % (ms + 900)) / ms;
+      const k = ride ? ride.at : now_ ? routes[i].at : ((now + i * 1700) % (ms + 900)) / ms;
       if (k > 1 || grown[i] < 1) continue;
       const spot = (v) => {
         const g = clamp(v, 0, 1) * 72;
         const n = Math.min(71, Math.floor(g));
         return c.see(mix(arcs[i].pts[n], arcs[i].pts[n + 1], g - n));
       };
-      const [a, p, b] = [spot(k - 0.012), spot(k), spot(k + 0.012)];
+      const [a, p, b] = [spot(Math.max(0, k - 0.012)), spot(k), spot(Math.min(1, k + 0.012))];
       if (!a || !p || !b) continue;
       x.save();
-      x.globalAlpha = Math.min(1, k * 14, (1 - k) * 14 + (ride ? 1 : 0));
+      x.globalAlpha = now_ ? 1 : Math.min(1, k * 14, (1 - k) * 14 + (ride ? 1 : 0));
       x.translate(p[0], p[1]);
       x.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]));
-      const big = ride ? 1.9 : 1.2;
+      const big = ride ? 1.9 : now_ ? 1.7 : 1.2;
       x.scale(big, big);
       x.shadowColor = "rgba(0,0,0,.55)";
       x.shadowBlur = 6 * dpr;
@@ -441,7 +480,7 @@ export async function space(box, routes, inks, on) {
     frame = 0;
     if (gone || document.hidden) return;
     if (earth.lost()) return on.lost?.();
-    const dt = Math.min(50, t - (last || t));
+    const dt = Math.min(200, t - (last || t)); // a slow phone sees fewer frames, not slower ones
     last = t;
     born += dt;
     if (going) {
@@ -611,6 +650,40 @@ export async function space(box, routes, inks, on) {
       realTo = on ? 1 : 0;
       if (still) real = realTo;
       poke();
+    },
+    /** What's on the screen as a picture, with words at its foot. → a PNG, or null */
+    async picture({ title, sub }) {
+      await document.fonts.load('700 34px "Comfortaa Variable"').catch(() => {});
+      if (gone) return null;
+      const was = foot;
+      foot = 70; // names may go where the cards were
+      const c = cameraAt(cam, size, mid);
+      earth.draw(c, size, mid, ease(real), dpr);
+      overlay(c, performance.now());
+      const out = Object.assign(document.createElement("canvas"), { width: over.width, height: over.height });
+      const y = out.getContext("2d");
+      y.drawImage(under, 0, 0);
+      y.drawImage(over, 0, 0);
+      foot = was;
+      poke();
+      y.scale(dpr, dpr);
+      const dark = y.createLinearGradient(0, size.h - 220, 0, size.h);
+      dark.addColorStop(0, "rgba(2,3,10,0)");
+      dark.addColorStop(1, "rgba(2,3,10,.92)");
+      y.fillStyle = dark;
+      y.fillRect(0, size.h - 220, size.w, 220);
+      y.fillStyle = "#fff";
+      let big = 34;
+      do y.font = `700 ${big}px "Comfortaa Variable", "Geist Variable", system-ui, sans-serif`;
+      while (y.measureText(title).width > size.w - 48 && --big > 16);
+      y.fillText(title, 24, size.h - 72);
+      y.font = '500 15px "Geist Variable", system-ui, sans-serif';
+      y.globalAlpha = 0.85;
+      y.fillText(sub, 24, size.h - 46);
+      y.font = '500 12px "Geist Variable", system-ui, sans-serif';
+      y.globalAlpha = 0.6;
+      y.fillText("trackapp.dev · Earth by NASA Earth Observatory", 24, size.h - 22);
+      return new Promise((ok) => out.toBlob(ok, "image/png"));
     },
     end() {
       gone = true;

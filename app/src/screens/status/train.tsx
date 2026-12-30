@@ -141,7 +141,7 @@ export function Train({ run, stop, journey, acts, now, after, here, head }: { he
           ) : null}
         </Panel>
         {v.canBoard ? <Onboard trip={journey} /> : null}
-        {v.map ? <RouteMap opts={v.map.opts} label={v.map.label} badge="From last report" note="Position is placed on the line from the last reported station." /> : null}
+        {v.map ? <RouteMap seen={run.status.lastUpdated} earth={`Train ${run.number}`} opts={v.map.opts} label={v.map.label} badge="From last report" note="Position is placed on the line from the last reported station." /> : null}
         {v.going ? <RunInsight stops={v.run.stops} stop={mine.code} live={v.going} /> : null}
         {run.number && run.date ? <RecentRuns no={run.number} date={run.date} stop={mine.code} name={mine.name} /> : null}
       </div>

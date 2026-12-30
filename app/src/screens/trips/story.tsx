@@ -110,7 +110,7 @@ function TrainStory({ j }: { j: any }) {
   const at = st.findIndex((x) => x.d === worst);
   return (
     <>
-      {st.length > 1 && g[st[0].c] && g[st.at(-1).c] && line.length > 1 ? <RouteMap label={`${st[0].n} to ${st.at(-1).n}, through ${st.length - 2} halts`} badge={`${st[0].c} to ${st.at(-1).c}`} opts={{ mode: "train", line, fraction: 1, stops: st.filter((s) => g[s.c]).map((s) => ({ at: [g[s.c][1], g[s.c][0]], name: s.n })), still: true }} /> : null}
+      {st.length > 1 && g[st[0].c] && g[st.at(-1).c] && line.length > 1 ? <RouteMap earth={`${st[0].n} to ${st.at(-1).n}`} label={`${st[0].n} to ${st.at(-1).n}, through ${st.length - 2} halts`} badge={`${st[0].c} to ${st.at(-1).c}`} opts={{ mode: "train", line, fraction: 1, stops: st.filter((s) => g[s.c]).map((s) => ({ at: [g[s.c][1], g[s.c][0]], name: s.n })), still: true }} /> : null}
       <Replay j={j} />
       {st.length > 1 ? (
         <>
@@ -190,7 +190,7 @@ function FlightStory({ j }: { j: any }) {
   const u = rec.usual;
   return (
     <>
-      {a && b ? <RouteMap label={flown ? `The path it flew, ${j.from.name} to ${j.to.name}` : `${j.from.name} to ${j.to.name} on the map`} badge={flown ? "The path it flew" : `${j.from.code} to ${j.to.code}`} opts={{ mode: "flight", line: [[a[1], a[0]], ...(flown ? track.map((p) => [p[0], p[1]]) : []), [b[1], b[0]]], fraction: 1, stops: [], still: true }} /> : null}
+      {a && b ? <RouteMap earth={`${j.from.name} to ${j.to.name}`} label={flown ? `The path it flew, ${j.from.name} to ${j.to.name}` : `${j.from.name} to ${j.to.name} on the map`} badge={flown ? "The path it flew" : `${j.from.code} to ${j.to.code}`} opts={{ mode: "flight", line: [[a[1], a[0]], ...(flown ? track.map((p) => [p[0], p[1]]) : []), [b[1], b[0]]], fraction: 1, stops: [], ends: [{ name: j.from.name, at: [a[1], a[0]] }, { name: j.to.name, at: [b[1], b[0]] }], still: true }} /> : null}
       <Replay j={j} />
       {tiles.some(Boolean) ? <><SectionTitle>The flight in numbers</SectionTitle><Panel><Tiles list={tiles as any} /></Panel></> : null}
       {pts ? (

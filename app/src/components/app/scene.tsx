@@ -226,10 +226,14 @@ function Land() {
 }
 /** Stops a drawing while it's out of sight. */
 function watchOut(el: SVGSVGElement) {
-  const eye = new IntersectionObserver(([e]) => {
-    el.toggleAttribute("data-away", !e.isIntersecting);
-    e.isIntersecting ? el.unpauseAnimations() : el.pauseAnimations();
-  });
+  let near = false;
+  const look = () => {
+    const on = near && !("covered" in document.documentElement.dataset);
+    el.toggleAttribute("data-away", !on);
+    on ? el.unpauseAnimations() : el.pauseAnimations();
+  };
+  const eye = new IntersectionObserver(([e]) => ((near = e.isIntersecting), look()));
   eye.observe(el);
-  return () => eye.disconnect();
+  document.addEventListener("covered", look);
+  return () => (eye.disconnect(), document.removeEventListener("covered", look));
 }

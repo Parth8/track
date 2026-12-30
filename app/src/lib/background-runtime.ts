@@ -272,6 +272,7 @@ const watchPage = () => {
     }
   };
   document.addEventListener("visibilitychange", all, { signal });
+  document.addEventListener("covered", all, { signal }); // a screen of its own opened over the page, or closed
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener(
     "change",
     all,
@@ -523,7 +524,8 @@ const start = (
     (options.speed ?? 1) !== 0 &&
     !reduced() &&
     !document.hidden &&
-    instance.inView;
+    instance.inView &&
+    !(document.documentElement.dataset.covered !== undefined && root.closest("#root"));
 
   const now = () => {
     if (options.time !== undefined) {

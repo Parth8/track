@@ -107,6 +107,18 @@ function Sheet({ it }: { it: Item }) {
   const latest = React.useRef(() => {});
   // Back asks too, before what you typed is lost; and if you stay, Back can close it again
   React.useEffect(() => (it.open ? openOverlay(() => latest.current()) : undefined), [it.open, stays]);
+  // A screen of its own hides the page: everything moving under it rests until it closes
+  React.useEffect(() => {
+    if (!it.full || !it.open) return;
+    const root = document.documentElement;
+    const say = () => document.dispatchEvent(new Event("covered"));
+    const t = setTimeout(() => ((root.dataset.covered = ""), say()), 350); // once it has faded in
+    return () => {
+      clearTimeout(t);
+      delete root.dataset.covered;
+      say();
+    };
+  }, [it.full, it.open]);
   const leave = async (o: boolean) => {
     if (o) return;
     if (it.dirty?.() && !(await ask({ title: "Close without saving?", body: "What you typed here will be lost.", action: "Close" }))) return stay();

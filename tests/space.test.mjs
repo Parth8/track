@@ -1,7 +1,7 @@
 // The camera of the 3D earth (js/space.js): sums that can go wrong without a page error.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { arcOf, ball, cameraAt, FAR, fit, NEAR, tilesFor } from "../js/space.js";
+import { arcOf, ball, cameraAt, FAR, fit, fromMap, NEAR, tilesFor } from "../js/space.js";
 
 const size = { w: 390, h: 844 };
 const box = { l: 44, r: 346, t: 118, b: 460 };
@@ -42,4 +42,17 @@ test("space: the four close pictures lie round the place, across the date line t
   assert.deepEqual(tilesFor({ lon: 77, lat: 20 }, { cols: 16, rows: 8 }), [10, 2]);
   assert.deepEqual(tilesFor({ lon: 179, lat: -80 }, { cols: 8, rows: 4 }), [7, 2]);
   assert.deepEqual(tilesFor({ lon: -179, lat: 89 }, { cols: 8, rows: 4 }), [7, 0]);
+});
+
+test("space: a live flight lies on the path it flew, with the plane where it is", () => {
+  const stops = [{ name: "Delhi", at: DEL }, { name: "Bengaluru", at: BLR }];
+  const here = [78, 21];
+  const on = fromMap({ stops, done: [DEL, [77.6, 25], here], ahead: [here, BLR], position: here, fraction: 0.5 }, "flight", "Live position");
+  assert.ok(on.at > 0.45 && on.at < 0.55, on.at);
+  const p = arcOf(on).pts[Math.round(on.at * 72)];
+  assert.ok(Math.abs(Math.atan2(p[0], p[2]) * 57.2958 - 78) < 0.4);
+  const guess = fromMap({ stops, position: here, fraction: 0.5, line: [DEL, BLR] }, "flight", "Estimated position");
+  assert.ok(guess.at > 0.4 && guess.at < 0.6);
+  assert.equal(fromMap({ stops, position: DEL, fraction: 0, line: [DEL, BLR] }, "flight", "Waiting").at, undefined);
+  assert.equal(fromMap({ stops: [], ends: stops, fraction: 1, line: [DEL, BLR] }, "flight", "Flown").at, undefined);
 });

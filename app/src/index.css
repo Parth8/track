@@ -206,6 +206,7 @@
     scrollbar-gutter: stable;
     &:has([data-full]) { scrollbar-gutter: auto; } /* a screen of its own covers the whole window */
   }
+  html[data-covered] #root { visibility: hidden; [data-sonner-toaster] { visibility: visible; } } /* a screen of its own is over all of it */
   body {
     @apply bg-background font-sans text-foreground antialiased;
     overflow-x: clip;

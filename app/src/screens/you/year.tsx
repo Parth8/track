@@ -12,7 +12,7 @@ import { HOME } from "~/move.js";
 import { Button } from "@/components/ui/button";
 import { present } from "@/components/app/present";
 import { toast } from "@/components/app/toast";
-import { saveFile } from "@/lib/share";
+import { sendFile } from "@/lib/share";
 import { openAdd } from "@/lib/sheets";
 import { cn } from "@/lib/utils";
 
@@ -23,17 +23,6 @@ function picture(scene: any) {
   const c = Object.assign(document.createElement("canvas"), { width: 1080, height: 1920 });
   frame(c.getContext("2d", { alpha: false })!, { scene, t: scene.pose || (scene.id === "open" ? 6 : 12), H: 1920, C: INK, mark: true } as any);
   return new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
-}
-async function sendFile(blob: Blob | null, name: string, text: string) {
-  if (!blob) return toast("Couldn't make that picture here.");
-  const file = new File([blob], name, { type: blob.type });
-  try {
-    if (navigator.canShare?.({ files: [file] })) return void (await navigator.share({ files: [file], text }));
-  } catch (e) {
-    if ((e as Error).name === "AbortError") return;
-  }
-  saveFile(blob, name);
-  toast(blob.type.startsWith("image/") ? "Picture saved" : "Video saved");
 }
 /** A year as a link: everything in it sits after the #, which a browser never sends anywhere. */
 async function sendYear(text: string, packed: string) {

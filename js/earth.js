@@ -47,19 +47,21 @@ void main() {
   o += vec4(air * a, a);
 }`;
 
-const picture = (name) =>
-  new Promise((ok, no) => {
+const picture = async (name) => {
+  if (globalThis.createImageBitmap) return createImageBitmap(await fetch(`/earth/${name}.webp`).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`${name} ${r.status}`)))));
+  return new Promise((ok, no) => {
     const i = new Image();
     i.onload = () => i.decode().then(() => ok(i), () => ok(i));
     i.onerror = no;
     i.src = `/earth/${name}.webp`;
   });
+};
 
 /** Where the sun is overhead, as a direction from the middle of the earth. */
 const toward = ([lon, lat]) => ((lon *= Math.PI / 180), (lat *= Math.PI / 180), [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)]);
 
 /**
- * size: "-large" for a ball that fills more than a phone's width.
+ * size: "-large" for a day that stays sharp on a ball wider than a phone (its night is lights on black: one size does).
  * → { draw({ w, h, cx, cy, r, lon, lat, sun: [lon, lat] }) → a canvas w by h, end } or null.
  * Sizes in its own pixels; what faces you in degrees.
  */
@@ -67,7 +69,7 @@ export async function earth(size = "") {
   const canvas = document.createElement("canvas");
   const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true });
   if (!gl) return null;
-  const pictures = await Promise.all([picture(`day${size}`), picture(`night${size}`)]).catch(() => null);
+  const pictures = await Promise.all([picture(`day${size}`), picture("night")]).catch(() => null);
   if (!pictures || gl.isContextLost()) return null;
   const prog = gl.createProgram();
   for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
@@ -90,6 +92,7 @@ export async function earth(size = "") {
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
     gl.generateMipmap(gl.TEXTURE_2D);
+    img.close?.(); // the chip has it now
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.uniform1i(i ? at.night : at.day, i);

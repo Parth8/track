@@ -1,8 +1,9 @@
 import * as React from "react";
-import { BedDoubleIcon, BookmarkIcon, CalendarPlusIcon, LocateFixedIcon, LocateIcon, MapPinIcon, PencilIcon, PlusIcon, ShareIcon, Trash2Icon } from "lucide-react";
+import { BedDoubleIcon, BookmarkIcon, CalendarPlusIcon, ExpandIcon, LocateFixedIcon, LocateIcon, MapPinIcon, PencilIcon, PlusIcon, ShareIcon, Trash2Icon } from "lucide-react";
 import { duration, fmtMin, IST, LATE_FROM } from "~/util.js";
 import { calendar } from "~/ics.js";
 import { isFlight, isLiveNow, tripStage } from "~/journeys.js";
+import { haversine } from "~/flight-view.js";
 import { knockOns } from "~/knock-on.js";
 import { shortLink } from "~/links.js";
 import { get } from "~/live.js";
@@ -56,6 +57,12 @@ export function Journey({ plan, legs, sharedId }: { plan: any; legs: any[]; shar
   const zones = legs.filter((l) => l.dep).flatMap((l) => [l.tz || IST, l.arrTz || l.tz || IST]);
   const zoneOnce = zones.length > 0 && foreign(tz0) && zones.every((z) => sameZone(z, tz0));
   const drawn = legs.filter(placed);
+  // From space a cab across town is a dot: only the legs that go somewhere
+  const far = drawn.filter((l) => !isStay(l) && haversine(l.from.lat, l.from.lon, l.to.lat, l.to.lon) > 25);
+  const inSpace = () => import("@/screens/you/earth").then((m) => m.openEarth(far.map((l) => ({
+    from: [l.from.lon, l.from.lat], to: [l.to.lon, l.to.lat], kind: l.mode === "flight" ? "flight" : "train", Icon: modeOf(l.mode).Icon, trips: 1,
+    ends: [l.from, l.to].map((p) => ({ code: p.code || p.name, name: placeName(p) })), note: [legTitle(l), l.dep ? dayShort(l.dep, l.tz || IST) : null].filter(Boolean).join(", "),
+  })), name), () => toast("The 3D earth needs a connection the first time."));
   const off = legs.filter((l) => !placed(l));
   const nx = legNow(legs, states);
   const [me, follow, locate] = useFollow();
@@ -75,6 +82,7 @@ export function Journey({ plan, legs, sharedId }: { plan: any; legs: any[]; shar
             <Panel className="relative h-80 overflow-hidden p-0 md:h-[28rem]">
               <Lost><React.Suspense fallback={<Skeleton className="size-full rounded-none" />}><JourneyMap legs={drawn.map((l) => ({ ...l, state: states[legs.indexOf(l)] }))} me={me} follow={follow} /></React.Suspense></Lost>
               <Button variant="secondary" size="sm" aria-pressed={follow} onClick={locate} className="glass absolute top-3 left-3 z-10 rounded-full text-foreground">{follow ? <LocateFixedIcon className="text-link" /> : <LocateIcon />}{follow ? "Following you" : "Show me on the map"}</Button>
+              {far.length ? <Button size="sm" variant="secondary" aria-label="See it on the 3D earth" className="glass tap absolute top-3 right-3 z-10 rounded-full text-foreground" onClick={inSpace}><ExpandIcon />3D</Button> : null}
             </Panel>
           ) : null}
           {off.length ? <p className="px-1 text-sm text-muted-foreground">{off.length === legs.length ? "Nothing here is on the map yet" : off.length === 1 ? `${legTitle(off[0])} isn't on the map` : `${countLegs(off).replace(" · ", " and ")} aren't on the map`}: a place typed by name goes on it when you pick it from the suggestions.</p> : null}

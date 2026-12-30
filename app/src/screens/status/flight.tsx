@@ -51,7 +51,7 @@ export function Flight({ f, journey, now, after, head }: { head?: React.Ref<HTML
   const { phase, arr } = v;
   const parts: Record<string, React.ReactNode> = {
     route: <Route key="route" v={v} />,
-    map: v.map ? <RouteMap key="map" opts={v.map.opts} label={v.map.label} badge={v.map.badge} live={v.map.live} note={v.map.note} tall={v.map.tall} /> : null,
+    map: v.map ? <RouteMap key="map" seen={v.map.live ? v.f.position?.at : null} earth={`${v.f.number}, ${v.depCity} to ${v.arrCity}`} opts={v.map.opts} label={v.map.label} badge={v.map.badge} live={v.map.live} note={v.map.note} tall={v.map.tall} /> : null,
     stats: v.stats.length ? <Stats key="stats" list={v.stats} /> : null,
     profile: phase === "air" ? <Profile key="profile" v={v} /> : null,
     belt: phase === "landed" && arr.belt ? <Belt key="belt" belt={arr.belt} /> : null,

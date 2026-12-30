@@ -1,23 +1,29 @@
 import * as React from "react";
-import { PlaneIcon, SquareIcon, SunMoonIcon, TrainFrontIcon, XIcon } from "lucide-react";
-import { space } from "~/space.js";
+import { type LucideIcon, PlaneIcon, ShareIcon, SquareIcon, SunMoonIcon, TrainFrontIcon, XIcon } from "lucide-react";
+import { fromMap, space } from "~/space.js";
 import { prefersReducedMotion } from "~/util.js";
 import { Button } from "@/components/ui/button";
 import { Carousel, type CarouselApi, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { Spinner } from "@/components/ui/spinner";
 import { Toggle } from "@/components/ui/toggle";
 import { present } from "@/components/app/present";
+import { sendFile } from "@/lib/share";
 import { shortName } from "@/lib/trip";
 import { cn } from "@/lib/utils";
 
-type Route = { from: [number, number]; to: [number, number]; kind: "train" | "flight"; ends: { code: string; name: string }[]; trips: number };
+type Route = { from: [number, number]; to: [number, number]; kind: "train" | "flight"; ends: { code: string; name: string }[]; trips: number; /** What its card says, when that isn't how often */ note?: string; Icon?: LucideIcon; line?: [number, number][]; at?: number };
 
 const BANDS = ["#2f5dff", "#4fc3ff", "#3fdca4", "#ffd23f", "#ff8a35", "#ff4d6d"];
 
-/** Your travel from space (js/space.js draws it), a card for each route at its foot. */
-export const openEarth = (routes: Route[]) => present({ title: "Your travels in 3D", full: "dark", body: (close) => <Earth routes={routes.map((r) => ({ ...r, ends: r.ends.map((e) => ({ ...e, name: shortName(e.name).replace(/ (Jn|Junction)$/i, "") })) }))} close={close} /> });
+/** Your travel from space (js/space.js draws it), a card for each route at its foot. `title`: what its picture is called. */
+export const openEarth = (routes: Route[], title = "My travels") => present({ title: `${title} in 3D`, full: "dark", body: (close) => <Earth title={title} routes={routes.map((r) => ({ ...r, ends: r.ends.map((e) => ({ ...e, name: shortName(e.name).replace(/ (Jn|Junction)$/i, "") })) }))} close={close} /> });
 
-function Earth({ routes, close }: { routes: Route[]; close: () => void }) {
+/** The run or flight on a live map, on its real path. */
+export const openMap = (opts: any, kind: "train" | "flight", title: string, note: string) => openEarth([fromMap(opts, kind, note)], title);
+
+const words = (r: Route) => r.note || `${r.trips} trip${r.trips === 1 ? "" : "s"}`;
+
+function Earth({ routes, title, close }: { routes: Route[]; title: string; close: () => void }) {
   const box = React.useRef<HTMLDivElement>(null);
   const globe = React.useRef<Awaited<ReturnType<typeof space>> | null>(null);
   const foot = React.useRef<HTMLDivElement>(null);
@@ -28,11 +34,15 @@ function Earth({ routes, close }: { routes: Route[]; close: () => void }) {
   const [real, setReal] = React.useState(false);
   const [flying, setFlying] = React.useState(false);
   const turnTo = React.useRef((_: number) => {});
-  turnTo.current = (n) => api?.scrollTo(n + 1);
+  // "All of them" leads, when there's more than one
+  const cards: (Route | null)[] = routes.length > 1 ? [null, ...routes] : routes;
+  const first = cards.length - routes.length;
+  const r = cards[at];
+  turnTo.current = (n) => api?.scrollTo(n + first);
+  const share = async () => sendFile(await (globe.current?.picture({ title: r && first ? `${r.ends[0].name} to ${r.ends[1].name}` : title, sub: r ? words(r) : `${routes.length} routes${routes.some((x) => x.note) ? "" : `, ${trips} trips`}` }) ?? null), "track-earth.png", "");
   React.useEffect(() => {
     let gone = false;
     let sizes: ResizeObserver | undefined;
-    document.documentElement.dataset.covered = ""; // the globe under this one rests (globe.js)
     set("loading");
     space(box.current!, routes, BANDS, { ready: () => set("ready"), pick: (n: number) => turnTo.current(n), lost: () => set("failed") }).then((g) => {
       if (gone) return g.end();
@@ -47,8 +57,6 @@ function Earth({ routes, close }: { routes: Route[]; close: () => void }) {
       globe.current?.end();
       globe.current = null;
       box.current?.replaceChildren();
-      delete document.documentElement.dataset.covered;
-      document.dispatchEvent(new Event("uncovered"));
     };
   }, [tries]);
   React.useEffect(() => {
@@ -57,16 +65,16 @@ function Earth({ routes, close }: { routes: Route[]; close: () => void }) {
       const i = api.selectedScrollSnap();
       setAt(i);
       setFlying(false);
-      globe.current?.pick(i - 1);
+      globe.current?.pick(i - first);
     };
     api.on("select", turn);
     return () => void api.off("select", turn);
-  }, [api]);
+  }, [api, first]);
   const glass = "rounded-full bg-black/45 text-white backdrop-blur-xl hover:bg-black/65 hover:text-white";
   const trips = routes.reduce((n, r) => n + r.trips, 0);
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden bg-[#02030a] text-white">
-      <div ref={box} role="img" aria-label={`The earth, with your ${routes.length} route${routes.length === 1 ? "" : "s"} on it`} className={cn("absolute inset-0 cursor-grab transition-opacity duration-700 active:cursor-grabbing", state !== "ready" && "opacity-0")} />
+      <div ref={box} role="img" aria-label={`The earth, with ${routes.length === 1 ? `${routes[0].ends[0].name} to ${routes[0].ends[1].name}` : `your ${routes.length} routes`} on it`} className={cn("absolute inset-0 cursor-grab transition-opacity duration-700 active:cursor-grabbing", state !== "ready" && "opacity-0")} />
       {state === "ready" ? null : (
         <div role="status" className="absolute inset-0 grid place-items-center content-center gap-3 p-8 text-center text-white/75">
           {state === "loading" ? <><Spinner className="size-7" />Bringing the earth</> : <>The 3D globe couldn't be drawn just now. The one on You still works.<Button variant="secondary" onClick={again}>Try again</Button></>}
@@ -74,28 +82,31 @@ function Earth({ routes, close }: { routes: Route[]; close: () => void }) {
       )}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-4 pt-[max(1rem,env(safe-area-inset-top))] [&>*]:pointer-events-auto">
         <Toggle pressed={real} onPressedChange={(v) => (setReal(v), globe.current?.light(v))} className={cn(glass, "h-11 gap-2 px-4 font-semibold data-[state=on]:bg-white data-[state=on]:text-[#0d1033]")}><SunMoonIcon />Day and night now</Toggle>
-        <Button size="icon" variant="ghost" aria-label="Close" className={cn(glass, "size-11 [&_svg]:size-5")} onClick={close}><XIcon /></Button>
+        <div className="flex gap-2">
+          {state === "ready" ? <Button size="icon" variant="ghost" aria-label="Share a picture" className={cn(glass, "size-11 [&_svg]:size-5")} onClick={share}><ShareIcon /></Button> : null}
+          <Button size="icon" variant="ghost" aria-label="Close" className={cn(glass, "size-11 [&_svg]:size-5")} onClick={close}><XIcon /></Button>
+        </div>
       </div>
       <div ref={foot} className="pointer-events-none absolute inset-x-0 bottom-0 [&_button]:pointer-events-auto [&_[data-slot=carousel]]:pointer-events-auto bg-gradient-to-t from-[#04060d]/85 to-transparent pt-16 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        {at && !prefersReducedMotion() ? (
+        {r && !prefersReducedMotion() ? (
           <div className="mb-3 flex justify-center">
-            <Button size="lg" className="h-12 rounded-full bg-white px-6 font-semibold text-[#0d1033] shadow-xl hover:bg-white/90" onClick={() => (flying ? globe.current?.land() : (setFlying(true), globe.current?.fly(at - 1, () => setFlying(false))))}>
-              {flying ? <SquareIcon className="fill-current" /> : routes[at - 1].kind === "train" ? <TrainFrontIcon /> : <PlaneIcon />}
-              {flying ? "Stop" : routes[at - 1].kind === "train" ? "Ride this route" : "Fly this route"}
+            <Button size="lg" className="h-12 rounded-full bg-white px-6 font-semibold text-[#0d1033] shadow-xl hover:bg-white/90" onClick={() => (flying ? globe.current?.land() : (setFlying(true), globe.current?.fly(at - first, () => setFlying(false))))}>
+              {flying ? <SquareIcon className="fill-current" /> : r.kind === "train" ? <TrainFrontIcon /> : <PlaneIcon />}
+              {flying ? "Stop" : r.kind === "train" ? "Ride this route" : "Fly this route"}
             </Button>
           </div>
         ) : null}
         <Carousel setApi={setApi} opts={{ align: "center", containScroll: false }} aria-label="Your routes">
           <CarouselContent className="ml-0">
-            {[null, ...routes].map((r, i) => {
-              const I = r?.kind === "train" ? TrainFrontIcon : PlaneIcon;
+            {cards.map((r, i) => {
+              const I = r?.Icon || (r?.kind === "train" ? TrainFrontIcon : PlaneIcon);
               return (
                 <CarouselItem key={i} className="basis-auto px-1.5">
                   <button type="button" aria-pressed={at === i} onClick={() => api?.scrollTo(i)} className={cn("tap flex h-full w-72 items-center gap-3 rounded-3xl p-4 text-left backdrop-blur-xl transition-colors outline-none focus-visible:ring-3 focus-visible:ring-white/60", at === i ? "bg-white text-[#0d1033]" : "bg-black/45 text-white")}>
-                    {r ? <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full text-[#0d1033] [&_svg]:size-5" style={{ background: BANDS[(i - 1) % 6] }}><I /></span> : <span aria-hidden className="flex size-10 shrink-0 flex-col overflow-hidden rounded-full">{BANDS.map((c) => <i key={c} className="flex-1" style={{ background: c }} />)}</span>}
+                    {r ? <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full text-[#0d1033] [&_svg]:size-5" style={{ background: BANDS[(i - first) % 6] }}><I /></span> : <span aria-hidden className="flex size-10 shrink-0 flex-col overflow-hidden rounded-full">{BANDS.map((c) => <i key={c} className="flex-1" style={{ background: c }} />)}</span>}
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{r ? `${r.ends[0].name} to ${r.ends[1].name}` : `All ${routes.length} route${routes.length === 1 ? "" : "s"}`}</span>
-                      <span className="block text-sm opacity-70">{r ? `${r.trips} trip${r.trips === 1 ? "" : "s"}` : `${trips} trips`}</span>
+                      <span className="block text-sm opacity-70">{r ? words(r) : routes.some((x) => x.note) ? "The whole way" : `${trips} trips`}</span>
                     </span>
                   </button>
                 </CarouselItem>

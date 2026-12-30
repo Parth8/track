@@ -293,6 +293,18 @@ const flows = {
     }
     assert.equal(await p.evaluate(() => "covered" in document.documentElement.dataset), false);
   },
+  async "a live flight from space: its card says when, a picture of it is saved, and the page is back after"(p) {
+    await p.goto(`${site.url}?m=flight&no=6E902&d=${day}`);
+    await button(p, "See it on the 3D earth").click();
+    const all = p.getByRole("dialog");
+    await all.getByText("Bringing the earth").waitFor({ state: "detached" });
+    await all.getByText(/^Live position, \d/).waitFor();
+    const [file] = await Promise.all([p.waitForEvent("download"), all.getByRole("button", { name: "Share a picture" }).click()]);
+    assert.equal(file.suggestedFilename(), "track-earth.png");
+    await said(p, "Picture saved");
+    await all.getByRole("button", { name: "Close" }).click();
+    await p.getByRole("button", { name: "Back" }).waitFor(); // hidden while the earth was over it
+  },
   async "only past trips: somewhere to go next, your ways again, and your year"(p) {
     await p.goto(site.url);
     await p.evaluate(() => localStorage.setItem("journeys", JSON.stringify(JSON.parse(localStorage.getItem("journeys")).filter((j) => Date.parse(j.arr || j.dep) < Date.now() - 864e5))));

@@ -58,3 +58,16 @@ export function saveFile(blob: Blob, name: string) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+
+/** A picture or a film: to the share sheet, or saved where there isn't one. */
+export async function sendFile(blob: Blob | null, name: string, text: string) {
+  if (!blob) return toast("Couldn't make that picture here.");
+  const file = new File([blob], name, { type: blob.type });
+  try {
+    if (navigator.canShare?.({ files: [file] })) return void (await navigator.share({ files: [file], text }));
+  } catch (e) {
+    if ((e as Error).name === "AbortError") return;
+  }
+  saveFile(blob, name);
+  toast(blob.type.startsWith("image/") ? "Picture saved" : "Video saved");
+}
