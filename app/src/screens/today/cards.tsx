@@ -9,7 +9,7 @@ import { replayOf } from "~/places.js";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
-import { Panel, SectionTitle } from "@/components/app/bits";
+import { Panel } from "@/components/app/bits";
 import { TrackMark } from "@/components/app/bands";
 import { Knock } from "@/components/app/knock";
 import { Poster } from "@/components/app/poster";
@@ -18,7 +18,6 @@ import { hrefOf, linkTo, navigate } from "@/lib/router";
 import { openAdd, openAddPass, openDetail, openReplay, openWallet } from "@/lib/sheets";
 import { justArrived, putAway } from "@/lib/stamped";
 import { passes, useNow, usePlans, useTrips } from "@/lib/store";
-import { cn } from "@/lib/utils";
 import { endOfTrip, flightNoOf, kindOf, shortName } from "@/lib/trip";
 
 /** One line that takes you somewhere: icon, what, and a little about it. */
@@ -40,7 +39,7 @@ export const Row = ({ Icon, title, sub, over, tint = "bg-accent text-accent-fore
 
 export const FirstTrip = () => (
   <Panel className="items-start gap-5 p-6" aria-labelledby="first-trip">
-    <TrackMark draw className="size-20" />
+    <TrackMark className="size-20 shadow-lg" />
     <div>
       <h2 id="first-trip" className="poster text-3xl">Save your first trip</h2>
       <p className="mt-1 text-muted-foreground">Today then shows it as a pass: live times, the platform or gate, and for flights, your boarding pass.</p>
@@ -65,33 +64,6 @@ export function Later() {
       </Poster>
       {next ? <Row Icon={CalendarIcon} title={`Next: ${[next.from.name, endOfTrip(next).name].map(shortName).filter(Boolean).join(" to ")}`} sub={`${dayLabel(next.dep, next.depTz || IST)} · ${isFlight(next) ? "Flight" : "Train"} ${flightNoOf(next.no)}`} onClick={() => openDetail(next.id)} /> : null}
     </>
-  );
-}
-
-/** The ways you've been, as stubs to go again: tap one to look it up. */
-export function Again() {
-  const past: any[] = useTrips("past").filter((j: any) => !j.for);
-  const ways = new Map<string, { j: any; n: number }>();
-  for (const j of past) {
-    const k = `${kindOf(j)}${j.from.code}${j.to.code}`;
-    ways.set(k, { j: ways.get(k)?.j || j, n: (ways.get(k)?.n || 0) + 1 });
-  }
-  const list = [...ways.values()].slice(0, 8);
-  if (!list.length) return null;
-  return (
-    <section aria-labelledby="again">
-      <SectionTitle id="again">Go again</SectionTitle>
-      <ul className="scrollbar-none -mx-4 mt-3 flex snap-x scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-3">
-        {list.map(({ j, n }) => (
-          <li key={kindOf(j) + j.from.code + j.to.code} className="snap-start">
-            <a {...linkTo({ m: kindOf(j), by: "route", from: j.from.code, to: j.to.code })} aria-label={`${shortName(j.from.name)} to ${shortName(j.to.name)}, ${n} trip${n === 1 ? "" : "s"}. Look it up again`} className={cn("press flex h-40 w-42 flex-col justify-between rounded-3xl p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60", "hue-soft", isFlight(j) ? "hue-flight" : "hue-train")}>
-              <span className="flex items-center justify-between"><span aria-hidden className="sticker">{isFlight(j) ? <PlaneIcon className="fill-current" /> : <TrainFrontIcon />}</span><small className="tn rounded-full bg-foreground/8 px-2 py-0.5 text-xs font-semibold">{n} trip{n === 1 ? "" : "s"}</small></span>
-              <span><b className="flex items-center gap-1 text-xl leading-none font-bold tracking-tight">{j.from.code}<ArrowRightIcon className="size-4" />{j.to.code}</b><span className="mt-1.5 block truncate text-[0.8125rem] font-medium opacity-80">{shortName(j.from.name)} to {shortName(j.to.name)}</span></span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

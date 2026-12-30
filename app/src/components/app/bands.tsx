@@ -22,20 +22,16 @@ export function Way({ done, children, className }: { done: number; children?: Re
   );
 }
 
-/** Track's mark: six tracks climbing one S-bend, side by side. `draw` lays them one after another. */
-export function TrackMark({ className, draw }: { className?: string; draw?: boolean }) {
-  return (
-    <svg viewBox="0 0 64 64" aria-hidden className={cn("size-10", className)} fill="none" strokeWidth={5.2}>
-      {BANDS.map((c, i) => {
-        const r = 4 + i * 5; // the first bend turns up, the second away: what's tight on one is wide on the other
-        const w = 33 - r;
-        const d = `M${draw ? -4 : -90} ${32 + r}H15.5A${r} ${r} 0 0 0 ${15.5 + r} 32A${w} ${w} 0 0 1 48.5 ${32 - w}H68`;
-        return draw ? (
-          <motion.path key={c} d={d} style={{ stroke: c }} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.7, delay: i * 0.07, ease: [0.32, 0.72, 0, 1] }} />
-        ) : (
-          <path key={c} d={d} style={{ stroke: c }} />
-        );
-      })}
-    </svg>
-  );
-}
+/** The six tracks in one S-bend, side by side: a sweep across a card. */
+export const Bend = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 64 64" aria-hidden className={className} fill="none" strokeWidth={5.2}>
+    {BANDS.map((c, i) => {
+      const r = 4 + i * 5; // the first bend turns up, the second away: what's tight on one is wide on the other
+      const w = 33 - r;
+      return <path key={c} d={`M-90 ${32 + r}H15.5A${r} ${r} 0 0 0 ${15.5 + r} 32A${w} ${w} 0 0 1 48.5 ${32 - w}H68`} style={{ stroke: c }} />;
+    })}
+  </svg>
+);
+
+/** Track's own icon, where Track itself speaks. */
+export const TrackMark = ({ className }: { className?: string }) => <img src="/favicon.svg" alt="" className={cn("size-10 rounded-[22.5%]", className)} />;

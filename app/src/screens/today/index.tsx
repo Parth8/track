@@ -6,7 +6,7 @@ import { Page } from "@/components/app/screen";
 import { linkTo } from "@/lib/router";
 import { openSources } from "@/lib/sheets";
 import { useNow, useTrips } from "@/lib/store";
-import { Again, Arrived, AskCard, FirstTrip, Later, OnJourney, PassButton, Unreported } from "./cards";
+import { Arrived, AskCard, FirstTrip, Later, OnJourney, PassButton, Unreported } from "./cards";
 import { Deck } from "./deck";
 import { Omni } from "./omni";
 
@@ -31,7 +31,6 @@ export function Today() {
               </div>
             </>
           ) : all.length ? <Later /> : <FirstTrip />}
-          {first ? null : <Again />}
           <Arrived />
           <Unreported />
         </div>

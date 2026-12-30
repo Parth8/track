@@ -18,7 +18,7 @@ const C = {
   fair: "#8a4b00",
   bad: "#b3123a",
 };
-const TRACKS = ["#2f5dff", "#4fc3ff", "#3fdca4", "#ffd23f", "#ff8a35", "#ff4d6d"];
+import { GROUND, lift, TEE, TRACK, TRACKS } from "./mark.js";
 const TONE = { ok: C.good, early: C.good, good: C.good, info: C.soft, accent: C.good, late: C.fair, warn: C.fair, bad: C.bad };
 const F = (size, weight = 700) => `${weight} ${size}px "Geist Variable", system-ui, sans-serif`;
 // Lucide's plane and train, the ones used all over Track (ISC)
@@ -247,23 +247,27 @@ function glyph(ctx, mode, x, y, size, color) {
   ctx.restore();
 }
 
-/** Track's mark: six tracks climbing one bend (as tools/build-icons.mjs draws it). */
+/** Track's mark (js/mark.js) in its rounded square. */
 function logo(ctx, x, y, size) {
   ctx.save();
-  round(ctx, x, y, size, size, size * 0.24);
+  round(ctx, x, y, size, size, size * 0.225);
   ctx.clip();
-  ctx.fillStyle = C.pass;
-  ctx.fillRect(x, y, size, size);
   ctx.translate(x, y);
-  ctx.scale(size / 64, size / 64);
-  ctx.lineWidth = 5.2;
-  ctx.lineCap = "butt";
-  TRACKS.forEach((c, i) => {
-    const r = 4 + i * 5;
-    const w = 33 - r;
-    ctx.strokeStyle = c;
-    ctx.stroke(new Path2D(`M-4 ${32 + r}H15.5A${r} ${r} 0 0 0 ${15.5 + r} 32A${w} ${w} 0 0 1 48.5 ${32 - w}H68`));
-  });
+  ctx.scale(size / 512, size / 512);
+  ctx.fillStyle = GROUND.base;
+  ctx.fillRect(0, 0, 512, 512);
+  for (const [c, px, py, r, o] of GROUND.clouds) {
+    const g = ctx.createRadialGradient(px * 5.12, py * 5.12, 0, px * 5.12, py * 5.12, r * 5.12);
+    [[0, o], [0.45, o / 2], [1, 0]].forEach(([at, a]) => g.addColorStop(at, c + Math.round(a * 255).toString(16).padStart(2, "0")));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 512);
+  }
+  ctx.lineWidth = TRACK + 0.7;
+  lift().forEach((d, i) => ((ctx.strokeStyle = TRACKS[i]), ctx.stroke(new Path2D(d))));
+  ctx.lineWidth = TEE.width;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#fff";
+  ctx.stroke(new Path2D(TEE.d));
   ctx.restore();
 }
 

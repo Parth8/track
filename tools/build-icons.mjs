@@ -1,38 +1,38 @@
-// Draws the app icon in every size the site needs, from Track's one mark: six tracks climbing one bend.
-//   NODE_PATH=$(npm root -g) node tools/build-icons.mjs
-// The same shape is drawn in the app by TrackMark (app/src/components/app/bands.tsx).
+// Draws the app icon and the pictures an iPhone shows while Track opens, all from js/mark.js.
+//   npm run build && NODE_PATH=$(npm root -g) node tools/build-icons.mjs
+// The startup pictures are the first moment of the startup screen itself (index.html), so one runs into the other.
 
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { icon } from "../js/mark.js";
+import { serve } from "../tests/world.mjs";
 
 const require = createRequire(import.meta.url);
-const TRACKS = ["#2f5dff", "#4fc3ff", "#3fdca4", "#ffd23f", "#ff8a35", "#ff4d6d"];
-
-/** full: fill the whole square (iOS and Android round the corners themselves). */
-export function mark({ full = false } = {}) {
-  const paths = TRACKS.map((c, i) => {
-    const r = 4 + i * 5;
-    const w = 33 - r;
-    return `<path d="M-4 ${32 + r}H15.5A${r} ${r} 0 0 0 ${15.5 + r} 32A${w} ${w} 0 0 1 48.5 ${32 - w}H68" stroke="${c}"/>`;
-  }).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><clipPath id="c"><rect width="64" height="64" rx="${full ? 0 : 15}"/></clipPath><g clip-path="url(#c)"><rect width="64" height="64" fill="#0d1033"/><g fill="none" stroke-width="5.2">${paths}</g></g></svg>`;
-}
-
 const OUT = new URL("../app/public/", import.meta.url);
-const pngs = {
-  "icons/apple-touch-icon.png": [180, mark({ full: true })],
-  "icons/icon-192.png": [192, mark()],
-  "icons/icon-512.png": [512, mark()],
-  "icons/icon-maskable-512.png": [512, mark({ full: true })], // the tracks run edge to edge, so any crop works
-};
+/** Every iPhone and iPad since 2016: width, height, dots a point. index.html names the same files. */
+export const SCREENS = [[440, 956, 3], [420, 912, 3], [402, 874, 3], [430, 932, 3], [393, 852, 3], [428, 926, 3], [390, 844, 3], [375, 812, 3], [414, 896, 3], [414, 896, 2], [414, 736, 3], [375, 667, 2], [320, 568, 2], [744, 1133, 2], [768, 1024, 2], [810, 1080, 2], [820, 1180, 2], [834, 1112, 2], [834, 1194, 2], [834, 1210, 2], [1024, 1366, 2], [1032, 1376, 2]];
 
-writeFileSync(new URL("favicon.svg", OUT), mark());
-const { chromium } = require("playwright");
-const browser = await chromium.launch();
-for (const [file, [size, svg]] of Object.entries(pngs)) {
-  const page = await browser.newPage({ viewport: { width: size, height: size } });
-  await page.setContent(`<body style="margin:0">${svg.replace("<svg ", `<svg width="${size}" height="${size}" style="display:block" `)}`);
-  await page.screenshot({ path: new URL(file, OUT).pathname, omitBackground: true });
-  await page.close();
+if (import.meta.url === `file://${process.argv[1]}`) {
+  writeFileSync(new URL("favicon.svg", OUT), icon({ round: 116, grain: false }));
+  const { chromium } = require("playwright");
+  const browser = await chromium.launch();
+  // iOS and Android round the corners themselves; Android may cut to a circle, so there the t comes in a little
+  for (const [file, size, look] of [["track-180", 180, {}], ["track-192", 192, { round: 116 }], ["track-512", 512, { round: 116 }], ["track-maskable-512", 512, { small: 0.86 }]]) {
+    const page = await browser.newPage({ viewport: { width: size, height: size } });
+    await page.setContent(`<body style="margin:0">${icon(look).replace("<svg ", `<svg width="${size}" height="${size}" style="display:block" `)}`);
+    await page.screenshot({ path: new URL(`icons/${file}.png`, OUT).pathname, omitBackground: true });
+    await page.close();
+  }
+  mkdirSync(new URL("startup/", OUT), { recursive: true });
+  const site = await serve();
+  for (const [width, height, deviceScaleFactor] of SCREENS) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor });
+    await page.route(/assets\/|theme\.js/, (r) => r.abort()); // the startup screen alone, at its first moment
+    await page.goto(site.url);
+    await page.addStyleTag({ content: "#splash,#splash *{animation:none!important}#splash .s-fly,#splash .s-word{display:none}" });
+    await page.screenshot({ path: new URL(`startup/${width}x${height}@${deviceScaleFactor}.jpg`, OUT).pathname, quality: 86 });
+    await page.close();
+  }
+  site.close();
+  await browser.close();
 }
-await browser.close();

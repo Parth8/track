@@ -97,6 +97,7 @@ export const run = fixture("run-12785-running.json");
 const search = fixture("search.json");
 /** The API, answered from here. `calls` collects what was asked. */
 export async function api(context, { calls = [], trains = run, flights = flightWorld() } = {}) {
+  await context.addInitScript(() => sessionStorage.setItem("opened", "1")); // past the startup screen (its own flow looks at it)
   await context.route(/journey-api|openfreemap|plnspttrs/, (r) => {
     const u = new URL(r.request().url());
     const headers = { "Access-Control-Allow-Origin": "*" };

@@ -21,7 +21,11 @@
   root.dataset.theme = choice === "dark" || (choice === "auto" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
   root.dataset.clock = clock;
   var bar = document.querySelector('meta[name="theme-color"]');
-  if (bar && root.dataset.theme === "dark") bar.setAttribute("content", "#04060d");
+  // The startup screen is for opening Track, not for a reload of it (lib/splash.ts)
+  try {
+    if (sessionStorage.getItem("opened")) root.dataset.opened = "";
+  } catch (e) {}
+  if (bar && (root.dataset.theme === "dark" || !("opened" in root.dataset))) bar.setAttribute("content", "opened" in root.dataset ? "#04060d" : "#4a28b5");
   // Text follows the size set on the phone. Android and computers do it through rem alone; an
   // iPhone or iPad only tells a page through its own body style, which is 17px at the usual size.
   if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)) {

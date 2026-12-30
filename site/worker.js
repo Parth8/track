@@ -72,7 +72,7 @@ export async function handle(request, env, fetcher = fetch) {
       /* the plain words below */
     }
     const title = trip.mode === "flight" ? `Flight ${trip.no.replace(/^([A-Z0-9]{2})/, "$1 ")}` : `Train ${trip.no}`;
-    return previewPage({ title, line: "Follow it live on Track.", image: `${SITE}/share-${trip.mode === "flight" ? "flight" : "train"}.png`, to: url.href });
+    return previewPage({ title, line: "Follow it live on Track.", image: `${SITE}/share-${trip.mode === "flight" ? "flight" : "train"}.jpg`, to: url.href });
   }
 
   // A journey: its name and legs, from the short link (the whole journey after # never reaches here)

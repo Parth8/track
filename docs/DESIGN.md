@@ -193,8 +193,15 @@ Screens use the names (`bg-card`, `text-muted-foreground`, `bg-train-soft`), nev
 Each meaning has three parts: the strong colour, a pastel (`-soft`) to put things on, and an ink
 (`-foreground`) that reads on the pastel. Pastel surface, dark ink, one strong accent: that's the look.
 
+**The mark** (`js/mark.js`) is a round "t", Comfortaa's shape, whose crossbar is the six tracks: they come in level
+like a train and lift off as they cross it, like a plane. It stands on one ground: deep violet with a violet, a
+magenta and a blue cloud. The same drawing makes the icon, the startup screen, a link's picture and the picture of a
+trip. As a word, "track", the t keeps a short crossbar. Run `tools/build-icons.mjs` and `tools/build-previews.mjs`
+after a change to it. The startup screen (`app/index.html`, `lib/splash.ts`) shows once each time Track is opened,
+never on a reload, is over in a second and a half, and a tap skips it.
+
 **The six tracks** are Track's own mark: six bands of colour, the sky from noon to sunset. They're the
-logo, the line a trip runs along, the tracks across every scene, the foot of a main button, the globe's
+logo's crossbar, the line a trip runs along, the tracks across every scene, the foot of a main button, the globe's
 arcs and the year film.
 
 **The year film** (`js/film.js`) is the same place at its loudest. Every card stands on a ground: at night the
@@ -252,7 +259,7 @@ What those don't have is built from them in `app/src/components/app`:
 | `Segments`, `Pills` | One of a few; filters |
 | `PlacePair`, `PlaceField`, `DayField` | From and To; a date |
 | `Trouble` | What went wrong and what to do now |
-| `Way`, `TrackMark` | The six tracks as a progress line, and as the mark |
+| `Way`, `Bend`, `TrackMark` | The six tracks as a progress line, as a sweep across a card, and the icon |
 | `Scene`, `Poster`, `Blank` | A place to look at; a card that is one; an empty screen that shows somewhere to go |
 | `Sky`, `Passing` | The real light over a place, on passes and live pages; the land or clouds going by, only while the trip moves |
 

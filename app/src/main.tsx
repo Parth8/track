@@ -3,8 +3,10 @@ import { isParcel } from "~/move.js";
 import "./index.css";
 import { App } from "./app";
 import { start } from "./lib/keeper";
+import { splash } from "./lib/splash";
 
 createRoot(document.getElementById("root")!).render(<App />);
+splash();
 start();
 
 // Pinching a page that already fits only knocks it sideways

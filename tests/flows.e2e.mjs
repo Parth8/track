@@ -348,15 +348,22 @@ const flows = {
     await said(p, "2 trips you had filled in");
     assert.equal((await saved(p)).length, before + 2);
   },
+  async "the startup screen: there from the first moment, gone by itself, and not again on a reload"(p) {
+    await p.addInitScript(() => sessionStorage.getItem("seen") || (sessionStorage.removeItem("opened"), sessionStorage.setItem("seen", "1")));
+    await p.goto(site.url, { waitUntil: "commit" });
+    await p.locator("#splash svg").waitFor();
+    await p.locator("#splash").waitFor({ state: "detached" });
+    await p.getByRole("heading", { level: 1 }).waitFor();
+    await p.reload();
+    await p.getByRole("heading", { level: 1 }).waitFor();
+    assert.equal(await p.locator("#splash").count(), 0);
+  },
   async "only past trips: somewhere to go next, your ways again, and your year"(p) {
     await p.goto(site.url);
     await p.evaluate(() => localStorage.setItem("journeys", JSON.stringify(JSON.parse(localStorage.getItem("journeys")).filter((j) => Date.parse(j.arr || j.dep) < Date.now() - 864e5))));
     await p.reload();
     await p.getByRole("heading", { name: "Where to next?" }).waitFor();
     await p.getByRole("button", { name: /^Play your \d+ in travel/ }).waitFor();
-    await p.getByRole("link", { name: /Look it up again/ }).first().click();
-    await p.getByRole("heading", { name: "Search", level: 1 }).waitFor();
-    assert.match(p.url(), /by=route&from=[A-Z]+&to=[A-Z]+/);
   },
   async "a screen whose file comes a moment late opens by itself"(p, c) {
     await p.addInitScript(() => sessionStorage.setItem("reloaded-at", String(Date.now()))); // it has just started again already

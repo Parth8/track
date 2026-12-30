@@ -3,6 +3,7 @@ import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { splash } from "./js/mark.js";
 
 const js = (f: string) => readFileSync(path.resolve(import.meta.dirname, "js", f), "utf8");
 
@@ -14,8 +15,7 @@ const js = (f: string) => readFileSync(path.resolve(import.meta.dirname, "js", f
  */
 const fixed = (): Plugin => ({
   name: "track-fixed-files",
-  apply: "build",
-  transformIndexHtml: (html) => html.replace("%VERSION%", /VERSION = "([^"]+)"/.exec(js("version.js"))![1]),
+  transformIndexHtml: (html) => html.replace("%SPLASH%", splash()).replace("%VERSION%", /VERSION = "([^"]+)"/.exec(js("version.js"))![1]),
   generateBundle(_, bundle) {
     for (const f of ["version.js", "links.js", "move.js"]) this.emitFile({ type: "asset", fileName: `js/${f}`, source: js(f) });
     this.emitFile({ type: "asset", fileName: "offline.json", source: JSON.stringify(Object.keys(bundle).filter((f) => f.startsWith("assets/") && !f.endsWith(".map")).map((f) => `/${f}`).concat("/earth/day.webp", "/earth/night.webp")) });

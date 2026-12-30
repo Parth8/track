@@ -4448,7 +4448,7 @@ async function sharePage(url, env, ctx, request) {
       /* the plain words stand */
     }
   }
-  const image = `${site}share-${kind === "t" ? "train" : "flight"}.png`;
+  const image = `${site}share-${kind === "t" ? "train" : "flight"}.jpg`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(words.title)} · Track</title>
 <meta name="description" content="${esc(words.line)}">
