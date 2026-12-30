@@ -3,11 +3,10 @@ import { CalendarXIcon, InfoIcon, PlaneIcon, SignalIcon, TimerIcon, TrainFrontIc
 import { addDays, clock, dayLabel, flightNo, IST, longDate } from "~/util.js";
 import { flightTrips, isFlight, journeysForRun } from "~/journeys.js";
 import { pickRange } from "~/dates.js";
-import { Button } from "@/components/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { type Act, Trouble } from "@/components/app/trouble";
+import { again as editAgain } from "@/screens/search/form";
 import { navigate, today, type Mode } from "@/lib/router";
 
-type Act = { label: string; run: () => void };
 type Told = { Icon: LucideIcon; title: string; body: string; acts?: (Act | null)[]; retry?: boolean };
 
 /** Every way a lookup can fail, in plain words, with what to do next. */
@@ -15,7 +14,7 @@ function tell(err: any, mode: Mode, no: string, date: string, again: () => void,
   const train = mode === "train";
   const [min, max] = pickRange(today()) as [string, string];
   const when = longDate(date);
-  const edit = { label: "Edit number or date", run: () => navigate({ m: mode }) };
+  const edit = { label: "Edit number or date", run: () => editAgain(mode, no, date) };
   const now = { label: "Try again now", run: again };
   const trains = { label: "Track a train instead", run: () => navigate({ m: "train" }) };
   const go = (d: string) => ({ label: train ? `Try the run that started ${dayLabel(`${d}T12:00:00+05:30`)}` : `Try ${dayLabel(`${d}T12:00:00+05:30`)}`, run: () => navigate({ m: mode, no, d }) });
@@ -79,16 +78,9 @@ export function Problem({ err, mode, no, date, again, timetable }: { err: any; m
     }, 1000);
     return () => clearInterval(tick);
   }, [err]);
-  const acts = (t.acts || []).filter(Boolean) as Act[];
   return (
-    <Empty role="alert" className="rounded-3xl bg-card py-12">
-      <EmptyHeader>
-        <EmptyMedia variant="icon" className="size-16 rounded-3xl bg-primary/10 text-primary [&_svg:not([class*='size-'])]:size-8"><t.Icon /></EmptyMedia>
-        <EmptyTitle className="text-xl font-bold">{t.title}</EmptyTitle>
-        <EmptyDescription className="text-base">{t.body}</EmptyDescription>
-        {t.retry ? <p className="tn text-sm text-muted-foreground" aria-live="off">Trying again in {left}s</p> : null}
-      </EmptyHeader>
-      <EmptyContent>{acts.map((a, i) => <Button key={a.label} variant={i ? "secondary" : "default"} className="w-full" onClick={a.run}>{a.label}</Button>)}</EmptyContent>
-    </Empty>
+    <Trouble Icon={t.Icon} title={t.title} body={t.body} acts={t.acts}>
+      {t.retry ? <p className="tn text-sm text-muted-foreground" aria-live="off">Trying again in {left}s</p> : null}
+    </Trouble>
   );
 }

@@ -6,19 +6,34 @@ import { Presenter } from "@/components/app/present";
 import { Island } from "@/components/app/island";
 import { Page } from "@/components/app/screen";
 import { TabBar } from "@/components/app/tabbar";
-import { useRoute } from "@/lib/router";
+import { type Route, useRoute } from "@/lib/router";
 import { Today } from "@/screens/today";
 
 /** Every screen but Today is fetched when it's first opened, then kept. */
 const Status = React.lazy(() => import("@/screens/status").then((m) => ({ default: m.Status })));
+const Search = React.lazy(() => import("@/screens/search/form").then((m) => ({ default: m.Search })));
+const Results = React.lazy(() => import("@/screens/search/results").then((m) => ({ default: m.Results })));
+const Plane = React.lazy(() => import("@/screens/search/plane").then((m) => ({ default: m.Plane })));
 const Trips = React.lazy(() => import("@/screens/trips").then((m) => ({ default: m.Trips })));
+
+function Screen({ r }: { r: Route }) {
+  switch (r.screen) {
+    case "status": return <Status key={`${r.mode}|${r.no}|${r.date}`} />;
+    case "journeys": return <Trips />;
+    case "search": return <Search />;
+    case "results": return <Results key={`${r.mode}|${r.from}|${r.to}|${r.date}`} />;
+    case "plane": return <Plane key={r.reg} />;
+    case "home": return <Today />;
+    default: return <Page title="Track">{null}</Page>;
+  }
+}
 
 export function App() {
   const r = useRoute();
   return (
     <MotionConfig reducedMotion="user">
       <TooltipProvider>
-        <div className="lg:pl-24"><React.Suspense fallback={<Page title="">{null}</Page>}>{r.screen === "status" ? <Status key={`${r.mode}|${r.no}|${r.date}`} /> : r.screen === "journeys" ? <Trips /> : r.screen === "home" ? <Today /> : <Page title="Track">{null}</Page>}</React.Suspense></div>
+        <div className="lg:pl-24"><React.Suspense fallback={<Page title="">{null}</Page>}><Screen r={r} /></React.Suspense></div>
         <Island />
         <TabBar />
         <Presenter />

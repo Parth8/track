@@ -27,13 +27,13 @@ export const todayFor = (mode: string) => todayIn(mode === "flight" ? deviceZone
 const DOT: Record<string, string> = { live: "bg-success", ahead: "bg-primary", old: "bg-muted-foreground" };
 
 /** One date picker for the whole app: the day, the week around it a tap away, any other day in the calendar. */
-export function DayField({ mode, value, onChange, label, adding }: { mode: "train" | "flight"; value: string; onChange: (iso: string) => void; label: string; adding?: boolean }) {
+export function DayField({ mode, value, onChange, label, adding, range }: { range?: [string, string];  mode: "train" | "flight"; value: string; onChange: (iso: string) => void; label: string; adding?: boolean }) {
   const today = todayFor(mode);
-  const [lo, hi] = pickRange(today);
+  const [lo, hi] = range || pickRange(today);
   const [open, setOpen] = React.useState(false);
   const [week, setWeek] = React.useState(() => monday(value));
   React.useEffect(() => setWeek(monday(value)), [value]);
-  const hint: any = dayHint(mode, value, today, { adding });
+  const hint: any = range ? null : dayHint(mode, value, today, { adding });
   const id = React.useId();
   return (
     <Collapsible open={open} onOpenChange={setOpen} role="group" aria-labelledby={id} className="rounded-2xl bg-secondary/70 p-2">
@@ -63,7 +63,7 @@ export function DayField({ mode, value, onChange, label, adding }: { mode: "trai
       <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
         <Calendar mode="single" required selected={local(value)} defaultMonth={local(value)} onSelect={(d: Date) => (onChange(isoOf(d)), setOpen(false))} startMonth={local(lo)} endMonth={local(hi)} disabled={{ before: local(lo), after: local(hi) }} captionLayout="dropdown" weekStartsOn={1} className="mt-2 w-full rounded-xl bg-card [--cell-size:--spacing(10)]" classNames={{ root: "w-full" }} />
       </CollapsibleContent>
-      <p className="flex items-start gap-2 px-3 pt-2 pb-1 text-[0.8125rem] text-muted-foreground"><i aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", DOT[hint.tone])} />{hint.text}</p>
+      {hint ? <p className="flex items-start gap-2 px-3 pt-2 pb-1 text-[0.8125rem] text-muted-foreground"><i aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", DOT[hint.tone])} />{hint.text}</p> : null}
     </Collapsible>
   );
 }

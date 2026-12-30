@@ -1510,3 +1510,11 @@
     transform: scale(1.8);
   }
 }
+
+/* Something happening right now */
+@utility live-dot {
+  position: relative; display: inline-block; flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--success);
+  &::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .live-dot::after { animation: none; } }
+@keyframes ping { 75%, 100% { transform: scale(2.4); opacity: 0; } }

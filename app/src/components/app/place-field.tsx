@@ -13,7 +13,7 @@ export function PlaceField({ source, label, value, onChange, id, onPicked, extra
   const [open, setOpen] = React.useState(false);
   const [state, setState] = React.useState<"ready" | "wait" | "lost">(source.ready() ? "ready" : "wait");
   const input = React.useRef<HTMLInputElement>(null);
-  React.useEffect(() => setText(value?.name || ""), [value?.code]);
+  React.useEffect(() => setText(value?.name || ""), [value?.code, value?.name]);
   const load = React.useCallback(() => {
     if (source.ready()) return setState("ready");
     setState("wait");
