@@ -6,8 +6,8 @@ let libPromise = null;
 
 function loadLibrary() {
   if (!libPromise) {
-    document.head.append(h("link", { rel: "stylesheet", href: "vendor/maplibre/maplibre-gl.css" }));
-    libPromise = import("../vendor/maplibre/maplibre-gl.mjs").catch((e) => ((libPromise = null), Promise.reject(e))); // asked again next time
+    document.head.append(h("link", { rel: "stylesheet", href: "/vendor/maplibre/maplibre-gl.css" }));
+    libPromise = import(/* @vite-ignore */ new URL("/vendor/maplibre/maplibre-gl.mjs", document.baseURI).href).catch((e) => ((libPromise = null), Promise.reject(e))); // asked again next time
   }
   return libPromise;
 }

@@ -336,6 +336,31 @@ async function flightPart(j, add, say) {
   add(await weatherBlock(f.arrival?.lat, f.arrival?.lon, j.arr, j.to.name).catch(() => null));
 }
 
+/** The last runs before this one at your station: { rows: [{ date, delay, where, mine }], own }, or null. */
+export async function recentRuns({ no, date, stopCode, stopName }) {
+  const live = await cached(`runs|${no}|${date}|${stopCode}`, async () => {
+    const out = [];
+    for (const n of [1, 2, 3]) {
+      const d = addDays(date, -n);
+      // The live source keeps 3 days: an older day can only fail, so it isn't asked for
+      if (d < addDays(todayIn(IST), -3)) continue;
+      const run = await sharedRun("train", no, d);
+      logRun(no, d, run);
+      const x = run && run.status?.phase !== "not_started" ? delayOnRun(run, stopCode) : null;
+      if (x) out.push({ date: d, ...x });
+      if (n < 3) await pause(GAP_MS);
+    }
+    return out.reverse();
+  });
+  // Older runs Track has read on this phone, where they reported your station
+  const kept = runsAt(no, stopCode, date).map((x) => ({ ...x, where: stopName, mine: true }));
+  const days = new Set(kept.map((x) => x.date));
+  // With enough of them, only real reports from your station count; else the last few days as they are
+  const own = kept.length > 3;
+  const rows = own ? kept : [...kept, ...live.filter((x) => !days.has(x.date))].sort((a, b) => a.date.localeCompare(b.date));
+  return rows.length ? { rows, own } : null;
+}
+
 /**
  * For the train's live page: the last three runs before this one, at your station, as a chart.
  * Read once per session (the page redraws on every refresh; this doesn't refetch).

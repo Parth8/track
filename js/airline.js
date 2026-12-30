@@ -28,6 +28,9 @@ const FORMER = {
 };
 const formerly = (code, day) => (day && FORMER[code] && day <= FORMER[code][0] ? FORMER[code][1] : "");
 
+/** Its logo on our own site, or null when there's none we're sure of (or the code belonged to someone else that day). */
+export const airlineLogo = (no, day = "") => ((code) => (known.has(code) && !formerly(code, day) ? `icons/airlines/${code}.webp` : null))(carrierOf(no));
+
 /** The tile. size: "s" (20px, in a line of text), "m" (28px) or "l" (40px, on a pass). Always beside the airline's name. day: when it flew, as codes change hands. */
 export function airlineMark(no, size = "s", day = "") {
   const code = carrierOf(no);

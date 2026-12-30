@@ -91,8 +91,13 @@ let last = null; // { km, at } of the newest good fix
 let state = null; // what the card says
 const cards = new Set();
 let said = null; // what just happened with the family link (the page redraws under the card)
+const hears = new Set();
+/** What it knows now, for a screen: { state, trip }; and hearing every change. */
+export const onboardNow = () => ({ state, trip });
+export const onOnboard = (fn) => (hears.add(fn), () => hears.delete(fn));
 const say = (s) => {
   state = s;
+  for (const fn of hears) fn();
   for (const c of cards) c.el.isConnected || c.fresh ? c.paint() : cards.delete(c);
 };
 const keep = (t) => {

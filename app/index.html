@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <!-- The live-data Worker. Edit here and in connect-src below if it moves. -->
+  <meta name="api-base" content="https://journey-api.8parthaggarwal1999.workers.dev">
+  <!-- Must match js/version.js: a page and code from two releases notice it and reload once -->
+  <meta name="app-version" content="2026.12.30.2">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://t.plnspttrs.net; font-src 'self'; connect-src 'self' https://journey-api.8parthaggarwal1999.workers.dev https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+  <meta name="referrer" content="no-referrer">
+
+  <title>Track a train or flight</title>
+  <meta name="description" content="Live train + flight status. No ads, no cookies, and free.">
+
+<!-- Link preview: LinkedIn, WhatsApp, X, iMessage, Slack -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Track">
+<meta property="og:title" content="Track: is my train late? Probably. Ads? Never.">
+<meta property="og:description" content="Live train + flight status. No ads, no cookies, no sign-ups, and no tracking. Built out of pure spite for pop-ups.">
+<meta property="og:url" content="https://trackapp.dev/">
+<link rel="canonical" href="https://trackapp.dev/">
+<meta property="og:image" content="https://trackapp.dev/Track.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Track: trains and flights, live. Delays, platforms and gates. No ads, no sign-ups.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Track: is my train late? Probably. Ads? Never.">
+<meta name="twitter:description" content="Live train + flight status. No ads, no cookies, no sign-ups, and no tracking. Built out of pure spite for pop-ups.">
+<meta name="twitter:image" content="https://trackapp.dev/Track.jpg">
+  <meta name="theme-color" content="#f5f7fb">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Track">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <noscript>Track needs JavaScript to show live trains and flights.</noscript>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>
