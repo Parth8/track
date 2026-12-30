@@ -146,8 +146,8 @@ export function start() {
     lookForRides();
     if (Date.now() - looked > 6 * 3600000) checkForUpdate(); // a home-screen app can sit open for days
   });
-  const idle = window.requestIdleCallback || ((fn: () => void) => setTimeout(fn, 1500));
-  idle(() => {
+  // Once the first screen has settled; "when idle" alone may never come while Today's colours are moving
+  setTimeout(() => {
     lookForRides();
     recordFinished();
     fillUpcoming().then(() => catchUpFlights());
@@ -155,5 +155,5 @@ export function start() {
     if (!movedAway()) keepForOffline();
     pinToday();
     checkBookings();
-  });
+  }, 1200);
 }

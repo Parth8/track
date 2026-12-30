@@ -145,7 +145,7 @@ test("a train's stretches: average speed and minutes lost or made up, only from 
 
 test("travel facts come only from saved records: planes, heights, airlines, longest time on board", async () => {
   reset();
-  const { travelFacts } = await import("../js/stats-ui.js");
+  const { travelFacts } = await import("../js/travel.js");
   R.keepRunRecord("flight", "AI2621", "2026-12-14", { plane: { model: "Airbus A320neo", reg: "VT-TQA" }, flown: { peakFt: 37000, topKmh: 867 } });
   const a = { ...trip, result: { travelMin: 115 } };
   const b = { ...trip, no: "6E6254", name: "IndiGo", startDate: "2026-11-02", aircraft: "Airbus A321neo" };

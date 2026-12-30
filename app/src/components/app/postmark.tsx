@@ -20,7 +20,7 @@ export function Postmark({ code, kind, at, press, className }: { code: string; k
       <span className="flex flex-col items-center leading-none">
         <Icon className="size-3.5" />
         <b className="mt-1 text-base font-bold tracking-tight">{code}</b>
-        <small className="mt-0.5 text-[0.5625rem] font-semibold uppercase">{dtf("en-GB", { month: "short", year: "2-digit" }).format(new Date(at))}</small>
+        <small className="mt-0.5 text-[0.6875rem] leading-none font-semibold">{dtf("en-GB", { month: "short", year: "2-digit" }).format(new Date(at))}</small>
       </span>
     </motion.span>
   );

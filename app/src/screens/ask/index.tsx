@@ -137,7 +137,7 @@ function Turn({ m, ask, last }: { m: Said; ask: (q: string) => void; last: boole
             {act ? <Button size="sm" variant="secondary" className="self-start" onClick={() => (act.pnr ? openAdd(null, { kind: "train", pnr: act.pnr }) : navigate(act.params))}>{act.label}<ChevronRightIcon /></Button> : null}
           </BubbleContent>
         </Bubble>
-        {last && m.chips?.length ? <div className="flex flex-wrap gap-2 pt-1">{m.chips.map((c) => <Button key={c} size="sm" variant="outline" className="rounded-full bg-transparent" onClick={() => ask(c)}>{c}</Button>)}</div> : null}
+        {last && m.chips?.length ? <div className="flex flex-wrap gap-2 pt-1">{m.chips.map((c) => <Button key={c} size="sm" variant="outline" className="h-auto min-h-9 max-w-full bg-transparent py-1.5 whitespace-normal" onClick={() => ask(c)}>{c}</Button>)}</div> : null}
       </MessageContent>
     </Message>
   );

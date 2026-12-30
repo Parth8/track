@@ -1,4 +1,5 @@
 import * as React from "react";
+import { InfoIcon } from "lucide-react";
 import { MotionConfig } from "motion/react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
@@ -7,6 +8,7 @@ import { Island } from "@/components/app/island";
 import { Page } from "@/components/app/screen";
 import { toast } from "@/components/app/toast";
 import { TabBar } from "@/components/app/tabbar";
+import { Trouble } from "@/components/app/trouble";
 import { type Route, useRoute } from "@/lib/router";
 import { Today } from "@/screens/today";
 
@@ -34,6 +36,21 @@ function Screen({ r }: { r: Route }) {
   }
 }
 
+/** If a screen breaks, only that screen: it says so, and the tabs still work. */
+class Guard extends React.Component<{ at: Route; children: React.ReactNode }, { broke: Route | null }> {
+  state = { broke: null as Route | null };
+  static getDerivedStateFromError() {
+    return { broke: {} as Route };
+  }
+  componentDidUpdate(was: { at: Route }) {
+    if (this.state.broke && was.at !== this.props.at) this.setState({ broke: null });
+  }
+  render() {
+    if (!this.state.broke) return this.props.children;
+    return <Page title=""><Trouble Icon={InfoIcon} title="This screen couldn't open" body="Your trips are safe on this phone. Reload Track to try it again." acts={[{ label: "Reload Track", run: () => location.reload() }]} /></Page>;
+  }
+}
+
 export function App() {
   const r = useRoute();
   React.useEffect(() => {
@@ -44,7 +61,7 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <TooltipProvider>
-        <div className="lg:pl-24"><React.Suspense fallback={<Page title="">{null}</Page>}><Screen r={r} /></React.Suspense></div>
+        <div className="lg:pl-24"><Guard at={r}><React.Suspense fallback={<Page title="">{null}</Page>}><Screen r={r} /></React.Suspense></Guard></div>
         <Island />
         <TabBar />
         <Presenter />

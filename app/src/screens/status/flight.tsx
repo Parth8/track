@@ -63,7 +63,7 @@ export function Flight({ f, journey, now, after, head }: { head?: React.Ref<HTML
   };
   const [one, two] = (ORDER[phase] || "route | times map").split("|").map((s) => s.trim().split(/\s+/).map((k) => parts[k]).filter(Boolean));
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-4">
         {f.status.servedStale ? (
           <Alert className="rounded-2xl border-0 bg-secondary"><InfoIcon /><AlertDescription>Showing the update from {f.status.checkedAt ? clock(f.status.checkedAt, v.depTz) : "a while ago"}. {f.status.note || "Live data is catching up."}</AlertDescription></Alert>

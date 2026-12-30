@@ -56,7 +56,7 @@ export function Face({ name = null, className }: { name?: string | null; classNa
   return (
     <Avatar className={cn("size-9", className)}>
       {src ? <AvatarImage src={src} alt="" /> : null}
-      <AvatarFallback className="bg-primary/12 text-[0.8em] font-semibold text-primary">{initials(name || myName() || "You")}</AvatarFallback>
+      <AvatarFallback className="bg-primary/12 text-[0.8em] font-bold text-primary-ink">{initials(name || myName() || "You")}</AvatarFallback>
     </Avatar>
   );
 }

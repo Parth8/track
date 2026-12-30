@@ -22,6 +22,7 @@
   --popover: oklch(1 0 0);
   --popover-foreground: var(--foreground);
   --primary: oklch(0.53 0.235 262);
+  --primary-ink: color-mix(in oklch, var(--primary) 78%, var(--foreground)); /* words on a tint of it */
   --primary-foreground: oklch(0.99 0.004 255);
   --secondary: oklch(0.94 0.012 245);
   --secondary-foreground: oklch(0.29 0.03 262);
@@ -139,6 +140,7 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);

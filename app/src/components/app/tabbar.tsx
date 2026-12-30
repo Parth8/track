@@ -26,11 +26,11 @@ export function TabBar() {
           const on = tab === id;
           return (
             <li key={id} className="flex">
-              <a {...linkTo(to)} aria-current={on ? "page" : undefined} className={cn("press relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[0.6875rem] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:h-16 lg:rounded-3xl", on ? "text-primary" : "text-muted-foreground")}>
+              <a {...linkTo(to)} aria-current={on ? "page" : undefined} className={cn("press relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[min(0.6875rem,3.45vw)] font-semibold lg:text-[0.6875rem] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:h-16 lg:rounded-3xl", on ? "text-primary" : "text-muted-foreground")}>
                 {on ? <motion.span layoutId="tab" transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 rounded-[inherit] bg-primary/10" /> : null}
                 <span className="relative">
                   {id === "profile" && myPhoto() ? <Face className="size-6" /> : <Icon className="size-6" strokeWidth={on ? 2.2 : 1.8} />}
-                  {id === "journeys" && soon ? <span aria-hidden className="tn absolute -top-1.5 -right-2.5 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[0.625rem] leading-4 text-primary-foreground">{soon}</span> : null}
+                  {id === "journeys" && soon ? <span aria-hidden className="tn absolute -top-1.5 -right-2.5 grid min-w-4.5 place-items-center rounded-full bg-primary px-1 text-[0.6875rem] leading-4 text-primary-foreground">{soon}</span> : null}
                 </span>
                 <span className="relative">{label}</span>
                 {id === "journeys" && soon ? <span className="sr-only">, {soon} coming up</span> : null}

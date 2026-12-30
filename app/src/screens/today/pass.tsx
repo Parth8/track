@@ -88,7 +88,7 @@ export function PassTop({ p, still, className }: { p: Pass; still?: boolean; cla
         </span>
         <Face name={j.for || null} className="size-9 ring-2 ring-white/60" />
       </span>
-      <span className="tn block text-[clamp(2.5rem,12.5vw,3.5rem)] leading-none font-bold tracking-tighter">{p.big}</span>
+      <span className="tn block text-[min(12.5vw,3.5rem)] leading-none font-bold tracking-tighter">{p.big}</span>
       <span className="grid grid-cols-[auto_1fr_auto] items-start gap-x-3">
         <End e={a} />
         <span className="flex flex-col items-center gap-1 pt-0.5">

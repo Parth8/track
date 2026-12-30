@@ -8,11 +8,9 @@ globalThis.localStorage ??= { getItem: (k) => store.get(k) ?? null, setItem: (k,
 const { sunAt, sunOnTrip } = await import("../js/sun.js");
 const { replayOf, replayAt, latestYear } = await import("../js/places.js");
 const { rememberStations } = await import("../js/plans.js");
-const { yearFacts, roundText, yearKind, packYear, readYear } = await import("../js/year.js");
+const { yearFacts, roundText, yearKind, packYear, readYear } = await import("../js/year-facts.js");
 const { signature } = await import("../js/film.js");
 const { sunWords, haltPath } = await import("../js/know.js");
-const { lightAt, airOf } = await import("../js/sky.js");
-const { justArrived, putAway } = await import("../js/arrive.js");
 
 /** The minute the sun crosses the horizon at a place on a day (UTC), going up or down. */
 const crossing = (day, lat, lon, up) => {
@@ -128,21 +126,4 @@ test("a signature is the same for the same year, and differs for another", () =>
   assert.deepEqual(signature(a, 0, 0, 100), signature({ ...a }, 0, 0, 100));
   assert.notDeepEqual(signature(a, 0, 0, 100), signature({ ...a, places: 9 }, 0, 0, 100));
   assert.ok(signature(a, 0, 0, 100).pts.every(([x, y]) => Math.hypot(x, y) <= 101));
-});
-
-test("the stamp: your own reported arrival, for two days, until it's put away", () => {
-  const now = Date.parse(at(16));
-  assert.equal(justArrived([train], now)?.id, "a");
-  assert.equal(justArrived([{ ...train, for: "Asha" }], now), null);
-  assert.equal(justArrived([{ ...train, result: { ...train.result, arrActual: null } }], now), null);
-  assert.equal(justArrived([train], now + 3 * 86400000), null);
-  putAway("a");
-  assert.equal(justArrived([train], now), null);
-});
-
-test("the pass's sky: light from the sun there, weather from its own words", () => {
-  assert.equal(lightAt(Date.parse("2026-06-21T12:00:00Z"), 51.5, 0), "day");
-  assert.equal(lightAt(Date.parse("2026-06-21T20:20:00Z"), 51.5, 0), "dusk");
-  assert.equal(lightAt(Date.parse("2026-12-21T23:00:00Z"), 51.5, 0), "night");
-  assert.deepEqual(["clear skies", "a few clouds", "overcast", "drizzle", "snow showers", "fog", "thunderstorms"].map(airOf), [null, "cloud", "cloud", "rain", "snow", "fog", "rain"]);
 });

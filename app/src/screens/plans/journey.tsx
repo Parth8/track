@@ -209,7 +209,7 @@ function Between({ a, b: next, plan, mine }: { a: any; b: any; plan: any; mine: 
   if (!b) return null;
   const { ink } = modeOf(a.mode);
   const moved = b.minutes !== b.planned;
-  const small = "bg-card";
+  const small = "h-auto min-h-9 max-w-full bg-card py-1.5 whitespace-normal";
   let text = "";
   let acts: React.ReactNode = null;
   if (b.kind === "gap") {

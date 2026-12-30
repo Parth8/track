@@ -36,7 +36,7 @@ export function DayField({ mode, value, onChange, label, adding, range }: { rang
   const hint: any = range ? null : dayHint(mode, value, today, { adding });
   const id = React.useId();
   return (
-    <Collapsible open={open} onOpenChange={setOpen} role="group" aria-labelledby={id} className="rounded-2xl bg-secondary/70 p-2">
+    <Collapsible open={open} onOpenChange={setOpen} role="group" aria-labelledby={id} className="rounded-2xl bg-secondary/70 p-[8px]">
       <div className="flex items-center gap-3 py-1 pr-1 pl-3">
         <div className="min-w-0 flex-1">
           <span id={id} className="block text-[0.8125rem] text-muted-foreground">{label}</span>
@@ -46,7 +46,7 @@ export function DayField({ mode, value, onChange, label, adding, range }: { rang
       </div>
       {open ? null : (
         <div className="mt-1 flex items-center">
-          <Button type="button" variant="ghost" size="icon" className="h-13 w-8 shrink-0" aria-label="Week before" disabled={addDays(week, -1) < lo} onClick={() => setWeek(addDays(week, -7))}><ChevronLeftIcon /></Button>
+          <Button type="button" variant="ghost" size="icon" className="h-13 w-[28px] shrink-0" aria-label="Week before" disabled={addDays(week, -1) < lo} onClick={() => setWeek(addDays(week, -7))}><ChevronLeftIcon /></Button>
           <div className="grid min-w-0 flex-1 grid-cols-7">
             {[0, 1, 2, 3, 4, 5, 6].map((n) => {
               const d = addDays(week, n);
@@ -57,7 +57,7 @@ export function DayField({ mode, value, onChange, label, adding, range }: { rang
               );
             })}
           </div>
-          <Button type="button" variant="ghost" size="icon" className="h-13 w-8 shrink-0" aria-label="Week after" disabled={addDays(week, 7) > hi} onClick={() => setWeek(addDays(week, 7))}><ChevronRightIcon /></Button>
+          <Button type="button" variant="ghost" size="icon" className="h-13 w-[28px] shrink-0" aria-label="Week after" disabled={addDays(week, 7) > hi} onClick={() => setWeek(addDays(week, 7))}><ChevronRightIcon /></Button>
         </div>
       )}
       <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">

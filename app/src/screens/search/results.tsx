@@ -87,13 +87,16 @@ export function Results() {
     <Pushed title={`${q.from} to ${q.to}`} sub={longDate(q.date)} back={edit}
       actions={<Button variant="ghost" size="icon" aria-label="Show the return journey" onClick={() => (go({ from: q.to, to: q.from }), toast("Showing the return journey"))}><ArrowDownUpIcon className="size-5 rotate-90" /></Button>}>
       <Panel role="region" aria-label={`${names.from} to ${names.to}`} className={`gap-4 border-0 p-4 shadow-none ${fl ? "bg-flight-soft text-flight-foreground" : "bg-train-soft text-train-foreground"}`}>
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(3.5rem,6rem)_minmax(0,1fr)] items-start gap-3 px-1">
-          <End code={q.from} name={names.from} />
-          <span aria-hidden className="relative mt-3 flex h-5 items-center">
+        <div className="grid grid-cols-2 items-start gap-x-4 px-1">
+          <div className="col-span-2 flex items-center gap-4 text-[min(2rem,10vw)] leading-none font-bold tracking-tight">
+          <b>{q.from}</b>
+          <span aria-hidden className="relative flex h-5 min-w-8 flex-1 items-center">
             <i className="w-full border-t-2 border-dashed border-current opacity-40" />
             <motion.span className="absolute grid size-8 -translate-x-1/2 place-items-center rounded-full bg-card" initial={{ left: "10%" }} animate={{ left: s.data || s.err ? "50%" : ["10%", "90%"] }} transition={s.data || s.err ? { type: "spring", stiffness: 90, damping: 16 } : { duration: 1.4, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }}><Kind className={fl ? "size-4 rotate-45 fill-current" : "size-4"} /></motion.span>
           </span>
-          <End code={q.to} name={names.to} right />
+          <b>{q.to}</b>
+          </div>
+          {[names.from, names.to].map((name, i) => <span key={i} className={`mt-1.5 text-sm leading-snug font-medium text-balance wrap-break-word text-foreground ${i ? "text-right" : ""}`}>{name}</span>)}
         </div>
         <div className="flex items-center justify-between rounded-2xl bg-card/70 p-1 text-center text-foreground">
           {step(-1)}
@@ -109,12 +112,6 @@ export function Results() {
   );
 }
 
-const End = ({ code, name, right }: { code: string; name: string; right?: boolean }) => (
-  <div className={right ? "text-right" : ""}>
-    <b className="block text-[2rem] leading-none font-bold tracking-tight">{code}</b>
-    <span className="mt-1.5 block text-sm leading-snug font-medium text-balance wrap-break-word text-foreground">{name}</span>
-  </div>
-);
 const Waiting = () => (
   <div role="status" aria-label="Looking" className="flex flex-col gap-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-36 rounded-3xl bg-card" style={{ animationDelay: `${i * 120}ms` }} />)}</div>
 );

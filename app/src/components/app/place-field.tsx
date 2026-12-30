@@ -32,7 +32,7 @@ export function PlaceField({ source, label, value, onChange, id, onPicked, extra
     setOpen(false);
   };
   return (
-    <Command shouldFilter={false} loop className="h-auto overflow-visible rounded-none bg-transparent" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && leave()}>
+    <Command label={label} shouldFilter={false} loop className="h-auto overflow-visible rounded-none bg-transparent" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && leave()}>
       <div className="flex items-center gap-2">
         <label htmlFor={id} className="min-w-0 flex-1 cursor-text px-4 py-2.5">
           <span className="block text-[0.8125rem] text-muted-foreground">{label}</span>

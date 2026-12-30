@@ -185,7 +185,7 @@ function TripRow({ j }: { j: any }) {
         </span>
         <span aria-hidden className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="flex min-h-6 items-center gap-2 text-[0.8125rem] text-muted-foreground">
-            <Face name={j.for || null} className="size-5 text-[0.625rem]" />
+            <Face name={j.for || null} className="size-6 text-sm" />
             <span className="min-w-0 flex-1 truncate">{j.for ? `${j.for}'s trip` : "Your trip"}</span>
             {chip ? <Badge variant={badge(chip.cls)}>{chip.text}</Badge> : null}
           </span>

@@ -164,8 +164,8 @@ function Stub({ j, depth, onClick }: { j: any; depth: number; onClick: () => voi
       className={cn("press relative -mt-6 flex w-[calc(100%-var(--in))] items-center gap-3 rounded-b-3xl px-4 pt-9 pb-3 text-left shadow-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", depth ? "[--in:2rem]" : "[--in:1rem]", isFlight(j) ? "bg-flight-soft text-flight-foreground" : "bg-train-soft text-train-foreground")}
     >
       <Face name={j.for || null} className="size-7" />
-      <b className="tn min-w-0 flex-1 truncate font-bold tracking-tight">{j.from.code} <span aria-hidden className="font-medium opacity-60">to</span> {to.code}</b>
-      <span className="tn shrink-0 text-[0.8125rem] font-semibold">{who ? `${who} · ` : ""}{dayText(j.dep, j.depTz, { weekday: "short", day: "numeric" })}, <Time iso={j.dep} tz={j.depTz} /></span>
+      <b className="tn flex-1 shrink-0 font-bold whitespace-nowrap tracking-tight">{j.from.code} <span aria-hidden className="font-medium opacity-60">to</span> {to.code}</b>
+      <span className="tn min-w-0 truncate text-[0.8125rem] font-semibold">{who ? `${who} · ` : ""}{dayText(j.dep, j.depTz, { weekday: "short", day: "numeric" })}, <Time iso={j.dep} tz={j.depTz} /></span>
     </button>
   );
 }

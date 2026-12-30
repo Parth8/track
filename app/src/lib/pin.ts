@@ -87,8 +87,12 @@ export function unpin() {
   save(null);
   toast("Unpinned");
 }
-/** The page of the pinned trip keeps the capsule in step with itself. */
-export const pinFrom = (s: Run & { stop?: string | null }, island: any) => void (samePin(pin, s) && save({ ...pin!, stop: s.stop || null, island }));
+/** The page of the pinned trip keeps the capsule in step with itself: saved only when it says something new (saving draws the page again). */
+export function pinFrom(s: Run & { stop?: string | null }, island: any) {
+  if (!samePin(pin, s)) return;
+  const next = { ...pin!, stop: s.stop || null, island };
+  if (JSON.stringify(next) !== JSON.stringify(pin)) save(next);
+}
 
 /* ---- fresh while you're elsewhere: at the trip's own pace, never more than every 45 seconds ---- */
 let timer: any = 0;
