@@ -116,7 +116,7 @@ function PlanCard({ p, now }: { p: any; now: number }) {
       <Panel className="gap-0 overflow-visible bg-transparent p-0 shadow-none">
         <div data-theme="dark" data-morph={`plan|${p.id}`} className={cn(hueOf(p.id), "hue-low notch-b rounded-t-3xl p-5")}>
         <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1"><h2 className="line-clamp-2 poster wrap-anywhere text-3xl leading-tight">{p.name || "Journey"}</h2><p className="truncate font-medium opacity-80">{wayOf(legs)}</p></div>
+          <div className="min-w-0 flex-1"><h2 className="line-clamp-2 poster wrap-anywhere text-3xl leading-tight">{p.name || "Journey"}</h2><p className="line-clamp-2 font-medium opacity-80">{wayOf(legs)}</p></div>
           {stage ? <Badge variant={stage.v}>{stage.text}</Badge> : null}
         </div>
         {/* The whole way as one line: a length of colour for each leg */}
