@@ -4,6 +4,7 @@
 // than it gives a web page; this keeps to four pictures of 2048 dots. Pictures: NASA's Blue Marble and Black Marble.
 
 import { greatCircle, prefersReducedMotion } from "./util.js";
+import { filmed } from "./record.js";
 import { sunOver } from "./sun.js";
 
 const R = Math.PI / 180;
@@ -291,6 +292,18 @@ async function ground(canvas, changed) {
   };
 }
 
+/* ---------- every trip, one after another ---------- */
+
+/** How long each leg gets, in seconds: longer the farther, all of them in about a minute however many there are. */
+export function paceOf(fars) {
+  const want = fars.map((far) => 1.7 + Math.min(1.6, far) * 2.1);
+  const all = want.reduce((a, b) => a + b, 0);
+  const k = Math.min(1, 62 / all);
+  return want.map((s) => Math.max(0.55, s * k));
+}
+const EARTH = 6371;
+const n0 = (n) => Math.round(n).toLocaleString("en-US");
+
 /* ---------- your travel on it ---------- */
 
 const EDGE = "rgba(4,10,34,.72)";
@@ -334,6 +347,7 @@ export async function space(box, routes, inks, on) {
   let going = null; // a move of the camera
   let ride = null;
   let drift = null; // what a flick leaves behind
+  let tour = null; // every trip, one after another
   let born = 0;
   let last = 0;
   let frame = 0;
@@ -355,10 +369,33 @@ export async function space(box, routes, inks, on) {
     going = { from: { ...cam }, to, a, b, t: 0, ms, up: Math.acos(clamp(dot(a, b), -1, 1)) * 0.45, mid: [...mid] };
   }
   function measure() {
+    for (const c of [under, over]) c.style.objectFit = "";
     size = { w: box.clientWidth || 1, h: box.clientHeight || 1 };
     dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt(3.2e6 / (size.w * size.h))); // a big screen gets no more pixels than it can move
     for (const c of [under, over]) [c.width, c.height] = [Math.round(size.w * dpr), Math.round(size.h * dpr)];
     dirty = true;
+  }
+
+  /** A white plane, or a train, at p on the screen, pointing along its way. */
+  function vehicle(p, way, kind, big, color) {
+    x.save();
+    x.translate(p[0], p[1]);
+    x.rotate(way);
+    x.scale(big, big);
+    x.shadowColor = "rgba(0,0,0,.55)";
+    x.shadowBlur = 6 * dpr;
+    x.shadowOffsetY = 3 * dpr;
+    x.fillStyle = "#fff";
+    if (kind === "flight") x.fill(plane);
+    else {
+      x.beginPath();
+      x.roundRect(-9, -3.4, 18, 6.8, 3.4);
+      x.fill();
+      x.shadowColor = "transparent";
+      x.fillStyle = color;
+      for (const l of [-5.4, -1.4, 2.6]) x.fillRect(l, -1.4, 2.4, 2.8);
+    }
+    x.restore();
   }
 
   /* what's drawn over the earth */
@@ -427,26 +464,9 @@ export async function space(box, routes, inks, on) {
       };
       const [a, p, b] = [spot(Math.max(0, k - 0.012)), spot(k), spot(Math.min(1, k + 0.012))];
       if (!a || !p || !b) continue;
-      x.save();
       x.globalAlpha = now_ ? 1 : Math.min(1, k * 14, (1 - k) * 14 + (ride ? 1 : 0));
-      x.translate(p[0], p[1]);
-      x.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]));
-      const big = ride ? 1.9 : now_ ? 1.7 : 1.2;
-      x.scale(big, big);
-      x.shadowColor = "rgba(0,0,0,.55)";
-      x.shadowBlur = 6 * dpr;
-      x.shadowOffsetY = 3 * dpr;
-      x.fillStyle = "#fff";
-      if (routes[i].kind === "flight") x.fill(plane);
-      else {
-        x.beginPath();
-        x.roundRect(-9, -3.4, 18, 6.8, 3.4);
-        x.fill();
-        x.shadowColor = "transparent";
-        x.fillStyle = ink(i);
-        for (const l of [-5.4, -1.4, 2.6]) x.fillRect(l, -1.4, 2.4, 2.8);
-      }
-      x.restore();
+      vehicle(p, Math.atan2(b[1] - a[1], b[0] - a[0]), routes[i].kind, ride ? 1.9 : now_ ? 1.7 : 1.2, ink(i));
+      x.globalAlpha = 1;
     }
     // Their names, over it all, where there's room
     const taken = [];
@@ -476,6 +496,144 @@ export async function space(box, routes, inks, on) {
     x.globalAlpha = 1;
   }
 
+  /** Where a tour is at T seconds: which leg, how far along it, and what's been travelled. */
+  function onTour() {
+    const { ends, arcs: way, T, total } = tour;
+    let i = ends.findIndex((e) => T < e);
+    if (i < 0) i = way.length;
+    const start = i ? ends[i - 1] : 0;
+    const k = i < way.length ? ease(clamp((T - start) / (ends[i] - start) / 0.86, 0, 1)) : 1;
+    const gone_ = way.slice(0, i).reduce((s, a) => s + a.far, 0) + (way[i]?.far || 0) * (i < way.length ? k : 0);
+    return { i, k, km: gone_ * EARTH, over: i >= way.length, tail: clamp((T - (ends.at(-1) || 0)) / (total - ends.at(-1)), 0, 1) };
+  }
+  function fly(dt) {
+    const { arcs: way } = tour;
+    tour.T += dt / 1000;
+    const { i, k, over } = onTour();
+    if (tour.at !== i) {
+      tour.at = i; // sharper ground for where this one goes
+      const [lon, lat] = over ? [tour.home.lon, tour.home.lat] : lonLat(unit(way[i].pts[40]));
+      void earth.look({ lon, lat }, 0);
+    }
+    let goal;
+    if (over) goal = tour.home;
+    else {
+      const f = Math.min(0.999, k) * 72;
+      const [lon, lat] = lonLat(unit(mix(way[i].pts[Math.floor(f)], way[i].pts[Math.floor(f) + 1], f % 1)));
+      goal = { lon, lat, d: clamp(way[i].far * 1.15, 0.5, 2) + 0.25 * Math.sin(k * Math.PI) * Math.min(1, way[i].far) };
+    }
+    const soft = 1 - (over ? 0.965 : 0.9) ** (dt / 16);
+    const at = unit(mix(ball(cam.lon, cam.lat), ball(goal.lon, goal.lat), soft));
+    const [lon, lat] = lonLat(at);
+    cam = { lon: lon + (over ? dt * 0.0012 : 0), lat: clamp(lat, -72, 72), h: 0, d: cam.d + (goal.d - cam.d) * soft * 0.6 };
+    mid = [size.w / 2, size.h * 0.43];
+    dirty = true;
+    tour.on?.(clamp(tour.T / tour.total, 0, 1));
+    if (tour.T >= tour.total) stopTour(true);
+  }
+  function stopTour(whole = false) {
+    if (!tour) return;
+    const { done } = tour;
+    tour = null;
+    measure();
+    done(whole);
+    go(everything(), 900);
+    ask();
+  }
+  /** The lines so far, the plane or train on this one, and the words, which are in the video too. */
+  function overTour(c) {
+    const { arcs: way, legs, title } = tour;
+    const { i, k, km, over, tail } = onTour();
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.clearRect(0, 0, size.w, size.h);
+    x.lineCap = x.lineJoin = "round";
+    const trace = (pts, to) => {
+      x.beginPath();
+      let pen = false;
+      for (let n = 0; n <= to; n++) {
+        const p = c.see(n < Math.floor(to) || n === to ? pts[n] : mix(pts[n], pts[Math.min(72, n + 1)], to - n));
+        if (p) x[pen ? "lineTo" : "moveTo"](p[0], p[1]);
+        pen = !!p;
+      }
+    };
+    way.forEach((a, n) => {
+      if (n > i) return;
+      const here = n === i;
+      const bright = here || over || n >= i - 2;
+      trace(a.pts, here ? k * 72 : 72);
+      for (const [w, ink_, see] of [[here ? 5.6 : 4.2, EDGE, 0.8], [here ? 3.4 : 2.2, inks[n % inks.length], 1]]) (x.lineWidth = w), (x.strokeStyle = ink_), (x.globalAlpha = see * (bright ? 1 : 0.6)), x.stroke();
+    });
+    x.globalAlpha = 1;
+    const seen = new Set();
+    const spots = [];
+    const put = (at, name, ink_, big) => {
+      const p = c.see(at);
+      if (!p || seen.has(name)) return;
+      seen.add(name);
+      for (const [r, ink2] of [[big ? 7 : 4.4, "#fff"], [big ? 5 : 2.8, ink_]]) (x.beginPath(), x.arc(p[0], p[1], r, 0, 7), (x.fillStyle = ink2), x.fill());
+      if (big) spots.push([p, name]);
+    };
+    if (!over) (put(way[i].pts[0], legs[i].from_, inks[i % inks.length], true), k > 0.9 && put(way[i].pts[72], legs[i].to_, inks[i % inks.length], true));
+    way.slice(0, i).forEach((a, n) => (put(a.pts[0], legs[n].from_, inks[n % inks.length]), put(a.pts[72], legs[n].to_, inks[n % inks.length])));
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.font = '600 14px "Geist Variable", system-ui, sans-serif';
+    for (const [p, name] of spots) (x.lineWidth = 4), (x.strokeStyle = "rgba(2,8,20,.65)"), x.strokeText(name, p[0], p[1] + 21), (x.fillStyle = "#fff"), x.fillText(name, p[0], p[1] + 21);
+    if (!over) {
+      const spot = (v) => {
+        const g = clamp(v, 0, 1) * 72;
+        const n = Math.min(71, Math.floor(g));
+        return c.see(mix(way[i].pts[n], way[i].pts[n + 1], g - n));
+      };
+      const [a, p, b] = [spot(k - 0.012), spot(k), spot(k + 0.012)];
+      if (a && p && b) vehicle(p, Math.atan2(b[1] - a[1], b[0] - a[0]), legs[i].kind, 1.7, inks[i % inks.length]);
+    }
+    // The words
+    const [L, H] = [24, size.h];
+    const g = x.createLinearGradient(0, H - 260, 0, H);
+    g.addColorStop(0, "rgba(2,3,10,0)");
+    g.addColorStop(1, "rgba(2,3,10,.94)");
+    x.fillStyle = g;
+    x.fillRect(0, H - 260, size.w, 260);
+    x.textAlign = "left";
+    x.textBaseline = "alphabetic";
+    const words = (text, y, font, color, see = 1) => {
+      let px = +/(\d+)px/.exec(font)[1];
+      do x.font = font.replace(/\d+px/, `${px}px`);
+      while (x.measureText(text).width > size.w - 2 * L && --px > 13);
+      x.globalAlpha = see;
+      x.fillStyle = color;
+      x.fillText(text, L, y);
+      x.globalAlpha = 1;
+    };
+    const voice = '700 34px "Comfortaa Variable", "Geist Variable", system-ui, sans-serif';
+    const plain = '500 15px "Geist Variable", system-ui, sans-serif';
+    const bar = H - 46;
+    if (over) {
+      const see = clamp(tail * 5, 0, 1);
+      words(title, H - 122, voice.replace("34", "42"), "#fff", see);
+      words(`${legs.length} trip${legs.length === 1 ? "" : "s"}, ${new Set(legs.flatMap((l) => [l.from_, l.to_])).size} places`, H - 92, plain.replace("15", "17"), "#fff", see * 0.9);
+      words(`${n0(km)} km as the crow flies`, H - 68, plain.replace("15", "17"), "#fff", see * 0.9);
+    } else {
+      words(legs[i].date, H - 128, plain.replace("500", "600"), `color-mix(in oklab, ${inks[i % inks.length]} 55%, #fff)`);
+      words(legs[i].title, H - 94, voice, "#fff");
+      words(legs[i].sub || " ", H - 68, plain, "#fff", 0.8);
+      x.font = plain.replace("500", "600");
+      x.textAlign = "right";
+      x.fillStyle = "#fff";
+      x.fillText(`${n0(km)} km`, size.w - L, H - 128);
+      x.textAlign = "left";
+    }
+    x.fillStyle = "rgba(255,255,255,.2)";
+    x.fillRect(L, bar, size.w - 2 * L, 3);
+    const upto = (over ? 1 : (i + k) / way.length) * (size.w - 2 * L);
+    const six = x.createLinearGradient(L, 0, size.w - L, 0);
+    inks.forEach((ink_, n) => (six.addColorStop(n / 6, ink_), six.addColorStop((n + 1) / 6 - 0.001, ink_)));
+    x.fillStyle = six;
+    x.fillRect(L, bar, upto, 3);
+    words("trackapp.dev · Earth by NASA Earth Observatory", H - 22, plain.replace("15", "11"), "#fff", 0.55);
+  }
+
   function tick(t) {
     frame = 0;
     if (gone || document.hidden) return;
@@ -483,7 +641,8 @@ export async function space(box, routes, inks, on) {
     const dt = Math.min(200, t - (last || t)); // a slow phone sees fewer frames, not slower ones
     last = t;
     born += dt;
-    if (going) {
+    if (tour) fly(dt);
+    else if (going) {
       const g = going;
       g.t += dt;
       const k = ease(Math.min(1, g.t / g.ms));
@@ -523,7 +682,8 @@ export async function space(box, routes, inks, on) {
     if (dirty) (earth.draw(c, size, mid, ease(real), dpr), (rested = 0));
     else if ((rested += dt) > 120 && rested - dt <= 120) sharpen();
     dirty = false;
-    overlay(c, t);
+    if (tour) (overTour(c), tour.shoot?.());
+    else overlay(c, t);
     if (!still || held.size || going || realTo !== real || rested <= 120) ask();
   }
   const ask = () => (frame ||= requestAnimationFrame(tick));
@@ -552,6 +712,7 @@ export async function space(box, routes, inks, on) {
   const grab = () => (from = { gap: spread(), d: cam.d });
   const zoom = (d) => ((cam.d = clamp(d, NEAR, FAR)), (dirty = true));
   over.addEventListener("pointerdown", (e) => {
+    if (tour) return;
     over.setPointerCapture(e.pointerId);
     held.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), v: [0, 0] });
     if (ride) {
@@ -608,6 +769,7 @@ export async function space(box, routes, inks, on) {
   }
 
   const eye = new ResizeObserver(() => {
+    if (tour) return;
     measure();
     if (cam) (mid = aim()), poke();
   });
@@ -619,6 +781,7 @@ export async function space(box, routes, inks, on) {
     /** How much of the foot the cards cover. */
     room(bottom) {
       foot = bottom;
+      if (tour) return;
       if (!cam) {
         const home = everything();
         cam = still ? home : { lon: home.lon - 38, lat: home.lat * 0.4, d: FAR, h: 0 };
@@ -651,6 +814,37 @@ export async function space(box, routes, inks, on) {
       if (still) real = realTo;
       poke();
     },
+    /**
+     * Every trip, one after another: legs: [{ from, to, kind, date, title, sub, from_, to_ }], title for the end.
+     * → a promise of true if it played to its end. on(0..1): how far. film: also returns it as a video.
+     */
+    async play(legs, title, { on: say = null, signal = null, film = false } = {}) {
+      await document.fonts.load('700 34px "Comfortaa Variable"').catch(() => {});
+      if (gone || !legs.length) return null;
+      const way = legs.map(arcOf);
+      const ends = [];
+      for (const s of paceOf(way.map((a) => a.far))) ends.push((ends.at(-1) || 0.9) + s);
+      going = drift = ride = null;
+      const run = (shoot) => new Promise((ok) => {
+        if (film) {
+          size = { w: 390, h: 693 };
+          dpr = 1080 / 390;
+          for (const c of [under, over]) ([c.width, c.height] = [1080, 1920]), (c.style.objectFit = "cover");
+        }
+        const [lon, lat] = legs[0].from;
+        const spread = fit(way.flatMap((a) => [a.pts[0], a.pts[72]]), size, { l: 30, r: size.w - 30, t: 60, b: size.h * 0.74 });
+        cam = { lon: lon - 30, lat: lat * 0.5, d: 2.6, h: 0 };
+        tour = { legs, title, arcs: way, ends, total: ends.at(-1) + 5, T: 0, home: spread, shoot, on: say, done: ok };
+        signal?.addEventListener("abort", () => stopTour(false), { once: true });
+        void earth.look({ lon, lat }, 0);
+        poke();
+      });
+      if (!film) return run();
+      const c = Object.assign(document.createElement("canvas"), { width: 1080, height: 1920 });
+      const y = c.getContext("2d", { alpha: false });
+      return filmed(c, () => run(() => (y.drawImage(under, 0, 0), y.drawImage(over, 0, 0))));
+    },
+    stop: () => stopTour(false),
     /** What's on the screen as a picture, with words at its foot. → a PNG, or null */
     async picture({ title, sub }) {
       await document.fonts.load('700 34px "Comfortaa Variable"').catch(() => {});

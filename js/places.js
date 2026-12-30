@@ -47,18 +47,18 @@ export async function tripRoutes(trips) {
  */
 export async function tripLegs(trips, plans = [], year = null) {
   const bare = (p) => (p.city || p.name || p.code || "").replace(/\s*\([^)]*\)\s*$/, "").replace(/ (Jn|Junction)$/i, "");
-  const day = (iso, timeZone) => dtf("en-GB", { weekday: "short", day: "numeric", month: "long", timeZone }).format(new Date(iso));
+  const day = (iso, timeZone) => dtf("en-GB", { ...(year ? { weekday: "short" } : { year: "numeric" }), day: "numeric", month: "long", timeZone }).format(new Date(iso));
   const legs = [];
   for (const j of trips) {
     const { from, to } = await tripEnds(j);
     if (!from || !to) continue;
     const fl = j.kind === "flight";
-    legs.push({ kind: fl ? "flight" : "train", from, to, at: Date.parse(j.dep), date: day(j.dep, j.depTz || IST), title: `${bare(j.from)} to ${bare(stopOf(j))}`, sub: [fl ? flightNo(j.no) : j.no, j.name || j.airline].filter(Boolean).join(" ") });
+    legs.push({ kind: fl ? "flight" : "train", from, to, from_: bare(j.from), to_: bare(stopOf(j)), at: Date.parse(j.dep), date: day(j.dep, j.depTz || IST), title: `${bare(j.from)} to ${bare(stopOf(j))}`, sub: [fl ? flightNo(j.no) : j.no, j.name || j.airline].filter(Boolean).join(" ") });
   }
   for (const l of plans.flatMap((p) => p.legs)) {
     if (l.tripId || !["bus", "car", "metro", "ferry"].includes(l.mode) || !l.dep || String(l.dep).slice(0, 4) !== year || !(Date.parse(l.arr || l.dep) < Date.now())) continue;
     if (![l.from?.lat, l.from?.lon, l.to?.lat, l.to?.lon].every(Number.isFinite)) continue;
-    legs.push({ kind: l.mode, from: [l.from.lon, l.from.lat], to: [l.to.lon, l.to.lat], at: Date.parse(l.dep), date: day(l.dep, l.tz), title: `${bare(l.from)} to ${bare(l.to)}`, sub: legTitle(l) });
+    legs.push({ kind: l.mode, from_: bare(l.from), to_: bare(l.to), from: [l.from.lon, l.from.lat], to: [l.to.lon, l.to.lat], at: Date.parse(l.dep), date: day(l.dep, l.tz), title: `${bare(l.from)} to ${bare(l.to)}`, sub: legTitle(l) });
   }
   return legs.sort((a, b) => a.at - b.at);
 }

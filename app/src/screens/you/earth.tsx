@@ -1,12 +1,14 @@
 import * as React from "react";
-import { type LucideIcon, PlaneIcon, ShareIcon, SquareIcon, SunMoonIcon, TrainFrontIcon, XIcon } from "lucide-react";
+import { type LucideIcon, PlaneIcon, PlayIcon, ShareIcon, SquareIcon, SunMoonIcon, TrainFrontIcon, XIcon } from "lucide-react";
 import { fromMap, space } from "~/space.js";
+import { videoKind } from "~/record.js";
 import { prefersReducedMotion } from "~/util.js";
 import { Button } from "@/components/ui/button";
 import { Carousel, type CarouselApi, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { Spinner } from "@/components/ui/spinner";
 import { Toggle } from "@/components/ui/toggle";
 import { present } from "@/components/app/present";
+import { Video } from "@/components/app/video";
 import { sendFile } from "@/lib/share";
 import { shortName } from "@/lib/trip";
 import { cn } from "@/lib/utils";
@@ -15,15 +17,18 @@ type Route = { from: [number, number]; to: [number, number]; kind: "train" | "fl
 
 const BANDS = ["#2f5dff", "#4fc3ff", "#3fdca4", "#ffd23f", "#ff8a35", "#ff4d6d"];
 
-/** Your travel from space (js/space.js draws it), a card for each route at its foot. `title`: what its picture is called. */
-export const openEarth = (routes: Route[], title = "My travels") => present({ title: `${title} in 3D`, full: "dark", body: (close) => <Earth title={title} routes={routes.map((r) => ({ ...r, ends: r.ends.map((e) => ({ ...e, name: shortName(e.name).replace(/ (Jn|Junction)$/i, "") })) }))} close={close} /> });
+/** Your travel from space (js/space.js draws it), a card for each route at its foot. `title`: what its picture is called. `trips`: each trip in turn (tripLegs), to play one after another. */
+export const openEarth = (routes: Route[], title = "My travels", trips?: Promise<any[]>) => present({ title: `${title} in 3D`, full: "dark", body: (close) => <Earth title={title} trips={trips} routes={routes.map((r) => ({ ...r, ends: r.ends.map((e) => ({ ...e, name: shortName(e.name).replace(/ (Jn|Junction)$/i, "") })) }))} close={close} /> });
 
 /** The run or flight on a live map, on its real path. */
 export const openMap = (opts: any, kind: "train" | "flight", title: string, note: string) => openEarth([fromMap(opts, kind, note)], title);
 
 const words = (r: Route) => r.note || `${r.trips} trip${r.trips === 1 ? "" : "s"}`;
 
-function Earth({ routes, title, close }: { routes: Route[]; title: string; close: () => void }) {
+function Earth({ routes, title, trips: each, close }: { routes: Route[]; title: string; trips?: Promise<any[]>; close: () => void }) {
+  const [legs, setLegs] = React.useState<any[]>([]);
+  React.useEffect(() => void each?.then(setLegs, () => {}), [each]);
+  const [playing, setPlaying] = React.useState<string | null>(null); // and what its button says
   const box = React.useRef<HTMLDivElement>(null);
   const globe = React.useRef<Awaited<ReturnType<typeof space>> | null>(null);
   const foot = React.useRef<HTMLDivElement>(null);
@@ -39,6 +44,15 @@ function Earth({ routes, title, close }: { routes: Route[]; title: string; close
   const first = cards.length - routes.length;
   const r = cards[at];
   turnTo.current = (n) => api?.scrollTo(n + first);
+  const play = async (o?: { on: (k: number) => void; signal: AbortSignal }) => {
+    setFlying(false);
+    setPlaying("Stop");
+    try {
+      return (await globe.current?.play(legs, title, o ? { film: true, signal: o.signal, on: (k: number) => (o.on(k), setPlaying(`Making your video, ${Math.round(k * 100)}%`)) } : {})) as any;
+    } finally {
+      setPlaying(null);
+    }
+  };
   const share = async () => sendFile(await (globe.current?.picture({ title: r && first ? `${r.ends[0].name} to ${r.ends[1].name}` : title, sub: r ? words(r) : `${routes.length} routes${routes.some((x) => x.note) ? "" : `, ${trips} trips`}` }) ?? null), "track-earth.png", "");
   React.useEffect(() => {
     let gone = false;
@@ -81,13 +95,19 @@ function Earth({ routes, title, close }: { routes: Route[]; title: string; close
         </div>
       )}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-4 pt-[max(1rem,env(safe-area-inset-top))] [&>*]:pointer-events-auto">
-        <Toggle pressed={real} onPressedChange={(v) => (setReal(v), globe.current?.light(v))} className={cn(glass, "h-11 gap-2 px-4 font-semibold data-[state=on]:bg-white data-[state=on]:text-[#0d1033]")}><SunMoonIcon />Day and night now</Toggle>
+        {playing ? <Button className={cn(glass, "tn h-11 px-4 font-semibold")} onClick={() => globe.current?.stop()}><SquareIcon className="fill-current" />{playing}</Button> : <Toggle pressed={real} onPressedChange={(v) => (setReal(v), globe.current?.light(v))} className={cn(glass, "h-11 gap-2 px-4 font-semibold data-[state=on]:bg-white data-[state=on]:text-[#0d1033]")}><SunMoonIcon />Day and night now</Toggle>}
         <div className="flex gap-2">
-          {state === "ready" ? <Button size="icon" variant="ghost" aria-label="Share a picture" className={cn(glass, "size-11 [&_svg]:size-5")} onClick={share}><ShareIcon /></Button> : null}
+          {state === "ready" && !playing ? <Button size="icon" variant="ghost" aria-label="Share a picture" className={cn(glass, "size-11 [&_svg]:size-5")} onClick={share}><ShareIcon /></Button> : null}
           <Button size="icon" variant="ghost" aria-label="Close" className={cn(glass, "size-11 [&_svg]:size-5")} onClick={close}><XIcon /></Button>
         </div>
       </div>
-      <div ref={foot} className="pointer-events-none absolute inset-x-0 bottom-0 [&_button]:pointer-events-auto [&_[data-slot=carousel]]:pointer-events-auto bg-gradient-to-t from-[#04060d]/85 to-transparent pt-16 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div ref={foot} className={cn(playing && "invisible", "pointer-events-none absolute inset-x-0 bottom-0 [&_button]:pointer-events-auto [&_[data-slot=carousel]]:pointer-events-auto bg-gradient-to-t from-[#04060d]/85 to-transparent pt-16 pb-[max(0.75rem,env(safe-area-inset-bottom))]")}>
+        {!r && legs.length > 1 && state === "ready" ? (
+          <div className="mb-3 flex justify-center gap-2 px-4">
+            {prefersReducedMotion() ? null : <Button size="lg" className="h-12 rounded-full bg-white px-6 font-semibold text-[#0d1033] shadow-xl hover:bg-white/90" onClick={() => void play()}><PlayIcon className="fill-current" />Play every trip</Button>}
+            {videoKind() ? <Video make={play} name="track-every-trip" text="" hold={() => {}} className={cn(glass, "h-12 rounded-full px-5 font-semibold")} /> : null}
+          </div>
+        ) : null}
         {r && !prefersReducedMotion() ? (
           <div className="mb-3 flex justify-center">
             <Button size="lg" className="h-12 rounded-full bg-white px-6 font-semibold text-[#0d1033] shadow-xl hover:bg-white/90" onClick={() => (flying ? globe.current?.land() : (setFlying(true), globe.current?.fly(at - first, () => setFlying(false))))}>

@@ -288,6 +288,11 @@ const flows = {
       await all.getByRole("button", { name: /^(Fly|Ride) this route$/ }).click();
       await all.getByRole("button", { name: "Stop" }).click();
       await all.getByRole("button", { name: /^All \d+ route/ }).click();
+      if (i) {
+        await all.getByRole("button", { name: "Play every trip" }).click();
+        await all.getByRole("button", { name: "Stop" }).click();
+        await all.getByRole("button", { name: "Play every trip" }).waitFor();
+      }
       await all.getByRole("button", { name: "Close" }).click();
       await p.waitForFunction(() => !document.querySelector("[role=dialog]"));
     }

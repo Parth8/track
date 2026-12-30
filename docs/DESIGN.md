@@ -213,7 +213,8 @@ stands between the sky and the land, so the land hides its feet, and it sets beh
 clouds over a dark ground melt into each other, brightest at the top and away from the words, under the grain
 of film, and drift slowly. Never rings, never a flat two-colour fade. Words on them are white in both themes and
 at least 4.5:1 where they sit; where the title is at the top, add `hue-low` and the light comes from below.
-Their icon is a `sticker`: a crooked piece of glass. Train and flight keep one hue each; a journey has a colour
+One deep card to an area: the tiles, tools and rows beside it add `hue-soft`, the same colours as a light tint of
+the card, with the page's own ink. Their icon is a `sticker`: a crooked piece of glass, or the hue itself on a quiet one. Train and flight keep one hue each; a journey has a colour
 of its own (`hueOf`), the same wherever it's shown.
 
 What a delay's colour means is decided once, in `js/util.js` (`delayTone`), for every screen.

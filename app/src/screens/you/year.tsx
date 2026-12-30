@@ -1,6 +1,7 @@
 import * as React from "react";
-import { ClapperboardIcon, PauseIcon, PlayIcon, PlusIcon, ShareIcon, UsersIcon, XIcon } from "lucide-react";
-import { duel, frame, INK, record, scenes, videoKind, W } from "~/film.js";
+import { PauseIcon, PlayIcon, PlusIcon, ShareIcon, UsersIcon, XIcon } from "lucide-react";
+import { duel, frame, INK, record, scenes, W } from "~/film.js";
+import { videoKind } from "~/record.js";
 import { earth } from "~/earth.js";
 import { worldLines } from "~/globe.js";
 import { loadPlans } from "~/plans.js";
@@ -11,6 +12,7 @@ import { duelOf, film, packYear, readYear, yearFacts, yearText } from "~/year-fa
 import { HOME } from "~/move.js";
 import { Button } from "@/components/ui/button";
 import { present } from "@/components/app/present";
+import { Video } from "@/components/app/video";
 import { toast } from "@/components/app/toast";
 import { sendFile } from "@/lib/share";
 import { openAdd } from "@/lib/sheets";
@@ -43,7 +45,7 @@ export async function playYear(trips: any[], year: string) {
   const text = yearText(f);
   show(list, `Your ${year} in travel`, (hold) => (
     <>
-      {videoKind() ? <Video list={list} name={`my-${year}-in-travel`} text={text} hold={hold} /> : null}
+      {videoKind() ? <Video make={(o) => record(list, INK, o)} name={`my-${year}-in-travel`} text={text} hold={hold} /> : null}
       <Button size="lg" variant="secondary" className="bg-white/15 text-white hover:bg-white/25" onClick={async () => sendFile(await picture(list.at(-1)), `my-${year}-in-travel.png`, text)}><ShareIcon />Share the picture</Button>
       <Button size="lg" variant="ghost" className="text-white hover:bg-white/15 hover:text-white" onClick={() => sendYear(`${text} Put yours beside it:`, packYear(f, myName()))}><UsersIcon />Compare with a friend</Button>
     </>
@@ -141,26 +143,3 @@ function Player({ list, label, acts, close, end }: { list: any[]; label: string;
   );
 }
 
-function Video({ list, name, text, hold }: { list: any[]; name: string; text: string; hold: (v: boolean) => void }) {
-  const [say, set] = React.useState("Make a video");
-  const [busy, setBusy] = React.useState(false);
-  const made = React.useRef<Blob | null>(null);
-  const stop = React.useRef(new AbortController());
-  React.useEffect(() => () => stop.current.abort(), []);
-  const go = async () => {
-    // Phones only open their share sheet straight from a tap, so the finished video waits for one
-    if (made.current) return sendFile(made.current, `${name}.${made.current.type.includes("mp4") ? "mp4" : "webm"}`, text);
-    setBusy(true);
-    hold(true);
-    try {
-      made.current = await record(list, INK, { on: (k: number) => set(`Making your video, ${Math.round(k * 100)}%`), signal: stop.current.signal });
-      set(made.current ? "Share the video" : "Make a video");
-      setBusy(false);
-    } catch {
-      set("A video can't be made here"); // and stays off
-    } finally {
-      hold(false);
-    }
-  };
-  return <Button size="lg" disabled={busy} onClick={go} className="tn bg-white text-[#0d1033] hover:bg-white/90"><ClapperboardIcon />{say}</Button>;
-}

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { tripRoutes } from "~/places.js";
+import { tripLegs, tripRoutes } from "~/places.js";
 import { ExpandIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -44,7 +44,7 @@ export function Globe({ past }: { past: any[] }) {
           {kinds.size > 1 ? <p className="flex gap-4 font-medium"><span className="flex items-center gap-2"><i aria-hidden className="size-2.5 rounded-full bg-[var(--band-5)]" />Trains</span><span className="flex items-center gap-2"><i aria-hidden className="size-2.5 rounded-full bg-[var(--band-2)]" />Flights</span></p> : null}
           {got.missing ? <p className="mt-1 max-w-56 text-[0.8125rem] text-white/70">{got.missing} trip{got.missing === 1 ? " isn't" : "s aren't"} drawn. Track's map doesn't have {got.unknown.slice(0, 2).join(" or ")}{got.unknown.length > 2 ? `, and ${got.unknown.length - 2} more` : ""}.</p> : null}
         </div>
-        <Button size="lg" className="pointer-events-auto h-11 rounded-full border-0 bg-white/15 px-5 font-semibold text-white backdrop-blur-xl hover:bg-white/25" onClick={() => import("./earth").then((m) => m.openEarth(got.routes), () => toast("The 3D globe needs a connection the first time."))}><ExpandIcon />See it in 3D</Button>
+        <Button size="lg" className="pointer-events-auto h-11 rounded-full border-0 bg-white/15 px-5 font-semibold text-white backdrop-blur-xl hover:bg-white/25" onClick={() => import("./earth").then((m) => m.openEarth(got.routes, undefined, tripLegs(past)), () => toast("The 3D globe needs a connection the first time."))}><ExpandIcon />See it in 3D</Button>
       </div>
     </Card>
   );

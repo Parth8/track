@@ -1,7 +1,7 @@
 // The camera of the 3D earth (js/space.js): sums that can go wrong without a page error.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { arcOf, ball, cameraAt, FAR, fit, fromMap, NEAR, tilesFor } from "../js/space.js";
+import { arcOf, ball, cameraAt, FAR, fit, fromMap, NEAR, paceOf, tilesFor } from "../js/space.js";
 
 const size = { w: 390, h: 844 };
 const box = { l: 44, r: 346, t: 118, b: 460 };
@@ -55,4 +55,11 @@ test("space: a live flight lies on the path it flew, with the plane where it is"
   assert.ok(guess.at > 0.4 && guess.at < 0.6);
   assert.equal(fromMap({ stops, position: DEL, fraction: 0, line: [DEL, BLR] }, "flight", "Waiting").at, undefined);
   assert.equal(fromMap({ stops: [], ends: stops, fraction: 1, line: [DEL, BLR] }, "flight", "Flown").at, undefined);
+});
+
+test("space: every trip gets its turn, a lifetime of them in about a minute", () => {
+  const sum = (l) => l.reduce((a, b) => a + b, 0);
+  assert.ok(paceOf([0.02])[0] > 1.5 && paceOf([1.5])[0] > paceOf([0.1])[0]);
+  assert.ok(sum(paceOf(Array(40).fill(0.4))) < 64);
+  assert.ok(paceOf(Array(300).fill(0.1)).every((s) => s >= 0.55));
 });

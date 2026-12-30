@@ -75,7 +75,7 @@ export function Search() {
 
 /** A tool, as something you can pick up. */
 function Tool({ hue, Icon, title, sub, ...p }: { hue: string; Icon: typeof GlobeIcon; title: string; sub: string } & (React.ComponentProps<"a"> | React.ComponentProps<"button">)) {
-  const look = cn(hue, "press flex min-h-40 flex-col justify-between gap-4 rounded-3xl p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60");
+  const look = cn(hue, "hue-soft press flex min-h-40 flex-col justify-between gap-4 rounded-3xl p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60");
   const inner = <><span aria-hidden className="sticker"><Icon /></span><span><b className="block text-xl leading-tight font-bold tracking-tight">{title}</b><span className="mt-1 block text-[0.8125rem] leading-snug font-medium opacity-80">{sub}</span></span></>;
   return "href" in p ? <a {...(p as React.ComponentProps<"a">)} className={look}>{inner}</a> : <button type="button" {...(p as React.ComponentProps<"button">)} className={look}>{inner}</button>;
 }

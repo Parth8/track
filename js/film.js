@@ -10,6 +10,7 @@
 
 import { drawBall } from "./globe.js";
 import { replay } from "./film-replay.js";
+import { videoKind } from "./record.js";
 
 export const W = 1080;
 const N = 420; // points along the line
@@ -706,9 +707,6 @@ export function duel(D) {
 }
 
 /* ---------------- a video of it ---------------- */
-
-const KINDS = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
-export const videoKind = () => (typeof MediaRecorder === "function" && HTMLCanvasElement.prototype.captureStream ? KINDS.find((k) => MediaRecorder.isTypeSupported(k)) || null : null);
 
 /** The film, cut to about 30 seconds and recorded on the phone. on(0..1): how far it has got. */
 export async function record(list, C, { on, signal }) {

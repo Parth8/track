@@ -106,7 +106,7 @@ svg[data-away] * { animation-play-state: paused !important; }
     inset: -22%;
     z-index: -20;
     background:
-      radial-gradient(46% 38% at 84% 14%, var(--h4), color-mix(in oklab, var(--h4) 55%, transparent) 34%, transparent 72%),
+      radial-gradient(58% 48% at 80% 12%, color-mix(in oklab, var(--h4) 42%, transparent), color-mix(in oklab, var(--h4) 20%, transparent) 42%, transparent 78%),
       radial-gradient(62% 52% at 62% 30%, var(--h3), color-mix(in oklab, var(--h3) 52%, transparent) 40%, transparent 76%),
       radial-gradient(70% 60% at 18% 22%, var(--h2), color-mix(in oklab, var(--h2) 55%, transparent) 42%, transparent 78%),
       radial-gradient(75% 62% at 92% 88%, var(--h1), color-mix(in oklab, var(--h1) 55%, transparent) 45%, transparent 80%);
@@ -132,7 +132,7 @@ svg[data-away] * { animation-play-state: paused !important; }
 .hue-you { --h0: #1d0f36; --h1: #2b3fae; --h2: #7a35cf; --h3: #e2649f; --h4: #ffd0b0; }
 .hue-sun { --h0: #260c14; --h1: #6b1b4d; --h2: #b23a22; --h3: #f08a2c; --h4: #fff09a; }
 .hue-aurora { --h0: #071a2e; --h1: #3c2a96; --h2: #0f6c86; --h3: #3fd0b8; --h4: #d9fff0; }
-.hue-dusk { --h0: #14102b; --h1: #8a2f5e; --h2: #3f3aa8; --h3: #a583f0; --h4: #ffc9d6; }
+.hue-dusk { --h0: #14102b; --h1: #8a2f5e; --h2: #3f3aa8; --h3: #8f6ce0; --h4: #ffc9d6; }
 :nth-child(3n + 2):is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk)::before { scale: -1 1; }
 :nth-child(3n):is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk)::before { inset: -10% -45% -45% -10%; }
 /* Words at the top: the light comes from below */
@@ -141,6 +141,16 @@ svg[data-away] * { animation-play-state: paused !important; }
 html[data-covered] #root :is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk)::before { animation-play-state: paused; }
 /* On them, an icon is a piece of glass */
 :is(.hue-train, .hue-flight, .hue-journey, .hue-ask, .hue-you, .hue-sun, .hue-aurora, .hue-dusk) .sticker { background: oklch(1 0 0 / 18%); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px oklch(1 0 0 / 26%), 0 6px 14px -4px oklch(0 0 0 / 40%); }
+/* The quiet ones: the same colours as a tint of the card they're on, words in the page's own ink. One deep card
+   to an area; what stands beside it is quiet. */
+.hue-soft.hue-soft {
+  background: var(--card);
+  color: var(--foreground);
+  &::before { opacity: 0.34; }
+  &::after { opacity: 0.16; }
+  & .sticker { background: var(--h2); color: #fff; backdrop-filter: none; box-shadow: 0 0 0 3px oklch(1 0 0 / 70%), 0 5px 12px -4px oklch(0.2 0.06 262 / 35%); }
+  :is([data-theme="dark"]) & { &::before { opacity: 0.4; } & .sticker { box-shadow: inset 0 0 0 1px oklch(1 0 0 / 22%); } }
+}
 /* A soft card in its tab's colour, turning a little towards the paper */
 .world-card { background: radial-gradient(100% 120% at 0% 0%, var(--world-soft), transparent 75%), radial-gradient(90% 120% at 100% 100%, color-mix(in oklab, var(--world) 42%, var(--card)), transparent 80%), var(--card); color: var(--world-ink); }
 
