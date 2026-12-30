@@ -33,7 +33,7 @@ export function Time({ iso, tz = IST, shift = 0, approx = false, className }: { 
     <span className={cn("tn whitespace-nowrap", className)}>
       {approx ? <span aria-label="around" className="opacity-60">~</span> : null}
       {m ? m[1] : clock(iso, tz)}
-      {m ? <small className="ml-[0.15em] text-[0.55em] font-semibold tracking-wide"> {m[2]}</small> : null}
+      {m ? <small className="ml-[0.15em] text-[max(0.55em,0.6875rem)] font-semibold tracking-wide"> {m[2]}</small> : null}
       {shift > 0 ? (
         <>
           <sup aria-hidden className="ml-0.5 text-[0.5em] font-semibold">+{shift}</sup>

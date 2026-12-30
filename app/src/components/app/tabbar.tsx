@@ -19,8 +19,9 @@ export function TabBar() {
   const tab = useTab();
   const soon = useTrips("upcoming").length;
   return (
-    <nav aria-label="Main" style={{ viewTransitionName: "tabbar" }} className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.5rem))] lg:inset-x-auto lg:inset-y-0 lg:left-0 lg:items-center lg:p-4">
-      <ul className="glass pointer-events-auto grid h-(--tabbar) w-full max-w-md grid-cols-5 rounded-full p-1 lg:h-auto lg:w-20 lg:grid-cols-1 lg:gap-1 lg:rounded-4xl lg:p-1.5">
+    <nav aria-label="Main" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.5rem))] lg:inset-x-auto lg:inset-y-0 lg:left-0 lg:items-center lg:p-4">
+      {/* The transition name sits on the glass itself: on the nav it would cut the blur off from the page behind */}
+      <ul style={{ viewTransitionName: "tabbar" }} className="glass pointer-events-auto grid h-(--tabbar) w-full max-w-md grid-cols-5 rounded-full p-1 lg:h-auto lg:w-20 lg:grid-cols-1 lg:gap-1 lg:rounded-4xl lg:p-1.5">
         {TABS.map(({ id, label, Icon, to }) => {
           const on = tab === id;
           return (

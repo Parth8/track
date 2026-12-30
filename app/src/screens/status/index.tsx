@@ -3,7 +3,7 @@ import { CalendarIcon, ClockIcon, LocateIcon, RefreshCwIcon, WifiOffIcon } from 
 import { AnimatePresence, motion } from "motion/react";
 import { ago, flightArrival, flightNo, longDate } from "~/util.js";
 import { flightCadence } from "~/cadence.js";
-import { flightTrips, isPast, journeyById, journeysForRun, recordRun, updateJourney } from "~/journeys.js";
+import { flightTrips, isFlight, isPast, stopOf, journeyById, journeysForRun, recordRun, updateJourney } from "~/journeys.js";
 import { put } from "~/live.js";
 import { forgetLive } from "~/know.js";
 import { untellArrival, withTravellerReports } from "~/run-end.js";
@@ -28,30 +28,21 @@ const savedOn = (no: string, date: string): any => {
   return list.find((x: any) => !isPast(x)) || list[0] || null;
 };
 
-export function Status() {
-  const r = useRoute();
-  const mode = r.mode!;
-  const no = r.no;
-  const date = r.date || today();
-  const s = useSession(mode, no, date, r.stop);
+/** A run, live: on its own page, or opened inside a saved trip's sheet (`inside`). */
+function useStatus({ mode, no, date, stop, inside, onStop }: { mode: "train" | "flight"; no: string; date: string; stop?: string; inside?: any; onStop?: (code: string) => void }) {
+  const s = useSession(mode, no, date, stop);
   const now = useNow(30000);
   trips.use();
   const here = React.useRef<HTMLLIElement>(null);
-  const jump = useAway(here, !!s.data);
   const train = mode === "train";
-  const trip = train ? savedOn(no, date) : flightTrips(no, date)[0] || null;
+  const trip = inside ? journeyById(inside.id) || inside : train ? savedOn(no, date) : flightTrips(no, date)[0] || null;
   const d = s.data;
-
-  React.useEffect(() => {
-    document.title = d ? `${(train ? `${no} ${d.name || ""}` : `${d.number} ${d.departure?.code}-${d.arrival?.code}`).trim()} · Track` : "Track";
-  }, [d, train, no]);
-
-  const top = () => window.scrollTo({ top: 0, behavior: "smooth" });
+  const top = () => inside || window.scrollTo({ top: 0, behavior: "smooth" });
   const pick = (code: string) => {
     const name = d.stops.find((x: any) => x.code === code)?.name;
     // A run you've saved: the pick is kept on that trip too, so it's there next time
     if (trip) updateJourney(trip.id, { stopOverride: code === trip.to.code ? null : { code, name: name || code } });
-    navigate({ m: mode, no, d: r.date, s: code, b: r.board || null }, { replace: true, keepScroll: true });
+    onStop?.(code);
     toast(name ? `${name} is now your stop` : "Your stop is updated");
     top();
   };
@@ -64,8 +55,46 @@ export function Status() {
     toast(msg);
     top();
   };
+  const note = d ? <Fresh mode={mode} d={d} stop={stop} /> : null;
+  const view = (
+    <>
+      {d ? <Day d={d} mode={mode} date={date} /> : null}
+      {d && s.err ? <Stale err={s.err} again={s.retry} at={s.at} /> : null}
+      {!d && s.err ? <Problem err={s.err} mode={mode} no={no} date={date} again={s.retry} timetable={s.timetable} /> : null}
+      {!d && !s.err ? <Loading mode={mode} label={train ? no : flightNo(no)} /> : null}
+      {d && train ? (
+        <Train
+          run={d}
+          stop={stop}
+          journey={trip}
+          now={now}
+          here={here}
+          acts={{ pick, told: retold, untell: () => trip && (untellArrival(journeyById(trip.id) || trip), retold("Taken back. Waiting for the railway's report again.")) }}
+          after={note}
+        />
+      ) : null}
+      {d && !train ? <Flight f={d} journey={trip} now={now} after={note} /> : null}
+    </>
+  );
+  return { s, d, view, here };
+}
 
-  const note = d ? <Fresh mode={mode} d={d} stop={r.stop} /> : null;
+export function LiveInside({ j }: { j: any }) {
+  const fl = isFlight(j);
+  const { view } = useStatus({ mode: fl ? "flight" : "train", no: j.no, date: j.startDate, stop: fl ? undefined : stopOf(j).code, inside: j });
+  return <div className="flex flex-col gap-3">{view}</div>;
+}
+
+export function Status() {
+  const r = useRoute();
+  const mode = r.mode!;
+  const no = r.no;
+  const train = mode === "train";
+  const { s, d, view, here } = useStatus({ mode, no, date: r.date || today(), stop: r.stop, onStop: (code) => navigate({ m: mode, no, d: r.date, s: code, b: r.board || null }, { replace: true, keepScroll: true }) });
+  const jump = useAway(here, !!d);
+  React.useEffect(() => {
+    document.title = d ? `${(train ? `${no} ${d.name || ""}` : `${d.number} ${d.departure?.code}-${d.arrival?.code}`).trim()} · Track` : "Track";
+  }, [d, train, no]);
   const refresh = async () => (await s.refresh()) && toast("Updated just now");
   return (
     <Pushed
@@ -79,22 +108,7 @@ export function Status() {
         </Button>
       }
     >
-      {d ? <Day d={d} mode={mode} date={date} /> : null}
-      {d && s.err ? <Stale err={s.err} again={s.retry} at={s.at} /> : null}
-      {!d && s.err ? <Problem err={s.err} mode={mode} no={no} date={date} again={s.retry} timetable={s.timetable} /> : null}
-      {!d && !s.err ? <Loading mode={mode} label={train ? no : flightNo(no)} /> : null}
-      {d && train ? (
-        <Train
-          run={d}
-          stop={r.stop}
-          journey={trip}
-          now={now}
-          here={here}
-          acts={{ pick, told: retold, untell: () => trip && (untellArrival(journeyById(trip.id) || trip), retold("Taken back. Waiting for the railway's report again.")) }}
-          after={note}
-        />
-      ) : null}
-      {d && !train ? <Flight f={d} journey={trip} now={now} after={note} /> : null}
+      {view}
       <AnimatePresence>
         {jump ? (
           <motion.div initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 24, opacity: 0 }} className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar)+1.5rem+env(safe-area-inset-bottom))] z-30 flex justify-center lg:bottom-6">

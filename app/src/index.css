@@ -64,6 +64,15 @@
   --chart-4: oklch(0.85 0.16 88);
   --chart-5: oklch(0.68 0.19 12);
 
+  /* The tracks: six bands from midnight blue to coral, the sky from noon to sunset. The logo, the
+     line a trip runs along and the year film are all drawn with them. */
+  --band-1: oklch(0.56 0.225 262);
+  --band-2: oklch(0.74 0.135 232);
+  --band-3: oklch(0.8 0.15 165);
+  --band-4: oklch(0.87 0.165 92);
+  --band-5: oklch(0.74 0.18 52);
+  --band-6: oklch(0.66 0.215 18);
+
   --glass: oklch(1 0 0 / 82%);
   --glass-border: oklch(1 0 0 / 60%);
   --tabbar: 4.25rem;
@@ -279,3 +288,10 @@
 @keyframes vt-under { to { transform: translateX(-24%); filter: brightness(0.9); } }
 @keyframes vt-back { from { transform: translateX(-24%); filter: brightness(0.9); } }
 
+/* A ticket's perforation: a bite out of each side where the pass and its stub meet */
+@utility notch-b {
+  mask: radial-gradient(9px at 0 100%, #0000 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(9px at 100% 100%, #0000 97%, #000) 100% 0 / 51% 100% no-repeat;
+}
+@utility notch-t {
+  mask: radial-gradient(9px at 0 0, #0000 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(9px at 100% 0, #0000 97%, #000) 100% 0 / 51% 100% no-repeat;
+}

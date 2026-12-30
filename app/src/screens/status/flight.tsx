@@ -16,6 +16,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Out, Panel, SectionTitle, Time, toneInk } from "@/components/app/bits";
+import { Way } from "@/components/app/bands";
 import { Ticking } from "@/components/app/count";
 import { HeightChart } from "@/components/app/height-chart";
 import { FlightInsight } from "@/components/app/insight";
@@ -26,6 +27,7 @@ import { toast } from "@/components/app/toast";
 import { weatherLook } from "@/components/app/weather";
 import { linkTo } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { PlanePhoto } from "./plane-photo";
 
 /** What a traveller needs first changes with the flight. "|" starts the second column on a wide screen. */
 const ORDER: Record<string, string> = {
@@ -85,7 +87,6 @@ function Hero({ v, onContext }: { v: any; onContext: () => void }) {
   const { f, dep, arr, phase, banner: b } = v;
   const spot = v.located ? f.position : phase === "landed" ? arr : dep;
   const when = phase === "pre" ? Date.parse(v.depTime) : phase === "landed" ? Date.parse(v.arrTime) : v.now;
-  const pct = Math.min(96, Math.max(4, v.fraction * 100));
   return (
     <Sky at={when || v.now} lat={spot.lat} lon={spot.lon} aria-live="polite" className="flex flex-col gap-5 p-5">
       <div className="flex items-center gap-3">
@@ -105,13 +106,7 @@ function Hero({ v, onContext }: { v: any; onContext: () => void }) {
       </div>
       <div aria-hidden className="flex items-center gap-3">
         <b className="text-lg font-bold tracking-tight">{dep.code}</b>
-        <div className="relative h-8 flex-1">
-          <i className="absolute inset-x-0 top-1/2 border-t-2 border-dashed border-current opacity-30" />
-          <motion.i className="absolute top-1/2 left-0 h-[3px] -translate-y-1/2 rounded-full bg-current" initial={{ width: 0 }} animate={{ width: `${v.fraction * 100}%` }} transition={{ type: "spring", stiffness: 50, damping: 18 }} />
-          <motion.span className="absolute top-1/2 grid size-8 -translate-1/2 place-items-center rounded-full bg-foreground text-background shadow-lg" initial={{ left: "4%" }} animate={{ left: `${pct}%` }} transition={{ type: "spring", stiffness: 50, damping: 18 }}>
-            <PlaneIcon className="size-4 rotate-45 fill-current" />
-          </motion.span>
-        </div>
+        <Way done={v.fraction}><PlaneIcon className="size-4 rotate-45 fill-current" /></Way>
         <b className="text-lg font-bold tracking-tight">{arr.code}</b>
       </div>
       {b.legend ? (
@@ -288,16 +283,6 @@ function YourPlane({ p }: { p: any }) {
         </>
       ) : <p className={note}>The airline picks the exact plane on the day. Its registration, photo and where it's been show here once it's assigned.</p>}
     </Fold>
-  );
-}
-export function PlanePhoto({ photo, reg }: { photo?: any; reg: string }) {
-  if (!/^https:\/\//.test(photo?.src || "")) return null;
-  const link = /^https:\/\/([\w-]+\.)?planespotters\.net\//.test(photo.link || "") ? photo.link : "https://www.planespotters.net/";
-  return (
-    <figure className="mb-4">
-      <img src={photo.src} alt={`${reg}, photographed`} loading="lazy" referrerPolicy="no-referrer" className="aspect-3/2 w-full rounded-2xl object-cover" />
-      <figcaption className="mt-1.5 text-xs text-muted-foreground">Photo: <Out href={link}>{photo.by || "Planespotters"} / Planespotters.net</Out></figcaption>
-    </figure>
   );
 }
 

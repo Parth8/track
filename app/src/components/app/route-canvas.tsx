@@ -8,7 +8,7 @@ type At = [number, number];
 const ok = (p: any): p is At => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
 
 /** Quieter than the full street map: one name per place, and no shops, road shields or footpaths. */
-function calm(map: any) {
+export function calm(map: any) {
   for (const { id, type } of map.getStyle().layers) {
     if (/^(poi_|highway-|road_shield|road_one_way|building)/.test(id)) map.setLayoutProperty(id, "visibility", "none");
     else if (type === "symbol" && /^(label_|place_|water_name|airport)/.test(id)) map.setLayoutProperty(id, "text-field", ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]]);

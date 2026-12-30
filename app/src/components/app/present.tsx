@@ -16,11 +16,13 @@ type Spec = {
   title: React.ReactNode;
   /** Read out, not shown, when the title alone doesn't say what the sheet is */
   about?: string;
-  body: React.ReactNode | ((close: () => void) => React.ReactNode);
+  body: React.ReactNode | ((close: () => void, change: (patch: Partial<Spec>) => void) => React.ReactNode);
   /** Buttons that stay at the foot while the rest scrolls */
   foot?: React.ReactNode;
   wide?: boolean;
   bare?: boolean;
+  /** Fills the screen, whatever its size: the wallet, a replay, the year */
+  full?: "dark" | "theme";
   /** Asked before a swipe or a tap outside throws away what you typed */
   dirty?: () => boolean;
   onClose?: () => void;
@@ -101,9 +103,19 @@ function Sheet({ it }: { it: Item }) {
     if (it.dirty?.() && !(await ask({ title: "Close without saving?", body: "What you typed here will be lost.", action: "Close" }))) return;
     close();
   };
-  const body = typeof it.body === "function" ? it.body(close) : it.body;
+  const change = React.useCallback((patch: Partial<Spec>) => set(items.map((x) => (x.id === it.id ? { ...x, ...patch } : x))), [it.id]);
+  const body = typeof it.body === "function" ? it.body(close, change) : it.body;
   const foot = it.foot ? <div className="border-t bg-background/80 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl">{it.foot}</div> : null;
   const about = it.about || "";
+  if (it.full)
+    return (
+      <Dialog open={it.open} onOpenChange={leave}>
+        <DialogContent showCloseButton={false} {...(it.full === "dark" ? { "data-theme": "dark" } : {})} aria-describedby={undefined} className="inset-0 flex size-full max-w-none translate-0 flex-col gap-0 rounded-none border-0 bg-background p-0 text-foreground sm:max-w-none">
+          <DialogTitle className="sr-only">{it.title}</DialogTitle>
+          {body}
+        </DialogContent>
+      </Dialog>
+    );
   if (wide)
     return (
       <Dialog open={it.open} onOpenChange={leave}>

@@ -76,7 +76,7 @@ export function tripNuggets(j) {
   if (km) out.push({ icon: "distance", value: `${Math.round(km).toLocaleString("en-US")} km`, label: fl ? "in a straight line" : "by rail" });
   if (mins) out.push({ icon: "timer", value: duration(mins * 60000), label: fl ? "gate to gate" : "by the timetable" });
   if (km && mins && !fl) out.push({ icon: "timer", value: `${Math.round(km / (mins / 60))} km/h`, label: "average, halts included" });
-  out.push({ icon: fl ? "sun" : "trainFront", value: partOfDay(j.dep, tzA), label: "when you leave" });
+  out.push({ icon: !fl ? "trainFront" : partOfDay(j.dep, tzA) === "Night" ? "moon" : "sun", value: partOfDay(j.dep, tzA), label: "when you leave" });
   if (fl && j.arr) {
     const diff = offsetMin(j.arr, tzB) - offsetMin(j.dep, tzA);
     if (diff) out.push({ icon: "globe", value: `${diff > 0 ? "+" : "−"}${Math.floor(Math.abs(diff) / 60)}h${Math.abs(diff) % 60 ? ` ${Math.abs(diff) % 60}m` : ""}`, label: "clock change on landing" });
@@ -156,7 +156,7 @@ export async function arrivalWeather(lat, lon, arrIso) {
   const at = Date.parse(arrIso);
   const dark = sunrise && sunset ? at < atLocal(w, sunrise) || at >= atLocal(w, sunset) : false;
   const look = weatherLook(w.hourly.code[i], !dark);
-  return { temp: Math.round(w.hourly.temp[i]), label: look.label, icon: look.icon, dark, sunrise, sunset };
+  return { temp: Math.round(w.hourly.temp[i]), code: w.hourly.code[i], label: look.label, icon: look.icon, dark, sunrise, sunset };
 }
 
 /** Where a saved trip arrives, from free sources: { lat, lon } or null. */

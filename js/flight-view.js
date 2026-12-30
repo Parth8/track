@@ -4,7 +4,7 @@
 import { ago, bearing, clock, countdown, dateKey, dayLabel, dayShift, delayChip, delayTone, duration, flightArrival, flightDeparture, fmtMin, greatCircle, isLateTone, LATE_FROM, leftText, tzOffset } from "./util.js";
 import { deviceZone, offsetMin, zoneName } from "./zones.js";
 import { conditions, forecastAt, rough, skyWords, wxWords } from "./airwx.js";
-import { makerOf, TYPES, typeLine, usualType } from "./aircraft.js";
+import { makerOf, TYPES, typeLine, usualType } from "./plane-facts.js";
 import { inboundAtGate, turnaround } from "./flight-insights.js";
 import { flightTrips } from "./journeys.js";
 

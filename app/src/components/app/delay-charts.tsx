@@ -24,7 +24,7 @@ export function DelayBars({ rows, usual, label }: { rows: DelayRow[]; usual?: nu
           {usual != null ? <ReferenceLine y={usual} stroke="var(--muted-foreground)" strokeDasharray="4 4" /> : null}
           <Bar dataKey="show" radius={6} maxBarSize={34} minPointSize={3}>
             {data.map((r, i) => (
-              <Cell key={i} fill={fill(r.value, r.cancelled)} fillOpacity={on == null || on === i ? 1 : 0.35} />
+              <Cell key={i} fill={r.cancelled ? "var(--danger-soft)" : fill(r.value)} {...(r.cancelled ? { stroke: "var(--destructive)", strokeDasharray: "3 3" } : {})} fillOpacity={on == null || on === i ? 1 : 0.35} />
             ))}
           </Bar>
         </BarChart>
