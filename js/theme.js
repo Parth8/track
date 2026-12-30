@@ -41,4 +41,22 @@
   document.documentElement.dataset.clock = clock;
   document.documentElement.dataset.platform = platform;
   document.documentElement.dataset.look = look;
+  // Text follows the size set on the phone. Android and computers do it through rem alone; an
+  // iPhone or iPad only tells a page through its own body style, which is 17px at the usual size.
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)) {
+    var root = document.documentElement;
+    var fit = function () {
+      if (!window.CSS || !CSS.supports("font", "-apple-system-body")) return;
+      var probe = document.createElement("span");
+      probe.style.cssText = "font:-apple-system-body;position:absolute;visibility:hidden";
+      root.appendChild(probe);
+      var k = parseFloat(getComputedStyle(probe).fontSize) / 17;
+      probe.remove();
+      root.style.fontSize = k > 1 ? Math.min(k, 1.5) * 100 + "%" : "";
+    };
+    fit();
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) fit(); // changed in Settings, then back here
+    });
+  }
 })();

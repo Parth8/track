@@ -2229,6 +2229,48 @@ await test("Indian Railways leads only when it's yours", async () => {
   }
 });
 
+await test("away from India, a flight's today is the phone's own; a train's stays India's", async () => {
+  // One moment that is a different day in India and where the phone is, on each side
+  for (const [zone, at, local] of [["America/Los_Angeles", "21:00", 0], ["Europe/London", "20:00", 0], ["Australia/Sydney", "15:00", 1]]) {
+    const p = await page({ timezoneId: zone });
+    const utcDay = new Date().toISOString().slice(0, 10);
+    await p.clock.setFixedTime(new Date(`${utcDay}T${at}:00Z`));
+    for (const m of ["flight", "train"]) {
+      await p.goto(`${SITE}?m=${m}`);
+      await settle(p, 400);
+      assert.equal(await p.locator("#flip .df-rel").textContent(), "Today", `${zone} ${m}`);
+      if (m === "flight") assert.equal(await p.locator("#search-date").inputValue(), addDays(utcDay, local), `${zone}: the phone's date`);
+      assert.match(await p.locator("#flip .df-day.on").getAttribute("aria-label"), /, today$/, `${zone} ${m}: marked in the week`);
+    }
+    await p.context().close();
+  }
+});
+
+await test("text follows the size set in the browser, and nothing is cut or pushed off the side", async () => {
+  const p = await page();
+  await p.addInitScript(() => addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = "150%")));
+  for (const u of ["", "?m=flight&v=journeys", "?m=flight", "?m=train", "?v=plans", "?v=profile", "?v=ask"]) {
+    await p.goto(SITE + u);
+    await settle(p, 500);
+    const got = await p.evaluate(() => ({
+      body: getComputedStyle(document.body).fontSize,
+      over: document.documentElement.scrollWidth - innerWidth,
+      cut: [...document.querySelectorAll("button,h1,h2,p,span,b,strong")].filter((e) => e.checkVisibility() && !e.closest(".sr-only,[aria-hidden=true]") && !e.childElementCount && e.textContent.trim() && e.clientHeight && e.scrollHeight > e.clientHeight + 6 && getComputedStyle(e).overflowY === "hidden").map((e) => e.textContent.trim().slice(0, 30)),
+    }));
+    assert.equal(got.body, "23.25px", `${u}: 15.5px, half as big again`);
+    assert.ok(got.over <= 0, `${u || "today"}: ${got.over}px too wide`);
+    assert.deepEqual(got.cut, [], `${u || "today"}: text cut`);
+    if (u === "?v=ask") {
+      const out = await p.evaluate(() => [...document.querySelectorAll(".ask-body")].flatMap((b) => [...b.querySelectorAll("p, button")].filter((e) => e.getBoundingClientRect().right > b.getBoundingClientRect().right - 8).map((e) => e.textContent.trim().slice(0, 30))));
+      assert.deepEqual(out, [], "everything said stays inside its bubble");
+    }
+    const tabs = await p.evaluate(() => [...document.querySelectorAll(".tabbar .tab > span:not(.tab-ic)")].map((e) => ((r) => [r.left, r.right])(e.getBoundingClientRect())));
+    for (let i = 1; i < tabs.length; i++) assert.ok(tabs[i][0] - tabs[i - 1][1] >= 4, `${u || "today"}: tab labels ${i} and ${i + 1} touch`);
+  }
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
+
 await test("journeys: trips that connect become one journey, a missing link is added, and it's shared without any PNR", async () => {
   const p = await page();
   const day = addDays(istToday(), 5);

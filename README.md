@@ -410,7 +410,7 @@ The Worker address appears twice at the top of `index.html`: in `<meta name="api
 - **No untrusted HTML.** All API data is written with `textContent`. The only markup inserted is static SVG from `icons.js`.
 - **Secrets stay server-side.** The AeroDataBox key lives in the Worker as a secret and never reaches the browser or this repository.
 - **The Worker validates everything.** It checks each request's origin against an allowlist, rate-limits per visitor, and validates every input before calling a source.
-- **Nothing about visitors is stored.** No accounts, cookies, analytics or history. Everything you save (trips, journeys, PNRs, people, photos, settings, the latest live copies) is kept on the device, in `localStorage` and IndexedDB. A PNR leaves it only when you ask for its booking status: the Worker passes it to RailYatri, keeps the answer 5 minutes under a hash of the PNR (no longer backup copy), and never logs it. The Worker's KV store holds the month's count of paid flight lookups, airport details, and, for 2 days, a count of paid lookups per visitor keyed by a one-way hash of the address and day (never the address itself).
+- **Nothing about visitors is stored.** No accounts, cookies, analytics or history. Everything you save (trips, journeys, PNRs, people, photos, settings, the latest live copies) is kept on the device, in `localStorage` and IndexedDB. A PNR leaves it when you ask for its booking status, and again as Track rechecks that booking until the chart is out: the Worker passes it to RailYatri, keeps the answer 5 minutes under a hash of the PNR (no longer backup copy), and never logs it. The Worker's KV store holds the month's count of paid flight lookups, airport details, and, for 2 days, a count of paid lookups per visitor keyed by a one-way hash of the address and day (never the address itself).
 - **Boarding passes never leave the phone.** Reading the barcode happens in the browser (the phone's own reader, or zxing); passes are kept in IndexedDB on the device and aren't sent to the Worker or anywhere else. Adding a pass for a flight that isn't saved makes one flight lookup, by flight number and day only.
 - **Works offline.** A service worker (`sw.js`) keeps copies of the site's own files, network first: online it changes nothing, offline (or on a very slow network) the kept copies answer, so passes and saved trips open at the gate.
 - **Security headers** on every page (`_headers`, and `site/worker.js` for what it answers): HSTS, `nosniff`, no framing, a strict referrer policy, and only the camera (passes) and location (follow-me) allowed.
@@ -469,6 +469,7 @@ To refresh the station list, save NTES's station list (the `arrStationList` arra
 ### Bundled third-party code and fonts
 | Component | Version | Licence |
 |---|---|---|
+| Manrope | variable | SIL OFL 1.1 (`fonts/OFL.txt`) |
 | MapLibre GL JS | 6.11.2 | BSD-3-Clause (`vendor/maplibre/LICENSE.txt`) |
 | @zxing/library | 0.23.0 | Apache-2.0 (`vendor/zxing/LICENSE`) |
 | bwip-js | 4.11.4 | MIT (`vendor/bwip-js/LICENSE`) |
@@ -493,7 +494,6 @@ Deliberately short. Depth over breadth.
 - [x] Find a train by stations, date and time
 - [x] Seat availability on route results
 - [x] Find a flight by airports, date and time
-- [ ] Small test suite for time zones, geometry, delay logic and phase rendering (Worker and station tests are in)
 - [ ] "Should I leave for the station now?" nudge
 - [ ] Clearer disruption explanations (diversions, reschedules, cancellations)
 - [ ] Screenshots in this README

@@ -212,6 +212,11 @@ control line, and on a card or pill that has no line at all.
 
 ## 5. Type
 
+Sizes are in rem and follow the text size set on the phone or in the browser, up to half as big again
+on an iPhone (`js/theme.js`). Pinch zoom is off, so this is how anyone makes Track easier to read:
+never size words in px, and look at a new screen at 150%. Words drawn inside a fixed shape (a stamp,
+a tab, an airport code on the pass) use `clamp()` so they stop before they spill.
+
 **Manrope only**, on every screen, sheet, page and error page. Numbers that change or line up use
 tabular figures (`.tn`), so "4:22" doesn't jiggle into "4:21".
 

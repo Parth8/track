@@ -716,7 +716,7 @@ export function createPlansView({ root, navigate, toast, tripById, allTrips, ope
     const range = { min: addDays(todayIn(tz), -365), max: addDays(todayIn(tz), 400) };
     const dayField = (label, value, onChange) => {
       const box = h("div", { class: "jn-datefield" });
-      const field = createDateField(box, { value, ...range, label, onChange });
+      const field = createDateField(box, { value, ...range, label, onChange, today: () => todayIn(tz) });
       return { node: h("div", { class: "pl-field" }, h("span", { class: "pl-field-k", text: label }), box), field };
     };
     const timeField = (label, value) => {

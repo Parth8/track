@@ -1,4 +1,4 @@
-import { dtf, closeOnBackdrop, h, svg, $, put, todayIn, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, dayShift, flightNo, flightArrival } from "./util.js";
+import { dtf, closeOnBackdrop, h, svg, $, put, todayIn, phoneToday, addDays, longDate, dayLabel, relativeDay, prefersReducedMotion, isDarkTheme, ago, IST, timeNode, clock, dayShift, flightNo, flightArrival } from "./util.js";
 import { icons, art, buddy, actionIcon } from "./icons.js";
 import { api, weatherAt, airportWeather, planeInfo, ApiError } from "./api.js";
 import { tripLink, readTripPath, rideIn, linksMade, deleteLinks } from "./links.js";
@@ -52,9 +52,6 @@ const today = () => todayIn(IST);
 // Journeys (plan-ui.js), loaded the first time the tab opens; declared here because route() runs early
 let plansView = null;
 let plansLoading = null;
-// A flight's date is the local date where it leaves. Before we know the airport, the phone's own
-// date is the best guess (the same as India's for anyone there; London's for someone in London).
-const phoneToday = () => dtf("en-CA").format(new Date());
 let badDateSaid = ""; // the link whose bad date route() has already explained
 const THEME_ICON = { light: "themeLight", dark: "themeDark", auto: "themeAuto" };
 const CHAI_URL = "https://buymeacoffee.com/parth8"; // swap for your UPI link later
@@ -2708,18 +2705,19 @@ function setupSearch(r) {
 
   const [min, max] = cfg.range();
   const wanted = carry?.date || r.date;
-  const here = r.mode === "flight" ? phoneToday() : today();
+  const dayNow = r.mode === "flight" ? phoneToday : today;
+  const here = dayNow();
   const start = wanted && wanted >= min && wanted <= max ? wanted : here > max ? max : here < min ? min : here;
   const readout = (v) => {
     $("#date-long").textContent = longDate(v);
-    $("#date-rel").textContent = relativeDay(v, today());
+    $("#date-rel").textContent = relativeDay(v, dayNow());
     if (byRoute) routePanel.onDate(v);
   };
   // One line under the date says what Track can show for it
   const hint = byRoute
     ? () => ({ tone: "live", text: r.mode === "flight" ? "Flights between airports: from yesterday to a week ahead, from the airports' boards." : "Trains between stations: from 3 days ago to 4 months ahead, from the timetable." })
-    : (v) => dayHint(r.mode, v, today());
-  flip = createDateField($("#flip"), { value: start, min, max, onChange: readout, id: "search-date", label: cfg.dateQ, hint });
+    : (v) => dayHint(r.mode, v, dayNow());
+  flip = createDateField($("#flip"), { value: start, min, max, onChange: readout, id: "search-date", label: cfg.dateQ, hint, today: dayNow });
   readout(start);
 }
 

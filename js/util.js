@@ -54,6 +54,12 @@ export function todayIn(tz = IST) {
   return dtf("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 
+/**
+ * Today where the phone is. A flight's date is the local date where it leaves; before we know the
+ * airport, the phone's own date is the best guess. Trains use todayIn(IST).
+ */
+export const phoneToday = () => dtf("en-CA").format(new Date());
+
 export function addDays(iso, n) {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);

@@ -6,7 +6,7 @@ import { airlineMark } from "./airline.js";
 import { catchUpFlight, pastFlight, pastRow } from "./catch-up.js";
 import { keepRunRecord, distilFlight } from "./trip-record.js";
 import { passesFor } from "./passes.js";
-import { dtf, closeOnBackdrop, h, put, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, IST, ago, prefersReducedMotion, LATE_FROM, delayTone, delayChip, dateKey, tzOffset, flightNo } from "./util.js";
+import { dtf, closeOnBackdrop, h, put, svg, clock, timeNode, dayShift, duration, fmtMin, longDate, addDays, todayIn, phoneToday, IST, ago, prefersReducedMotion, LATE_FROM, delayTone, delayChip, dateKey, tzOffset, flightNo } from "./util.js";
 import { icons } from "./icons.js";
 import { api, ApiError } from "./api.js";
 import { get as getLive, watchAll, liveKey } from "./live.js";
@@ -191,7 +191,7 @@ const fill = (el, ...kids) => {
 const CLASS_NAMES = { "1A": "AC First Class", "2A": "AC 2 Tier", "3A": "AC 3 Tier", "3E": "AC 3 Economy", EA: "Anubhuti", EC: "Executive Chair", EV: "Vistadome", CC: "AC Chair Car", FC: "First Class", SL: "Sleeper", "2S": "Second Sitting" };
 const daysUntil = (iso) => Math.round((Date.parse(`${iso.slice(0, 10)}T00:00:00Z`) - Date.parse(`${today()}T00:00:00Z`)) / 86400000);
 const boardDate = boardDay;
-const PNR_PRIVACY = "Track's server sends your PNR to RailYatri to read your booking, and doesn't log or store it.";
+const PNR_PRIVACY = "Track's server sends your PNR to RailYatri to read your booking. It doesn't log it, and keeps the answer for 5 minutes.";
 
 /**
  * Check a saved journey's booking against its PNR and keep what changed. Returns a line worth
@@ -1206,7 +1206,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
     add.title.textContent = editingJ ? "Edit flight" : "Add a trip";
     const noIn = h("input", { class: "jn-input", id: "jn-fno", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", maxLength: 8, placeholder: "e.g. 6E 6254", value: pre.no ? flightNo(pre.no) : "" });
     const dateBox = h("div", { class: "jn-datefield" });
-    const date = createDateField(dateBox, { value: pre.date || today(), min: pickRange(today())[0], max: pickRange(today())[1], id: "jn-fdate", label: "Day you fly", hint: (v) => dayHint("flight", v, today(), { adding: true }), onChange: () => clearFound() });
+    const date = createDateField(dateBox, { value: pre.date || phoneToday(), min: pickRange(today())[0], max: pickRange(today())[1], id: "jn-fdate", label: "Day you fly", today: phoneToday, hint: (v) => dayHint("flight", v, phoneToday(), { adding: true }), onChange: () => clearFound() });
     const err = h("p", { class: "field-error", role: "alert", hidden: true });
     const out = h("div", { class: "jn-flight-found", "aria-live": "polite" });
     const find = h("button", { type: "button", class: "cta trail", on: { click: () => look() } }, "Find my flight", svg(icons.next));
@@ -2096,7 +2096,7 @@ export function createJourneySheets({ navigate, toast, onSaved, mountLive }) {
         { class: "jn-device" },
         svg(icons.info),
         j.pnrLinked
-          ? "Kept only on this device. Track checks this PNR's status now and then until the chart is out, so changes reach you. Nothing is stored on our side."
+          ? "Kept only on this device. Track checks this PNR's status now and then until the chart is out, so changes reach you. Track's server doesn't log it, and keeps the answer for 5 minutes."
           : "Kept only on this device. Your PNR stays here unless you ask for its booking status."
       )
     );

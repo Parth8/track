@@ -31,11 +31,11 @@ const monday = (iso) => addDays(iso, -((new Date(`${iso}T12:00:00Z`).getUTCDay()
 /**
  * hint(date) -> { text, tone: "live" | "ahead" | "old" }: the line that says what Track can
  * show for the picked day (see dates.js). Optional.
+ * today(): whose today "Today" means. India's for trains (the default); the phone's for flights.
  */
-export function createDateField(root, { value, min, max, onChange = () => {}, id = null, label = "Date", hint = null }) {
+export function createDateField(root, { value, min, max, onChange = () => {}, id = null, label = "Date", hint = null, today = () => todayIn(IST) }) {
   let lo = min;
   let hi = max;
-  const today = () => todayIn(IST);
   const clamp = (v) => (v < lo ? lo : v > hi ? hi : v);
   let current = clamp(value || today());
 

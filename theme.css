@@ -101,7 +101,7 @@ textarea {
 }
 .hj-code {
   font-weight: 800;
-  font-size: var(--t-hero) !important;
+  font-size: clamp(48px, 12.4vw, var(--t-hero)) !important; /* with large text: grows only while both ends fit */
   letter-spacing: 0 !important;
 }
 /* Smaller headings */
@@ -3724,8 +3724,12 @@ button.jn-pass .x-chev {
 }
 
 /* No text under 12px: tab labels and count, the island's top line, counts, initials */
-:root[data-platform] :is(.tab > span:not(.tab-ic), .tab-badge, .jn-count, .face, .isl-top-text, sup.plus, .ch-tick) {
+:root[data-platform] :is(.tab-badge, .jn-count, .face, .isl-top-text, sup.plus, .ch-tick) {
   font-size: var(--t-label) !important;
+}
+/* Five labels share the bar: with large text they grow only while they stay apart */
+:root[data-platform] .tab > span:not(.tab-ic) {
+  font-size: clamp(12px, 3.4vw, var(--t-label)) !important;
 }
 :root[data-platform] :is(.hj-name, .hj-label) {
   font-size: max(12px, 1em) !important;
@@ -5213,4 +5217,25 @@ button.home-plan {
 }
 :root[data-platform] .wl-way.jn-old-pass {
   border-radius: var(--r-card) !important;
+}
+/* A suggestion longer than its bubble (large text) wraps; a station's code never splits */
+:root[data-platform] .ask-chips .ask-chip {
+  max-width: 100%;
+  height: auto !important;
+  white-space: normal;
+  text-align: left;
+}
+:root[data-platform] .ask-chips .pill-label {
+  padding-block: 8px;
+  line-height: 1.25;
+}
+@media (max-width: 359px) {
+  .ask-log .ask-body {
+    max-width: calc(100% - 38px);
+    padding-inline: 12px;
+  }
+}
+.jn-leg-place .tc-code {
+  overflow-wrap: normal;
+  white-space: nowrap;
 }

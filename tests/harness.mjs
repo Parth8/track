@@ -391,6 +391,7 @@ async function designRules(p, where) {
       }
       return best;
     };
+    const twoLines = (e) => { const g = document.createRange(); g.selectNodeContents(e); const y = new Set([...g.getClientRects()].filter((q) => q.width > 1 && q.height > 8).map((q) => Math.round(q.top))); return y.size > 1; };
     const painted = (e) => { const c = getComputedStyle(e); return c.backgroundColor !== "rgba(0, 0, 0, 0)" || c.borderTopWidth !== "0px" || c.boxShadow !== "none"; };
     // The radius as drawn: 999px on a 44px box is a 22px curve (a capsule in a capsule is
     // concentric by construction)
@@ -409,7 +410,7 @@ async function designRules(p, where) {
       const e = n.parentElement;
       if (!n.data.trim() || !document.querySelector("main") || !shown(e) || e.closest("svg, script, style, .face, .ampm, .display, .maplibregl-map")) continue;
       const { fontSize, fontWeight } = getComputedStyle(e);
-      const size = parseFloat(fontSize);
+      const size = (parseFloat(fontSize) * 16) / parseFloat(getComputedStyle(document.documentElement).fontSize); // as it is at the usual text size
       if (!(size >= 19.5 ? ["800"] : size >= 16.5 ? ["700"] : ["400", "700"]).includes(fontWeight)) add("off the type scale", e, `(${(e.parentElement?.className?.baseVal ?? e.parentElement?.className) || e.parentElement?.tagName}) `+`${size}px at ${fontWeight}`);
     }
     const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -448,9 +449,9 @@ async function designRules(p, where) {
         // ...and a small button is a capsule: a tag's corner says "read me", not "tap me"
         if (e.matches("button, a") && r.height > 0 && r.height <= 36 && e.textContent.trim() && painted(e) && parseFloat(cs.borderTopLeftRadius) < r.height / 2 - 1 && parseFloat(cs.borderTopLeftRadius) <= 6) add("a small button with a tag's corner", e, cs.borderTopLeftRadius);
         if (capsule && painted(e) && !pill && !e.matches(".island, .island *, .cta, .tell-save, .segmented > *, .ms-tab, .tab")) add("capsule not on the pill component", e, `${Math.round(r.height)}px`);
-        // Heights from the tokens (or a row or card, 44 and up)
+        // Heights from the tokens (or a row or card, 44 and up; or a label that needed a second line)
         const hgt = Math.round(r.height);
-        if (painted(e) && hgt < 44 && ![24, 36].includes(hgt) && !e.matches(".df-day, .df-wk")) add("height off the tokens", e, `${hgt}px`);
+        if (painted(e) && hgt < 44 && ![24, 36].includes(hgt) && !e.matches(".df-day, .df-wk") && !twoLines(e)) add("height off the tokens", e, `${hgt}px`);
         // 44px targets, grown invisibly when the drawing is smaller
         const hh = r.height + grown(e, "h");
         const ww = r.width + grown(e, "w");

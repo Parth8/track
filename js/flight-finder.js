@@ -3,7 +3,7 @@
 // Worker caches and shares, so a search costs at most two paid lookups and usually none.
 
 import { airlineMark } from "./airline.js";
-import { h, svg, hm, timeNode, addDays, todayIn, IST, longDate, duration, ago, LATE_FROM, delayChip } from "./util.js";
+import { h, svg, hm, timeNode, addDays, todayIn, phoneToday, IST, longDate, duration, ago, LATE_FROM, delayChip } from "./util.js";
 import { icons, art, actionIcon } from "./icons.js";
 import { api, ApiError } from "./api.js";
 import { loadAirports, airportByCode } from "./airports.js";
@@ -75,7 +75,7 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
         h(
           "div",
           { class: "rc-when" },
-          h("strong", { text: r.date === today() ? `Today · ${shortDay(r.date)}` : shortDay(r.date) }),
+          h("strong", { text: r.date === phoneToday() ? `Today · ${shortDay(r.date)}` : shortDay(r.date) }),
           h("span", { text: r.time === "now" ? "Leaving from now" : r.time ? `Leaving after ${atText(r.time)}` : "Any time of day" })
         ),
         step(1)
@@ -121,7 +121,7 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
     h("span", { class: "tc-t" }, now || plan ? timeNode(null, IST, { text: now ? hm(now) : plan, shift }) : null, now && plan ? h("s", { class: "tc-was", text: plan }) : null);
 
   function flightCard(f, r, i, flags, settled = false) {
-    const isToday = r.date === today();
+    const isToday = r.date === phoneToday();
     const depDate = f.dep.localDate || r.date;
     const arrShift = Math.max(0, daysApart(depDate, f.arr.localDate));
     // New times lead, with the timetable's struck under them; an end with no news keeps its one time
@@ -201,7 +201,7 @@ export function createFlightResults({ root, title, sub, navigate, toast, footer 
     // Before the chosen time: "now" is the moment itself (the same everywhere), a clock time is
     // local to the airport you leave from, as the airline's timetable is
     const before = (f) => (r.time === "now" ? Date.parse(f.dep.revised || f.dep.sched) < Date.now() : tMin != null && minutesOf(f.dep.local) < tMin);
-    const isToday = r.date === today();
+    const isToday = r.date === phoneToday();
 
     if (data.partial && data.partialNote) nodes.push(h("div", { class: "banner info", role: "note" }, svg(icons.info), h("span", { text: `Some flights may be missing. ${data.partialNote}` })));
 
