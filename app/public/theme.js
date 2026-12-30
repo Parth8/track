@@ -1,0 +1,42 @@
+// Runs before first paint (a classic script in <head>), so the wrong theme never flashes.
+(function () {
+  var root = document.documentElement;
+  var get = function (k) {
+    try {
+      return localStorage.getItem(k);
+    } catch (e) {
+      return null;
+    }
+  };
+  var choice = /^(light|dark|auto)$/.test(get("theme") || "") ? get("theme") : "auto"; // follow the device until you choose
+  var clock = get("clock");
+  if (clock !== "12" && clock !== "24") {
+    clock = "12";
+    try {
+      var o = new Intl.DateTimeFormat(navigator.language || "en-IN", { hour: "numeric" }).resolvedOptions();
+      if (o.hourCycle === "h23" || o.hourCycle === "h24" || o.hour12 === false) clock = "24";
+    } catch (e) {}
+  }
+  root.dataset.themeChoice = choice;
+  root.dataset.theme = choice === "dark" || (choice === "auto" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  root.dataset.clock = clock;
+  var bar = document.querySelector('meta[name="theme-color"]');
+  if (bar && root.dataset.theme === "dark") bar.setAttribute("content", "#04060d");
+  // Text follows the size set on the phone. Android and computers do it through rem alone; an
+  // iPhone or iPad only tells a page through its own body style, which is 17px at the usual size.
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)) {
+    var fit = function () {
+      if (!window.CSS || !CSS.supports("font", "-apple-system-body")) return;
+      var probe = document.createElement("span");
+      probe.style.cssText = "font:-apple-system-body;position:absolute;visibility:hidden";
+      root.appendChild(probe);
+      var k = parseFloat(getComputedStyle(probe).fontSize) / 17;
+      probe.remove();
+      root.style.fontSize = k > 1 ? Math.min(k, 1.5) * 100 + "%" : "";
+    };
+    fit();
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) fit(); // changed in Settings, then back here
+    });
+  }
+})();

@@ -47,3 +47,10 @@ test("moving address: a made-up parcel can't add broken trips or keys Track does
   assert.equal(here.getItem("evil"), null);
   assert.equal(applyParcel({ data: { journeys: '{"a":1}' } }, store()), 0, "not a list");
 });
+
+test("moving address: boarding passes travel in the parcel, as their barcode text", async () => {
+  const passes = [{ raw: "M1SHARMA/ANANYA MS   EQ7XK2P DELBLR6E 0901 340Y014A0042 100", format: "aztec", who: null, addedAt: "2026-12-06T04:00:00.000Z" }];
+  const back = await unpack(await packAll(store({ theme: "dark" }), passes));
+  assert.deepEqual(back.passes, passes);
+  assert.equal((await unpack(await packAll(store({ theme: "dark" })))).passes, undefined);
+});

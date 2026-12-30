@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const SCOPE = "https://trackapp.dev/";
-const source = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+const source = readFileSync(new URL("../app/public/sw.js", import.meta.url), "utf8");
 const basic = (body, status = 200) => Object.defineProperty(new Response(body, { status }), "type", { value: "basic" });
 
 // `stores` outlive a worker, as Cache Storage does; a new boot() is the browser restarting it.
@@ -34,7 +34,7 @@ function boot(stores, { net, slowMs = 4000, open = [] }) {
     return text;
   };
 }
-const kept = () => new Map([["track-offline-v2", new Map([[`${SCOPE}index.html`, "OLD page"], [`${SCOPE}js/main.js`, "OLD main"]])]]);
+const kept = () => new Map([["track-offline-v3", new Map([[`${SCOPE}index.html`, "OLD page"], [`${SCOPE}js/main.js`, "OLD main"]])]]);
 const page = { mode: "navigate", resultingClientId: "tab" };
 
 test("sw: a page that arrives too late isn't kept beside the old scripts", async () => {
@@ -44,14 +44,14 @@ test("sw: a page that arrives too late isn't kept beside the old scripts", async
   assert.equal(await get("/", page), "OLD page");
   arrive(basic("NEW page"));
   await new Promise((r) => setTimeout(r, 10));
-  assert.equal(stores.get("track-offline-v2").get(`${SCOPE}index.html`), "OLD page");
+  assert.equal(stores.get("track-offline-v3").get(`${SCOPE}index.html`), "OLD page");
 });
 
 test("sw: a page served from the network is kept", async () => {
   const stores = kept();
   const get = boot(stores, { net: async () => basic("NEW page") });
   assert.equal(await get("/", page), "NEW page");
-  assert.equal(stores.get("track-offline-v2").get(`${SCOPE}index.html`), "NEW page");
+  assert.equal(stores.get("track-offline-v3").get(`${SCOPE}index.html`), "NEW page");
 });
 
 test("sw: a site error gives way to the kept copy", async () => {

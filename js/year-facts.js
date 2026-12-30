@@ -1,0 +1,177 @@
+// A year of trips, added up: what the film says, what kind of year it was, and the year as a link
+// a friend can put beside theirs. No drawing here (js/film.js draws it).
+
+import { dtf, duration, fmtMin, IST } from "./util.js";
+import { stopOf } from "./journeys.js";
+import { placesBeen, stampTilt } from "./travel.js";
+import { yearOf } from "./places.js";
+import { arcs, landDots, viewOf } from "./globe.js";
+
+const EARTH_KM = 40075; // round the equator
+const n0 = (n) => Math.round(n).toLocaleString("en-US");
+const kmOf = (j) => j.result?.km ?? j.km ?? 0;
+const minOf = (j) => (j.result?.travelMin > 0 ? j.result.travelMin : j.schedMin > 0 ? j.schedMin : 0);
+const plural = (n, w) => `${n0(n)} ${w}${n === 1 ? "" : "s"}`;
+
+/** What one year adds up to. */
+export function yearFacts(trips, year) {
+  const list = trips.filter((j) => yearOf(j) === year).sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep));
+  const flights = list.filter((j) => j.kind === "flight");
+  const seen = list.filter((j) => j.result?.arrActual && Number.isFinite(j.result.arrDelay));
+  const long = [...list].sort((a, b) => kmOf(b) - kmOf(a))[0];
+  const late = [...seen].sort((a, b) => b.result.arrDelay - a.result.arrDelay)[0];
+  const km = list.reduce((n, j) => n + kmOf(j), 0);
+  return {
+    year,
+    list,
+    flights: flights.length,
+    trains: list.length - flights.length,
+    km,
+    round: km / EARTH_KM,
+    minutes: list.reduce((n, j) => n + minOf(j), 0),
+    longest: long && kmOf(long) > 0 ? { j: long, km: kmOf(long) } : null,
+    seen: seen.map((j) => j.result.arrDelay),
+    onTime: seen.filter((j) => j.result.arrDelay <= 15).length,
+    latest: late?.result.arrDelay > 15 ? { j: late, min: late.result.arrDelay } : null,
+    places: placesBeen(list),
+  };
+}
+
+/** "Half way round the Earth", said as what it is. */
+export const roundText = (r) => (r >= 1 ? `${r.toFixed(1)} times round the Earth` : `${Math.max(1, Math.round(r * 100))}% of the way round the Earth`);
+
+/** The hour a trip left, on the clock of the place it left. Null when its times were never known. */
+const hourOf = (j) => (j.noTimes ? null : +dtf("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: j.depTz || IST }).format(new Date(j.dep)));
+
+/**
+ * What kind of year it was: { name, why }, the first of these your trips really bear out, with the
+ * count that says so. Null for fewer than three trips.
+ */
+export function yearKind(f) {
+  const n = f.list.length;
+  if (n < 3) return null;
+  const hours = f.list.map(hourOf).filter((x) => x != null);
+  const night = hours.filter((x) => x >= 20 || x < 5).length;
+  const early = hours.filter((x) => x >= 5 && x < 8).length;
+  const pairs = {};
+  for (const j of f.list) {
+    const k = [j.from.name, stopOf(j).name].sort().join(" and ");
+    pairs[k] = (pairs[k] || 0) + 1;
+  }
+  const [route, times] = Object.entries(pairs).sort((a, b) => b[1] - a[1])[0];
+  const of = (x) => (x === n ? `All ${n}` : `${x} of your ${n}`);
+  if (night >= hours.length / 2 && night > 1) return { name: "Night mover", why: `${of(night)} trips left between 8 PM and 5 AM` };
+  if (early >= hours.length / 2 && early > 1) return { name: "First-light leaver", why: `${of(early)} trips left between 5 and 8 AM` };
+  if (times > 2 && times >= n / 2) return { name: "Route regular", why: `${of(times)} trips were between ${route}` };
+  if (f.km / n >= 2500) return { name: "Long hauler", why: `Your trips averaged ${n0(f.km / n)} km` };
+  if (f.flights >= n * 0.7) return { name: "Sky person", why: `${of(f.flights)} trips were flights` };
+  if (f.trains >= n * 0.7) return { name: "Rail loyal", why: `${of(f.trains)} trips were by train` };
+  if (f.places.length >= n * 1.5) return { name: "Place collector", why: `${f.places.length} places in ${n} trips` };
+  return { name: "Rail and sky", why: `${plural(f.trains, "train")} and ${plural(f.flights, "flight")}` };
+}
+
+const signOf = (f) => ({ places: f.places.length, trips: f.list.length, km: Math.round(f.km) });
+
+/* ---------------- a year in a link: totals and places, never a trip, a date or a booking ---------------- */
+
+const LINK = "y1.";
+export const isYear = (text) => typeof text === "string" && text.startsWith(LINK);
+export function packYear(f, name = "") {
+  const v = [f.year, Math.round(f.km), f.list.length, f.flights, f.minutes, f.places.map((p) => p.code).slice(-60).join(" "), String(name).slice(0, 24)];
+  return LINK + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(v)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+/** Read back, trusting nothing in it: null unless every part is what it should be. */
+export function readYear(text) {
+  if (!isYear(text) || text.length > 2000) return null;
+  try {
+    const v = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(text.slice(LINK.length).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
+    const [year, km, trips, flights, minutes, codes, name] = v;
+    const whole = (n, top) => Number.isInteger(n) && n >= 0 && n <= top;
+    const places = String(codes).split(" ").filter((c) => /^[A-Z0-9]{1,6}$/.test(c));
+    if (!/^20\d\d$/.test(year) || !whole(km, 5e6) || !whole(trips, 5000) || !trips || !whole(flights, trips) || !whole(minutes, 6e5) || places.length > 60) return null;
+    return { year, km, trips, flights, minutes, places, name: String(name || "").replace(/[^\p{L}\p{M}\p{N} .'-]/gu, "").trim().slice(0, 24) };
+  } catch {
+    return null;
+  }
+}
+
+/** What the film needs, in the words it will say. */
+export function film(f, routes, world) {
+  const lines = arcs(routes);
+  const months = Array.from({ length: 12 }, (_, m) => f.list.filter((j) => +String(j.startDate || j.dep).slice(5, 7) === m + 1).length);
+  const top = Math.max(...months);
+  const only = f.list.length > 2 && months.filter((m) => m === top).length === 1 ? months.indexOf(top) : -1;
+  const at = (p) => p.name.replace(/\s*\([^)]*\)\s*$/, "");
+  const [first, end] = [f.list[0], f.list.at(-1)];
+  return {
+    year: f.year,
+    owner: "Your year in travel",
+    ride: f.flights > f.trains ? "flight" : "train",
+    tripsText: plural(f.list.length, "trip"),
+    kindsText: [f.trains ? plural(f.trains, "train") : null, f.flights ? plural(f.flights, "flight") : null].filter(Boolean).join(" and "),
+    km: f.km,
+    round: f.round,
+    kmText: `${n0(f.km)} km`,
+    roundText: roundText(f.round),
+    lines,
+    view: lines.length ? viewOf(lines) : { lon: 78, lat: 20, zoom: 1 },
+    land: world ? landDots(world.land) : null,
+    fromTo: f.list.length > 1 ? `${at(first.from)} first, ${at(stopOf(end))} last` : `${at(first.from)} to ${at(stopOf(first))}`,
+    places: f.places.map((p) => ({ code: p.code, kind: p.kind, month: new Date(p.at).toLocaleDateString("en-US", { month: "short" }), tilt: (parseFloat(stampTilt(p.code)) * Math.PI) / 180 })),
+    placesText: plural(f.places.length, "place"),
+    minutes: f.minutes,
+    minutesText: duration(f.minutes * 60000),
+    minutesNote: "as your trips ran, or by the timetable where that wasn't recorded",
+    longest: f.longest && { kind: f.longest.j.kind === "flight" ? "flight" : "train", ends: [f.longest.j.from, stopOf(f.longest.j)], text: `${n0(f.longest.km)} km`, names: `${at(f.longest.j.from)} to ${at(stopOf(f.longest.j))}` },
+    delays: f.seen.slice(-40),
+    onTime: `${f.onTime} of ${f.seen.length}`,
+    latest: f.latest && `${fmtMin(f.latest.min)} late`,
+    latestAt: f.latest && at(stopOf(f.latest.j)),
+    months,
+    busiest: only < 0 ? null : { i: only, name: new Date(Date.UTC(2026, only, 15)).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" }), text: `${plural(top, "trip")} set off` },
+    who: yearKind(f),
+    sig: signOf(f),
+    sigText: `Drawn from your ${plural(f.list.length, "trip")}, ${plural(f.places.length, "place")} and ${n0(f.km)} km`,
+    endLine: yearKind(f)?.name || "in travel",
+    sum: summary(f),
+  };
+}
+
+/** Two years for js/film.js to put side by side. friend: from readYear(). f: yourYear. */
+export function duelOf(friend, f) {
+  const mine = f.list.length > 0;
+  const them = friend.name || "Your friend";
+  const b = { name: them, sig: { places: friend.places.length, trips: friend.trips, km: friend.km } };
+  const both = mine ? f.places.filter((p) => friend.places.includes(p.code)) : [];
+  const mode = (flights, trips) => (flights * 2 > trips ? "flight" : "train");
+  const ride = [mode(f.flights, f.list.length), mode(friend.flights, friend.trips)];
+  const ahead = (x, y, more, same) => (x === y ? same : `${x > y ? "You" : them} ${more}`);
+  return mine
+    ? {
+        year: `${friend.year} in travel`,
+        title: `You and ${them}`,
+        sub: "Each line is drawn from one year's trips, places and distance",
+        a: { name: "You", sig: signOf(f) },
+        b,
+        both: both.length ? { n: plural(both.length, "place"), text: `${both.slice(-6).map((p) => p.name.replace(/\s*\([^)]*\)\s*$/, "")).join(", ")}${both.length > 6 ? " and more" : ""}` } : null,
+        races: [
+          { id: "km", bg: "cobalt", one: "sun", two: "sky", ink: "white", a: f.km, b: friend.km, aText: `${n0(f.km)} km`, bText: `${n0(friend.km)} km`, ride, kicker: "Distance", big: ahead(Math.round(f.km), friend.km, "went further", "Level"), sub: `${n0(Math.abs(f.km - friend.km))} km between you` },
+          { id: "time", bg: "sun", line: "night", one: "cobalt", two: "coral", ink: "night", a: f.minutes, b: friend.minutes, aText: duration(f.minutes * 60000), bText: duration(friend.minutes * 60000), ride, kicker: "Time on board", big: ahead(f.minutes, friend.minutes, "sat longer", "Level"), sub: `${duration(Math.abs(f.minutes - friend.minutes) * 60000)} between you` },
+          { id: "places", bg: "coral", line: "night", one: "night", two: "white", ink: "night", a: f.places.length, b: friend.places.length, aText: plural(f.places.length, "place"), bText: plural(friend.places.length, "place"), ride, kicker: "Places", big: ahead(f.places.length, friend.places.length, "saw more", "Level"), sub: `You took ${plural(f.list.length, "trip")}, ${them} ${friend.trips}` },
+        ],
+      }
+    : { year: `${friend.year} in travel`, title: them, sub: `${plural(friend.trips, "trip")}, ${n0(friend.km)} km, ${plural(friend.places.length, "place")}. Add your ${friend.year} trips to put yours beside it`, a: b, b: null, both: null, races: [] };
+}
+
+const summary = (f) =>
+  [
+    ["Trips", n0(f.list.length)],
+    f.km > 0 ? ["Distance", `${n0(f.km)} km`] : null,
+    f.minutes > 0 ? ["On board", duration(f.minutes * 60000)] : null,
+    ["Places", n0(f.places.length)],
+    f.seen.length ? ["Within 15 min", `${f.onTime} of ${f.seen.length}`] : null,
+    f.longest ? ["Longest", `${f.longest.j.from.code} → ${stopOf(f.longest.j).code}`] : null,
+  ].filter(Boolean);
+
+/** The words that go with a year when it's sent. */
+export const yearText = (f) => `My ${f.year} in travel: ${plural(f.list.length, "trip")}, ${n0(f.km)} km, ${plural(f.places.length, "place")}.`;

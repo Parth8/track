@@ -181,18 +181,3 @@ async function fromContact(c) {
   return name ? { name, photo } : null;
 }
 
-/** A hidden file input that asks for one photo, shrinks it, and hands it back. */
-export function photoInput(onPhoto, onError) {
-  const input = h("input", { type: "file", accept: "image/*", class: "sr-only", tabindex: "-1", "aria-hidden": "true" });
-  input.addEventListener("change", async () => {
-    const f = input.files?.[0];
-    input.value = "";
-    if (!f) return;
-    try {
-      onPhoto(await shrinkPhoto(f));
-    } catch {
-      onError?.();
-    }
-  });
-  return input;
-}

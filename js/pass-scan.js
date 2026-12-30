@@ -8,7 +8,7 @@
 
 import { parseBcbp } from "./bcbp.js";
 
-const here = (path) => new URL(path, import.meta.url).href;
+const here = (path) => new URL(path, document.baseURI).href; // vendor/ is copied to the site as it is
 const loaded = new Map();
 /** A classic script from vendor/, once. */
 function script(path, global) {
@@ -27,8 +27,8 @@ function script(path, global) {
     );
   return loaded.get(path);
 }
-const zxing = () => script("../vendor/zxing/zxing.min.js", "ZXing");
-const bwip = () => script("../vendor/bwip-js/bwip-js.min.js", "bwipjs");
+const zxing = () => script("/vendor/zxing/zxing.min.js", "ZXing");
+const bwip = () => script("/vendor/bwip-js/bwip-js.min.js", "bwipjs");
 
 const FORMATS = ["qr_code", "aztec", "pdf417", "data_matrix"];
 
@@ -200,8 +200,8 @@ async function imageFrom(blob) {
 
 /** Pages of a PDF as canvases (the first three: a pass is rarely further in). */
 async function pdfPages(blob) {
-  const pdfjs = await import(here("../vendor/pdfjs/pdf.min.mjs"));
-  pdfjs.GlobalWorkerOptions.workerSrc = here("../vendor/pdfjs/pdf.worker.min.mjs");
+  const pdfjs = await import(here("/vendor/pdfjs/pdf.min.mjs"));
+  pdfjs.GlobalWorkerOptions.workerSrc = here("/vendor/pdfjs/pdf.worker.min.mjs");
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
   const pages = [];
   for (let i = 1; i <= Math.min(3, doc.numPages); i++) {

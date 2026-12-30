@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Track · live trains and flights</title>
+  <meta name="theme-color" content="#f2f5f8">
+  <meta name="description" content="Follow this trip live on Track: where it is, the delay, platforms and gates.">
+  <meta property="og:site_name" content="Track">
+  <meta property="og:title" content="Follow this trip live on Track">
+  <meta property="og:description" content="Where it is, the delay, platforms and gates. No ads, no sign-ups.">
+  <meta property="og:image" content="https://trackapp.dev/share-train.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    :root { color-scheme: light dark; --bg: #f2f5f8; --card: #fff; --ink: #0b1020; --soft: #566074; --line: transparent; --accent: #0a5cf5; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #04060d; --card: #12151d; --ink: #f3f6fb; --soft: #a3abbb; --line: #262b36; --accent: #6ba4ff; } }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: var(--bg); color: var(--soft); font: 400 1rem/1.5 -apple-system, system-ui, sans-serif; }
+    a { display: grid; justify-items: center; gap: 4px; margin: 24px; padding: 32px; color: inherit; text-align: center; text-decoration: none; }
+    img { width: 72px; height: 72px; margin-bottom: 12px; }
+    b { color: var(--ink); font-size: 1.25rem; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <!-- Short share links (/t/20703-11Dec-YPR, /f/AI2803-14Dec) land here: open the trip.
+       Anything else that isn't on the site goes home. -->
+  <a id="go" href="./"><img src="/favicon.svg" alt=""><b>Track</b><span id="say">Opening Track…</span></a>
+  <script type="module">
+    const path = location.pathname;
+    // Journey links: /j/<id> (a short link) or /j#<packed journey> (no-server link) open the journey view.
+    const jm = /^(.*\/)j(?:\/([^/]*))?\/?$/.exec(path);
+    if (jm) {
+      let home = `${location.origin}${jm[1]}`;
+      try {
+        const { HOME } = await import(`${home}js/move.js`);
+        if (HOME && new URL(HOME).origin !== location.origin) home = HOME;
+      } catch {
+        /* stay on this site */
+      }
+      const id = /^[0-9A-Za-z]{7}$/.test(jm[2] || "") ? jm[2] : null;
+      const frag = location.hash.length > 1 ? location.hash : "";
+      const to = id ? `${home}?v=journey&s=${id}` : `${home}?v=journey${frag}`;
+      document.getElementById("go").href = to;
+      document.getElementById("say").textContent = "Opening journey…";
+      location.replace(to);
+    } else {
+    const isTrip = /\/(t|f)\/[^/]*\/?$/.test(path);
+    const base = `${location.origin}${path.replace(/\/(t|f)\/[^/]*\/?$/, "/").replace(/[^/]*$/, "")}`;
+    // Track's home here: the project folder on github.io, or the root of its own domain
+    const home = isTrip ? base : `${location.origin}${path.startsWith("/track/") ? "/track/" : "/"}`;
+    try {
+      const { readTripPath, appUrl, rideIn } = await import(`${home}js/links.js`);
+      const { HOME } = await import(`${home}js/move.js`);
+      const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+      const trip = readTripPath(path, today);
+      if (trip) trip.ride = rideIn?.(location.hash);
+      // Track has moved: the same short link, at the new address
+      const moved = HOME && new URL(HOME).origin !== location.origin;
+      const to = trip ? (moved ? `${HOME}${path.slice(path.search(/\/(t|f)\//) + 1)}${location.hash}` : `${appUrl(trip, home)}&shared=1`) : moved ? HOME : home;
+      document.getElementById("go").href = to;
+      document.getElementById("say").textContent = trip ? `Opening ${trip.mode} ${trip.no}…` : "That page isn't here. Opening Track…";
+      location.replace(to);
+    } catch {
+      location.replace(home);
+    }
+    }
+  </script>
+</body>
+</html>

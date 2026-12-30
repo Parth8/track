@@ -19,14 +19,20 @@ export async function tripEnds(j) {
   return { from: at(j.from), to: at(j.kind === "flight" ? j.to : stopOf(j)) };
 }
 
-/** The trips that can be drawn, one arc for each pair of places: { routes, missing } */
+/** The trips that can be drawn, one arc for each pair of places (either way): { routes: [{ from, to, kind, ends, trips }], missing } */
 export async function tripRoutes(trips) {
   const seen = new Map();
   let missing = 0;
   for (const j of trips) {
     const { from, to } = await tripEnds(j);
     if (!from || !to) missing++;
-    else seen.set([j.from.code, stopOf(j).code].sort().join("-") + (j.kind === "flight"), { from, to, kind: j.kind === "flight" ? "flight" : "train" });
+    else {
+      const [a, b] = [j.from, stopOf(j)];
+      const key = [a.code, b.code].sort().join("-") + (j.kind === "flight");
+      const r = seen.get(key) || { from, to, kind: j.kind === "flight" ? "flight" : "train", ends: [a, b].map((p) => ({ code: p.code, name: p.city || p.name || p.code })), trips: 0 };
+      r.trips++;
+      seen.set(key, r);
+    }
   }
   return { routes: [...seen.values()], missing };
 }

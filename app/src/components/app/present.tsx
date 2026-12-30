@@ -1,0 +1,145 @@
+import * as React from "react";
+import { XIcon } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { openOverlay } from "@/lib/router";
+import { useWide } from "@/lib/store";
+import { cn } from "@/lib/utils";
+
+/**
+ * Sheets from anywhere: present({ title, body }) puts one up and returns how to close it.
+ * On a phone it's a drawer you swipe away; on anything wider, a dialog. Back closes either.
+ */
+type Spec = {
+  title: React.ReactNode;
+  /** Read out, not shown, when the title alone doesn't say what the sheet is */
+  about?: string;
+  body: React.ReactNode | ((close: () => void, change: (patch: Partial<Spec>) => void) => React.ReactNode);
+  /** Buttons that stay at the foot while the rest scrolls */
+  foot?: React.ReactNode;
+  wide?: boolean;
+  bare?: boolean;
+  /** Fills the screen, whatever its size: the wallet, a replay, the year */
+  full?: "dark" | "theme";
+  /** Asked before a swipe or a tap outside throws away what you typed */
+  dirty?: () => boolean;
+  onClose?: () => void;
+};
+type Item = Spec & { id: number; open: boolean };
+
+let items: Item[] = [];
+let next = 1;
+const subs = new Set<() => void>();
+const set = (list: Item[]) => {
+  items = list;
+  subs.forEach((fn) => fn());
+};
+
+export function present(spec: Spec) {
+  const id = next++;
+  set([...items, { ...spec, id, open: true }]);
+  const close = () => dismiss(id);
+  return close;
+}
+function dismiss(id: number) {
+  const it = items.find((x) => x.id === id);
+  if (!it?.open) return;
+  set(items.map((x) => (x.id === id ? { ...x, open: false } : x)));
+  it.onClose?.();
+  setTimeout(() => set(items.filter((x) => x.id !== id)), 500); // after it has slid away
+}
+
+type Ask = { title: string; body?: string; action: string; danger?: boolean; done: (yes: boolean) => void };
+let asking: Ask | null = null;
+/** "Delete all trips?": resolves true only on the action. */
+export const ask = (a: Omit<Ask, "done">) =>
+  new Promise<boolean>((done) => {
+    asking = { ...a, done };
+    subs.forEach((fn) => fn());
+  });
+
+export function Presenter() {
+  const list = React.useSyncExternalStore((fn) => (subs.add(fn), () => void subs.delete(fn)), () => items);
+  const q = React.useSyncExternalStore((fn) => (subs.add(fn), () => void subs.delete(fn)), () => asking);
+  const last = React.useRef<Ask | null>(null);
+  if (q) last.current = q;
+  const answer = (yes: boolean) => {
+    const was = asking;
+    asking = null;
+    subs.forEach((fn) => fn());
+    was?.done(yes);
+  };
+  return (
+    <>
+      {list.map((it) => (
+        <Sheet key={it.id} it={it} />
+      ))}
+      <AlertDialog open={!!q} onOpenChange={(o) => !o && asking && answer(false)}>
+        <AlertDialogContent className="max-w-[calc(100%-2.5rem)] rounded-3xl sm:max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{last.current?.title}</AlertDialogTitle>
+            <AlertDialogDescription className={last.current?.body ? "" : "sr-only"}>{last.current?.body || last.current?.title}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="grid grid-cols-2 gap-2 sm:flex-none">
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant={last.current?.danger ? "destructive" : "default"} onClick={() => answer(true)}>
+              {last.current?.action}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+function Sheet({ it }: { it: Item }) {
+  const wide = useWide();
+  const close = React.useCallback(() => dismiss(it.id), [it.id]);
+  React.useEffect(() => (it.open ? openOverlay(close) : undefined), [it.open, close]);
+  const leave = async (o: boolean) => {
+    if (o) return;
+    if (it.dirty?.() && !(await ask({ title: "Close without saving?", body: "What you typed here will be lost.", action: "Close" }))) return;
+    close();
+  };
+  const change = React.useCallback((patch: Partial<Spec>) => set(items.map((x) => (x.id === it.id ? { ...x, ...patch } : x))), [it.id]);
+  const body = typeof it.body === "function" ? it.body(close, change) : it.body;
+  const foot = it.foot ? <div className="border-t bg-background/80 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl">{it.foot}</div> : null;
+  const about = it.about || "";
+  if (it.full)
+    return (
+      <Dialog open={it.open} onOpenChange={leave}>
+        <DialogContent showCloseButton={false} data-full {...(it.full === "dark" ? { "data-theme": "dark" } : {})} aria-describedby={undefined} className="inset-0 flex size-full max-w-none translate-0 flex-col gap-0 rounded-none border-0 bg-background p-0 text-foreground sm:max-w-none">
+          <DialogTitle className="sr-only">{it.title}</DialogTitle>
+          {body}
+        </DialogContent>
+      </Dialog>
+    );
+  if (wide)
+    return (
+      <Dialog open={it.open} onOpenChange={leave}>
+        <DialogContent showCloseButton={false} className={cn("flex max-h-[88dvh] flex-col gap-0 overflow-hidden rounded-3xl p-0", it.wide ? "sm:max-w-2xl" : "sm:max-w-lg")} {...(about ? {} : { "aria-describedby": undefined })}>
+          <div className={cn("flex items-center justify-between gap-3 px-6 pt-5 pb-3", it.bare && "sr-only")}>
+            <DialogTitle className="text-xl font-semibold tracking-tight">{it.title}</DialogTitle>
+            <Button variant="secondary" size="icon-sm" className="rounded-full" aria-label="Close" onClick={() => leave(false)}>
+              <XIcon />
+            </Button>
+          </div>
+          {about ? <DialogDescription className="sr-only">{about}</DialogDescription> : null}
+          <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", it.bare ? "" : "px-6 pb-6")}>{body}</div>
+          {foot}
+        </DialogContent>
+      </Dialog>
+    );
+  return (
+    <Drawer open={it.open} onOpenChange={leave} repositionInputs={false}>
+      <DrawerContent className="max-h-[92dvh]! rounded-t-[1.75rem]! border-0!" {...(about ? {} : { "aria-describedby": undefined })}>
+        <DrawerTitle className={cn("px-5 pt-3 pb-3 text-left text-2xl font-bold tracking-tight", it.bare && "sr-only")}>{it.title}</DrawerTitle>
+        {about ? <DrawerDescription className="sr-only">{about}</DrawerDescription> : null}
+        <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", it.bare ? "" : "px-5", !it.foot && "pb-[max(1.5rem,env(safe-area-inset-bottom))]")}>{body}</div>
+        {foot}
+      </DrawerContent>
+    </Drawer>
+  );
+}

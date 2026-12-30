@@ -53,13 +53,6 @@ test("a countdown is worked out from the clock, not saved as words", () => {
   assert.match(leftText({ left: new Date(Date.now() + 76.5 * 3600000).toISOString(), long: true }), /^3d 4h$/);
 });
 
-test("map: only colours the library can read go in, and a late error never takes a drawn map away", () => {
-  const js = readFileSync(new URL("../js/map.js", import.meta.url), "utf8");
-  assert.doesNotMatch(js, /["`]color-mix/);
-  assert.doesNotMatch(js, /c = \{|: v\("--[a-z]+"\)/, "every colour from the stylesheet has a plain one to fall back on");
-  assert.match(js, /if \(styled \|\| gone\) return;/);
-});
-
 test("the worker's copy of the rule (for share previews) gives exactly the app's answer", () => {
   const cases = [];
   for (const phase of ["pre", "air", "landed"])

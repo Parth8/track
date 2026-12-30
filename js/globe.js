@@ -3,7 +3,7 @@
 // Drag it sideways to spin it; left alone it turns slowly, and it rests when it's off the screen.
 
 import { h, greatCircle, prefersReducedMotion } from "./util.js";
-import { decodeWorld } from "./plan-map.js";
+import { decodeWorld } from "./world.js";
 
 const R = Math.PI / 180;
 const TURN = 0.004; // degrees a millisecond, left alone

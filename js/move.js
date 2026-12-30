@@ -31,14 +31,14 @@ const fromB64 = (text) => {
 };
 const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 
-/** Everything this phone has saved for Track, as one text parcel. */
-export async function packAll(store = globalThis.localStorage) {
+/** Everything this phone has saved for Track, as one text parcel. `passes`: its boarding passes, from passesForBackup(). */
+export async function packAll(store = globalThis.localStorage, passes = []) {
   const data = {};
   for (let i = 0; i < store.length; i++) {
     const k = store.key(i);
     if (k) data[k] = store.getItem(k);
   }
-  const json = new TextEncoder().encode(JSON.stringify({ v: 1, at: new Date().toISOString(), data }));
+  const json = new TextEncoder().encode(JSON.stringify({ v: 1, at: new Date().toISOString(), data, ...(passes.length ? { passes } : {}) }));
   // gzip where the browser has it (every current one does); plain if not, marked "p"
   if (typeof CompressionStream === "function") return `${PREFIX}g.${toB64(await pipe(json, new CompressionStream("gzip")))}`;
   return `${PREFIX}p.${toB64(json)}`;

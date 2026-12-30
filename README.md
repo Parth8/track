@@ -1,10 +1,10 @@
 # Track
 
-**A calm, ad-free live tracker for Indian trains and flights.**
+**Your whole journey in one place: flights worldwide, live Indian trains, and everything between them.**
 
 Type a train or flight number, pick a date, and see where it is, whether it's late, and what that means for you. No ads, no sign-ups, no tracking, and no wall of telemetry.
 
-**Live:** https://parth8.github.io/track/
+**Live:** https://trackapp.dev
 
 ---
 
@@ -29,7 +29,7 @@ Track is built on one idea: **show what matters to the traveller right now, and 
 - Route results show departure and arrival, journey time, which days it runs, on-time record, the next one to leave and the fastest, nearby stations the train uses instead, and trains on the route that don't run that day
 - **Seat availability** on every route result: tap a class (SL, 3A, 2A…) to see live IRCTC availability (available, RAC, waitlist or regret), the fare, the chance a waitlist confirms, and the next few runs. Tatkal is offered for tomorrow's trains.
 - **My journeys**: keep your train trips (train, day, your stations, class, coach, seat, PNR, notes) on your device. Upcoming, Past and All, grouped by month; swipe left to delete, with Undo. Save a train straight from route search, or add one by stations and day. Upcoming trips open live status when it's ready, can be added to your calendar (with a reminder 3 hours before), and the next one this week sits on the home screen. Past trips keep how they actually ran: when you really left and arrived, the delay, time on board against the timetable, distance and average speed, plus totals ("1,813 km on rails · 1 of 2 on time")
-- Live running status for the last 4 run dates, via a split-flap date picker
+- Live running status for the last 4 run dates
 - "Your stop" countdown with delay, ETA and journey progress. Tap any station to make it your stop.
 - Timeline with scheduled and actual or expected times, platforms, halts and day dividers for overnight runs
 - Route map with the train placed from its last reported station
@@ -50,7 +50,7 @@ Track is built on one idea: **show what matters to the traveller right now, and 
 - A stay is a leg too: a hotel or a home, with check-in and check-out days (times optional). It sits after whatever brings you there, and its details never go into a shared link or a calendar file
 - Every leg's times are in its own place's zone, and say which when the journey crosses zones
 - Add to calendar makes one event for each leg and stay
-- A hand-drawn paper map in the app's palette that works offline: land and borders are bundled (`data/world.json`, 103 KB, 37 KB sent, Natural Earth via world-atlas), airports come from `data/airport-geo.json`, and stations are placed from train runs Track has read. Pills mark each leg; pan and pinch work inside the map only
+- A map drawn by the app that works offline: land and borders are bundled (`data/world.json`, 103 KB, 37 KB sent, Natural Earth via world-atlas), airports come from `data/airport-geo.json`, and stations are placed from train runs Track has read. Pills mark each leg; pan and pinch work inside the map only
 - Show me on the map follows you while the screen is open, after saying that your location stays on the phone
 - Share a whole journey as a `trackapp.dev/j/…` short link (or, when short links are off, a link that carries the journey itself). It holds places, times, and train and flight numbers only: never a PNR, booking code, seat, notes or whose trip it is. Whoever opens it sees it and can save it
 - Today shows the journey you're on, or one starting within a day and a half, with its next leg
@@ -60,7 +60,7 @@ Track is built on one idea: **show what matters to the traveller right now, and 
 - Arrived: Today stamps your pass with the place and the time you really got in, and the stamp joins your collection in You
 - Replay a past trip: the train through its halts at the times it was there, or the plane along the path it flew. Only recorded times and places are used; a trip without enough of them has no replay
 - Your year in travel: one drawn line tells the year from your own trips, from the globe to a signature made of your own numbers. It leaves as a video made on the phone (where the browser can record one), a picture of any scene, or a link that puts a friend's year beside yours. The link holds totals, place codes and your first name if you've given it, after the `#`, so no server sees it; no trips, dates or bookings
-- A globe in You with every past trip drawn on it, offline
+- A globe in You with every past trip drawn on it, offline, and the same trips on a 3D Earth (CesiumJS) with day and night as they are now
 - Which side the sun is on: sunrise and sunset, left or right, worked out on the phone from the route and the sun's position (trains by the timetable, planes on the straight route)
 - The pass on Today shows the light and weather at your destination now
 
@@ -68,8 +68,8 @@ Track is built on one idea: **show what matters to the traveller right now, and 
 - Shareable URLs. The whole state lives in the address bar, for example `?m=train&no=12786&d=2026-09-29&s=KCG`
 - Add to home screen. Opens full-screen like an app, with no app store. The button only appears where the browser can actually add it (iPhone, iPad, Android, Chrome and Edge, Safari on a Mac) and hides once it's added. Chrome and Edge get a one-tap install as soon as they allow it, even with the panel already open. Apple devices, which can't be added by a site, get a two-step picture guide matched to their browser and version
 - A live island on every status screen: once the big status card scrolls away, a capsule settles at the top with a train or plane icon, a progress ring, the time that matters now (your stop, departure countdown or landing), how it's running, and a second line only when there's more to say (next stop and platform, gate, altitude and speed, baggage belt). It reshapes itself as the details change, and a tap takes you back to the top. **Pin it** (the pin on the status screen, or on the island) and it stays on top of every screen, keeps itself fresh in the background, and is still there when you close and reopen the app; tap it to open the journey, or tap its pin to let go
-- A settings menu at the top right (home and search screens) for appearance and clock
-- Light, dark or match-device appearance (the site's own palette is the default)
+- Appearance and clock settings in You
+- Light, dark or match-device appearance
 - 12-hour or 24-hour clock (it follows your device until you pick). Times on a later day than the journey's start carry a "+1", as printed timetables do
 - Auto-refresh while visible, paused in background tabs
 - Friendly error screens with next steps, auto-retry countdowns and offline recovery
@@ -80,7 +80,7 @@ Track is built on one idea: **show what matters to the traveller right now, and 
 ## Architecture
 
 ```
-Browser (GitHub Pages: static HTML, CSS, ES modules)
+Browser (trackapp.dev: React and shadcn/ui, served as static files by Cloudflare)
    │
    │  GET /api/train | /api/between | /api/seats | /api/flight | /api/flights | /api/weather
    ▼
@@ -101,7 +101,7 @@ Normalised JSON, one shape per mode, whichever source answered
 
 The frontend never talks to a data provider directly and never learns which one answered. Swapping or adding a source is a Worker change only.
 
-**No build step.** The site is plain HTML, CSS and native ES modules. MapLibre and the fonts are self-hosted and version-pinned.
+**The app** is React, TypeScript, Tailwind and [shadcn/ui](https://ui.shadcn.com), built by Vite. What it knows about trains, flights and trips lives apart from the screens, in plain tested modules in `js/`.
 
 > The Worker lives in `worker/worker.js` and is deployed separately to Cloudflare (see Deploying). Its contract is documented below.
 
@@ -116,49 +116,24 @@ where the code doesn't yet, its last section lists the gaps.
 ## Project structure
 
 ```
-index.html            Shell, security policy, the screens (Today, Trips, Journeys, Search, You), settings menu, sources sheet
-manifest.webmanifest  Name, icons and full-screen mode for add to home screen
-styles.css            Design tokens, light and dark themes, components, motion
-js/
-  main.js             Routing (URL is the only state), sessions, refresh, errors
-  train.js            Train status screen
-  flight.js           Flight status screen (phase-based layout)
-  map.js              Lazy MapLibre map, pastel restyle, route and marker
-  loader.js           Journey-style loading animation
-  api.js              Worker client: timeout, one retry, error normalisation
-  util.js             Safe DOM builder, time zones, geometry
-  icons.js            Static, trusted SVG only
-  theme.js            Applies the saved appearance before first paint
-  install.js          Add to home screen: which way this browser does it, if at all
-  guide.js            Picture guides for adding Track on iPhone, iPad and Mac (static SVG)
-  island.js           The live island at the top of status screens
-  journeys.js         My journeys: saved trips on this device, how past ones ran, calendar files
-  journeys-ui.js      My journeys screens: the list, swipe to delete, details, add and edit
-  plans.js            Journeys: storage, legs from trips, where you are in one, time between legs, sharing, backups
-  plan-ui.js          Journeys screens: the list, one journey, adding a leg, a shared journey (loaded on first use)
-  plan-map.js         The journey map: hand-drawn SVG on bundled world outlines, pan and pinch, pills
-  finder.js           Route finder: From/To fields (stations or airports), time picks, train results, seats
-  flight-finder.js    Flight results for a route search
-  stations.js         Station list loading and on-device search
-  airports.js         Airport list loading and on-device search
-data/stations.json    Passenger stations: [code, name, older name] (built by tools/)
-data/airports.json    Airports with scheduled flights: [code, city, name, country, size, older name]
-data/airport-geo.json Where airports are: { code: [lat, lon] } (built by tools/build-airport-geo.mjs)
-data/world.json       Land and country borders for the journey map, delta-encoded (built by tools/build-world.mjs)
-plan.css              Journeys and the journey map (linked after theme.css)
-adaptive.css          Every screen size: one or two columns, the rail, sheets (linked last)
-tools/                build-stations.mjs, build-airports.mjs (data lists), build-icons.mjs (app icons)
-worker/worker.js      The Cloudflare Worker (data service)
-tests/                Worker and station tests (node --test), browser tests for the route finder
-icons/                Home-screen and app icons (PNG, rendered by tools/build-icons.mjs)
-screenshots/          Install-dialog screenshots for Android and desktop Chrome (sample data, not a real journey)
-docs/ui/              Design screenshots and recordings from building Track (sample data; not published to the site)
-vendor/maplibre/      MapLibre GL JS 6.11.2 (self-hosted)
-vendor/zxing/         @zxing/library 0.23.0: reads boarding pass barcodes (loaded only when adding a pass)
-vendor/bwip-js/       bwip-js 4.11.4: redraws a pass's barcode crisp (loaded only when adding a pass)
-vendor/pdfjs/         pdf.js 5.4.624 (legacy build): opens an airline's PDF boarding pass (loaded only for PDFs)
-sw.js                 Service worker: Track works offline (network first, kept copies when there's no signal)
-fonts/                Manrope, the app's one typeface (self-hosted)
+app/
+  index.html          Shell, security policy, the address of the data Worker
+  src/main.tsx        Start: errors, updates, trips arriving from another address
+  src/app.tsx         Which screen for which address
+  src/screens/        today, trips, plans (Journeys), search, status (live train and flight), you, ask, tools
+  src/components/ui/  shadcn/ui and shadcn.io pieces
+  src/components/app/ Track's own pieces, built from those
+  src/lib/            Routing, storage signals, the island, background work, sharing
+  src/index.css       Colours, light and dark, and type
+  public/             Icons, manifest, service worker, privacy page, self-hosted libraries
+js/                   What Track knows: live copies, delays, saved trips, journeys, passes, places, sharing, Ask. No screens
+data/                 Stations, airports, airlines, world outlines (built by tools/)
+site/worker.js        trackapp.dev: share links and their previews
+worker/worker.js      The data service (journey-api)
+tools/                Scripts that build the data lists, icons and preview pictures
+tests/                Unit tests, and two browser runs: every screen, and what people do
+index.html, 404.html, sw.js   The old address (parth8.github.io/track): moves people and their trips to trackapp.dev
+docs/                 Design guide, and pictures from building Track (sample data; not published)
 ```
 
 ---
@@ -365,7 +340,7 @@ For an uptime monitor (also `HEAD`, no `Origin` needed): `200` when all is well,
 
 | Name | Type | Value |
 |---|---|---|
-| `ALLOWED_ORIGINS` | Text | `https://parth8.github.io` (the domain only, no path) |
+| `ALLOWED_ORIGINS` | Text | Your site, such as `https://trackapp.dev` (the domain only, no path) |
 | `ADB_KEY` | **Secret** | AeroDataBox key from RapidAPI (optional; flights stay off without it) |
 | `FA_PAGE` | Text | Optional. `off` stops reading FlightAware's public flight page, which is otherwise the first source for flights from two days back to two days ahead: free, read when someone asks, one copy a minute shared by everyone, and Refresh can ask again after 15 seconds. |
 | `FA_KEY` | **Secret** | Optional. FlightAware AeroAPI key. From 12 hours before departure to 2 hours after landing, flights come from FlightAware: the airline's estimates for leaving the gate, take-off, landing and reaching the gate; the plane flying in and whether it can make the turnaround; gates, belts; and the last two weeks of the flight. AeroDataBox stays the fallback. |
@@ -395,12 +370,13 @@ For an uptime monitor (also `HEAD`, no `Origin` needed): `200` when all is well,
 
 Optionally, add a Rate Limiting binding named `LIMITER` for platform-level rate limits. Without it, the Worker uses a simpler limiter that runs separately in each Cloudflare data center.
 
-### 2. The site (GitHub Pages)
-1. Upload the repository contents with `index.html` at the root.
-2. Settings → Pages → deploy from `main`, root folder.
+### 2. The site
+Cloudflare builds it from `main` on every push (Workers Builds, `wrangler.jsonc`): `npm ci`, `npm run build`, then `dist/` is served. To run it on your machine: `npm ci && npm run dev`.
+
+GitHub Pages still serves the root of `main` at the old address, only to send people and their trips on.
 
 ### 3. Pointing the site at a different Worker
-The Worker address appears twice at the top of `index.html`: in `<meta name="api-base">` and in the `connect-src` part of the security policy. Change both.
+The Worker address appears twice at the top of `app/index.html`: in `<meta name="api-base">` and in the `connect-src` part of the security policy. Change both, and add your site to the Worker's `ALLOWED_ORIGINS`.
 
 ---
 
@@ -423,9 +399,11 @@ The Worker address appears twice at the top of `index.html`: in `<meta name="api
 ## Testing
 
 ```
-node --test tests/*.test.mjs           # Worker, station and airport search, offline
-python3 -m http.server 8765            # then, in another terminal:
-node tests/finder.e2e.mjs              # route finders, seats and the clock setting in a real browser (needs Playwright)
+npm ci
+npm run types && npm test      # types; the Worker, live data, trips and search, offline
+npm run build                  # then, with Playwright installed:
+node tests/screens.e2e.mjs     # every screen on 11 sizes
+node tests/flows.e2e.mjs       # adding, changing, deleting, backing up, sharing, no signal
 ```
 Worker tests answer upstream calls from recorded responses in `tests/fixtures`, so they run offline and give the same result every time. Flight search is tested against a departure board in AeroDataBox's published format (`tests/fids.mjs`).
 
@@ -469,11 +447,15 @@ To refresh the station list, save NTES's station list (the `arrStationList` arra
 ### Bundled third-party code and fonts
 | Component | Version | Licence |
 |---|---|---|
-| Manrope | variable | SIL OFL 1.1 (`fonts/OFL.txt`) |
-| MapLibre GL JS | 6.11.2 | BSD-3-Clause (`vendor/maplibre/LICENSE.txt`) |
-| @zxing/library | 0.23.0 | Apache-2.0 (`vendor/zxing/LICENSE`) |
-| bwip-js | 4.11.4 | MIT (`vendor/bwip-js/LICENSE`) |
-| pdf.js (pdfjs-dist) | 5.4.624 | Apache-2.0 (`vendor/pdfjs/LICENSE`) |
+| Geist | variable | SIL OFL 1.1 (`app/public/licenses/geist-OFL.txt`) |
+| React, shadcn/ui, Radix, Motion, Tailwind, Recharts, Embla, Vaul, Sonner, cmdk | `package.json` | MIT |
+| shadcn.io pieces | copied into `app/src/components/ui` | Free pieces, open source |
+| Lucide icons | `package.json` | ISC |
+| CesiumJS (`@cesium/engine`) | 26.7 | Apache-2.0; its Natural Earth II picture is public domain |
+| MapLibre GL JS | 6.11.2 | BSD-3-Clause (`app/public/vendor/maplibre/LICENSE.txt`) |
+| @zxing/library | 0.23.0 | Apache-2.0 (`app/public/vendor/zxing/LICENSE`) |
+| bwip-js | 4.11.4 | MIT (`app/public/vendor/bwip-js/LICENSE`) |
+| pdf.js (pdfjs-dist) | 5.4.624 | Apache-2.0 (`app/public/vendor/pdfjs/LICENSE`) |
 
 Track is not affiliated with Indian Railways, any airline, or any provider above. Always confirm times at the station or with your airline.
 
