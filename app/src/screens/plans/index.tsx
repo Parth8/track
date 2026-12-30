@@ -56,14 +56,22 @@ function List() {
   // Trips you saved that join up (the train gets in, then the flight leaves from there)
   const offers = (chainsIn(trips, plans) as any[][]).map((chain) => ({ chain, key: chain.map((j) => j.id).join("+") })).filter((o) => !off.includes(o.key)).slice(0, 2);
   return (
-    <Page scene="road" title="Journeys" lead="Door to door, every leg" action={plans.length ? <Button size="icon" aria-label="New journey" onClick={startNew}><PlusIcon className="size-5" /></Button> : null}>
+    <Page scene="road" title="Journeys" lead="Door to door, every leg" action={plans.length > 2 ? <Button size="icon" aria-label="Add a journey" onClick={startNew}><PlusIcon className="size-5" /></Button> : null}>
       {offers.map(({ chain, key }) => <Offer key={key} chain={chain} no={() => (keep.set(DISMISS, JSON.stringify([...dismissed(), key].slice(-50))), again())} />)}
       {plans.length ? null : (
         <Blank scene="coast" title="Plan the whole way" text="A journey holds every leg of a trip: the cab to the station, the train, the flight after it, the metro at the other end. See it on a map, with the time between legs, and share it.">
           <Button size="lg" onClick={startNew}><PlusIcon />New journey</Button>
         </Blank>
       )}
-      {plans.length ? <ul className="flex flex-col gap-4">{sorted.map(({ p }) => <li key={p.id}><PlanCard p={p} now={now} /></li>)}</ul> : null}
+      {plans.length ? <ul className="flex flex-col gap-4">{sorted.map(({ p }) => <li key={p.id}><PlanCard p={p} now={now} /></li>)}
+        {/* The road goes on: the next one starts where the last card ends */}
+        <li className="relative -mt-4 pt-10">
+          <i aria-hidden className="absolute top-0 left-10 h-10 border-l-3 border-dashed border-journey/60" />
+          <button type="button" aria-label="New journey" onClick={startNew} className="press flex w-full items-center gap-4 rounded-3xl border-2 border-dashed border-journey/60 bg-card/60 p-5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <span aria-hidden className="sticker"><PlusIcon /></span>
+            <span className="leading-snug"><b className="block font-semibold">New journey</b><span className="text-sm text-muted-foreground">Any mix of trains, flights, metros, cabs and stays</span></span>
+          </button>
+        </li></ul> : null}
     </Page>
   );
 }
@@ -106,7 +114,7 @@ function PlanCard({ p, now }: { p: any; now: number }) {
       <Panel className="gap-0 overflow-visible bg-transparent p-0 shadow-none">
         <div data-theme="light" data-morph={`plan|${p.id}`} className="hue-journey notch-b rounded-t-3xl p-5">
         <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1"><h2 className="truncate poster text-3xl leading-tight">{p.name || "Journey"}</h2><p className="truncate font-medium opacity-80">{wayOf(legs)}</p></div>
+          <div className="min-w-0 flex-1"><h2 className="line-clamp-2 poster text-3xl leading-tight">{p.name || "Journey"}</h2><p className="truncate font-medium opacity-80">{wayOf(legs)}</p></div>
           {stage ? <Badge variant={stage.v}>{stage.text}</Badge> : null}
         </div>
         {/* The whole way as one line: a length of colour for each leg */}

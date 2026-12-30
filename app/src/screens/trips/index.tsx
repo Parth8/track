@@ -49,7 +49,7 @@ export function Trips() {
     const k = dtf("en-GB", { month: "long", year: "numeric", timeZone: tzFrom(j) }).format(new Date(j.dep));
     months.set(k, [...(months.get(k) || []), j]);
   }
-  const tab = (value: Filter, label: string) => ({ value, label: <>{label}{count(value) ? <small className="tn text-xs font-medium opacity-70">{count(value)}</small> : null}</> });
+  const tab = (value: Filter, label: string) => ({ value, label: <>{label}{count(value) ? <small className="tn text-xs font-medium">{count(value)}</small> : null}</> });
   return (
     <Page scene="coast" title="My trips" lead={count("upcoming") ? `${count("upcoming")} coming up` : "Every train and flight"} action={<Button size="icon" className="rounded-full" aria-label="Add a trip" onClick={() => openAdd()}><PlusIcon className="size-5" /></Button>}>
       <Segments<Filter> label="Show trips" value={filter} onChange={setFilter} options={[tab("upcoming", "Upcoming"), tab("past", "Past"), tab("all", "All")]} />
@@ -181,9 +181,9 @@ function TripRow({ j }: { j: any }) {
           {fl ? <PlaneIcon className="mt-3 size-5 rotate-45 fill-current" /> : <TrainFrontIcon className="mt-3 size-5" />}
         </span>
         <span aria-hidden className="notch-l flex min-w-0 flex-1 flex-col gap-1.5 rounded-r-3xl bg-card p-4 group-focus-visible:ring-[3px] group-focus-visible:ring-ring/60 group-focus-visible:ring-inset">
-          <span className="flex min-h-6 items-center gap-2 text-[0.8125rem] text-muted-foreground">
+          <span className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1.5 text-[0.8125rem] text-muted-foreground">
             <Face name={j.for || null} className="size-6 text-sm" />
-            <span className="min-w-0 flex-1 truncate">{j.for ? `${j.for}'s trip` : "Your trip"}</span>
+            <span className="min-w-20 flex-1 truncate">{j.for ? `${j.for}'s trip` : "Your trip"}</span>
             {chip ? <Badge variant={badge(chip.cls)}>{chip.text}</Badge> : null}
           </span>
           <b className="text-xl leading-tight font-bold tracking-tight text-balance">{tripTitle(j)}</b>

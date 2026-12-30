@@ -33,7 +33,7 @@ test("reading a question: numbers, PNRs, planes, kinds", () => {
 
 test("my next trip, my seat, and a follow-up about it", async () => {
   const a = await answer("When's my next trip?", deps());
-  assert.match(a.text, /^Your next flight is 6E 6254 IndiGo, Chandigarh to Hyderabad, on Monday 7 December at 10:30 PM: in 9 hours\. After that you have 1 more\.$/);
+  assert.match(a.text, /^Your next flight is 6E 6254 IndiGo, Chandigarh to Hyderabad, on Monday 7 December at 10:30 PM by the timetable: in 9 hours\. After that you have 1 more\.$/);
   assert.deepEqual(a.action.params, { m: "flight", no: "6E6254", d: "2026-12-07" });
   const t = await answer("my next train", deps());
   assert.match(t.text, /Your next train is 20703 Vande Bharat Express, Kacheguda to Yesvantpur Jn, on Friday 11 December at 5:45 AM/);

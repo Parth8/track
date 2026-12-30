@@ -132,7 +132,7 @@ function Player({ list, label, acts, close, end }: { list: any[]; label: string;
     onClick: () => ((!it.down || performance.now() - it.down < 350) && go(it.at + by), (it.down = 0)),
   });
   const ink = s.ink === "night" ? "text-[#0d1033]" : "text-white";
-  const round = cn("size-10 rounded-full bg-current/12 hover:bg-current/20 [&_svg]:size-5", ink, ink === "text-white" ? "hover:text-white" : "hover:text-[#0d1033]");
+  const round = cn("tap size-10 rounded-full bg-current/12 hover:bg-current/20 [&_svg]:size-5", ink, ink === "text-white" ? "hover:text-white" : "hover:text-[#0d1033]");
   return (
     <div className="relative min-h-0 flex-1 bg-[#0d1033] select-none">
       <canvas ref={canvas} role="img" aria-label={label} className="absolute inset-0 size-full" />

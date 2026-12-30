@@ -98,27 +98,28 @@ function takeRide() {
 /* ---- a newer Track ---- */
 export async function updateApp() {
   try {
-    // No signal: keep the offline copy, or the next launch has nothing to open
     const there = navigator.onLine !== false && (await fetch(`${location.pathname}?__net=${Date.now()}`, { cache: "no-store" }).then((r) => r.ok, () => false));
     if (!there) return void toast("No connection on this phone. Update when you're back online.");
-    if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k);
-    for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) await r.unregister();
   } catch {
     /* reload anyway */
   }
   location.reload();
 }
 let looked = 0;
-let said = "";
 export let newer: string | null = null; // the version waiting, for You
-export async function checkForUpdate() {
+/** Nothing open or half typed: starting again on the new version loses nothing. */
+const idle = () => !document.querySelector('[role="dialog"], [data-full]') && [...document.querySelectorAll("input, textarea")].every((el) => !(el as HTMLInputElement).value);
+export async function checkForUpdate(back = false) {
   looked = Date.now();
   const text = await fetch(`/js/version.js?__net=${Date.now()}`, { cache: "no-store" }).then((r) => (r.ok ? r.text() : ""), () => "");
   const latest = /VERSION\s*=\s*"([^"]+)"/.exec(text)?.[1];
   if (!latest || latest === VERSION) return;
   newer = latest;
-  if (said === latest) return;
-  said = latest;
+  // Back in a Track that was left open: move to the new one by itself, once
+  if (back && idle() && sessionStorage.getItem("moved-to") !== latest) {
+    sessionStorage.setItem("moved-to", latest);
+    return location.reload();
+  }
   toast("A newer Track is ready.", { label: "Update", run: updateApp });
 }
 
@@ -149,7 +150,7 @@ export function start() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
     lookForRides();
-    if (Date.now() - looked > 6 * 3600000) checkForUpdate(); // a home-screen app can sit open for days
+    if (Date.now() - looked > 10 * 60000) checkForUpdate(true); // a home-screen app can sit open for days
   });
   // Once the first screen has settled; "when idle" alone may never come while Today's colours are moving
   setTimeout(() => {

@@ -3,7 +3,7 @@ import { ArrowDownUpIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, Info
 import { motion } from "motion/react";
 import { airportByCode, airportSource } from "~/airports.js";
 import { api, ApiError } from "~/api.js";
-import { atText, flightList, flightRange, minutesOf, trainList, trainRange, weekday } from "~/route-search.js";
+import { atText, flightList, flightRange, flightTimes, minutesOf, trainList, trainRange, weekday } from "~/route-search.js";
 import { stationName, stationSource } from "~/stations.js";
 import { addDays, ago, dayLabel, longDate } from "~/util.js";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -75,7 +75,7 @@ export function Results() {
   const step = (n: number) => {
     const d = addDays(q.date, n);
     return (
-      <Button variant="ghost" size="sm" className="shrink-0 px-2 text-current hover:bg-foreground/8" disabled={d < lo || d > hi} aria-label={`${n < 0 ? "Previous" : "Next"} day, ${longDate(d)}`} onClick={() => go({ d })}>
+      <Button variant="ghost" size="sm" className="shrink-0 px-2 text-[min(0.875rem,4vw)] text-current hover:bg-foreground/8" disabled={d < lo || d > hi} aria-label={`${n < 0 ? "Previous" : "Next"} day, ${longDate(d)}`} onClick={() => go({ d })}>
         {n < 0 ? <ChevronLeftIcon /> : null}{weekday(d)}{n > 0 ? <ChevronRightIcon /> : null}
       </Button>
     );
@@ -100,7 +100,7 @@ export function Results() {
         </div>
         <div className="flex items-center justify-between rounded-2xl bg-card/70 p-1 text-center text-foreground">
           {step(-1)}
-          <p className="leading-tight"><b className="block text-[0.9375rem] font-semibold">{q.date === today ? `Today · ${day(q.date)}` : day(q.date)}</b><span className="text-[0.8125rem] text-muted-foreground">{q.time === "now" ? "Leaving from now" : q.time ? `Leaving after ${atText(q.time)}` : "Any time of day"}</span></p>
+          <p className="min-w-0 leading-tight"><b className="block text-[min(0.9375rem,4.2vw)] font-semibold">{q.date === today ? `Today · ${day(q.date)}` : day(q.date)}</b><span className="text-[min(0.8125rem,3.8vw)] text-muted-foreground">{q.time === "now" ? "Leaving from now" : q.time ? `Leaving after ${atText(q.time)}` : "Any time of day"}</span></p>
           {step(1)}
         </div>
       </Panel>
@@ -180,6 +180,13 @@ function Flights({ data, q, held, names, change }: Shown) {
   const [expanded, expand] = React.useState(!!held?.expanded);
   const [maker, setMaker] = React.useState<string | null>(() => keep.get("planeMaker"));
   const l = flightList(data, q, { expanded, maker });
+  // A long day reads in parts, each by the time on the card
+  const parts: [string, any[]][] = [];
+  for (const f of l.main) {
+    const h = Number(String((flightTimes(f, q) as any).dep || "").slice(0, 2));
+    const part = l.main.length < 6 || !Number.isFinite(h) ? "All day" : h < 5 ? "Night" : h < 12 ? "Morning" : h < 17 ? "Afternoon" : "Evening";
+    parts.at(-1)?.[0] === part ? parts.at(-1)![1].push(f) : parts.push([part, [f]]);
+  }
   const pick = (m: string) => (setMaker(m === "any" ? null : m), keep.set("planeMaker", m === "any" ? null : m));
   return (
     <>
@@ -193,7 +200,12 @@ function Flights({ data, q, held, names, change }: Shown) {
           <Count n={l.count} noun="flight" after={l.after} time={q.time} side={q.date === todayFor("flight") && data.asOf ? `Checked ${ago(data.asOf)}` : null} />
           {l.noneLater ? <Note>Nothing leaves after {atText(q.time)} that day. Here's what leaves earlier.</Note> : null}
           <Earlier n={l.hidden} noun="flight" time={q.time} open={() => (expand(true), held && (held.expanded = true))} />
-          <List label="Flights">{l.main.map((f: any) => <FlightCard key={f.no} f={f} q={q} names={names} next={l.next === f.no} shortest={l.shortest === f.no} />)}</List>
+          {parts.map(([part, list]) => (
+            <React.Fragment key={part}>
+              {parts.length > 1 ? <SectionTitle>{part}</SectionTitle> : null}
+              <List label={parts.length > 1 ? `Flights, ${part.toLowerCase()}` : "Flights"}>{list.map((f: any) => <FlightCard key={f.no} f={f} q={q} names={names} next={l.next === f.no} shortest={l.shortest === f.no} />)}</List>
+            </React.Fragment>
+          ))}
         </>
       )}
       <Foot>Local times at each airport. Codeshares are left out, so each flight shows once under the airline that flies it. Flight data by <Out href="https://aerodatabox.com">AeroDataBox</Out>.</Foot>

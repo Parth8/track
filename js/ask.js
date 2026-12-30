@@ -399,7 +399,7 @@ export async function answer(question, deps) {
       };
     }
     return {
-      text: `${whose} next ${fl ? "flight" : "train"} is ${fl ? fmtFlight(j.no) : j.no}${j.name ? ` ${j.name}` : ""}, ${j.from.name} to ${stopOf(j).name}, on ${dayIn(dep, tz)} at ${clockIn(dep, tz)}${plan(dep, j.dep, tz)}: ${untilWords(dep, now)}.${others > 0 ? ` After that you have ${others} more.` : ""}`,
+      text: `${whose} next ${fl ? "flight" : "train"} is ${fl ? fmtFlight(j.no) : j.no}${j.name ? ` ${j.name}` : ""}, ${j.from.name} to ${stopOf(j).name}, on ${dayIn(dep, tz)} at ${clockIn(dep, tz)}${plan(dep, j.dep, tz)}${at.dep ? "" : " by the timetable"}: ${untilWords(dep, now)}.${others > 0 ? ` After that you have ${others} more.` : ""}`,
       action: { label: "Open live status", params: fl ? { m: "flight", no: j.no, d: j.startDate } : { m: "train", no: j.no, d: j.startDate, s: stopOf(j).code } },
       chips: [`What's ${mineOrTheirs} seat?`, `Is ${mineOrTheirs} ${fl ? "flight" : "train"} late?`],
       about: { kind: fl ? "flight" : "train", no: j.no, date: j.startDate, journey: j },

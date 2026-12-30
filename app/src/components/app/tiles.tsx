@@ -16,7 +16,7 @@ export function Tiles({ list }: { list: Tile[] }) {
         <li key={label} className={cn(big && "relative isolate overflow-hidden min-h-40 flex flex-col justify-end col-span-2 sm:col-span-3", i === l.length - 1 && (l.length % 2 === 1) !== !!l[0].big && "max-sm:col-span-2", "min-w-0 rounded-3xl p-4", TONE[tone])}>
           {big ? <Ribbon className="inset-0 -z-10 size-full" /> : null}{tone === "plain" ? <Icon aria-hidden className="size-5" /> : <span aria-hidden className={cn("sticker", big ? "mb-1" : "size-9! rounded-xl! [&>svg]:size-4.5!")}><Icon /></span>}
           <b className={cn("mt-2 block", tone === "plain" ? "tn text-2xl leading-tight font-bold tracking-tight" : "poster text-[1.75rem] leading-tight", big && "text-7xl leading-none")}>{value}</b>
-          <span className="block text-sm leading-snug font-medium opacity-85">{label}</span>
+          <span className="block text-sm leading-snug font-medium">{label}</span>
         </li>
       ))}
     </ul>

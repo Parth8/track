@@ -7,6 +7,8 @@ import { clock, dayLabel } from "~/util.js";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Panel, SectionTitle, Time } from "@/components/app/bits";
+import { Passing } from "@/components/app/passing";
+import { onSky, Sky } from "@/components/app/sky";
 import { Pushed } from "@/components/app/screen";
 import { Trouble } from "@/components/app/trouble";
 import { linkTo, navigate, useRoute } from "@/lib/router";
@@ -19,10 +21,11 @@ export function Plane() {
   const load = () => (set({}), planeInfo(reg).then((a: any) => set({ a }), (err: any) => set({ err })));
   React.useEffect(() => void load(), []);
   const { a, err } = got;
+  const maker = a?.maker || makerOf(a?.icaoType);
   const search = { label: "Search again", run: () => navigate({ m: "flight" }) };
   const again = { label: "Try again", run: load };
   return (
-    <Pushed title={reg} sub={a ? [a.owner, a.variant].filter(Boolean).join(" · ") || "Aircraft" : "Aircraft"} back={{ m: "flight" }}>
+    <Pushed title={reg} sub="Aircraft" back={{ m: "flight" }}>
       {err ? (
         !navigator.onLine ? <Trouble Icon={WifiOffIcon} title="You're offline" body="Check your connection, then try again." acts={[again]} />
         : err instanceof ApiError && ["not_found", "invalid_reg"].includes((err as any).code) ? <Trouble Icon={PlaneIcon} title={`No plane found as ${reg}`} body="A registration looks like VT-IIK, A6-EUA or N784AV. It's painted near the tail." acts={[search]} />
@@ -31,13 +34,18 @@ export function Plane() {
         <div role="status" aria-label="Looking up this plane" className="flex flex-col gap-4"><Skeleton className="aspect-3/2 w-full rounded-3xl bg-card" /><Skeleton className="h-40 rounded-3xl bg-card" /></div>
       ) : (
         <>
+          <Sky at={Date.now()} lat={a.position?.lat} lon={a.position?.lon} className="flex min-h-56 flex-col items-start gap-2 p-5 pb-24">
+            <Passing of="clouds" moving={!!a.position} />
+            <p className="text-[0.9375rem] font-semibold opacity-80">{a.owner || "Aircraft"}</p>
+            <p className="tn text-[clamp(2.75rem,15vw,4rem)] leading-none font-bold tracking-tighter">{a.reg || reg}</p>
+            {a.position ? <p className={`${onSky} tn mt-1 flex items-center gap-2 text-foreground`}><i className="live-dot" />In the air now: {Math.round(a.position.altFt || 0).toLocaleString("en-US")} ft{a.position.speedKmh ? `, ${a.position.speedKmh} km/h` : ""}</p> : null}
+          </Sky>
           <Panel className="gap-0">
             <PlanePhoto photo={a.photo} reg={a.reg} />
-            <div className="flex items-center gap-3"><h2 className="text-2xl font-bold tracking-tight">{a.model || a.icaoType || "Unknown type"}</h2>{a.maker || makerOf(a.icaoType) ? <Badge variant="info">{a.maker || makerOf(a.icaoType)}</Badge> : null}</div>
+            <div className="flex items-center gap-3"><h2 className="text-2xl font-bold tracking-tight">{a.model || a.icaoType || "Unknown type"}</h2>{maker && !(a.model || "").includes(maker) ? <Badge variant="info">{maker}</Badge> : null}</div>
             {typeLine(a.icaoType) ? <p className="mt-1 text-muted-foreground">{typeLine(a.icaoType)}</p> : null}
-            {a.position ? <p className="mt-3 flex items-center gap-2 rounded-2xl bg-flight-soft px-4 py-3 font-medium text-flight-foreground"><i className="live-dot" />In the air now: {Math.round(a.position.altFt || 0).toLocaleString("en-US")} ft{a.position.speedKmh ? `, ${a.position.speedKmh} km/h` : ""}</p> : null}
             <dl className="mt-3 divide-y">
-              {([["Registration", a.reg], ["Exact model", a.variant], ["Owner", a.owner], ["Transponder", a.hex?.toUpperCase()]] as const).filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2.5"><dt className="shrink-0 text-muted-foreground">{k}</dt><dd className="tn text-right font-medium">{v}</dd></div>)}
+              {([["Exact model", a.variant], ["Transponder", a.hex?.toUpperCase()]] as const).filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2.5"><dt className="shrink-0 text-muted-foreground">{k}</dt><dd className="tn text-right font-medium">{v}</dd></div>)}
             </dl>
           </Panel>
           {a.flights?.length ? (

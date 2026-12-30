@@ -223,13 +223,19 @@ function Row({ r, pick, here, unfold, later }: { r: any; pick: (c: string) => vo
         <Rail up={r.up} down={r.down}>
           <i className={cn("block size-3 rounded-full border-[3px] border-border bg-card", s.passed && "border-train bg-train", r.current && "size-4 animate-pulse border-train bg-card", r.mine && "size-4 border-primary bg-card")} />
         </Rail>
+        <span className="@container min-w-0 flex-1">
+        <span className="flex items-start gap-3 @max-[14.5rem]:flex-col @max-[14.5rem]:gap-1">
         <span className="min-w-0 flex-1">
           <span className={cn("block text-[0.9375rem] leading-snug font-semibold", s.passed && !r.mine && !r.current && "text-muted-foreground")}>{s.name} <span className="text-xs font-medium text-muted-foreground">{s.code}</span></span>
           <span className="tn block text-[0.8125rem] text-muted-foreground">{r.meta.join(" · ")}</span>
           {r.chip ? <Badge variant={r.chip.cls} className="mt-1 max-w-none whitespace-nowrap">{r.chip.text}</Badge> : null}
         </span>
+        <span className="flex shrink-0 gap-3 @max-[14.5rem]:gap-6">
         <Cell c={r.arr} word="Arr" />
         <Cell c={r.dep} word="Dep" />
+        </span>
+        </span>
+        </span>
       </button>
     </motion.li>
   );
@@ -238,7 +244,7 @@ function Row({ r, pick, here, unfold, later }: { r: any; pick: (c: string) => vo
 function Cell({ c, word }: { c: any; word: string }) {
   if (!c) return null;
   return (
-    <span aria-label={c.label ? `${word === "Arr" ? "Arrives" : "Departs"}: ${c.label}` : undefined} className="flex w-[min(4.625rem,23vw)] shrink-0 flex-col items-end text-right leading-tight whitespace-nowrap">
+    <span aria-label={c.label ? `${word === "Arr" ? "Arrives" : "Departs"}: ${c.label}` : undefined} className="flex w-[min(4.625rem,23vw)] shrink-0 flex-col items-end text-right leading-tight @max-[14.5rem]:w-auto @max-[14.5rem]:items-start @max-[14.5rem]:text-left whitespace-nowrap">
       <span className="text-[0.6875rem] text-muted-foreground">{word}{c.sched ? <> <Time iso={c.sched} /></> : null}</span>
       {c.due ? <b className="text-sm font-semibold text-warning-foreground">Due now</b> : <b className={cn("text-[0.9375rem] font-semibold", c.tone === "est" ? "text-muted-foreground" : toneInk[c.tone])}><Time iso={c.shown} shift={c.shift} approx={c.projected} /></b>}
       {c.range ? <span className="text-[0.6875rem] whitespace-normal text-muted-foreground">{c.range}</span> : null}

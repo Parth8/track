@@ -28,6 +28,7 @@ export const openEarth = (routes: Route[]) => present({ title: "Your travels in 
 const light = (color: InstanceType<typeof Color>) => new Material({
   translucent: true,
   fabric: {
+    type: "TrackLight", // unnamed, Cesium would keep every one ever made, and its canvas with it
     uniforms: { color, grow: 0, run: -1, dim: 1 },
     source: `czm_material czm_getMaterial(czm_materialInput i) {
       czm_material m = czm_getDefaultMaterial(i);
@@ -60,11 +61,14 @@ function build(box: HTMLElement, routes: Route[], ready: () => void) {
     scene3DOnly: true,
     showRenderLoopErrors: false,
     msaaSamples: 4,
+    orderIndependentTranslucency: false, // two more screens of memory, for lines that never cross close up
   });
   const { scene } = w;
   const { camera, screenSpaceCameraController: hand } = scene;
+  // Two dots a point at most. The scale is on top of the screen's own (3 on an iPhone): 2 here would
+  // draw 6 dots a point, more than a gigabyte, and iOS closes the app
   w.useBrowserRecommendedResolution = false;
-  w.resolutionScale = Math.min(2, devicePixelRatio);
+  w.resolutionScale = Math.min(2, devicePixelRatio) / devicePixelRatio;
   // City lights, on the side where it's night
   const night = ImageryLayer.fromProviderAsync(SingleTileImageryProvider.fromUrl("/earth/night-large.webp"), { dayAlpha: 0, nightAlpha: 1, brightness: 4, contrast: 1.25 } as any);
   scene.imageryLayers.add(night);
@@ -80,8 +84,10 @@ function build(box: HTMLElement, routes: Route[], ready: () => void) {
   const lines = scene.primitives.add(new PolylineCollection()) as PolylineCollection;
   worldLines().then((world: any) => {
     if (!world || w.isDestroyed()) return;
-    const draw = (list: [number, number][][], alpha: number) =>
-      list.forEach((l) => lines.add({ positions: l.map(([x, y]) => Cartesian3.fromDegrees(x, y, 1500)), width: 1, material: Material.fromType("Color", { color: Color.WHITE.withAlpha(alpha) }) }));
+    const draw = (list: [number, number][][], alpha: number) => {
+      const material = Material.fromType("Color", { color: Color.WHITE.withAlpha(alpha) });
+      list.forEach((l) => lines.add({ positions: l.map(([x, y]) => Cartesian3.fromDegrees(x, y, 1500)), width: 1, material }));
+    };
     draw(world.land, 0.26);
     draw(world.borders, 0.18);
   });
@@ -201,7 +207,12 @@ function build(box: HTMLElement, routes: Route[], ready: () => void) {
       scene.globe.enableLighting = real;
       w.clock.currentTime = JulianDate.now();
     },
-    end: () => (touch.destroy(), w.destroy()),
+    end() {
+      const gl = scene.canvas.getContext("webgl2");
+      touch.destroy();
+      w.destroy();
+      gl?.getExtension("WEBGL_lose_context")?.loseContext(); // its memory now, not whenever the browser tidies up
+    },
   };
 }
 

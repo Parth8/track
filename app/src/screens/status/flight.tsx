@@ -1,6 +1,7 @@
 import * as React from "react";
 import { ArrowRightIcon, BriefcaseBusinessIcon, CheckIcon, ChevronRightIcon, ClipboardPasteIcon, ClockIcon, DoorOpenIcon, GlobeIcon, InfoIcon, LuggageIcon, PlaneIcon, PlaneLandingIcon, PlaneTakeoffIcon, SendIcon, SunriseIcon, SunsetIcon, TicketIcon, TimerIcon, ArmchairIcon, BookmarkIcon, RefreshCcwDotIcon, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
+import { zoneLong, zoneName } from "~/zones.js";
 import { atLocal, clock, dayLabel, duration } from "~/util.js";
 import { airportWeather as fetchAirport, planeInfo, weatherAt } from "~/api.js";
 import { airportWeather, flightView, heights, ticking } from "~/flight-view.js";
@@ -27,6 +28,7 @@ import { onSky, Sky } from "@/components/app/sky";
 import { toast } from "@/components/app/toast";
 import { weatherLook } from "@/components/app/weather";
 import { linkTo } from "@/lib/router";
+import { openZones } from "@/lib/sheets";
 import { cn } from "@/lib/utils";
 import { PlanePhoto } from "./plane-photo";
 
@@ -128,7 +130,7 @@ function Hero({ v, onContext, head }: { head?: React.Ref<HTMLElement>; v: any; o
 /* ---------- both ends ---------- */
 
 const CHIP: Record<string, LucideIcon> = { gate: DoorOpenIcon, belt: LuggageIcon };
-function End({ e }: { e: any }) {
+function End({ e, zones }: { e: any; zones?: any }) {
   const I = e.isDep ? PlaneTakeoffIcon : PlaneLandingIcon;
   return (
     <div className="flex gap-3">
@@ -140,6 +142,7 @@ function End({ e }: { e: any }) {
           <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
             <span className={cn("text-3xl leading-tight font-bold tracking-tight", toneInk[e.tone])}><Time iso={e.time} tz={e.tz} shift={e.shift} /></span>
             {e.was ? <s aria-label={`Originally ${clock(e.was, e.tz)}`} className="text-muted-foreground"><Time iso={e.was} tz={e.tz} /></s> : null}
+            {zones ? <button type="button" aria-label={`${zoneName(e.time, e.tz)}, ${zoneLong(e.time, e.tz)}. See this time in other places`} onClick={() => openZones({ iso: e.time, tz: e.tz, city: e.city, places: zones })} className="tap press rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold">{zoneName(e.time, e.tz)}</button> : null}
           </p>
         ) : null}
         <p className={cn("text-[0.8125rem] text-muted-foreground", toneInk[e.noteTone])}>{e.note}</p>
@@ -162,12 +165,14 @@ function End({ e }: { e: any }) {
 }
 function Route({ v }: { v: any }) {
   const { dep, arr } = v.ends;
+  // Two clocks on one page: each says whose it is, and opens that moment anywhere else
+  const zones = dep.tz && arr.tz && dep.tz !== arr.tz ? [{ tz: dep.tz, city: dep.city, role: "Departure" }, { tz: arr.tz, city: arr.city, role: "Arrival" }] : undefined;
   const facts = [v.blockMs > 0 ? duration(v.blockMs) : null, v.totalKm ? `${v.totalKm.toLocaleString("en-US")} km` : null, v.overnight ? "overnight" : null].filter(Boolean).join(" · ");
   return (
     <Panel role="region" aria-label="Times and gates" className="gap-4">
-      <End e={dep} />
+      <End e={dep} zones={zones} />
       <div className="flex items-center gap-3"><span aria-hidden className="flex w-10 justify-center"><i className="h-8 border-l-2 border-dashed" /></span><p className="tn text-[0.8125rem] text-muted-foreground">{facts}</p></div>
-      <End e={arr} />
+      <End e={arr} zones={zones} />
       {v.waiting.length ? (
         <Collapsible className="-mb-1 border-t pt-2">
           <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 text-left text-[0.8125rem] text-muted-foreground"><span className="flex-1">Not announced yet: {v.waiting.map((w: any) => w[0]).join(", ")}</span><InfoIcon className="size-4 shrink-0" /></CollapsibleTrigger>
@@ -298,7 +303,7 @@ function Mine({ f }: { f: any }) {
   };
   return (
     <Panel role="region" aria-label="Your booking" className="gap-4">
-      <div className="grid grid-cols-[1.4fr_1fr] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.75rem),1fr))] gap-3">
         <Slot f={f} kind="code" Icon={TicketIcon} title="Booking code" hint="X7KQ2P" wrong="Booking codes have 5 to 8 letters and numbers." />
         <Slot f={f} kind="seat" Icon={ArmchairIcon} title="Seat" hint="14C" wrong="Seats look like 14C." />
       </div>
@@ -331,7 +336,7 @@ function Slot({ f, kind, Icon, title, hint, wrong }: { f: any; kind: "code" | "s
       <InputGroup className="h-11 rounded-xl">
         <InputGroupAddon><Icon /></InputGroupAddon>
         <InputGroupInput id={id} value={val} placeholder={hint} aria-invalid={!!bad} autoCapitalize="characters" autoComplete="off" spellCheck={false} className="tn font-semibold placeholder:font-normal" onChange={(e) => (set(clean[kind](e.target.value)), setBad(null))} onBlur={() => commit()} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
-        {kind === "code" && !val && "clipboard" in navigator ? <InputGroupAddon align="inline-end"><InputGroupButton aria-label="Paste" size="icon-sm" onClick={paste}><ClipboardPasteIcon /></InputGroupButton></InputGroupAddon> : null}
+        {kind === "code" && !val && "clipboard" in navigator ? <InputGroupAddon align="inline-end"><InputGroupButton aria-label="Paste" size="icon-sm" className="tap" onClick={paste}><ClipboardPasteIcon /></InputGroupButton></InputGroupAddon> : null}
       </InputGroup>
       {bad ? <FieldError>{bad}</FieldError> : null}
     </Field>

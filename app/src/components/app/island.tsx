@@ -68,7 +68,7 @@ function Capsule({ d, pinned, open, act, under }: { d: any; pinned: boolean; ope
               <span className="tn block truncate text-[0.8125rem] text-white/70">{d.top}{old ? ` · ${ago(d.updatedAt)}` : ""}</span>
               <span className="block text-lg leading-snug font-semibold tracking-tight">{main}</span>
             </span>
-          ) : <span className="min-w-0 truncate text-[0.9375rem] font-medium">{main}{old ? <span className="text-xs opacity-70"> · {ago(d.updatedAt)}</span> : null}</span>}
+          ) : <span className="line-clamp-2 min-w-0 text-[0.9375rem] leading-tight font-medium">{main}{old ? <span className="text-xs opacity-70"> · {ago(d.updatedAt)}</span> : null}</span>}
           {d.chip ? <Badge variant={d.chip.cls} className="shrink-0">{d.chip.text}</Badge> : null}
         </motion.button>
         {big ? (
@@ -87,10 +87,20 @@ export function Island() {
   const pin = usePin();
   const r = useRoute();
   const own = r.screen === "status" && samePin(pin, { mode: r.mode!, no: r.no, date: r.date || today() });
-  const show = !!pin && !own;
+  const home = r.screen === "home";
+  const [off, setOff] = React.useState(false);
+  React.useEffect(() => {
+    setOff(false);
+    if (!home) return;
+    const look = () => setOff((document.querySelector("[data-morph]")?.getBoundingClientRect().bottom ?? -1) < 0);
+    look();
+    document.addEventListener("scroll", look, { passive: true });
+    return () => document.removeEventListener("scroll", look);
+  }, [home, !!pin]);
+  const show = !!pin && !own && (!home || off); // Today's pass says it all already, until it scrolls off
   React.useLayoutEffect(() => {
-    document.documentElement.style.setProperty("--island", show ? "3.75rem" : "0px"); // pages keep room for it
-  }, [show]);
+    document.documentElement.style.setProperty("--island", show && !home ? "3.75rem" : "0px"); // pages keep room for it
+  }, [show, home]);
   return <AnimatePresence>{show ? <Capsule key={`${pin.mode}${pin.no}${pin.date}`} d={pin.island} pinned open={() => navigate({ m: pin.mode, no: pin.no, d: pin.date, s: pin.stop || null })} act={unpin} /> : null}</AnimatePresence>;
 }
 

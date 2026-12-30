@@ -140,7 +140,7 @@ function Sheet({ it }: { it: Item }) {
   return (
     <Drawer open={it.open} onOpenChange={leave} repositionInputs={false}>
       <DrawerContent className="max-h-[92dvh]! rounded-t-[1.75rem]! border-0!" {...(about ? {} : { "aria-describedby": undefined })}>
-        <DrawerTitle className={cn("px-5 pt-3 pb-3 text-left text-2xl font-bold tracking-tight", it.bare && "sr-only")}>{it.title}</DrawerTitle>
+        <DrawerTitle className={cn("px-6 pt-3 pb-3 text-left text-2xl font-bold tracking-tight", it.bare && "sr-only")}>{it.title}</DrawerTitle>
         {about ? <DrawerDescription className="sr-only">{about}</DrawerDescription> : null}
         <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", it.bare ? "" : "px-5", !it.foot && "pb-[max(1.5rem,env(safe-area-inset-bottom))]")}>{body}</div>
         {foot}

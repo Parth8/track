@@ -115,7 +115,7 @@ export function Ask() {
         <form noValidate onSubmit={(e) => (e.preventDefault(), ask(q))} className="mx-auto w-full max-w-2xl shrink-0 px-4 pt-2 pb-[calc(var(--tabbar)+1.5rem+env(safe-area-inset-bottom))] lg:pb-6">
           <InputGroup className="h-14 rounded-full border-transparent bg-card pl-2 shadow-[0_8px_24px_oklch(0.3_0.04_262/9%)] dark:border-border dark:shadow-none">
             <InputGroupInput value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} aria-label="Ask about a trip, a train, a flight or a PNR" placeholder="Ask about a trip, train or flight" autoComplete="off" enterKeyHint="send" className="h-full text-[1.0625rem]" />
-            <InputGroupAddon align="inline-end" className="pr-2!"><InputGroupButton type="submit" size="icon-sm" variant="default" aria-label="Send" disabled={!q.trim() || busy} className="size-10 rounded-full"><ArrowUpIcon className="size-5" /></InputGroupButton></InputGroupAddon>
+            <InputGroupAddon align="inline-end" className="pr-2!"><InputGroupButton type="submit" size="icon-sm" variant="default" aria-label="Send" disabled={!q.trim() || busy} className="tap size-10 rounded-full"><ArrowUpIcon className="size-5" /></InputGroupButton></InputGroupAddon>
           </InputGroup>
         </form>
       </Pushed>

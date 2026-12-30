@@ -70,7 +70,6 @@ export function tripNuggets(j) {
   const km = j.km || null;
   const out = [];
   if (km) out.push({ icon: "distance", value: `${Math.round(km).toLocaleString("en-US")} km`, label: fl ? "in a straight line" : "by rail" });
-  if (mins) out.push({ icon: "timer", value: duration(mins * 60000), label: fl ? "gate to gate" : "by the timetable" });
   if (km && mins && !fl) out.push({ icon: "timer", value: `${Math.round(km / (mins / 60))} km/h`, label: "average, halts included" });
   out.push({ icon: !fl ? "trainFront" : partOfDay(j.dep, tzA) === "Night" ? "moon" : "sun", value: partOfDay(j.dep, tzA), label: "when you leave" });
   if (fl && j.arr) {

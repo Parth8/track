@@ -3,3 +3,9 @@ Allow: /
 Disallow: /t/
 Disallow: /f/
 Disallow: /j/
+
+# Link previews in chats and posts
+User-agent: Twitterbot
+User-agent: facebookexternalhit
+User-agent: LinkedInBot
+Allow: /

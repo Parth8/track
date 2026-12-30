@@ -4,11 +4,12 @@
 // it's out) and a copy is kept. With no network, or a very slow one (an airport's Wi-Fi), the
 // page itself comes from the kept copies, and then so does everything that page asks for: one
 // version, never a mix of an old page and new code. Only this site's own files are kept; live
-// data (the API), map tiles and photos come from elsewhere and aren't. "Update" in You clears this.
+// data (the API), map tiles and photos come from elsewhere and aren't.
 //
 // What to keep: the build lists its own files in offline.json, so a first visit is enough to work
 // offline afterwards, every screen included. Their names change with what's in them: a file that is
-// already kept is never fetched twice, and one no version uses any more is dropped.
+// already kept is never fetched twice, and one this version no longer has is dropped (files.json lists
+// everything on the site).
 
 const CACHE = "track-offline-v3";
 const SHELL = ["/theme.js", "/manifest.webmanifest", "/favicon.svg", "/earth/day.webp", "/earth/night.webp"];
@@ -41,23 +42,33 @@ self.addEventListener("activate", (e) => {
  */
 async function keepBuild(c) {
   const fresh = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r : null), () => null);
-  const [list, page] = await Promise.all([fresh("/offline.json").then((r) => r?.json()).catch(() => null), fresh("/").then((r) => r?.text()).catch(() => null)]);
-  if (!Array.isArray(list) || !page || !list.some((u) => page.includes(u))) return; // halfway through a release: the two don't match yet
-  const todo = [];
-  for (const u of list) if (!(await c.match(u))) todo.push(u);
+  const json = (u) => fresh(u).then((r) => r?.json()).catch(() => null);
+  const [list, site, page] = await Promise.all([json("/offline.json"), json("/files.json"), fresh("/").then((r) => r?.text()).catch(() => null)]);
+  const asks = page?.match(/\/assets\/[\w.-]+/g) || [];
+  if (!Array.isArray(list) || !asks.length || !asks.every((u) => list.includes(u))) return; // halfway through a release: the two don't match yet
+  const kept = (await c.keys()).map((r) => new URL(r.url).pathname);
+  const globe = (u) => u.startsWith("/assets/earth-"); // big, so only for someone who has opened it
+  const todo = list.filter((u) => !kept.includes(u) && (!globe(u) || kept.some(globe)));
   let missed = 0;
   const next = async () => {
     for (let u; (u = todo.shift()); ) {
-      const res = await fetch(u).catch(() => null);
+      const res = await named(u).catch(() => null);
       res?.ok ? await c.put(u, res) : missed++;
     }
   };
   await Promise.all([next(), next(), next(), next()]);
   if (missed) return; // cut off halfway: the older version's page and files stay until this one is whole
   await c.put(PAGE, new Response(page, { headers: { "Content-Type": "text/html; charset=utf-8" } }));
-  const now = new Set(list);
-  for (const r of await c.keys()) if (new URL(r.url).pathname.startsWith("/assets/") && !now.has(new URL(r.url).pathname)) await c.delete(r);
+  const now = new Set([...list, new URL(PAGE, self.registration.scope).pathname]);
+  const gone = (u) => !now.has(u) && (u.startsWith("/assets/") || (Array.isArray(site) && !site.includes(u)));
+  for (const r of await c.keys()) if (gone(new URL(r.url).pathname)) await c.delete(r);
 }
+
+/** A file named after its contents. "Not there" may be an old answer the browser held on to: ask the site itself. */
+const named = async (req) => {
+  const res = await fetch(req);
+  return res.ok ? res : fetch(req, { cache: "reload" });
+};
 
 // The app opened, or has a new version: have all of it here
 self.addEventListener("message", (e) => e.data === "keep" && e.waitUntil(caches.open(CACHE).then(keepBuild)));
@@ -135,17 +146,18 @@ async function page(e) {
 }
 
 /**
- * Any other file. A page opened from the kept copies takes its files from them too (one version).
- * Otherwise fresh from the network, kept, and the kept copy only when the network fails.
+ * Any other file. One named after its contents never changes, so the kept copy is as good as the
+ * site's. A page opened from the kept copies takes everything from them (one version). Otherwise fresh from the network, kept, and the kept copy only when the network fails.
  */
 async function file(req, preferCopy) {
   const cache = await caches.open(CACHE);
-  if (preferCopy) {
+  const same = new URL(req.url).pathname.startsWith("/assets/");
+  if (preferCopy || same) {
     const copy = await cache.match(req, { ignoreSearch: true });
     if (copy) return copy;
   }
   try {
-    const res = await fetch(req);
+    const res = await (same ? named(req) : fetch(req));
     if (res.ok && res.type === "basic") cache.put(req, res.clone()).catch(() => {});
     // Gone from the site, or the site is failing: a kept copy still works
     return res.ok ? res : (await cache.match(req, { ignoreSearch: true })) || res;

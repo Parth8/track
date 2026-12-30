@@ -56,7 +56,7 @@ export function Omni() {
           onPaste={(e) => taken(e.clipboardData.getData("text")) && (e.preventDefault(), set(""), box.current?.blur())}
         />
         <InputGroupAddon align="inline-end" className="pr-2!">
-          <InputGroupButton type="submit" size="icon-sm" variant="default" aria-label="Look it up" className="size-10 rounded-full"><ArrowRightIcon className="size-5" /></InputGroupButton>
+          <InputGroupButton type="submit" size="icon-sm" variant="default" aria-label="Look it up" className="tap size-10 rounded-full"><ArrowRightIcon className="size-5" /></InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
       {error ? <p id="omni-error" role="alert" className="px-4 text-sm font-medium text-danger-foreground">{error}</p> : null}

@@ -13,8 +13,8 @@ export const Page = ({ title, lead, action, children, className, scene }: { scen
       <header className={cn("flex min-h-11 items-start justify-between gap-3 px-1", scene && "h-37")}>
         {/* On a tab, the title is part of the place: the land in front of it hides its feet, and it sets behind it as you scroll */}
         <div data-peek={scene} className={cn("min-w-0", scene && "relative -z-[7] title-peek")}>
-          {scene ? <p className="h-6 font-semibold text-(--world-ink)">{lead}</p> : null}
-          <h1 className={cn("font-bold", scene ? "poster mt-2 text-[min(16vw,4.8rem)] leading-[1.15] whitespace-nowrap text-(--world-ink)" : "text-4xl leading-none tracking-tighter")}>{title}</h1>
+          {scene ? <p className="h-6 text-[min(1rem,4.4vw)] leading-6 font-semibold whitespace-nowrap text-(--world-ink)">{lead}</p> : null}
+          <h1 className={cn("font-bold", scene ? "poster mt-2 text-[min(16vw,76px)] md:text-[64px] leading-[1.15] whitespace-nowrap text-(--world-ink)" : "text-4xl leading-none tracking-tighter")}>{title}</h1>
         </div>
         {action}
       </header>
@@ -28,10 +28,10 @@ export const Pushed = ({ title, sub, actions, back, children, wide, fill, scene 
   <div className={cn("relative isolate min-h-dvh", fill && "flex flex-col")}>
     <Wash of={scene} />
     <header className="sticky top-0 z-30 border-b border-border/60 bg-background/70 pt-[calc(env(safe-area-inset-top)+var(--island,0px))] backdrop-blur-xl backdrop-saturate-150">
-      <div className={cn("mx-auto flex h-14 items-center gap-1 px-2", wide ? "max-w-5xl" : "max-w-2xl")}>
+      <div className={cn("mx-auto flex min-h-14 items-center gap-1 px-2", wide ? "max-w-5xl" : "max-w-2xl")}>
         <Button variant="ghost" size="icon" aria-label="Back" onClick={() => goBack(back)}><ChevronLeftIcon className="size-6" /></Button>
         <div className="min-w-0 flex-1 leading-tight">
-          <h1 className="truncate text-[1.0625rem] font-semibold">{title}</h1>
+          <h1 className="line-clamp-2 text-[1.0625rem] font-semibold">{title}</h1>
           {sub ? <p className="truncate text-[0.8125rem] text-muted-foreground">{sub}</p> : null}
         </div>
         {actions}

@@ -114,7 +114,7 @@ function Year({ trips }: { trips: any[] }) {
           <div aria-hidden className="flex h-3 gap-1">{parts.map(([k, v, c]) => <i key={k} className={`rounded-full ${c}`} style={{ flexGrow: v, minWidth: 12 }} />)}</div>
           <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">{parts.map(([k, v, c]) => <span key={k} className="flex items-center gap-2"><i aria-hidden className={`size-2.5 rounded-full ${c}`} /><b className="tn font-semibold">{n0(v)} km</b><span className="text-muted-foreground">{k}</span></span>)}</p>
         </div>
-      ) : both ? <p className="text-sm text-muted-foreground">Trains and flights</p> : null}
+      ) : both ? <p className="flex gap-x-5 text-sm">{[["Trains", "bg-chart-1"], ["Flights", "bg-chart-2"]].map(([k, c]) => <span key={k} className="flex items-center gap-2 text-muted-foreground"><i aria-hidden className={`size-2.5 rounded-full ${c}`} />{k}</span>)}</p> : null}
     </Insight>
   );
 }

@@ -88,3 +88,40 @@ test("sw: a page opened from the kept copies stays on them after the worker rest
   assert.equal(await get("/js/main.js", { clientId: "tab" }), "OLD main");
   assert.equal(await get("/js/main.js", { clientId: "other" }), "NEW main");
 });
+
+test("sw: a page whose own files aren't all listed is halfway through a release, and isn't kept", async () => {
+  const stores = kept();
+  const get = boot(stores, { net: async (u) => {
+    const path = new URL(typeof u === "string" ? u : u.url, SCOPE).pathname;
+    if (path === "/offline.json") return basic(JSON.stringify(["/assets/new.js", "/assets/same.css"]));
+    return basic(path === "/" ? "<script src=/assets/old.js><link href=/assets/same.css>" : "x");
+  } });
+  await get.keep();
+  assert.equal(stores.get("track-offline-v3").get(`${SCOPE}index.html`), "OLD page");
+});
+
+test("sw: a wrong \"not there\" the browser held on to is asked again, past its cache", async () => {
+  const asked = [];
+  const get = boot(kept(), { net: async (_, o) => (asked.push(o?.cache), o?.cache === "reload" ? basic("here") : basic("gone", 404)) });
+  assert.equal(await get("/assets/you-1.js"), "here");
+  assert.deepEqual(asked, [undefined, "reload"]);
+  assert.equal(await get("/assets/you-1.js"), "here");
+  assert.equal(asked.length, 2, "kept: not asked for again");
+});
+
+test("sw: files the site no longer has go, and the 3D globe is fetched only for someone who's opened it", async () => {
+  for (const opened of [false, true]) {
+    const stores = kept();
+    const c = stores.get("track-offline-v3");
+    c.set(`${SCOPE}vendor/dead.js`, "x").set(`${SCOPE}vendor/live.js`, "x");
+    if (opened) c.set(`${SCOPE}assets/earth-1.js`, "x");
+    const get = boot(stores, { net: async (u) => {
+      const path = new URL(typeof u === "string" ? u : u.url, SCOPE).pathname;
+      if (path === "/offline.json") return basic(JSON.stringify(["/assets/b.js", "/assets/earth-2.js"]));
+      if (path === "/files.json") return basic(JSON.stringify(["/vendor/live.js"]));
+      return basic(path === "/" ? "NEW /assets/b.js" : "B");
+    } });
+    await get.keep();
+    assert.deepEqual([...c.keys()].map((k) => k.slice(SCOPE.length)).sort(), ["assets/b.js", ...(opened ? ["assets/earth-2.js"] : []), "index.html", "vendor/live.js"]);
+  }
+});

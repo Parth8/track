@@ -46,18 +46,18 @@ export function DayField({ mode, value, onChange, label, adding, range }: { rang
       </div>
       {open ? null : (
         <div className="mt-1 flex items-center">
-          <Button type="button" variant="ghost" size="icon" className="h-13 w-[28px] shrink-0" aria-label="Week before" disabled={addDays(week, -1) < lo} onClick={() => setWeek(addDays(week, -7))}><ChevronLeftIcon /></Button>
-          <div className="grid min-w-0 flex-1 grid-cols-7">
+          <Button type="button" variant="ghost" size="icon" className="tap h-13 w-[28px] shrink-0" aria-label="Week before" disabled={addDays(week, -1) < lo} onClick={() => setWeek(addDays(week, -7))}><ChevronLeftIcon /></Button>
+          <div className="grid min-w-0 flex-1 grid-cols-7 text-[min(1rem,4.6vw)]">
             {[0, 1, 2, 3, 4, 5, 6].map((n) => {
               const d = addDays(week, n);
               return (
                 <button key={n} type="button" disabled={d < lo || d > hi} aria-pressed={d === value} aria-label={fmt(d, { weekday: "long", day: "numeric", month: "long" })} onClick={() => onChange(d)} className={cn("press tn flex h-13 min-w-0 flex-col items-center justify-center rounded-xl leading-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-35", d === value ? "bg-primary text-primary-foreground" : d === today ? "text-link" : "")}>
-                  <small className="text-xs opacity-75">{fmt(d, { weekday: "narrow" })}</small><b className="font-semibold">{Number(d.slice(8))}</b>
+                  <small className="text-[0.75em] opacity-75">{fmt(d, { weekday: "narrow" })}</small><b className="font-semibold">{Number(d.slice(8))}</b>
                 </button>
               );
             })}
           </div>
-          <Button type="button" variant="ghost" size="icon" className="h-13 w-[28px] shrink-0" aria-label="Week after" disabled={addDays(week, 7) > hi} onClick={() => setWeek(addDays(week, 7))}><ChevronRightIcon /></Button>
+          <Button type="button" variant="ghost" size="icon" className="tap h-13 w-[28px] shrink-0" aria-label="Week after" disabled={addDays(week, 7) > hi} onClick={() => setWeek(addDays(week, 7))}><ChevronRightIcon /></Button>
         </div>
       )}
       <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
