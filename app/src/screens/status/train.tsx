@@ -222,7 +222,7 @@ function Row({ r, pick, here, unfold, later }: { r: any; pick: (c: string) => vo
         <span className="min-w-0 flex-1">
           <span className={cn("block text-[0.9375rem] leading-snug font-semibold", s.passed && !r.mine && !r.current && "text-muted-foreground")}>{s.name} <span className="text-xs font-medium text-muted-foreground">{s.code}</span></span>
           <span className="tn block text-[0.8125rem] text-muted-foreground">{r.meta.join(" · ")}</span>
-          {r.chip ? <Badge variant={r.chip.cls} className="mt-1">{r.chip.text}</Badge> : null}
+          {r.chip ? <Badge variant={r.chip.cls} className="mt-1 max-w-none whitespace-nowrap">{r.chip.text}</Badge> : null}
         </span>
         <Cell c={r.arr} word="Arr" />
         <Cell c={r.dep} word="Dep" />

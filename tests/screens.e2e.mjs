@@ -15,7 +15,7 @@ const SCREENS = [
   ["trains", `?m=train&from=KCG&to=SBC&d=${day}`], ["flights", `?m=flight&from=DEL&to=BLR&d=${day}`],
   ["train", `?m=train&no=12785&d=${run.date}`, null, at], ["flight to come", `?m=flight&no=6E901&d=${day}`], ["flight in the air", `?m=flight&no=6E902&d=${day}`], ["flight landed", `?m=flight&no=6E903&d=${day}`],
   ["not found", `?m=flight&no=6E404&d=${day}`], ["plane", "?m=flight&reg=VT-IUA"], ["you", "?v=profile"], ["ask", "?v=ask"], ["journeys", "?v=plans"], ["journey", "?v=plans&id=demo1234"],
-  ["trip", "?m=train&v=journeys", (p) => p.getByRole("button", { name: /^12785 / }).click()],
+  ["trip", "?m=train&v=journeys", (p) => p.getByRole("button", { name: /^12785 / }).first().click()],
   ["add a trip", "?m=train&v=journeys", tap(/^Add/)], ["where data comes from", "?v=profile", tap(/Where the data comes from|Sources|data comes from/i)],
 ];
 

@@ -14,14 +14,15 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Types
+        run: npm run types
       - name: Unit tests (app, worker, site)
-        run: node --test tests/*.test.mjs
+        run: npm test
+      - name: Build
+        run: npm run build
       - name: Worker and site scripts parse
-        # Modules are named .js with no package.json, so plain --check passes broken ones: read them as modules
         run: |
-          for f in worker/worker.js site/worker.js js/*.js; do
-            if [ "$f" = js/theme.js ]; then node --check "$f" || exit 1
-            else node --input-type=module --check < "$f" || { echo "broken: $f"; exit 1; }
-            fi
-          done
-          node --check sw.js
+          for f in worker/worker.js site/worker.js js/*.js; do node --input-type=module --check < "$f" || { echo "broken: $f"; exit 1; }; done
+          for f in sw.js app/public/sw.js app/public/theme.js; do node --check "$f" || exit 1; done
