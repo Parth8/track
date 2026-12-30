@@ -40,3 +40,16 @@
     });
   }
 })();
+
+// For a minute after a release, some of Cloudflare's machines don't have the newest files yet. The app's
+// own file not there: open the page again shortly, three times at most, rather than leave it empty.
+addEventListener("error", function (e) {
+  var u = e.target && (e.target.src || e.target.href);
+  if (!u || u.indexOf(location.origin + "/assets/index-") || navigator.onLine === false) return;
+  try {
+    var n = Number(sessionStorage.getItem("opened-again") || 0);
+    if (n > 2) return sessionStorage.removeItem("opened-again");
+    sessionStorage.setItem("opened-again", n + 1);
+    setTimeout(function () { location.reload(); }, 1500 * (n + 1));
+  } catch (x) {}
+}, true);

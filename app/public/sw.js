@@ -64,10 +64,19 @@ async function keepBuild(c) {
   for (const r of await c.keys()) if (gone(new URL(r.url).pathname)) await c.delete(r);
 }
 
-/** A file named after its contents. "Not there" may be an old answer the browser held on to: ask the site itself. */
+/**
+ * A file named after its contents. "Not there" may be an old answer the browser held on to, or a machine
+ * that doesn't have a release's files yet (a minute or so): ask the site itself, and again a little later.
+ */
+const LATER = [0, 700, 2000];
 const named = async (req) => {
-  const res = await fetch(req);
-  return res.ok ? res : fetch(req, { cache: "reload" });
+  let res = await fetch(req);
+  for (const ms of LATER) {
+    if (res.ok) break;
+    await new Promise((r) => setTimeout(r, ms));
+    res = await fetch(req, { cache: "reload" });
+  }
+  return res;
 };
 
 // The app opened, or has a new version: have all of it here

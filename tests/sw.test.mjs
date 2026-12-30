@@ -102,11 +102,11 @@ test("sw: a page whose own files aren't all listed is halfway through a release,
 
 test("sw: a wrong \"not there\" the browser held on to is asked again, past its cache", async () => {
   const asked = [];
-  const get = boot(kept(), { net: async (_, o) => (asked.push(o?.cache), o?.cache === "reload" ? basic("here") : basic("gone", 404)) });
+  const get = boot(kept(), { net: async (_, o) => (asked.push(o?.cache), asked.length === 3 ? basic("here") : basic("gone", 404)) });
   assert.equal(await get("/assets/you-1.js"), "here");
-  assert.deepEqual(asked, [undefined, "reload"]);
+  assert.deepEqual(asked, [undefined, "reload", "reload"]);
   assert.equal(await get("/assets/you-1.js"), "here");
-  assert.equal(asked.length, 2, "kept: not asked for again");
+  assert.equal(asked.length, 3, "kept: not asked for again");
 });
 
 test("sw: files the site no longer has go, and the 3D globe is fetched only for someone who's opened it", async () => {
