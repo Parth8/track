@@ -30,7 +30,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     await page.route(/assets\/|theme\.js/, (r) => r.abort()); // the startup screen alone, at its first moment
     await page.goto(site.url);
     await page.addStyleTag({ content: "#splash,#splash *{animation:none!important}#splash svg{display:none}" });
-    await page.screenshot({ path: new URL(`startup/${width}x${height}@${deviceScaleFactor}.jpg`, OUT).pathname, quality: 86 });
+    await page.screenshot({ path: new URL(`startup/${width}x${height}-${deviceScaleFactor}x.jpg`, OUT).pathname, quality: 86 });
     await page.close();
   }
   site.close();
