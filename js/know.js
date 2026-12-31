@@ -11,10 +11,10 @@
 // Flights more than two days off are read from today's run of the same number: that comes
 // from the free FlightAware page and never spends the paid flight-data quota.
 
-import { atLocal, clock, dtf, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip, cancelNotice, dayShift, landingUnreported, skyLabel } from "./util.js";
+import { atLocal, clock, dtf, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip, cancelNotice, otherDays, dayShift, landingUnreported, skyLabel } from "./util.js";
 import { weatherAt } from "./api.js";
 import { sunOnTrip } from "./sun.js";
-import { stopOf, isFlight, recordFlight, recordRun, isPast } from "./journeys.js";
+import { stopOf, isFlight, recordFlight, recordRun, isPast, rightLeg } from "./journeys.js";
 import { runEnd } from "./run-end.js";
 import { logRun, runsAt } from "./run-log.js";
 import { nowDelay, projectRun } from "./projection.js";
@@ -229,14 +229,16 @@ export async function liveStatus(j, now = Date.now()) {
     if (isFlight(j)) recordFlight(run);
     else recordRun(j.no, j.startDate, run);
   }
-  return run ? statusOf(j, run, now) : null;
+  return says(run, j) ? statusOf(j, run, now) : null;
 }
+/** Whether a copy is about this trip: your leg of the flight, a day the train runs. */
+const says = (run, j) => !!run && rightLeg(run, j) && !otherDays(run);
 
 /** The same, from the copy this phone already holds, if it's from the last day. Asks nobody. */
 export function heldStatus(j, now = Date.now()) {
   if (!inWindow(j, now)) return null;
   const run = peek(isFlight(j) ? "flight" : "train", j.no, j.startDate);
-  return run && now - stampOf(run) < 24 * 3600000 ? statusOf(j, run, now) : null;
+  return says(run, j) && now - stampOf(run) < 24 * 3600000 ? statusOf(j, run, now) : null;
 }
 
 /** What a run's copy says about a trip: one reading, for Today's pass, My trips and the pass itself. */

@@ -498,17 +498,29 @@ function normaliseRailYatri(no, date, lts, tt) {
     if (!s) return;
     const arr = toIso(live.eta, live.a_day);
     let dep = toIso(live.etd, live.a_day);
-    if (arr && dep && dep < arr) dep = toIso(live.etd, (live.a_day || 0) + 1);
+    // Out before in: past midnight at that halt, or (more than 12 hours later) only the timetable's time again
+    if (arr && dep && dep < arr) {
+      dep = toIso(live.etd, (live.a_day || 0) + 1);
+      if (Date.parse(dep) - Date.parse(arr) > 12 * 3600000) dep = passed ? null : arr;
+    }
     const target = passed ? s.actual : s.expected;
     if (s.sched.arr) target.arr = arr;
     if (s.sched.dep) target.dep = dep;
     s.delay.arr = Number.isFinite(live.arrival_delay) ? live.arrival_delay : null;
-    s.delay.dep = Number.isFinite(live.departure_delay) ? live.departure_delay : s.delay.arr;
+    s.delay.dep = Number.isFinite(live.departure_delay) ? live.departure_delay : dep && s.sched.dep ? Math.round((Date.parse(dep) - Date.parse(s.sched.dep)) / 60000) : s.delay.arr;
     if (live.platform_number > 0) s.platform = String(live.platform_number);
     s.passed = passed;
   };
   prev.forEach((s) => apply(s, true));
   next.forEach((s) => apply(s, false));
+  // A passed halt given its timetable times while the train was still short of it: not a report
+  let since = 0;
+  for (const s of stops.filter((x) => x.passed)) {
+    const early = (iso, sched) => iso && iso === sched && Date.parse(iso) < since;
+    if (early(s.actual.arr, s.sched.arr)) s.actual.arr = s.delay.arr = null;
+    if (early(s.actual.dep, s.sched.dep)) s.actual.dep = s.delay.dep = null;
+    since = Math.max(since, Date.parse(s.actual.arr || "") || 0, Date.parse(s.actual.dep || "") || 0);
+  }
   // A finished run leaves its last stop out of the list: when it got in is a field of its own
   const got = lts.at_dstn && /^(\d{2})-(\d{2})-(\d{4}) (\d{2}:\d{2})$/.exec(lts.actual_arrival_time || "");
   if (got) {
@@ -1241,11 +1253,11 @@ async function spendFaOne(env, request, item) {
     }
     if (!seen.includes(item)) {
       if (seen.length >= intEnv(env.FA_VISITOR_DAILY, FA_VISITOR_DEFAULT)) throw new ApiError(429, "fa_visitor_limit", "Enough new flights from you today.");
-      await kv.put(key, JSON.stringify([...seen, item]), { expirationTtl: 2 * 86400 });
+      await putSoon(kv, key, JSON.stringify([...seen, item]), { expirationTtl: 2 * 86400 });
     }
   }
-  await kv.put(fk, String(n + 1), { expirationTtl: 2 * 86400 });
-  await kv.put(mk, String(used + 1), { expirationTtl: 40 * 86400 });
+  await putSoon(kv, fk, String(n + 1), { expirationTtl: 2 * 86400 });
+  await putSoon(kv, mk, String(used + 1), { expirationTtl: 40 * 86400 }); // (KV takes one write a second to a key)
 }
 
 async function faGet(env, path) {
@@ -1999,7 +2011,8 @@ export function faPageFlight(data, raw, date) {
       raw: e.flightStatus || "",
       source: "flightaware-page",
       // An estimate or an actual means someone has reported on it; just a schedule doesn't
-      reported: !!(t.out.est || t.out.actual || t.off.est || t.off.actual || t.in.est || t.in.actual),
+      // (before it leaves, the page fills an estimate with the timetable's own time)
+      reported: phase !== "pre" || !!e.flightStatus || Object.values(t).some((x) => x.actual || (x.est && x.est !== x.sched)),
       delayDep: mins(t.out.sched, outBest),
       delayArr: mins(t.in.sched, inBest),
       lastUpdated: new Date().toISOString(),
@@ -2323,7 +2336,7 @@ function normaliseFlight(no, date, list) {
   const arrActual = arr.runway || (raw === "Arrived" ? arr.revised : null);
 
   let phase = "pre";
-  if (/Cancel/i.test(raw)) phase = "cancelled";
+  if (/^Cancel+ed$/i.test(raw)) phase = "cancelled"; // ("CanceledUncertain": it may be, so it isn't said)
   else if (raw === "Diverted") phase = "diverted";
   else if (arrActual || raw === "Arrived") phase = "landed";
   else if (depActual || /Departed|EnRoute|Approaching/.test(raw)) phase = "air";
@@ -2399,7 +2412,10 @@ async function flightsBetweenRoute(url, env, ctx, request) {
   // An afternoon or evening search only needs the second half of the day.
   const slots = after && afterMin >= 720 ? ["pm"] : ["am", "pm"];
 
-  const got = await Promise.allSettled(slots.map((slot) => departureSlot(env, ctx, request, from, date, slot, { item: `search/${from}/${to}/${date}` })));
+  const got = await Promise.allSettled(slots.map((slot) => departureSlot(env, ctx, request, from, date, slot, { item: `search/${from}/${to}/${date}` }).then((board) => {
+    if (board.unknown) throw new ApiError(404, "airport_not_found", `No departure board for ${from}.`);
+    return board;
+  })));
   const ok = got.filter((g) => g.status === "fulfilled").map((g) => g.value);
   if (!ok.length) throw got[0].reason;
 
@@ -2447,7 +2463,7 @@ function departureSlot(env, ctx, request, from, date, slot, { kind = "search", i
       throw new ApiError(502, "upstream_unavailable", "Flight schedules are slow right now. Try again shortly.");
     }
     if (res.status === 204) return { departures: [], status: {} };
-    if (res.status === 400 || res.status === 404) throw new ApiError(404, "airport_not_found", `No departure board for ${from}.`);
+    if (res.status === 400 || res.status === 404) return { departures: [], status: {}, unknown: true }; // kept like any board: asking again won't change it
     if (res.status === 429 || res.status === 403)
       throw new ApiError(503, "quota_exhausted", "This month's free flight lookups are used up. Trains still work.");
     if (!res.ok) throw new ApiError(502, "upstream_unavailable", "Flight schedules are slow right now. Try again shortly.");
@@ -2621,12 +2637,12 @@ function flightsTo(departures, to) {
     if (!depSched) continue;
     seen.add(no);
     const raw = f.status || "Unknown";
-    const depRev = t(dep.revisedTime) || t(dep.predictedTime);
+    const depRev = t(dep.revisedTime); // (predictedTime is the source's own guess, never a report)
     const depActual = t(dep.runwayTime);
     const arrSched = f.arrival ? t(arr.scheduledTime) : null;
-    const arrRev = f.arrival ? t(arr.revisedTime) || t(arr.predictedTime) : null;
+    const arrRev = f.arrival ? t(arr.revisedTime) : null;
     let phase = "pre";
-    if (/Cancel/i.test(raw)) phase = "cancelled";
+    if (/^Cancel+ed$/i.test(raw)) phase = "cancelled"; // ("CanceledUncertain": it may be, so it isn't said)
     else if (raw === "Diverted") phase = "diverted";
     else if (raw === "Arrived") phase = "landed";
     else if (depActual || /Departed|EnRoute|Approaching/.test(raw)) phase = "air";
@@ -2644,7 +2660,7 @@ function flightsTo(departures, to) {
         revised: depRev,
         actual: depActual,
         local: hmOf(dep.scheduledTime),
-        revisedLocal: hmOf(dep.revisedTime || dep.predictedTime),
+        revisedLocal: hmOf(dep.revisedTime),
         localDate: localDate || date0(depSched),
         terminal: dep.terminal || null,
         gate: dep.gate || null,
@@ -4404,8 +4420,10 @@ export function shareWords(kind, data, stop, now = Date.now()) {
   const title = `${data.number} ${data.name || ""}`.trim();
   const ph = data.status?.phase;
   let line;
-  if (ph === "not_started") line = `Leaves ${halts[0]?.name} at ${shareTime(halts[0]?.sched?.dep)}${halts[0]?.platform ? `, platform ${halts[0].platform}` : ""}.${/cancel/i.test(data.status.message || "") ? " The railway's notice speaks of a cancellation." : ""}`;
-  else if (ph === "arrived") line = `Reached ${halts.at(-1)?.name}${comma(lateWords(data.status?.delayMin))}.`;
+  const only = /runs only on ([A-Z, ]+)/i.exec(data.status?.message || "")?.[1];
+  if (ph === "not_started" && only) line = `Doesn't run on this day, only on ${titleCase(only.replace(/\s*,\s*/g, ", ").trim())}.`;
+  else if (ph === "not_started") line = `Leaves ${halts[0]?.name} at ${shareTime(halts[0]?.sched?.dep)}${halts[0]?.platform ? `, platform ${halts[0].platform}` : ""}.${/cancel/i.test(data.status.message || "") ? " The railway's notice speaks of a cancellation." : ""}`;
+  else if (ph === "arrived") line = `Reached ${halts.at(-1)?.name}${comma(lateWords(halts.at(-1)?.delay?.arr ?? data.status?.delayMin))}.`;
   else {
     const at = data.position?.stationName;
     const eta = mine && !mine.passed ? mine.expected?.arr || mine.sched?.arr : null;
@@ -4438,7 +4456,7 @@ async function sharePage(url, env, ctx, request) {
   // Live words where the free sources cover the date; else just the trip
   let words = { title: kind === "t" ? `Train ${no}` : `Flight ${no.replace(/^([A-Z0-9]{2})/, "$1 ")}`, line: "Follow it live on Track." };
   const today = istToday();
-  const inWindow = kind === "t" ? date >= addDays(today, -3) && date <= today : date >= addDays(today, -2) && date <= addDays(today, 2);
+  const inWindow = kind === "t" ? date >= addDays(today, -RUN_BACK) && date <= today : date >= addDays(today, -2) && date <= addDays(today, 2);
   if (inWindow) {
     try {
       const q = new URL(`https://share.local/api/${kind === "t" ? "train" : "flight"}?no=${no}&date=${date}`);
@@ -4467,7 +4485,7 @@ async function sharePage(url, env, ctx, request) {
 /* Short links for journeys and trips: POST/GET /api/short             */
 /* ------------------------------------------------------------------ */
 
-const SHORT = { maxBytes: 8 * 1024, maxItems: 20, maxString: 300, maxDepth: 6, perDay: 30, ttlDays: 400, idLen: 7 };
+const SHORT = { maxBytes: 8 * 1024, maxItems: 20, maxString: 300, maxDepth: 6, perDay: 30, ttlDays: 400, idLen: 7, allPerDay: 150 }; // (allPerDay: three writes a link, so flights always have room to be counted)
 const SHORT_KINDS = ["journey", "trip"];
 // Personal details: the client must strip these; the server refuses rather than strips.
 const SHORT_FORBIDDEN = new Set(["pnr", "bookingcode", "booking", "passengers", "notes"]);
@@ -4494,6 +4512,7 @@ export function checkShortData(value, depth = 0) {
     return;
   }
   if (typeof value === "string") {
+    if (/(^|\D)\d{10}(\D|$)/.test(value)) throw bad("A 10-digit number (a PNR or a phone number) can't be put in a share link.");
     if (value.length > SHORT.maxString) throw bad(`Text is limited to ${SHORT.maxString} characters.`);
     return;
   }
@@ -4610,6 +4629,12 @@ async function shortRoute(request, url, env, cors) {
     await putSoon(kv, rateKey, String(made + 1), { expirationTtl: 2 * 86400 });
   };
   if (rateKey) await shortLine(count);
+  await shortLine(async () => {
+    const all = `shortall/${istToday()}`;
+    const made = Number(await kv.get(all)) || 0;
+    if (made >= SHORT.allPerDay) throw new ApiError(429, "short_limit", "No more short links can be made today. The long link still works.");
+    await putSoon(kv, all, String(made + 1), { expirationTtl: 2 * 86400 });
+  });
 
   let id = null;
   for (let i = 0; i < 6 && !id; i++) {

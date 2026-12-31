@@ -1,6 +1,6 @@
 // Which copy of a run a screen should show for a day: live, the timetable moved to a day still to
 // come, or the record of one that's gone. No drawing here.
-import { addDays, todayIn, flightNo, IST } from "./util.js";
+import { addDays, todayIn, flightNo, IST, otherDays } from "./util.js";
 import { ApiError } from "./api.js";
 import { get } from "./live.js";
 import { planAhead, flightFromRecord } from "./plan-day.js";
@@ -27,8 +27,13 @@ export async function fetchRun(mode, no, date, { fresh = false, timetableOk = fa
   const today = todayIn(IST);
   const train = mode === "train";
   const ahead = train ? date > today : date > addDays(today, 2);
-  const before = date < addDays(today, train ? -3 : -2);
-  if (!ahead && !before) return get(mode, no, date, { fresh, maxAgeMs: 15000 });
+  const before = date < addDays(today, train ? -4 : -2);
+  if (!ahead && !before) {
+    const run = await get(mode, no, date, { fresh, maxAgeMs: 15000 });
+    const days = train && otherDays(run);
+    if (days) throw new ApiError("not_running", `Train ${no} doesn't run on this day. It runs on ${days}.`, 404);
+    return run;
+  }
   if (before) return pastDay(mode, no, date, today, timetableOk);
   const near = await firstOf(mode, no, train ? [today, addDays(today, -1), addDays(today, -2)] : [today, addDays(today, 1), addDays(today, -1), addDays(today, 2)]);
   if (near) return planAhead(near.run, near.day, date, mode);

@@ -347,13 +347,15 @@ function samePlaceLoose(a, b) {
  */
 export const LINK_LEGS = 20;
 export function shareable(plan, resolved = plan.legs) {
-  const place = (p) => ({ name: String(p?.name || "").slice(0, 80), ...(p?.code ? { code: p.code } : {}), ...(Number.isFinite(p?.lat) ? { lat: +p.lat.toFixed(4), lon: +p.lon.toFixed(4) } : {}) });
+  // Where this phone was is said by its name only, never as a point; and no 10-digit number (a PNR, a phone number)
+  const clean = (s) => String(s || "").replace(/(^|\D)\d{10}(?!\d)/g, "$1").trim();
+  const place = (p) => ({ name: clean(p?.name).slice(0, 80) || "A place", ...(p?.code ? { code: p.code } : {}), ...(Number.isFinite(p?.lat) && !p.here && p.name !== "Where I was" ? { lat: +p.lat.toFixed(4), lon: +p.lon.toFixed(4) } : {}) });
   return {
-    name: plan.name,
+    name: clean(plan.name),
     legs: resolved.slice(0, LINK_LEGS).map((l) => ({
       mode: MODES.includes(l.mode) ? l.mode : "other",
       ...(l.no ? { no: String(l.no).slice(0, 12) } : {}),
-      ...(l.line && !isStay(l) ? { line: String(l.line).slice(0, 60) } : {}),
+      ...(l.line && !isStay(l) ? { line: clean(l.line).slice(0, 60) } : {}),
       // The day the train's run began: boarding after midnight is often the day after
       ...(l.mode === "train" && (l.trip?.startDate || l.run) ? { run: l.trip?.startDate || l.run } : {}),
       from: place(l.from),

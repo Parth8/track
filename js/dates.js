@@ -31,7 +31,7 @@ export function dayKind(mode, date, today) {
     return "old";
   }
   if (n > 0) return "ahead";
-  if (n >= -3) return "live";
+  if (n >= -4) return "live"; // the longest runs take over three days
   return "old";
 }
 

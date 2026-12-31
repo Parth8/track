@@ -46,13 +46,29 @@
 })();
 
 // For a minute after a release, some of Cloudflare's machines don't have the newest files yet. The app's
-// own file not there: open the page again shortly, three times at most, rather than leave it empty.
+// own file not there: open the page again shortly, three times, then say so and keep looking for it.
 addEventListener("error", function (e) {
   var u = e.target && (e.target.src || e.target.href);
   if (!u || u.indexOf(location.origin + "/assets/index-") || navigator.onLine === false) return;
   try {
     var n = Number(sessionStorage.getItem("opened-again") || 0);
-    if (n > 2) return sessionStorage.removeItem("opened-again");
+    if (n > 2) {
+      sessionStorage.removeItem("opened-again");
+      var box = document.createElement("div");
+      box.setAttribute("role", "alert");
+      box.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:grid;place-content:center;gap:16px;padding:32px;text-align:center;font:600 18px/1.5 system-ui,sans-serif;color:#fff;background:#23115e";
+      box.textContent = "Track couldn't load just now. Your trips are safe on this phone.";
+      var b = document.createElement("button");
+      b.textContent = "Try again";
+      b.style.cssText = "justify-self:center;min-height:48px;padding:0 28px;border:0;border-radius:999px;font:inherit;color:#23115e;background:#fff";
+      b.addEventListener("click", function () { location.reload(); });
+      box.appendChild(b);
+      document.body ? document.body.appendChild(box) : addEventListener("DOMContentLoaded", function () { document.body.appendChild(box); });
+      setInterval(function () {
+        fetch(u, { method: "HEAD", cache: "reload" }).then(function (r) { if (r.ok) location.reload(); }, function () {});
+      }, 10000);
+      return;
+    }
     sessionStorage.setItem("opened-again", n + 1);
     setTimeout(function () { location.reload(); }, 1500 * (n + 1));
   } catch (x) {}

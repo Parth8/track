@@ -3,7 +3,7 @@ import { ArmchairIcon, CalendarIcon, ClockIcon, LocateIcon, PinIcon, RefreshCwIc
 import { AnimatePresence, motion } from "motion/react";
 import { ago, flightArrival, flightNo, longDate } from "~/util.js";
 import { flightCadence } from "~/cadence.js";
-import { isFlight, stopOf, journeyById, journeysForRun, recordRun, tripOnRun, updateJourney } from "~/journeys.js";
+import { isFlight, stopOf, journeyById, journeysForRun, recordRun, rightLeg, tripOnRun, updateJourney } from "~/journeys.js";
 import { put } from "~/live.js";
 import { forgetLive } from "~/know.js";
 import { untellArrival, withTravellerReports } from "~/run-end.js";
@@ -97,7 +97,8 @@ function useStatus({ mode, no, date, stop, board, inside, shared, onStop }: { bo
 
 export function LiveInside({ j }: { j: any }) {
   const fl = isFlight(j);
-  const { view } = useStatus({ mode: fl ? "flight" : "train", no: j.no, date: j.startDate, stop: fl ? undefined : stopOf(j).code, inside: j });
+  const { view, d } = useStatus({ mode: fl ? "flight" : "train", no: j.no, date: j.startDate, stop: fl ? undefined : stopOf(j).code, inside: j });
+  if (d && !rightLeg(d, j)) return <p className="px-1 text-muted-foreground">{d.number} flies more than once that day. The live page is on {d.departure?.code} to {d.arrival?.code} now, so there's nothing to say about your leg yet.</p>;
   return <div className="flex flex-col gap-3">{view}</div>;
 }
 
@@ -185,7 +186,7 @@ function Day({ d, mode, date }: { d: any; mode: string; date: string }) {
         {st.record
           ? "From the flight's record: when it really left and arrived, with whatever else was reported that day."
           : st.past
-            ? train ? "Live records go back 3 days, so this is the timetable for that day, not how it ran." : "No record of how it went, so this is the schedule for that day."
+            ? train ? "Live records go back 4 days, so this is the timetable for that day, not how it ran." : "No record of how it went, so this is the schedule for that day."
             : `This is the current timetable; live status, delays and ${train ? "platforms" : "gates"} start ${train ? "when the run starts" : "two days before the flight"}.`}
       </AlertDescription>
     </Alert>

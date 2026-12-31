@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { isParcel } from "~/move.js";
 import "./index.css";
 import { App } from "./app";
-import { start } from "./lib/keeper";
+import { idle, start } from "./lib/keeper";
 import { splash } from "./lib/splash";
 
 createRoot(document.getElementById("root")!).render(<App />);
@@ -25,7 +25,7 @@ addEventListener("hashchange", arrive);
 // A newer Track went live while this one was open, and the screen just asked for is no longer there: start again on the new one
 addEventListener("vite:preloadError", (e) => {
   const at = Number(sessionStorage.getItem("reloaded-at") || 0);
-  if (Date.now() - at < 60000 || !navigator.onLine) return;
+  if (Date.now() - at < 60000 || !navigator.onLine || !idle()) return; // never over something half typed: the screen says it couldn't open
   e.preventDefault();
   sessionStorage.setItem("reloaded-at", String(Date.now()));
   location.reload();

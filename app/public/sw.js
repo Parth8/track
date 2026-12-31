@@ -165,7 +165,14 @@ async function file(req, preferCopy) {
     if (copy) return copy;
   }
   try {
-    const res = await (same ? named(req) : fetch(req));
+    const net = same ? named(req) : fetch(req);
+    if (!same) {
+      // A signal that died half way: the kept copy, rather than a page that waits for ever
+      net.catch(() => {});
+      const copy = await Promise.race([net.then(() => null), new Promise((r) => setTimeout(r, SLOW_MS)).then(() => cache.match(req, { ignoreSearch: true }))]);
+      if (copy) return copy;
+    }
+    const res = await net;
     if (res.ok && res.type === "basic") cache.put(req, res.clone()).catch(() => {});
     // Gone from the site, or the site is failing: a kept copy still works
     return res.ok ? res : (await cache.match(req, { ignoreSearch: true })) || res;

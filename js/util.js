@@ -28,7 +28,8 @@ function append(el, children) {
 export function keepDamaged(key) {
   try {
     const raw = localStorage.getItem(key);
-    if (raw && !localStorage.getItem(`${key}-damaged`)) localStorage.setItem(`${key}-damaged`, raw);
+    if (!raw || Object.keys(localStorage).some((k) => k.startsWith(`${key}-damaged`) && localStorage.getItem(k) === raw)) return;
+    localStorage.setItem(localStorage.getItem(`${key}-damaged`) ? `${key}-damaged-${Date.now()}` : `${key}-damaged`, raw);
   } catch {
     /* no room, or no storage */
   }
@@ -177,6 +178,11 @@ export const delayTone = (min) => (!Number.isFinite(min) ? null : min >= LATE_BA
 export const isLateTone = (cls) => cls === "late" || cls === "bad";
 
 /** A train not yet started whose notice from the railway speaks of a cancellation (all or part of the run: the notice says which). */
+/** The days it runs, when the railway says this isn't one of them: "Mon, Fri". Null otherwise. */
+export function otherDays(run) {
+  const m = run?.status?.phase === "not_started" && /runs only on ([A-Z, ]+)/i.exec(run.status.message || "");
+  return m ? m[1].split(",").map((d) => d.trim()).filter(Boolean).map((d) => d[0].toUpperCase() + d.slice(1).toLowerCase()).join(", ") : null;
+}
 export const cancelNotice = (run) => (run?.status?.phase === "not_started" && /cancel/i.test(run.status.message || "") ? { cls: "bad", text: "Cancellation notice" } : null);
 
 /** A delay in words and its colour, or null when there's no delay to speak of (never "On time" by default). */

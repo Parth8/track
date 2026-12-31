@@ -70,12 +70,12 @@
       $("copy").onclick = () => navigator.clipboard.writeText(parcel).then(() => ($("copy").textContent = "Copied"), () => ($("note").textContent = "Couldn't copy. Save your trips as a file instead."));
       $("file").onclick = async () => {
         try {
-          const text = await (await import("./js/backup.js")).writeBackup();
+          const { text, passesLeft } = await (await import("./js/backup.js")).writeBackup();
           const file = new File([text], "track-trips.json", { type: "application/json" });
           if (navigator.canShare?.({ files: [file] })) return void (await navigator.share({ files: [file], title: "Track trips" }));
           const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name });
           a.click();
-          $("note").textContent = "Saved. Import it in the new Track, under You.";
+          $("note").textContent = passesLeft ? "Saved, but your boarding passes couldn't be read, so they aren't in it. Try again to include them." : "Saved. Import it in the new Track, under You.";
         } catch (e) {
           if (e?.name !== "AbortError") $("note").textContent = "Couldn't save the file. Try Copy my trips instead.";
         }

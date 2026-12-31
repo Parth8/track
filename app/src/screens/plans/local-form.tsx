@@ -110,11 +110,11 @@ function PlaceInput({ id, label, value, onChange, near, hint = "A place, station
   const [text, setText] = React.useState<string>(value?.name || "");
   const [note, setNote] = React.useState(Number.isFinite(value?.lat) ? "On the map" : "");
   const [list, setList] = React.useState<any[]>([]);
-  const it = React.useRef({ picked: value?.name || "", text: value?.name || "", timer: 0 as any }).current;
+  const it = React.useRef({ picked: value?.name || "", text: value?.name || "", typed: false, timer: 0 as any }).current;
   React.useEffect(() => () => clearTimeout(it.timer), []);
   const suggest = async (q: string) => {
     if (q.length < 3 || navigator.onLine === false) return setList([]);
-    const got: any = await api("/api/place", { q, near: near ? `${near.lat.toFixed(2)},${near.lon.toFixed(2)}` : null }, { timeout: 10000, retries: 1 }).catch(() => null);
+    const got: any = await api("/api/place", { q, near: near && !near.here && near.name !== "Where I was" ? `${near.lat.toFixed(2)},${near.lon.toFixed(2)}` : null }, { timeout: 10000, retries: 1 }).catch(() => null);
     if (it.text.trim() !== q || it.picked) return; // typed on, or already chosen
     // Say when the search itself is down, so it doesn't read as "no such place"
     if (!got) setNote("Place search isn't answering. You can still use what you typed.");
@@ -123,6 +123,7 @@ function PlaceInput({ id, label, value, onChange, near, hint = "A place, station
   };
   const type = (v: string) => {
     it.text = v;
+    it.typed = true;
     it.picked = "";
     setText(v);
     setNote("");
@@ -151,11 +152,11 @@ function PlaceInput({ id, label, value, onChange, near, hint = "A place, station
     setNote("Finding you…");
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        const name = it.text.trim() || "Where I was";
+        const name = (it.typed && it.text.trim()) || "Where I was"; // (the last stop's name, filled in for you, isn't where you are)
         it.picked = it.text = name;
         setText(name);
         setNote("On the map, from this phone's location");
-        onChange({ name, lat: +p.coords.latitude.toFixed(5), lon: +p.coords.longitude.toFixed(5) });
+        onChange({ name, lat: +p.coords.latitude.toFixed(5), lon: +p.coords.longitude.toFixed(5), here: true });
       },
       (e) => setNote(e.code === 1 ? "Location is off for Track in this browser." : "Couldn't find where you are just now."),
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 }

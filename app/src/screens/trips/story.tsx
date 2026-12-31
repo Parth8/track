@@ -37,7 +37,7 @@ export function Story({ j }: { j: any }) {
     );
   if (!ran) {
     const late = j.createdAt && Date.parse(j.createdAt) - Date.parse(j.dep) > 3 * 864e5;
-    return <Fine>{late ? "You added this trip after it ran. Live records go back 3 days, so how it ran isn't known; the times above are the timetable's." : "We couldn't record how this trip ran. Track keeps a record when it can still see the run, up to 3 days after it starts. Open it in the app during or soon after your trip next time."}</Fine>;
+    return <Fine>{late ? "You added this trip after it ran. Live records go back 4 days, so how it ran isn't known; the times above are the timetable's." : "We couldn't record how this trip ran. Track keeps a record when it can still see the run, up to 3 days after it starts. Open it in the app during or soon after your trip next time."}</Fine>;
   }
   return (
     <>

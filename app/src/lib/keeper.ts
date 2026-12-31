@@ -110,7 +110,7 @@ export async function updateApp() {
 let looked = 0;
 export let newer: string | null = null; // the version waiting, for You
 /** Nothing open or half typed: starting again on the new version loses nothing. */
-const idle = () => !document.querySelector('[role="dialog"], [data-full]') && [...document.querySelectorAll("input, textarea")].every((el) => !(el as HTMLInputElement).value);
+export const idle = () => !document.querySelector('[role="dialog"], [data-full]') && [...document.querySelectorAll("input, textarea")].every((el) => !(el as HTMLInputElement).value);
 export async function checkForUpdate(back = false) {
   looked = Date.now();
   const text = await fetch(`/js/version.js?__net=${Date.now()}`, { cache: "no-store" }).then((r) => (r.ok ? r.text() : ""), () => "");

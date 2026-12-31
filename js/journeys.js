@@ -101,7 +101,15 @@ function saveAll(list) {
     localStorage.setItem(KEY, JSON.stringify(list));
     return true;
   } catch {
-    return false;
+    try {
+      // No room: the kept copies of live pages can be fetched again, your trips can't
+      if (!localStorage.getItem("live-copies")) return false;
+      localStorage.removeItem("live-copies");
+      localStorage.setItem(KEY, JSON.stringify(list));
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 
@@ -464,6 +472,9 @@ export const passJourney = (leg, { name = "", from, to, km = null, ...extra }) =
   noTimes: true,
   ...extra,
 });
+
+/** Is this status about the leg you're on? One number can fly two legs in a day, and the page may be showing the other. */
+export const rightLeg = (f, j) => !isFlight(j) || !f?.departure || sameLeg(j, f.departure.code, f.status?.phase === "diverted" ? null : f.arrival?.code);
 
 /** Saved flight trips for this flight on this day. */
 export const flightTrips = (number, date) => loadJourneys().filter((j) => isFlight(j) && j.no === number.replace(/\s+/g, "") && j.startDate === date);

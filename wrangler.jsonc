@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-01",
   // Runs for share links (previews for chat apps, a 200 for people), and for files that aren't there
   "main": "site/worker.js",
-  "build": { "command": "npm ci --no-audit --no-fund && npm run build && node site/keep-last.mjs" },
+  "build": { "command": "npm ci --no-audit --no-fund && npm run types && npm test && npm run build && node site/keep-last.mjs" },
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",

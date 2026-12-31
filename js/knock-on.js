@@ -3,7 +3,7 @@
 // reported or are on your ticket: whether that's long enough depends on queues Track can't see.
 
 import { peek, stampOf } from "./live.js";
-import { flightSnapshot, runSnapshot } from "./journeys.js";
+import { flightSnapshot, rightLeg, runSnapshot } from "./journeys.js";
 import { flightArrival, LATE_FROM } from "./util.js";
 import { legStates, isStay } from "./plans.js";
 import { projectRun } from "./projection.js";
@@ -17,7 +17,7 @@ export function expectedTimes(j) {
   const fl = j.kind === "flight";
   const data = peek(fl ? "flight" : "train", j.no, j.startDate);
   // A copy built from the timetable or another day says nothing about this one
-  const live = data && !data.status?.planned && !data.status?.past ? data : null;
+  const live = data && rightLeg(data, j) && !data.status?.planned && !data.status?.past ? data : null;
   const snap = live ? (fl ? { ...flightSnapshot(live), arr: flightArrival(live).time } : runSnapshot(j, projectRun(withTravellerReports(live, j.no, j.startDate)))) : {};
   const seen = j.lastSeen || {};
   const stop = (j.stopOverride || j.to)?.code;
