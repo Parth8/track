@@ -166,7 +166,7 @@ export function outside(path, map, mode) {
     const off = ((az - head + 540) % 360) - 180;
     return Math.abs(off) < 15 || Math.abs(off) > 165 ? null : off > 0 ? "right" : "left";
   };
-  for (const e of sunOnTrip(pts)?.events || []) list.push({ kind: e.kind, name: e.kind === "sunrise" ? "Sunrise" : "Sunset", t: e.t, side: e.side, km: null, at: where(e.t).at });
+  for (const e of sunOnTrip(pts, { flying: mode === "flight" })?.events || []) list.push({ kind: e.kind, name: e.kind === "sunrise" ? "Sunrise" : "Sunset", t: e.t, side: e.side, km: null, at: where(e.t).at });
   let up = null;
   for (let t = t0; t <= t1; t += 4 * MIN) {
     const w = where(t);

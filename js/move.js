@@ -65,6 +65,7 @@ const OURS = new Set("journeys people plans passes rides-followed run-records tr
 // Kept by run or by flight: both sites' entries are kept, this site's first
 const BY_KEY = new Set(["run-records", "train-runs", "flightMine"]);
 const place = (x) => !!x && typeof x.code === "string" && typeof x.name === "string";
+const tripKey = (j) => [j.no, j.startDate, j.from?.code, j.to?.code, String(j.for || "").trim().toLowerCase()].join("|"); // (as in journeys.js; this file stands alone for the old address)
 const aTrip = (j) => !!j && typeof j.id === "string" && typeof j.no === "string" && place(j.from) && place(j.to) && !Number.isNaN(Date.parse(j.dep)) && /^\d{4}-\d{2}-\d{2}$/.test(j.startDate || "");
 const read = (v, fallback) => {
   try {
@@ -102,7 +103,15 @@ export function applyParcel(parcel, store = globalThis.localStorage) {
       const here = listOf(read(store.getItem(k), []));
       const came = listOf(read(v, []));
       const ids = new Set(here.map((j) => j?.id));
-      const add = came.filter((j) => aTrip(j) && !ids.has(j.id));
+      // One added on each side is still one trip: what was noted there fills this one's gaps
+      const mine = new Map(here.filter(aTrip).map((j) => [tripKey(j), j]));
+      const known = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ""));
+      const add = came.filter((j) => {
+        if (!aTrip(j) || ids.has(j.id)) return false;
+        const same = mine.get(tripKey(j));
+        if (same) Object.assign(same, { ...j, ...known(same) });
+        return !same;
+      });
       trips = add.length;
       put(k, JSON.stringify([...here, ...add]));
     } else if (k === "plans" || k === "links-made") {

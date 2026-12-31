@@ -30,7 +30,10 @@ export function chooseTrips() {
 export async function bringTrips(file: File) {
   if (file.size > 8_000_000) return void toast("That file is too big to be a list of trips.");
   if (/\.(xlsx?|numbers|ods|pdf|zip)$/i.test(file.name)) return void toast("Track reads text files. In your spreadsheet, choose Export or Save as, then CSV.");
-  const text = await file.text();
+  // Excel's "Unicode Text" is UTF-16: its first two bytes say so
+  const raw = await file.arrayBuffer();
+  const [a, b] = new Uint8Array(raw, 0, Math.min(2, raw.byteLength));
+  const text = new TextDecoder(a === 0xff && b === 0xfe ? "utf-16le" : a === 0xfe && b === 0xff ? "utf-16be" : "utf-8").decode(raw);
   present({ title: "Bring your trips", body: (close) => <Bring text={text} name={file.name} close={close} /> });
 }
 

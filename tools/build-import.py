@@ -19,9 +19,16 @@ for over in ("false", "true"):  # one that still flies first; the code of one th
     for r in csv.DictReader(open(sys.argv[1])):
         if r["over"] == over and len(r["icao"]) == 3 and len(r["iata"]) == 2 and "argo" not in r["l"]:
             airlines.setdefault(r["icao"], r["iata"])
+# Checked by hand: Wikidata lists an older holder of the code first, or none
+airlines.update(THY="TK", TGW="TR", SDG="S5")
+# Flights in Xinjiang are timed in Beijing time
+zones["Asia/Shanghai"] += zones.pop("Asia/Urumqi", [])
 airports = {}
 for r in csv.DictReader(open(sys.argv[2])):
     if len(r["icao"]) == 4 and r["iata"] in geo:
         airports.setdefault(r["icao"], r["iata"])
+# Codes that point to another continent there
+for k in "BISU EGUD KGOV KNZC KODO KSPX MYEC WADE WAFN WAFS WAKL WAOU WIMO".split():
+    airports.pop(k, None)
 json.dump({"tz": {z: "".join(c) for z, c in sorted(zones.items())}, "airlines": dict(sorted(airlines.items())), "airports": dict(sorted(airports.items()))}, sys.stdout, separators=(",", ":"))
 print(len(geo), sum(map(len, zones.values())), len(airlines), len(airports), file=sys.stderr)

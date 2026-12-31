@@ -130,7 +130,7 @@ async function flight(j: any, add: Add, say: (s: string) => void, on: () => bool
   const [t0, t1] = [Date.parse(j.dep), Date.parse(j.arr)];
   if (a && b && t1 > t0 && !j.noTimes) {
     const line: any[] = greatCircle([a[1], a[0]], [b[1], b[0]], 48);
-    add({ sun: sunWords(line.map(([lon, lat], i) => ({ lon, lat, t: t0 + ((t1 - t0) * i) / (line.length - 1) })), j.depTz || IST) });
+    add({ sun: sunWords(line.map(([lon, lat], i) => ({ lon, lat, t: t0 + ((t1 - t0) * i) / (line.length - 1) })), j.depTz || IST, true) });
   }
   const today = todayIn(IST);
   const near = Math.abs((Date.parse(`${j.startDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000) <= 2;

@@ -149,8 +149,8 @@ export async function arrivalPlace(j) {
  * Which side the sun is on: the sunrises and sunsets on the way, else where it sits for most of a
  * day trip. path: [{ lon, lat, t, name? }]. Null when it's dark all the way, or on neither side.
  */
-export function sunWords(path, tz = IST) {
-  const s = sunOnTrip(path);
+export function sunWords(path, tz = IST, flying = false) {
+  const s = sunOnTrip(path, { flying });
   if (!s) return null;
   const events = s.events.filter((e) => e.side);
   if (events.length) {

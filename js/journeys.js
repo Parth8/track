@@ -131,6 +131,8 @@ export function together(fn) {
 const samePerson = (a, b) => String(a.for || "").trim().toLowerCase() === String(b.for || "").trim().toLowerCase();
 const sameAs = (list, j) => list.find((x) => x.no === j.no && x.startDate === j.startDate && x.from.code === j.from.code && x.to.code === j.to.code && samePerson(x, j));
 export const savedAlready = (j) => sameAs(loadJourneys(), j) || null;
+/** What makes a trip that one, as one word. */
+export const tripKey = (j) => [j.no, j.startDate, j.from?.code, j.to?.code, String(j.for || "").trim().toLowerCase()].join("|");
 
 export function addJourney(j, { keepMine = false } = {}) {
   const list = loadJourneys();
@@ -376,8 +378,15 @@ export function recordRun(no, startDate, data) {
   for (const j of journeysForRun(no, startDate)) {
     if (j.result?.complete && j.result.stations) continue;
     const r = resultFrom(j, data);
-    if (r && (r.depActual || r.arrActual) && !sameResult(j.result, r)) updateJourney(j.id, { result: r });
+    const all = r && fuller(j.result, r);
+    if (r && (r.depActual || r.arrActual) && !sameResult(j.result, all)) updateJourney(j.id, { result: all });
   }
+}
+/** What's known of how it went, with a new answer over it: a thinner answer never takes back what an earlier one said. */
+function fuller(was, now) {
+  const known = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v != null));
+  const real = (steps) => (steps || []).filter((s) => s.a).length;
+  return { ...now, ...known(was), ...known(now), ...(real(was?.steps) > real(now.steps) ? { steps: was.steps } : {}) };
 }
 
 /**
@@ -507,6 +516,7 @@ export function recordFlight(f) {
         recordedAt: new Date().toISOString(),
       },
     };
+    patch.result = fuller(j.result, patch.result);
     if (!sameResult(j.result, patch.result)) updateJourney(j.id, patch);
   }
 }

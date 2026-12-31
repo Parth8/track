@@ -4,12 +4,15 @@
 // the live page showed. Only facts from a live reply are kept; nothing is worked out ahead.
 //
 // Size: about 1-2 KB a run (the path is cut to 60 points), kept under its own key so the trips
-// list, read on every repaint, stays small. The newest 400 runs are kept.
+// list, read on every repaint, stays small. The newest 400 runs are kept, and beside them up to 1,500 of which
+// only the plane is known (from an import): those never push out a run with its path and gates.
 
 import { median } from "./util.js";
 
 const KEY = "run-records";
 const MAX = 400;
+const THIN = 1500;
+const thin = (r) => !r?.track && !r?.dep && !r?.arr && !r?.row && !r?.usual;
 let memo = null;
 
 const load = () => {
@@ -26,8 +29,8 @@ const load = () => {
 globalThis.addEventListener?.("storage", (e) => (e.key === KEY || e.key === null) && (memo = null));
 const save = () => {
   try {
-    const keep = Object.entries(memo).sort((a, b) => (b[1]?.at || 0) - (a[1]?.at || 0)).slice(0, MAX);
-    memo = Object.fromEntries(keep);
+    const all = Object.entries(memo).sort((a, b) => (b[1]?.at || 0) - (a[1]?.at || 0));
+    memo = Object.fromEntries([...all.filter(([, r]) => !thin(r)).slice(0, MAX), ...all.filter(([, r]) => thin(r)).slice(0, THIN)]);
     localStorage.setItem(KEY, JSON.stringify(memo));
     return true;
   } catch {
@@ -169,6 +172,17 @@ export function importRecords(from) {
     came = true;
   }
   return !came || save();
+}
+
+/** The planes of many old flights at once: [{ no, date, plane }]. Written one time. */
+export function keepPlanes(list) {
+  const all = load();
+  for (const { no, date, plane } of list) {
+    const k = runKey("flight", no, date);
+    const known = Object.fromEntries(Object.entries(plane).filter(([, v]) => v));
+    all[k] = { at: Date.parse(date) || 0, ...all[k], plane: { ...known, ...all[k]?.plane } };
+  }
+  return save();
 }
 
 /** Merge new facts into a run's record. Writes only when something changed; returns whether it did. */

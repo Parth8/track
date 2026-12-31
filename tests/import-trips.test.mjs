@@ -8,7 +8,7 @@ globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v
 globalThis.fetch = async (u) => new Response(readFileSync(new URL(u)));
 const { dayOrder, keepTrips, readDay, readTable, readTime, readTrips } = await import("../js/import-trips.js");
 const { loadJourneys } = await import("../js/journeys.js");
-const { runRecord, resetRecords } = await import("../js/trip-record.js");
+const { keepRunRecord, runRecord, resetRecords } = await import("../js/trip-record.js");
 beforeEach(() => (store.clear(), resetRecords()));
 
 const FLIGHTY = `Date,Airline,Flight,From,To,Dep Terminal,Dep Gate,Arr Terminal,Arr Gate,Canceled,Diverted To,Gate Departure (Scheduled),Gate Departure (Actual),Take off (Scheduled),Take off (Actual),Landing (Scheduled),Landing (Actual),Gate Arrival (Scheduled),Gate Arrival (Actual),Aircraft Type Name,Tail Number,PNR,Seat,Seat Type,Cabin Class,Flight Reason,Notes,Flight Flighty ID,Airline Flighty ID,Departure Airport Flighty ID,Arrival Airport Flighty ID,Diverted To Airport Flighty ID,Aircraft Type Flighty ID
@@ -83,4 +83,55 @@ test("import: days, times and separators in their many shapes; rubbish is nothin
   assert.equal(readDay("31/02/2024"), null);
   assert.deepEqual(readTable('a|"b ""x"" | c"\n1|2'), [["a", 'b "x" | c'], ["1", "2"]]);
   for (const junk of ["", "hello", "{}", "a,b,c\n1,2,3", "name,phone\nAnanya,5551234"]) assert.equal((await readTrips(junk)).trips.length, 0);
+});
+
+test("import: a clock under a heading that isn't a departure is never a departure", async () => {
+  const r = await readTrips("Date,From,To,Flight_Number,Duration,Created At\n2025-05-01 08:15,DEL,BLR,6E902,02:45,2025-04-02 22:41\n2025-05-09 10:00,BLR,DEL,6E903,02:50,2025-04-02 22:42");
+  assert.equal(r.trips[0].j.dep, "2025-05-01T02:45:00.000Z");
+  const s = await readTrips("Date,From,To,Flight,Total time\n2025-05-01,DEL,BLR,6E902,02:45\n2025-05-03,BLR,DEL,6E903,02:45");
+  assert.ok(s.trips.every((t) => t.j.noTimes));
+});
+
+test("import: the day is the airport's own; a time with no day gets the one that makes sense", async () => {
+  const z = await readTrips("flight,from,to,departure,arrival\nAI174,SFO,DEL,2024-05-01T04:30Z,2024-05-01T20:15Z");
+  assert.equal(z.trips[0].j.startDate, "2024-04-30");
+  const r = await readTrips(`Date,Flight,From,To,Departure time,Arrival time,Actual departure time
+2025-03-02,NH106,HND,LAX,00:05,18:00,00:20
+2025-03-05,6E902,DEL,BLR,00:10,02:55,23:58`);
+  assert.equal(r.trips[0].j.schedMin, 655, "over the date line, it lands the day before it left");
+  assert.equal(r.trips[1].j.result.depDelay, -12);
+  const t = await readTrips("Date,Train,From,To,Departure,Arrival\n2026-02-05,12627,SBC,NDLS,19:20,09:00\n2026-02-05,12951,MMCT,NDLS,17:00,08:32");
+  assert.deepEqual(t.trips.map((x) => x.j.schedMin), [2260, 932]);
+});
+
+test("import: a rail ticket's coach and status aren't an airline; words about cancelling aren't a cancellation", async () => {
+  const r = await readTrips("Train No,Start Date,Departure Date,From,To,Coach,Berth,Status,Departure\n12785,2026-01-04,2026-01-05,KCG,SBC,B2,33,CNF,19:05\n12786,2026-01-04,2026-01-09,SBC,KCG,B4,12,Not cancelled,18:20");
+  assert.deepEqual(r.trips.map((t) => [t.j.no, t.j.startDate, t.j.coach, !!t.j.lastSeen]), [["12785", "2026-01-05", "B2", false], ["12786", "2026-01-09", "B4", false]]);
+  const d = await readTrips("Date,Flight,From,To,Diverted To,Departure,Arrival,Arrival actual\n2025-07-01,6E902,DEL,BLR,MAA,2025-07-01 10:00,2025-07-01 12:45,2025-07-01 13:40");
+  assert.match(d.trips[0].j.notes, /^Diverted to MAA/);
+  assert.ok(!d.trips[0].j.result?.arrActual);
+});
+
+test("import: the same flight twice is one, an open quote swallows nothing, a train past midnight finds its run", async () => {
+  const r = await readTrips('Date,Flight,From,To,Seat,Notes\n2025-05-01,6E902,DEL,BLR,14A,\n2025-05-01,6E902,DEL,BLR,14B,\n2025-05-02,6E903,BLR,DEL,1A,"left early\n2025-05-03,6E904,DEL,BLR,2A,');
+  assert.deepEqual([r.trips.length, r.left[0].why], [3, "the same trip as row 2"]);
+  store.set("journeys", JSON.stringify([{ id: "jx1abc", no: "12723", startDate: "2026-02-05", from: { code: "BPQ" }, to: { code: "NDLS" }, dep: "2026-02-05T19:00:00.000Z", arr: "2026-02-06T14:00:00.000Z" }]));
+  const t = await readTrips("Date,Train,From,To,Departure\n2026-02-06,12723,BPQ,NDLS,00:30");
+  assert.deepEqual([t.trips[0].saved, t.trips[0].j.startDate], [true, "2026-02-05"]);
+});
+
+test("import: planes from old flights never push out a kept path; a full phone is told the truth", async () => {
+  for (let i = 0; i < 120; i++) keepRunRecord("flight", `AI${i + 100}`, "2026-01-01", { track: [[1, 2], [3, 4]], dep: { gate: "4" } });
+  const rows = Array.from({ length: 450 }, (_, i) => `${2001 + (i % 20)}-0${1 + (i % 9)}-1${i % 9},6E${100 + i},DEL,BLR,VT-I${String.fromCharCode(65 + (i % 26), 65 + (i % 20))}`);
+  const r = await readTrips(`Date,Flight,From,To,Tail Number\n${rows.join("\n")}`);
+  assert.equal(keepTrips(r.trips).added, 450);
+  assert.ok(runRecord("flight", "AI219", "2026-01-01").track);
+  assert.ok(runRecord("flight", "6E100", rows[0].slice(0, 10)).plane.reg);
+  store.clear(), resetRecords();
+  const set = localStorage.setItem;
+  localStorage.setItem = (k, v) => { if (k === "journeys" && v.length > 9000) throw new Error("full"); set(k, v); };
+  const kept = keepTrips(r.trips);
+  localStorage.setItem = set;
+  assert.equal(kept.full, true);
+  assert.equal(kept.added, loadJourneys().length);
 });

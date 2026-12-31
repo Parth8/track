@@ -59,6 +59,7 @@ const fillUpcoming = once(async () => {
         schedMin: f.arrival.sched ? Math.round((Date.parse(f.arrival.sched) - Date.parse(f.departure.sched)) / 60000) : j.schedMin,
         aircraft: j.aircraft || f.aircraft?.model || null, // the plane you saved stays, so a swap still shows as a change
         planned: false,
+        noTimes: false, // (an imported flight had only its day)
         filledAt,
       });
     } else updateJourney(j.id, { filledAt });

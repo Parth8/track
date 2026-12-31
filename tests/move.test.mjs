@@ -26,13 +26,14 @@ test("moving address: everything packs into one parcel and unpacks the same", as
   assert.equal(await unpack("hello"), null);
 });
 
-const trip = (id) => ({ id, no: "20703", startDate: "2026-12-11", dep: "2026-12-11T00:15:00Z", from: { code: "KCG", name: "Kacheguda" }, to: { code: "YPR", name: "Yesvantpur Jn" } });
+const trip = (id, day = "11") => ({ id, no: "20703", startDate: `2026-12-${day}`, dep: "2026-12-11T00:15:00Z", from: { code: "KCG", name: "Kacheguda" }, to: { code: "YPR", name: "Yesvantpur Jn" } });
 
 test("moving address: nothing at the new address is lost; trips merge, settings there stay", async () => {
-  const parcel = await unpack(await packAll(store({ journeys: JSON.stringify([trip("a"), trip("b")]), people: JSON.stringify({ mum: { name: "Mum" } }), theme: "dark", myName: "Parth" })));
-  const fresh = store({ journeys: JSON.stringify([trip("b"), trip("c")]), people: JSON.stringify({ riya: { name: "Riya" } }), theme: "light" });
+  const parcel = await unpack(await packAll(store({ journeys: JSON.stringify([trip("a", "12"), trip("b"), { ...trip("z", "13"), notes: "Take the ladder" }]), people: JSON.stringify({ mum: { name: "Mum" } }), theme: "dark", myName: "Parth" })));
+  const fresh = store({ journeys: JSON.stringify([trip("b"), trip("c", "13")]), people: JSON.stringify({ riya: { name: "Riya" } }), theme: "light" });
   assert.equal(applyParcel(parcel, fresh), 1, "one trip new to this address");
   assert.deepEqual(JSON.parse(fresh.getItem("journeys")).map((j) => j.id), ["b", "c", "a"]);
+  assert.equal(JSON.parse(fresh.getItem("journeys"))[1].notes, "Take the ladder", "the same trip on both sides is one, with both sides' details");
   assert.deepEqual(Object.keys(JSON.parse(fresh.getItem("people"))).sort(), ["mum", "riya"]);
   assert.equal(fresh.getItem("theme"), "light", "a choice made here stays");
   assert.equal(fresh.getItem("myName"), "Parth", "and what's missing comes across");

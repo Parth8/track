@@ -26,7 +26,11 @@ export const alike = (a, b) => {
 /** Renamed, or written another way there: looked at by hand, and the same place. */
 const SAME = new Set("GGN MSC CBDH SMVB NACC KOP SBBJ AWB SVM SSPN MASS HBD AYVN UMD ETK IDG BEPR TN BBDB GDBR UBL SPBK".split(" "));
 /** New codes for old stations: the code each had before. */
-const WAS = { VGLJ: "JHS", CPSN: "AWB", ASSH: "ASH", BRY: "BE" };
+const WAS = { VGLJ: "JHS", CPSN: "AWB", ASSH: "ASH", BRY: "BE", BNRS: "BSBS", TVCN: "KCVL", TVCS: "NEM", NDPM: "HBD", DRSV: "UMD", MCTM: "UHP", NITR: "ITR", SWDK: "SWDV", SION: "SIN" };
+/** Checked by hand against a second list (DataMeet) and the stations next to them: Wikidata's was a namesake's, or none. */
+const FIX = { HMPR: [25.722, 83.352], LMN: [26.05, 81.257], KZPR: [23.91, 88.188], KRBP: [25.906, 85.673], RGB: [28.298, 79.375], SRP: [22.754, 88.339], KGM: [29.267, 79.546] };
+/** A namesake far away, and no right place known: better none than a wrong one. */
+const NONE = ["CKNA", "GPLG", "KRTL"];
 const inside = (r) => r.lat > 6 && r.lat < 37.5 && r.lon > 60 && r.lon < 98;
 const by = new Map();
 for (const r of rows.filter(inside)) by.set(r.code, [...(by.get(r.code) || []), r]);
@@ -45,5 +49,7 @@ for (const [code, ...names] of JSON.parse(readFileSync(new URL("../data/stations
   const same = found.find((r) => !r.name || SAME.has(code) || WAS[code] || names.some((n) => alike(n, r.name)));
   same ? (out[code] = [Math.round(same.lat * 1000) / 1000, Math.round(same.lon * 1000) / 1000]) : odd.push(`${code} ${names[0]} ≠ ${found[0].name}`);
 }
+Object.assign(out, FIX);
+for (const c of NONE) delete out[c];
 console.error(`${Object.keys(out).length} placed; left out for their name: ${odd.length}\n${odd.join("\n")}\nby name: ${byName.length}\n${byName.join("\n")}`);
 process.stdout.write(JSON.stringify(out));

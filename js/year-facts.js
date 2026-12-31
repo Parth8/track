@@ -2,7 +2,7 @@
 // a friend can put beside theirs. No drawing here (js/film.js draws it).
 
 import { dtf, duration, fmtMin, IST } from "./util.js";
-import { calledOff, stopOf } from "./journeys.js";
+import { boardDay, calledOff, stopOf } from "./journeys.js";
 import { placesBeen, stampTilt } from "./travel.js";
 import { inYear, LIFETIME, yearOf, yearsOf } from "./places.js";
 import { countryOf, flagOf, inkOf } from "./countries.js";
@@ -61,8 +61,8 @@ export function yearKind(f) {
   }
   const [route, times] = Object.entries(pairs).sort((a, b) => b[1] - a[1])[0];
   const of = (x) => (x === n ? `All ${n}` : `${x} of your ${n}`);
-  if (night >= hours.length / 2 && night > 1) return { name: "Night mover", why: `${of(night)} trips left between 8 PM and 5 AM` };
-  if (early >= hours.length / 2 && early > 1) return { name: "First-light leaver", why: `${of(early)} trips left between 5 and 8 AM` };
+  if (night >= n / 2 && night > 1) return { name: "Night mover", why: `${of(night)} trips left between 8 PM and 5 AM` };
+  if (early >= n / 2 && early > 1) return { name: "First-light leaver", why: `${of(early)} trips left between 5 and 8 AM` };
   if (times > 2 && times >= n / 2) return { name: "Route regular", why: `${of(times)} trips were between ${route}` };
   if (f.km / n >= 2500) return { name: "Long hauler", why: `Your trips averaged ${n0(f.km / n)} km` };
   if (f.flights >= n * 0.7) return { name: "Sky person", why: `${of(f.flights)} trips were flights` };
@@ -109,7 +109,7 @@ export function film(f, routes, world, legs = []) {
   const years = all ? yearsOf(f.list) : [];
   const from = all ? Math.max(+years.at(-1), +years[0] - 11) : 0;
   const slots = all ? Array.from({ length: Math.max(2, +years[0] - from + 1) }, (_, i) => String(from + i)) : Array.from({ length: 12 }, (_, m) => m);
-  const months = slots.map((v) => f.list.filter((j) => (all ? yearOf(j) === v : +String(j.startDate || j.dep).slice(5, 7) === v + 1)).length);
+  const months = slots.map((v) => f.list.filter((j) => (all ? yearOf(j) === v : +boardDay(j).slice(5, 7) === v + 1)).length);
   const top = Math.max(...months);
   const only = f.list.length > 2 && months.filter((m) => m === top).length === 1 ? months.indexOf(top) : -1;
   const at = (p) => p.name.replace(/\s*\([^)]*\)\s*$/, "");

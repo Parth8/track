@@ -81,7 +81,7 @@ function Totals({ soon, keep }: { soon: number; keep: (j: any) => boolean }) {
         trains ? { Icon: TrainFrontIcon, tone: "train", ...far(st.km, trains, "by train", "trip") } : null,
         st.flights ? { Icon: PlaneIcon, tone: "flight", ...far(st.kmAir, st.flights, "flown", "flight") } : null,
         st.minutes > 0 ? { Icon: ArmchairIcon, value: duration(st.minutes * 60000), label: "on board", tone: "you" } : null,
-        st.recorded ? { Icon: ClockCheckIcon, value: `${st.onTime} of ${st.recorded}`, label: "arrived within 15 min of plan", tone: "good" } : null,
+        st.recorded ? { Icon: ClockCheckIcon, value: `${st.onTime} of ${st.recorded}`, label: "arrived no more than 15 min late", tone: "good" } : null,
       ]} />
       {usual ? <p className="px-1 text-sm font-medium text-foreground/75">{usual}</p> : null}
     </section>
@@ -97,7 +97,7 @@ function Year({ trips }: { trips: any[] }) {
   const parts = [["by train", t.kmTrain, "bg-chart-1"], ["flown", t.kmAir, "bg-chart-2"]].filter(([, v]) => (v as number) > 0) as [string, number, string][];
   const both = t.months.some((m: any) => m.train) && t.months.some((m: any) => m.flight);
   return (
-    <Insight kicker="Your last 12 months" title={`${n} trip${n === 1 ? "" : "s"}`} sub={t.recorded ? `${t.onTime} of ${t.recorded} arrived within 15 min of plan` : null} points={t.points} basis="From the trips saved on this phone">
+    <Insight kicker="Your last 12 months" title={`${n} trip${n === 1 ? "" : "s"}`} sub={t.recorded ? `${t.onTime} of ${t.recorded} arrived no more than 15 min late` : null} points={t.points} basis="From the trips saved on this phone">
       <ChartContainer config={config} className="aspect-auto h-36 w-full" role="img" aria-label={`Trips by month: ${t.months.map((m: any) => `${m.label} ${m.train + m.flight}`).join(", ")}`}>
         <BarChart data={t.months} margin={{ top: 4, left: 0, right: 0, bottom: 0 }}>
           <XAxis dataKey="key" tickFormatter={(k: string) => dtf("en-GB", { month: "narrow", timeZone: "UTC" }).format(new Date(`${k}-15T00:00:00Z`))} tickLine={false} axisLine={false} interval={0} />

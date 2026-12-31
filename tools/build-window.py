@@ -39,11 +39,21 @@ for s in read("ne_10m_populated_places_simple"):
     r = s.record.as_dict()
     if r["name"] and r["pop_max"] >= 20000 and "research" not in r["featurecla"].lower():
         cities.append([r["name"], r2(r["latitude"]), r2(r["longitude"]), round(r["pop_max"] / 1000)])
+# Indian cities by today's names; Amaravati's figure there is its whole region's, not the town's
+NOW = {"Allahabad": "Prayagraj", "Sholapur": "Solapur", "Haora": "Howrah", "Jullundur": "Jalandhar", "Nasik": "Nashik", "Simla": "Shimla", "Gurgaon": "Gurugram", "Faizabad": "Ayodhya", "Ahmednagar": "Ahilyanagar", "Vishakhapatnam": "Visakhapatnam"}
+for c in cities:
+    if 6 < c[1] < 36 and 68 < c[2] < 98:
+        c[0] = NOW.get(c[0], c[0])
+    if c[0] == "Amaravati" and c[3] > 1000:
+        c[3] = 100
 peaks = []
 for s in read("ne_10m_geography_regions_elevation_points"):
     r = s.record.as_dict()
     if (r["name_en"] or r["name"]) and r["featurecla"] == "mountain" and r["elevation"] > 0:
         peaks.append([r["name_en"] or r["name"], r2(r["lat_y"]), r2(r["long_x"]), round(r["elevation"])])
+for p in peaks:
+    if p[0] == "Mount Everest":
+        p[3] = 8849  # the survey of 2020
 lakes = []
 for s in read("ne_10m_lakes"):
     r = s.record.as_dict()

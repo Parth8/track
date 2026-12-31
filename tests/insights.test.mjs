@@ -20,8 +20,8 @@ test("flight: a range, a trend, last week, time made up, the plane", () => {
   const f = { date: "2026-12-10", history };
   const r = flightInsights(f);
   assert.equal(r.days, 10);
-  assert.match(r.forecast, /^Most days it leaves between on time and \d+ min late\.$/);
-  assert.ok(r.points.some((p) => /Running later lately: 35 min late over the last 3 days, against on time before/.test(p.text)), JSON.stringify(r.points));
+  assert.match(r.forecast, /^Half the days it left between on time and \d+ min late\.$/);
+  assert.ok(r.points.some((p) => /Running later lately: 35 min late over its last 3 flights, against on time before/.test(p.text)), JSON.stringify(r.points));
   // 10 Dec 2026 is a Thursday; the Thursday before is 3 Dec
   assert.ok(r.points.some((p) => p.text === "Last Thursday it left on time."), JSON.stringify(r.points));
   assert.ok(r.points.some((p) => p.text.startsWith("Usually makes up about 8 min in the air")));

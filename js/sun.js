@@ -8,6 +8,10 @@ const R = Math.PI / 180;
 const wrap = (d) => ((d % 360) + 360) % 360;
 /** The upper edge of the sun on the horizon, with the air's bending: the usual meaning of sunrise. */
 const HORIZON = -0.833;
+/** From cruising height (about 11 km) the horizon is this much lower: the sun sets later and rises sooner. */
+const DIP = 3.4;
+/** How high a plane is, 0 to 1 of the way to its cruise: up in the first 20 minutes, down in the last 25. */
+const height = (t, a, b) => Math.max(0, Math.min(1, (t - a) / 1200000, (b - t) / 1500000));
 /** Within this of straight ahead or behind, the sun is on neither side. */
 const AHEAD = 15;
 
@@ -42,7 +46,7 @@ export function sunAt(ms, lat, lon) {
  * → { events: [{ kind: "sunrise" | "sunset", t, side: "left" | "right" | null, near }], left, right, day, mins }
  * left, right: minutes with the sun up on that side, facing the way it goes. Null with too little to go on.
  */
-export function sunOnTrip(path, step = 60000) {
+export function sunOnTrip(path, { step = 60000, flying = false } = {}) {
   const pts = (path || []).filter((p) => [p.lon, p.lat, p.t].every(Number.isFinite));
   if (pts.length < 2 || pts.at(-1).t - pts[0].t < 10 * step) return null;
   const out = { events: [], left: 0, right: 0, day: 0, mins: Math.round((pts.at(-1).t - pts[0].t) / 60000) };
@@ -58,7 +62,7 @@ export function sunOnTrip(path, step = 60000) {
     const s = sunAt(t, a.lat + (b.lat - a.lat) * k, a.lon + across * k);
     const off = head == null ? 0 : ((s.az - head + 540) % 360) - 180; // right is positive
     const side = Math.abs(off) < AHEAD || Math.abs(off) > 180 - AHEAD ? null : off > 0 ? "right" : "left";
-    const up = s.alt > HORIZON;
+    const up = s.alt > HORIZON - (flying ? DIP * Math.sqrt(height(t, pts[0].t, pts.at(-1).t)) : 0);
     if (up) {
       out.day += step / 60000;
       if (side) out[side] += step / 60000;

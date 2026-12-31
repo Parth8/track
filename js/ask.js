@@ -423,7 +423,7 @@ export async function answer(question, deps) {
     const far = [t.kmTrain && `${t.kmTrain.toLocaleString("en-US")} km by train`, t.kmAir && `${t.kmAir.toLocaleString("en-US")} km flown`].filter(Boolean).join(" and ");
     if (!yours.length) return { text: journeys.length ? "The trips saved here are all for other people. Trips of your own count here." : "Nothing saved yet. Trips you add in Trips count here." };
     return {
-      text: `In the last 12 months: ${year} trip${year === 1 ? "" : "s"}${far ? `, ${far}` : ""}.${t.recorded ? ` ${t.onTime} of ${t.recorded} arrived within 15 min of plan.` : ""}`,
+      text: `In the last 12 months: ${year} trip${year === 1 ? "" : "s"}${far ? `, ${far}` : ""}.${t.recorded ? ` ${t.onTime} of ${t.recorded} arrived no more than 15 min late.` : ""}`,
       points: t.points,
       action: { label: "See it all in You", params: { v: "profile" } },
     };

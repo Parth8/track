@@ -52,11 +52,13 @@ export function flightInsights(f) {
 
   // The likely range: the middle half of recent days
   const range =
-    isOnTime(lo) && isOnTime(hi)
+    within >= rows.length * 0.9 && dep.filter(isOnTime).length >= rows.length * 0.9
       ? "It almost always leaves on time."
       : isOnTime(lo)
-        ? `Most days it leaves between on time and ${lateText(hi)}.`
-        : `Most days it leaves between ${lateText(lo)} and ${lateText(hi)}.`;
+        ? isOnTime(hi)
+          ? `It left on time on ${dep.filter(isOnTime).length} of the last ${rows.length} days.`
+          : `Half the days it left between on time and ${lateText(hi)}.`
+        : `Half the days it left between ${lateText(lo)} and ${lateText(hi)}.`;
 
   // Trend: the last three flown days against the ones before
   const recent = flown.slice(0, 3).map((r) => r.depDelay);
@@ -64,14 +66,15 @@ export function flightInsights(f) {
   if (recent.length === 3 && before.length >= 3) {
     const a = median(recent);
     const b = median(before);
-    if (a - b >= 10) points.push({ tone: "late", icon: "up", text: `Running later lately: ${lateText(a)} over the last 3 days, against ${lateText(b)} before.` });
-    else if (b - a >= 10) points.push({ tone: "good", icon: "down", text: `Getting better: ${lateText(a)} over the last 3 days, against ${lateText(b)} before.` });
+    if (a - b >= 10) points.push({ tone: "late", icon: "up", text: `Running later lately: ${lateText(a)} over its last 3 flights, against ${lateText(b)} before.` });
+    else if (b - a >= 10) points.push({ tone: "good", icon: "down", text: `Getting better: ${lateText(a)} over its last 3 flights, against ${lateText(b)} before.` });
   }
 
   // The same day last week
   if (f.date) {
     const wd = weekday(f.date);
-    const same = rows.find((r) => weekday(r.date) === wd && r.date < f.date);
+    const week = new Date(Date.parse(`${f.date}T00:00:00Z`) - 7 * 86400000).toISOString().slice(0, 10);
+    const same = rows.find((r) => r.date === week);
     if (same) points.push({ tone: same.cancelled ? "bad" : delayToneOf(same.depDelay), icon: "calendar", text: same.cancelled ? `Last ${WEEKDAY[wd]} it was cancelled.` : `Last ${WEEKDAY[wd]} it left ${lateText(same.depDelay)}.` });
   }
 
@@ -190,7 +193,7 @@ export function travelInsights(trips, now = new Date()) {
   const longest = past.reduce((a, j) => (km(j) > km(a || {}) ? j : a), null);
   const busiest = months.reduce((a, m) => (m.train + m.flight > a.train + a.flight ? m : a), months[0]);
   const points = [];
-  if (top && top.n > 1) points.push({ tone: "info", icon: "route", text: `Your most travelled route: ${top.name}, ${top.n} times${top.delays.length ? `, usually ${lateText(median(top.delays))}` : ""}.` });
+  if (top && top.n > 1) points.push({ tone: "info", icon: "route", text: `Your most travelled route: ${top.name}, ${top.n} times${top.delays.length >= 3 ? `, usually ${lateText(median(top.delays))}` : ""}.` });
   if (longest && km(longest) > 0) points.push({ tone: "info", icon: "globe", text: `Longest trip: ${ends(longest)}, ${Math.round(km(longest)).toLocaleString("en-US")} km.` });
   if (busiest.train + busiest.flight > 1) points.push({ tone: "info", icon: "calendar", text: `Busiest month: ${new Date(`${busiest.key}-15T00:00:00Z`).toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })}, ${busiest.train + busiest.flight} trips.` });
   if (delays.length >= 3) {
