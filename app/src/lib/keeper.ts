@@ -9,6 +9,7 @@ import { resumeOnboard } from "~/onboard.js";
 import { rideIn } from "~/links.js";
 import { checkRides, followRide } from "~/ride.js";
 import { withTravellerReports } from "~/run-end.js";
+import { outsideMap } from "~/outside.js";
 import { loadStationGeo } from "~/plans.js";
 import { VERSION } from "~/version.js";
 import { toast } from "@/components/app/toast";
@@ -165,6 +166,7 @@ export function start() {
     if (!movedAway()) keepForOffline();
     pinToday();
     checkBookings();
+    if (sortedJourneys("upcoming").length) void outsideMap().catch(() => {}); // rivers and cities on the way, with no signal
     void loadStationGeo(); // train trips can go on a map, with no signal too
   }, 1200);
 }

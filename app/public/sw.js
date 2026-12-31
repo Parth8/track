@@ -59,7 +59,7 @@ async function keepBuild(c) {
   if (missed) return; // cut off halfway: the older version's page and files stay until this one is whole
   await c.put(PAGE, new Response(page, { headers: { "Content-Type": "text/html; charset=utf-8" } }));
   const now = new Set([...list, new URL(PAGE, self.registration.scope).pathname]);
-  const gone = (u) => !now.has(u) && (u.startsWith("/assets/") || (Array.isArray(site) && !site.includes(u)));
+  const gone = (u) => !now.has(u) && (Array.isArray(site) ? !site.includes(u) : u.startsWith("/assets/"));
   for (const r of await c.keys()) if (gone(new URL(r.url).pathname)) await c.delete(r);
 }
 
@@ -88,8 +88,19 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== self.location.origin) return; // the API, tiles, photos: not ours to keep
   if (url.searchParams.has("__net")) return; // "is the site reachable?" (Update): the network's answer only
   if (req.mode === "navigate") return e.respondWith(page(e));
+  if (url.pathname === "/theme.js") return e.respondWith(atOnce(e)); // nothing is painted until it's here
   e.respondWith(openedFromCopy(e.clientId).then((yes) => file(req, yes)));
 });
+
+/** The kept copy straight away, and a fresh one kept for next time. */
+async function atOnce(e) {
+  const cache = await caches.open(CACHE);
+  const copy = await cache.match(e.request, { ignoreSearch: true });
+  const net = file(e.request, false);
+  if (!copy) return net;
+  e.waitUntil(net.catch(() => {}));
+  return copy;
+}
 
 const clientKey = (id) => new URL(`__client/${id}`, self.registration.scope).href;
 

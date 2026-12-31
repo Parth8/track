@@ -22,14 +22,19 @@ const MAX = 3000; // about 1.5 MB, inside the 5 MB a browser allows a site
  *   result?: { depSched, depActual, arrSched, arrActual, depDelay, arrDelay, travelMin, km,
  *              fromPf, toPf, complete, recordedAt } }
  */
+let read = { raw: null, good: [] }; // the saved text and what it says: read again only when it has changed
 let batch = null; // the list while a backup is being read in: kept in memory, saved once at the end
 export function loadJourneys() {
   if (batch) return [...batch];
   try {
-    const list = JSON.parse(localStorage.getItem(KEY) || "[]");
-    const good = Array.isArray(list) ? list.filter((j) => j && j.id && j.no && Number.isFinite(Date.parse(j.dep)) && j.from && j.to) : [];
-    if (good.length !== list?.length) keepDamaged(KEY);
-    return good.map((j) => onlyReported(arrivesAfter(named(tidyTrip(j)))));
+    const raw = localStorage.getItem(KEY) || "[]";
+    if (raw !== read.raw) {
+      const list = JSON.parse(raw);
+      const good = Array.isArray(list) ? list.filter((j) => j && j.id && j.no && Number.isFinite(Date.parse(j.dep)) && j.from && j.to) : [];
+      if (good.length !== list?.length) keepDamaged(KEY);
+      read = { raw, good };
+    }
+    return read.good.map((j) => ({ ...onlyReported(arrivesAfter(named(tidyTrip(j)))) }));
   } catch {
     keepDamaged(KEY);
     return [];

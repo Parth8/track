@@ -34,6 +34,9 @@ let next = 1;
 const subs = new Set<() => void>();
 const set = (list: Item[]) => {
   items = list;
+  // What moves on the page behind an open sheet rests until it closes
+  const [root, open] = [document.documentElement, list.some((x) => x.open)];
+  if (open !== root.hasAttribute("data-resting")) (root.toggleAttribute("data-resting", open), document.dispatchEvent(new Event("covered")));
   subs.forEach((fn) => fn());
 };
 

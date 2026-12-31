@@ -36,8 +36,8 @@ export function Sky({ at, lat, lon, still, className, children, ...rest }: { at:
   return (
     // Its own ink, whatever the page's theme: dark words on a bright sky, light ones on a deep one
     <section data-theme={sky.ink} data-sky={light} style={{ background: wash }} className={cn("relative isolate overflow-hidden rounded-3xl text-foreground shadow-[0_12px_40px_-12px_oklch(0.3_0.08_255/35%)]", className)} {...rest}>
-      {still ? null : <MeshGradient aria-hidden key={light} colors={sky.colors} contrast={0.5} drift={0.7} speed={0.5} interactive={false} fallback={wash} className="absolute inset-0 -z-10 size-full" />}
-      {!still && (light === "night" || light === "dusk") ? <Starfield aria-hidden color="#ffffff" density={0.5} speed={0.3} interactive={false} opacity={light === "night" ? 0.9 : 0.45} fallback="none" className="absolute inset-0 -z-10 size-full" /> : null}
+      {still ? null : <MeshGradient aria-hidden key={light} colors={sky.colors} contrast={0.5} drift={0.7} speed={0.5} quality={0.5} interactive={false} fallback={wash} className="absolute inset-0 -z-10 size-full" />}
+      {!still && (light === "night" || light === "dusk") ? <Starfield aria-hidden color="#ffffff" density={0.5} speed={0.3} quality={0.75} interactive={false} opacity={light === "night" ? 0.9 : 0.45} fallback="none" className="absolute inset-0 -z-10 size-full" /> : null}
       {children}
     </section>
   );

@@ -231,12 +231,19 @@ function Land() {
 function watchOut(el: SVGSVGElement) {
   let near = false;
   const look = () => {
-    const on = near && !("covered" in document.documentElement.dataset);
+    const { covered, resting } = document.documentElement.dataset;
+    const on = near && covered == null && resting == null;
     el.toggleAttribute("data-away", !on);
-    on ? el.unpauseAnimations() : el.pauseAnimations();
+    clearInterval(turn);
+    if (on && el.querySelector("animateMotion")) turn = setInterval(step, 50);
   };
+  // The little trains and planes are moved on 20 times a second, not at every frame: a page left open
+  // otherwise repaints itself all day
+  let turn: ReturnType<typeof setInterval> | undefined;
+  const step = () => document.hidden || el.setCurrentTime(el.getCurrentTime() + 0.05);
+  el.pauseAnimations();
   const eye = new IntersectionObserver(([e]) => ((near = e.isIntersecting), look()));
   eye.observe(el);
   document.addEventListener("covered", look);
-  return () => (eye.disconnect(), document.removeEventListener("covered", look));
+  return () => (clearInterval(turn), eye.disconnect(), document.removeEventListener("covered", look));
 }
