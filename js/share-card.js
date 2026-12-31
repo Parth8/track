@@ -1,18 +1,20 @@
 // The picture that goes with a shared trip (1080 x 1350, a phone-shaped portrait that chat apps show
 // large): a poster of this one trip, never the same twice.
 //
-//   - Its colours are the light of the way, at its loudest: the sky where and when it leaves, through each
-//     hour between, to the sky where and when it gets in, glowing under fine grain.
-//   - That light lies in folds, each with a bright edge, corner to corner, under a fine grain. The six tracks
-//     are woven through the two codes, one trail from the time it leaves to the time it gets in, with the
-//     train or plane as far along as it really is.
+//   - Its ground is the light of the way: the sky where and when it leaves at the top, melting through
+//     each hour between into the sky where and when it gets in, under the grain of film.
+//   - The Earth rises at its foot, turned to the route and lit as it is then. The six tracks lift off it
+//     at the start, go behind and in front of the two codes, and come down at the end, with the train or
+//     plane as far along as it really is.
 //
 // Drawn from the live screen's summary plus your saved trip, if there is one: whose trip it is and their
 // photo, coach and seat, the stop you get off at.
 
+import { earth } from "./earth.js";
+import { ball } from "./globe.js";
 import { GROUND, lift, STROKE, TRACKS } from "./mark.js";
 import { tripEnds } from "./places.js";
-import { lightAt } from "./sun.js";
+import { lightAt, sunOver } from "./sun.js";
 
 const W = 1080;
 const H = 1350;
@@ -23,18 +25,17 @@ const F = (size, weight = 700) => `${weight} ${size}px "Geist Variable", system-
 const PLANE = "M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z";
 const TRAIN = "M8 3.1V7a4 4 0 0 0 8 0V3.1M9 15l-1-1M15 15l1-1M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5ZM8 19l-2 3M16 19l2 3";
 
-/** Each light at its loudest: its own colour, and two that burn in it. */
+/** Each light as three neighbours on the wheel: its own colour, and two that glow in it. All deep enough for white letters. */
 const LIGHT = {
-  dawn: ["#ff2f86", "#ff9a2e", "#7a35ff"],
-  day: ["#1a63ff", "#12dcff", "#7a4dff"],
-  golden: ["#ff4514", "#ffc21a", "#ff2590"],
-  dusk: ["#b81fff", "#ff3466", "#3a28ff"],
-  night: ["#5a1cff", "#d23bff", "#1430ff"],
+  dawn: ["#d9468f", "#ff8a5c", "#5b3df0"],
+  day: ["#1267f5", "#14b8e8", "#5a4bff"],
+  golden: ["#f0532d", "#ffa62b", "#d92f86"],
+  dusk: ["#7a24c9", "#e0457b", "#2b2bb8"],
+  night: ["#17105e", "#4a22c4", "#0a2a86"],
 };
-const DARK = "#07051c";
-const mix = (a, b, k) => `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k)).join(",")})`;
-const hex = (rgb) => `#${rgb.match(/\d+/g).map((v) => (+v).toString(16).padStart(2, "0")).join("")}`;
 const alpha = (hex, a) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",")},${a})`;
+const RAD = Math.PI / 180;
+
 /**
  * summary (from train-view.js or flight-view.js):
  *   mode, kicker, subtitle, fromCode, fromName, fromTime, toCode, toName, toTime, leaves, gets (the same
@@ -44,8 +45,9 @@ const alpha = (hex, a) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i +
 export async function renderShareImage(s) {
   const flight = s.mode === "flight";
   const ends = tripEnds({ kind: s.mode, from: { code: s.fromCode }, to: { code: s.toCode } }).catch(() => ({}));
-  const [photo, { from, to }] = await Promise.all([
+  const [photo, real, { from, to }] = await Promise.all([
     s.photo ? loadImage(s.photo).catch(() => null) : null,
+    earth("-large").catch(() => null),
     ends,
     document.fonts.load(F(100, 800)).catch(() => {}),
     document.fonts.load(F(40, 600)).catch(() => {}),
@@ -59,123 +61,97 @@ export async function renderShareImage(s) {
   const t0 = Date.parse(s.leaves || "") || Date.now();
   const t1 = Math.max(t0, Date.parse(s.gets || "") || t0);
 
-  const hours = lights(t0, t1, from, to);
-  folds(x, hours);
+  sky(x, t0, t1, from, to);
 
-  // The two codes, as wide as the poster
-  const size = Math.min(...[s.fromCode, s.toCode].map((c) => shrink(x, c || "", W - 2 * 56, (n) => F(n, 800), 408, 150)));
+  // Where the Earth stands: its edge always as high, and as near as it takes to tell the two places apart
+  const cx = W / 2;
+  const apart = from && to ? Math.acos(Math.min(1, ball(...from).reduce((n, v, i) => n + v * ball(...to)[i], 0))) : 1;
+  const R = Math.min(2600, Math.max(930, 190 / (apart || 0.01)));
+  const cy = 792 + R;
+  const see = from && to ? view(from, to, Math.asin((cy - 930) / R) / RAD) : { lon: 78, lat: -28 };
+  const lit = f > 0 && f < 1 ? Date.now() : f === 1 ? t1 : t0;
+  planet(x, real, { cx, cy, r: R, ...see, sun: sunOver(lit) });
+  const spot = (p, side) => (p && from && to ? onBall(p, see, cx, cy, R) : [cx + side * 600, 1010]); // (a place Track can't put on a map isn't given one)
+  const [a, b] = [spot(from, -1), spot(to, 1)];
+
+  // The two codes, as wide as the poster, and the tracks woven through them
+  const across = W - 2 * 56;
+  const size = Math.min(...[s.fromCode, s.toCode].map((c) => shrink(x, c || "", across, (n) => F(n, 800), 408, 150)));
   const cap = size * 0.72;
-  const y0 = 172 + cap + (408 * 0.72 - cap) * 0.7; // smaller ones stand a little lower, nearer the middle
-  const y1 = y0 + cap + 52;
+  const y0 = 176 + cap + (408 * 0.72 - cap) * 0.7; // smaller ones stand a little lower, nearer the middle
+  const y1 = y0 + cap + 44;
+  // Round to the left from its start, or to the right when it goes west: it never crosses itself
+  const west = a[0] > b[0];
+  const turn = ([u, v]) => [west ? W - u : u, v];
+  const way = path([a, ...[[Math.max(60, turn(a)[0] - 130), a[1] - 90], [46, y1 - cap * 0.55], [150, y0 - cap * 0.02], [470, y0 - cap * 0.62], [820, y0 - cap * 0.7], [1016, y0 + cap * 0.1], [968, y1 - cap * 0.42], [800, y1 - 6], [turn(b)[0] + 40, b[1] - 110]].map(turn), b]);
+  const wide = (k) => 9 + 92 * Math.sin(Math.PI * Math.min(1, Math.max(0, k))) ** 1.5;
+  // Over the first letter it comes to, behind all the others, whose shadow falls on it
   x.font = F(size, 800);
   const [one, two] = [s.fromCode || "", s.toCode || ""];
   const place = (word, left, y) => [...word].map((c, i) => [c, left + x.measureText(word.slice(0, i + 1)).width - x.measureText(c).width, y]);
-  const [first, second] = [place(one, 56 - size * 0.02, y0), place(two, W - 56 + size * 0.02 - x.measureText(two).width, y1)];
-
-  // The tracks: one trail of light from the time it leaves to the time it gets in
-  const [a, b] = [[84, 1004], [W - 84, 1004]];
-  const way = path([a, [40, 860], [58, y1 - cap * 0.6], [190, y0 - cap * 0.04], [480, y0 - cap * 0.62], [820, y0 - cap * 0.72], [1012, y0 + cap * 0.08], [1040, y1 - cap * 0.4], [1034, 890], b]);
-  const wide = (k) => 34 + 66 * Math.sin(Math.PI * Math.min(1, Math.max(0, k))) ** 1.2;
+  const all = [...place(one, 56 - size * 0.02, y0), ...place(two, W - 56 + size * 0.02 - x.measureText(two).width, y1)];
+  const under = all.splice(west ? one.length - 1 : 0, 1);
   const letters = (list) => {
     x.save();
     x.font = F(size, 800);
-    x.shadowColor = "rgba(4,2,24,.7)";
-    x.shadowBlur = 26;
-    x.shadowOffsetY = 8;
+    x.shadowColor = "rgba(8,6,50,.5)";
+    x.shadowBlur = 30;
+    x.shadowOffsetY = 12;
     x.fillStyle = "#fff";
     for (const l of list) x.fillText(...l);
     x.restore();
   };
-  // Over the first letter, behind all the others, whose shadow falls on it
-  letters(first.slice(0, 1));
+  letters(under);
   ribbon(x, way, wide);
-  letters([...first.slice(1), ...second]);
-  for (const [p, on] of [[a, true], [b, f === 1]]) {
-    for (const [r, c] of [[26, "rgba(255,255,255,.25)"], [13, "#fff"], [6, on ? INK : "#ff4d6d"]]) (x.beginPath(), x.arc(p[0], p[1], r, 0, 7), (x.fillStyle = c), x.fill());
+  letters(all);
+  for (const [p, on] of from && to ? [[a, true], [b, f === 1]] : []) {
+    for (const [r, c] of [[24, "rgba(255,255,255,.28)"], [12, "#fff"], [5, on ? INK : "#ff4d6d"]]) (x.beginPath(), x.arc(p[0], p[1], r, 0, 7), (x.fillStyle = c), x.fill());
   }
   rider(x, way, f, wide, flight);
   grain(x);
 
-  // What's said, where the light has gone out
-  const veil = x.createLinearGradient(0, 985, 0, H);
-  [[0, 0], [0.24, 0.46], [0.55, 0.64], [1, 0.76]].forEach(([at, o]) => veil.addColorStop(at, `rgba(7,5,28,${o})`));
+  // What's said, over the Earth's dark side
+  const veil = x.createLinearGradient(0, 950, 0, H);
+  [[0, 0], [0.34, 0.72], [1, 0.95]].forEach(([at, o]) => veil.addColorStop(at, `rgba(7,8,38,${o})`));
   x.fillStyle = veil;
-  x.fillRect(0, 985, W, H - 985);
+  x.fillRect(0, 950, W, H - 950);
   const top = x.createLinearGradient(0, 0, 0, 170);
   [[0, 0.42], [1, 0]].forEach(([at, o]) => top.addColorStop(at, `rgba(10,8,60,${o})`));
   x.fillStyle = top;
   x.fillRect(0, 0, W, 170);
   head(x, s, photo);
   facts(x, s);
+  real?.end();
   return new Promise((resolve) => canvas.toBlob((b_) => resolve(b_), "image/jpeg", 0.93));
 }
 
 /* ---------- the picture ---------- */
 
-/** The light at each hour of the way: seven of them, from where and when it leaves to where and when it gets in. */
-const lights = (t0, t1, from, to) =>
-  Array.from({ length: 7 }, (_, i) => {
-    const k = i / 6;
+/** The light at each hour of the way, from the top down, clouds of it melting into each other. */
+function sky(x, t0, t1, from, to) {
+  const n = 7;
+  const lights = Array.from({ length: n }, (_, i) => {
+    const k = i / (n - 1);
     const at = from && to ? [from[1] + (to[1] - from[1]) * k, from[0] + ((((to[0] - from[0] + 540) % 360) + 360) % 360 - 180) * k] : [];
     return LIGHT[lightAt(t0 + (t1 - t0) * k, ...at)];
   });
-/** The colour k of the way through them, u of the way from its own to the one burning in it. */
-function hue(hours, k, u = 0) {
-  const at = Math.max(0, Math.min(5.999, k * 6));
-  const [p, q] = [hours[Math.floor(at)], hours[Math.floor(at) + 1]];
-  const [m, n] = [p, q].map((l) => hex(mix(l[0], l[1], u)));
-  return loud(mix(m, n, at % 1));
-}
-/** Two bright colours half way to each other go brown or grey: this one is stretched back out to full strength. */
-function loud(rgb) {
-  const c = rgb.match(/\d+/g).map(Number);
-  const [lo, hi] = [Math.min(...c), Math.max(...c)];
-  return hex(`rgb(${c.map((v) => Math.round(lo * 0.3 + ((v - lo) / (hi - lo || 1)) * (252 - lo * 0.3))).join(",")})`);
-}
-
-/**
- * The ground: folds of light laid over each other like silk, corner to corner, in the colours of the hours
- * from top to bottom. Each has one bright edge and deepens from there into its own colour, never to black.
- */
-function folds(x, hours) {
-  const c = Object.assign(document.createElement("canvas"), { width: W, height: H });
-  const y = c.getContext("2d");
-  const d = y.createImageData(W, H);
-  const rgb = (v) => [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));
-  const steps = 256;
-  // For each height: the shade it deepens to, its own colour, the one beside it, and the one at the edge
-  const inks = Array.from({ length: steps }, (_, i) => {
-    const k = i / (steps - 1);
-    const own = hue(hours, k);
-    return [hex(mix(mixed(own, "#2a0fa8", 0.45), DARK, 0.34)), own, hue(hours, k, 0.5), hue(hours, k, 1)].map(rgb);
-  });
-  const smooth = (v) => ((v = Math.max(0, Math.min(1, v))), v * v * (3 - 2 * v));
-  let n = 17;
-  let o = 0;
-  for (let py = 0; py < H; py++)
-    for (let px = 0; px < W; px++) {
-      const [u, v] = [px / W, py / H];
-      const a = v * 2.1 + 0.34 * Math.sin(u * 3.1 + v * 1.7 + 0.4) + 0.16 * Math.sin(u * 5.3 - v * 4.2);
-      const b = u * 0.95 + 0.22 * Math.sin(a * 2.6);
-      const t = a * 1.62 + b * 1.5 + 0.28;
-      const f = t - Math.floor(t); // 0 at the bright edge, 1 just before the next
-      n = (n * 16807) % 2147483647;
-      const at = Math.max(0, Math.min(steps - 1, Math.round((v * 1.05 + (u - 0.5) * 0.18 + (n / 2147483647 - 0.5) * 0.02) * (steps - 1))));
-      const [deep, own, side, hot] = inks[at];
-      const [k1, k2, k3] = [smooth(1 - f / 0.3), smooth(1 - (f - 0.16) / 0.5), smooth(1 - (f - 0.42) / 0.62)];
-      const edge = smooth(f / 0.016); // where one lies over the next, not stepped
-      for (let q = 0; q < 3; q++) {
-        let tone = deep[q] + (own[q] - deep[q]) * k3;
-        tone += (side[q] - tone) * k2 * 0.85;
-        tone += (hot[q] - tone) * k1;
-        d.data[o++] = deep[q] + (tone - deep[q]) * edge;
-      }
-      d.data[o++] = 255;
+  const foot = 1120; // the Earth covers the rest
+  const g = x.createLinearGradient(0, 0, W * 0.16, foot);
+  lights.forEach((l, i) => g.addColorStop(i / (n - 1), l[0]));
+  x.fillStyle = g;
+  x.fillRect(0, 0, W, H);
+  lights.forEach((l, i) => {
+    const y = (i / (n - 1)) * foot;
+    x.globalCompositeOperation = "screen"; // light added to light: orange over blue glows, it doesn't go brown
+    for (const [px, c, r, o] of [[i % 2 ? 0.98 : 0.02, l[1], 470, 0.5], [i % 2 ? 0.1 : 0.9, l[2], 520, 0.36]]) {
+      const q = x.createRadialGradient(px * W, y, 0, px * W, y, r);
+      [[0, o], [0.45, o / 2], [1, 0]].forEach(([at, v]) => q.addColorStop(at, alpha(c, v)));
+      x.fillStyle = q;
+      x.fillRect(0, 0, W, H);
     }
-  y.putImageData(d, 0, 0);
-  x.drawImage(c, 0, 0);
+  });
+  x.globalCompositeOperation = "source-over";
 }
-const mixed = (a, b, k) => hex(mix(a, b, k));
 
 let speck = null;
 /** Coarse grain, light and dark alike, over all of the picture but its words. */
@@ -194,8 +170,50 @@ function grain(x) {
   }
   x.save();
   x.globalCompositeOperation = "overlay";
-  x.globalAlpha = 0.42;
   x.fillStyle = x.createPattern(speck, "repeat");
+  x.fillRect(0, 0, W, H);
+  x.restore();
+}
+
+/** Looking from `down` degrees south of the way's middle, so it stands near the Earth's edge at the top. */
+function view(from, to, down) {
+  const [p, q] = [ball(...from), ball(...to)];
+  const m = p.map((v, i) => v + q[i]);
+  const len = Math.hypot(...m) || 1;
+  return { lon: Math.atan2(m[0], m[2]) / RAD, lat: Math.asin(m[1] / len) / RAD - down };
+}
+/** Where a place is on the ball; one over the edge is held at it. */
+function onBall([lon, lat], see, cx, cy, r) {
+  const p = ball(lon, lat);
+  const [sl, cl, st, ct] = [Math.sin(-see.lon * RAD), Math.cos(-see.lon * RAD), Math.sin(see.lat * RAD), Math.cos(see.lat * RAD)];
+  const [u, w] = [p[0] * cl + p[2] * sl, p[2] * cl - p[0] * sl];
+  const v = p[1] * ct - w * st;
+  const k = p[1] * st + w * ct > 0.05 ? 1 : 0.985 / Math.hypot(u, v);
+  return [Math.min(W - 90, Math.max(90, cx + u * r * k)), Math.min(1010, cy - v * r * k)];
+}
+
+function planet(x, real, { cx, cy, r, lon, lat, sun }) {
+  // Its air, outside the edge
+  const glow = x.createRadialGradient(cx, cy, r - 28, cx, cy, r + 120);
+  [[0, 0.85], [0.18, 0.45], [1, 0]].forEach(([at, o]) => glow.addColorStop(at, `rgba(126,196,255,${o})`));
+  x.fillStyle = glow;
+  x.fillRect(0, 0, W, H);
+  const got = real?.draw({ w: W, h: H, cx, cy, r, lon, lat, sun });
+  x.save();
+  x.beginPath();
+  x.arc(cx, cy, r, 0, 7);
+  x.clip();
+  x.fillStyle = "#0a1a55";
+  x.fillRect(0, 0, W, H);
+  if (got) x.drawImage(got, 0, 0, W, H);
+  // By night the land still shows, as under a full moon
+  x.globalAlpha = 0.3;
+  const moonlit = got && real.draw({ w: W, h: H, cx, cy, r, lon, lat, sun: [lon, lat + 45] });
+  if (moonlit) x.drawImage(moonlit, 0, 0, W, H);
+  x.globalAlpha = 1;
+  const rim = x.createRadialGradient(cx, cy, r - 64, cx, cy, r);
+  [[0, 0], [1, 0.5]].forEach(([at, o]) => rim.addColorStop(at, `rgba(150,215,255,${o})`));
+  x.fillStyle = rim;
   x.fillRect(0, 0, W, H);
   x.restore();
 }
@@ -245,15 +263,11 @@ function ribbon(x, way, wide) {
     x.fill();
   };
   x.save();
-  x.shadowColor = "rgba(4,2,24,.75)";
-  x.shadowBlur = 30;
+  x.shadowColor = "rgba(8,6,50,.55)";
+  x.shadowBlur = 34;
   x.shadowOffsetY = 16;
   x.fillStyle = TRACKS[2];
   band(-0.48, 0.48);
-  // It gives off light of its own
-  x.globalCompositeOperation = "lighter";
-  x.shadowOffsetY = 0;
-  for (const [c, blur] of [["rgba(255,70,140,.7)", 70], ["rgba(70,150,255,.6)", 34]]) ((x.shadowColor = c), (x.shadowBlur = blur), band(-0.48, 0.48));
   x.restore();
   TRACKS.forEach((c, i) => ((x.fillStyle = c), band(-0.5 + i / 6 - 0.004, -0.5 + (i + 1) / 6 + 0.004)));
 }

@@ -43,7 +43,7 @@ export function landDots(land) {
   }
   return (dots = new Float32Array(out));
 }
-const ball = (lon, lat) => [Math.cos(lat * R) * Math.sin(lon * R), Math.sin(lat * R), Math.cos(lat * R) * Math.cos(lon * R)];
+export const ball = (lon, lat) => [Math.cos(lat * R) * Math.sin(lon * R), Math.sin(lat * R), Math.cos(lat * R) * Math.cos(lon * R)];
 
 /** Each trip as points on the ball, lifted off it when it flew. */
 export const arcs = (routes) =>
