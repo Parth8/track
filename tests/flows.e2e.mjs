@@ -186,7 +186,7 @@ const flows = {
     await p.goto(`${site.url}?v=profile`);
     await p.getByRole("radio", { name: "Dark" }).click();
     await p.getByRole("radio", { name: /24-hour/ }).click();
-    assert.equal(await p.evaluate(() => document.querySelector('meta[name="theme-color"]').content), "#04060d");
+    assert.equal(await p.evaluate(() => document.querySelector('meta[name="theme-color"]').content), await p.evaluate(() => getComputedStyle(document.querySelector("#root .scene-wash")).getPropertyValue("--sc-page").trim()));
     await p.reload();
     assert.deepEqual(await p.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.clock]), ["dark", "24"]);
     await button(p, "Add someone").click();
@@ -305,6 +305,19 @@ const flows = {
     await p.waitForFunction(() => JSON.parse(localStorage.journeys).length === 1);
     const [j] = await saved(p);
     assert.ok(j.no === "12785" && !j.halts && Date.parse(j.arr) > Date.parse(j.dep) && j.km > 0, JSON.stringify(j));
+  },
+  async "the phone's own bar has the colour at the top of every tab, not one of its own"(p) {
+    const seen = new Set();
+    for (const q of ["", "?m=train&v=journeys", "?v=plans", "?m=train", "?v=profile"]) {
+      await p.goto(site.url + q);
+      await p.locator("#root .scene-top").first().waitFor({ state: "attached" });
+      await p.waitForFunction(() => {
+        const sky = getComputedStyle(document.querySelector("#root .scene-top")).getPropertyValue("--sc-sky-a").trim();
+        return document.querySelector("meta[name=theme-color]").content === sky && document.body.style.backgroundColor !== "";
+      });
+      seen.add(await p.evaluate(() => document.querySelector("meta[name=theme-color]").content));
+    }
+    assert.equal(seen.size, 5);
   },
   async "a sheet: the keyboard goes into it, turning the phone keeps what's typed, and one that breaks says so"(p) {
     await p.goto(`${site.url}?m=train&v=journeys`);

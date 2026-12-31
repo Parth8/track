@@ -1,5 +1,5 @@
 import { prefersReducedMotion } from "~/util.js";
-import { strip } from "./looks";
+import { tint } from "./bar";
 
 /** From its first move to the sweep that takes it away: a second for the tracks and the name, a beat to read it. */
 const UP = 1350;
@@ -20,9 +20,9 @@ export function splash() {
     if (done) return;
     done = true;
     delete root.dataset.covered;
-    tell();
-    strip();
     el.classList.add("out");
+    tell();
+    tint();
     setTimeout(() => el.remove(), 660);
   };
   el.addEventListener("pointerdown", away);

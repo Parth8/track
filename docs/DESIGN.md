@@ -210,6 +210,9 @@ sky where and when it leaves melting into the sky where and when it gets in, and
 one place, weave through the two codes and land at the other. The dots stand where the places are; one Track can't place
 gets none.
 
+The phone's own bar (clock, notch, camera hole) always has the colour of what is right under it, on every screen and while
+scrolling (lib/bar.ts): the sky goes on up behind it. It is never a strip of its own.
+
 Motion runs at the screen's full frame rate, always. It is never slowed or stopped to save work while any of it can be
 seen, behind a sheet included; only what is wholly out of sight rests.
 

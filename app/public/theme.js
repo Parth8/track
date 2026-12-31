@@ -25,7 +25,10 @@
   try {
     if (sessionStorage.getItem("opened")) root.dataset.opened = "";
   } catch (e) {}
-  if (bar && (root.dataset.theme === "dark" || !("opened" in root.dataset))) bar.setAttribute("content", "opened" in root.dataset ? "#04060d" : "#4a28b5");
+  // The phone's own bar: the startup screen's violet, else the page's; then it follows what's on screen (lib/bar.ts)
+  var top = !("opened" in root.dataset) ? "#4a28b5" : root.dataset.theme === "dark" ? "#0a1322" : "#a9dcff";
+  if (bar) bar.setAttribute("content", top);
+  root.style.backgroundColor = top;
   // Text follows the size set on the phone. Android and computers do it through rem alone; an
   // iPhone or iPad only tells a page through its own body style, which is 17px at the usual size.
   if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)) {

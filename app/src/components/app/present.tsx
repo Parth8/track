@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { openOverlay } from "@/lib/router";
 import { useWide } from "@/lib/store";
+import { tint } from "@/lib/bar";
 import { cn } from "@/lib/utils";
 
 /**
@@ -35,6 +36,8 @@ const subs = new Set<() => void>();
 const set = (list: Item[]) => {
   items = list;
   subs.forEach((fn) => fn());
+  tint();
+  setTimeout(tint, 60); // and once it's on the page
 };
 
 export function present(spec: Spec) {
