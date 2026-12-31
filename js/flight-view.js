@@ -427,6 +427,7 @@ export function flightIsland(v) {
     out.chip = delayChip(v.arrDelay);
     out.detail = [v.located && p.altFt && `${num(p.altFt)} ft`, v.located && p.speedKmh && `${p.speedKmh} km/h`, v.kmLeft != null && `${km(v.kmLeft)} to go`];
     out.progress = v.fraction;
+    out.eta = arrTime || null;
   } else if (phase === "landed") {
     out.main = [{ text: v.unreported ? "Due " : v.dueIn ? "Due at the gate " : v.atGate ? "At the gate " : "Landed " }, at(arrTime, arrTz)];
     out.chip = v.unreported ? { cls: "info", text: "Not reported" } : landedChip(v.arrDelay);

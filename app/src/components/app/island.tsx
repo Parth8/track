@@ -1,6 +1,6 @@
 import * as React from "react";
 import { PinIcon, PinOffIcon, PlaneIcon, TrainFrontIcon } from "lucide-react";
-import { AnimatePresence, motion, type PanInfo } from "motion/react";
+import { animate, AnimatePresence, motion, type PanInfo, useMotionValue, useTransform } from "motion/react";
 import { ago, leftText, prefersReducedMotion } from "~/util.js";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,26 @@ function Part({ s }: { s: any }) {
   if (s.strong != null) return <b className="font-semibold">{s.strong}</b>;
   if (s.soft != null) return <span className="opacity-70">{s.soft}</span>;
   return <>{s.text}</>;
+}
+
+/** How far along it is: the six colours fill the ring as far as it has got, with a dot at the very place, beating while it's live. Both move on together whenever it does. */
+function Way({ p, live }: { p: number; live: boolean }) {
+  const at = useMotionValue(prefersReducedMotion() ? p : 0);
+  React.useEffect(() => {
+    if (prefersReducedMotion()) return at.set(p);
+    const go = animate(at, p, { duration: at.get() ? 1.6 : 1.1, ease: [0.32, 0.72, 0, 1] });
+    return () => go.stop();
+  }, [p]);
+  const ring = useTransform(at, RIBBON_RING);
+  const turn = useTransform(at, (v) => v * 360);
+  return (
+    <>
+      <motion.i aria-hidden className="absolute inset-0 rounded-full" style={{ background: ring, mask: "radial-gradient(closest-side,#0000 calc(100% - 3.5px),#000 calc(100% - 3px))" }} />
+      <motion.i aria-hidden data-at={p} className="absolute inset-0" style={{ rotate: turn }}>
+        <i className="absolute -top-[2.5px] left-1/2 size-2 -translate-x-1/2 rounded-full bg-white shadow-[0_0_0_2px_oklch(0.13_0.02_262)]">{live ? <i className="absolute inset-0 animate-ping rounded-full bg-white/70" /> : null}</i>
+      </motion.i>
+    </>
+  );
 }
 
 /**
@@ -46,7 +66,10 @@ function Capsule({ d, pinned, open, act, under }: { d: any; pinned: boolean; ope
   const age = d.live && d.updatedAt ? Date.now() - Date.parse(d.updatedAt) : 0;
   const old = age > 3 * 60000;
   const I = d.mode === "flight" ? PlaneIcon : TrainFrontIcon;
-  const p = d.progress == null ? null : Math.min(1, Math.max(0, d.progress));
+  // Between two reports it goes on at the pace that gets it there at the time shown; the next report puts it right
+  const [seen, eta] = [Date.parse(d.updatedAt || ""), Date.parse(d.eta || "")];
+  const since = d.live && eta > seen ? Math.min(1, Math.max(0, (Date.now() - seen) / (eta - seen))) : 0;
+  const p = d.progress == null ? null : Math.min(d.progress >= 1 ? 1 : 0.985, Math.max(0, d.progress + (1 - d.progress) * since));
   const pan = (_: unknown, i: PanInfo) => {
     if (Math.abs(i.offset.y) < 18) return;
     swiped.current = true;
@@ -59,9 +82,9 @@ function Capsule({ d, pinned, open, act, under }: { d: any; pinned: boolean; ope
       <motion.div ref={box} layout onPan={pan} data-theme="dark" data-island="" transition={{ type: "spring", stiffness: 420, damping: 34 }} style={{ borderRadius: big ? 28 : 24, touchAction: "none" }} className="pointer-events-auto max-w-[26rem] overflow-hidden bg-[oklch(0.13_0.02_262)] text-white shadow-[0_10px_30px_oklch(0.15_0.04_262/40%),inset_0_0_0_1px_oklch(1_0_0/10%)]">
         <motion.button layout="position" type="button" aria-expanded={big} aria-label={`${d.spoken}${old ? ` Updated ${ago(d.updatedAt)}.` : ""} ${big ? (pinned && !under ? "Open this trip." : "Back to the top.") : "Show more."}`} onClick={() => swiped.current || (big ? (setBig(false), open()) : setBig(true))} className={cn("flex w-full items-center gap-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-inset", big ? "p-4 pb-2" : "h-12 pr-4 pl-1.5")}>
           <span className={cn("relative grid shrink-0 place-items-center rounded-full", big ? "size-12" : "size-9", old && age > 20 * 60000 && "opacity-60")}>
-            {p == null ? <i className="absolute inset-0 rounded-full bg-white/10" /> : <i aria-hidden className="absolute inset-0 rounded-full" style={{ background: RIBBON_RING(p), mask: "radial-gradient(closest-side,#0000 calc(100% - 3.5px),#000 calc(100% - 3px))" }} />}
+            {p == null ? <i className="absolute inset-0 rounded-full bg-white/10" /> : <Way p={p} live={!!d.live && !old} />}
             <I className={big ? "size-5" : "size-4"} />
-            {d.live && !old ? <i className="absolute top-0 right-0 size-2.5 animate-pulse rounded-full border-2 border-[oklch(0.13_0.02_262)] bg-success" /> : null}
+            {p == null && d.live && !old ? <i className="absolute top-0 right-0 size-2.5 animate-pulse rounded-full border-2 border-[oklch(0.13_0.02_262)] bg-success" /> : null}
           </span>
           {big ? (
             <span className="min-w-0 flex-1">

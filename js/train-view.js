@@ -198,6 +198,8 @@ export function trainView(run, ctx = {}) {
   const islandChip = mineEst?.due ? { cls: "late", text: "Due now" } : rc ? { cls: rc.cls, text: nowWords } : dc ? { cls: dc.cls, text: dc.cls === "ok" ? "On time" : dc.text } : phase === "not_started" ? cancelNotice(j) || { cls: "info", text: "Not started yet" } : null;
   const updatedAt = j.status.checkedAt || new Date().toISOString();
   const said = `${islandChip ? ` ${islandChip.text}.` : ""} ${detail.join(". ")}`;
+  // To where you get off, not to where the train ends: full when you are there
+  const toMine = Math.min(1, kmDone / (mine.km > 0 ? mine.km : kmTotal));
   const island = unreported
     ? {
         // Nothing to count down to: ask instead
@@ -206,7 +208,7 @@ export function trainView(run, ctx = {}) {
         main: [{ text: who ? `Did ${who} reach it?` : "Did you reach it?" }],
         chip: { cls: "accent", text: "Tell Track" },
         detail: [end.lastSeen?.at ? `Last report ${clockDay(end.lastSeen.at)}${end.lastSeen.kmLeft ? `, ${end.lastSeen.kmLeft} km out` : ""}` : "Not reported since"],
-        progress: kmDone / kmTotal,
+        progress: toMine,
         live: false,
         ask: true,
         spoken: `Train ${j.number}: its arrival at ${mine.name} wasn't reported. Open it to tell Track how it went.`,
@@ -221,8 +223,9 @@ export function trainView(run, ctx = {}) {
           : [mineTime ? { time: mineTime, tz: IST, approx: !!(mineEst?.hi >= 3) } : { text: "--:--" }, { soft: ` · ${when}` }],
         chip: phase === "arrived" || mine.passed ? { cls: "ok", text: "Arrived" } : islandChip,
         detail,
-        progress: phase === "not_started" ? null : mine.passed ? 1 : kmDone / kmTotal,
+        progress: phase === "not_started" ? null : mine.passed ? 1 : toMine,
         live: phase === "running" && !mine.passed,
+        eta: phase === "running" && !mine.passed ? mineTime : null, // when the ring is full
         spoken: boarding ? `Train ${j.number}. Board at ${boarding.name}, ${clock(boardTime)}, ${boardIn.toLowerCase()}.${said}` : `Train ${j.number}. ${mine.name} at ${clock(mineTime)}, ${when}.${said}`,
         updatedAt,
       };
