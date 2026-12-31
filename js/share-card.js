@@ -3,9 +3,9 @@
 //
 //   - Its colours are the light of the way, at its loudest: the sky where and when it leaves, through each
 //     hour between, to the sky where and when it gets in, glowing in the dark under coarse grain.
-//   - Each code is a long exposure, smeared on through the hours it belongs to. The six tracks are one
-//     trail of light from the time it leaves to the time it gets in, with the train or plane as far along
-//     as it really is.
+//   - That light lies in folds, each with a hot edge, breaking up into the dark dot by dot. The six tracks
+//     are woven through the two codes, one trail from the time it leaves to the time it gets in, with the
+//     train or plane as far along as it really is.
 //
 // Drawn from the live screen's summary plus your saved trip, if there is one: whose trip it is and their
 // photo, coach and seat, the stop you get off at.
@@ -60,10 +60,9 @@ export async function renderShareImage(s) {
   const t1 = Math.max(t0, Date.parse(s.gets || "") || t0);
 
   const hours = lights(t0, t1, from, to);
-  aura(x, hours);
+  folds(x, hours);
 
-  // The two codes, as wide as the poster. Each is a long exposure: it smears on through the hours it
-  // belongs to, every layer in the light of its moment, and burns white where it stands
+  // The two codes, as wide as the poster
   const size = Math.min(...[s.fromCode, s.toCode].map((c) => shrink(x, c || "", W - 2 * 56, (n) => F(n, 800), 408, 150)));
   const cap = size * 0.72;
   const y0 = 172 + cap + (408 * 0.72 - cap) * 0.7; // smaller ones stand a little lower, nearer the middle
@@ -72,8 +71,6 @@ export async function renderShareImage(s) {
   const [one, two] = [s.fromCode || "", s.toCode || ""];
   const place = (word, left, y) => [...word].map((c, i) => [c, left + x.measureText(word.slice(0, i + 1)).width - x.measureText(c).width, y]);
   const [first, second] = [place(one, 56 - size * 0.02, y0), place(two, W - 56 + size * 0.02 - x.measureText(two).width, y1)];
-  smear(x, first, size, hours, 0, 0.55, [250, 520]);
-  smear(x, second, size, hours, 0.45, 1, [-210, 430]);
 
   // The tracks: one trail of light from the time it leaves to the time it gets in
   const [a, b] = [[84, 1004], [W - 84, 1004]];
@@ -136,41 +133,46 @@ function loud(rgb) {
   return hex(`rgb(${c.map((v) => Math.round(lo * 0.3 + ((v - lo) / (hi - lo || 1)) * (252 - lo * 0.3))).join(",")})`);
 }
 
-/** The dark, and what glows in it: great soft lights of those hours, hot in the middle. */
-function aura(x, hours) {
-  x.fillStyle = DARK;
-  x.fillRect(0, 0, W, H);
-  x.globalCompositeOperation = "screen";
-  for (const [px, py, r, k, c, o] of [[0.86, 0.02, 620, 0, 0, 1], [0.05, 0.2, 560, 0.15, 2, 0.95], [1, 0.42, 520, 0.5, 1, 0.75], [0, 0.6, 600, 0.6, 0, 0.9], [0.72, 0.76, 560, 1, 2, 0.95], [0.3, 0.04, 330, 0.05, 1, 0.55]]) {
-    const q = x.createRadialGradient(px * W, py * H, 0, px * W, py * H, r);
-    const hot = hours[Math.round(k * 6)][c];
-    [[0, o], [0.4, o * 0.55], [0.75, o * 0.14], [1, 0]].forEach(([at, v]) => q.addColorStop(at, alpha(hot, v)));
-    x.fillStyle = q;
-    x.fillRect(0, 0, W, H);
-  }
-  x.globalCompositeOperation = "source-over";
-}
-
-/** A word dragged through the hours k0 to k1, by [dx, dy], the last layer first. */
-function smear(x, letters, size, hours, k0, k1, [dx, dy]) {
-  const n = 170;
-  x.save();
-  x.font = F(size, 800);
-  x.lineWidth = 2;
-  for (let i = n; i > 0; i--) {
-    const k = i / n;
-    const [u, v] = [dx * Math.sin(k * 1.9) * k, dy * k ** 1.25];
-    const lit = hue(hours, k0 + (k1 - k0) * k, 0.5 + 0.5 * Math.sin(k * 9 + 0.6));
-    // Out through violet, then into the dark: straight to black, an orange is a brown
-    x.fillStyle = mix(hex(mix(lit, "#4a10d0", Math.min(0.85, Math.max(0, k - 0.3) * 1.9))), DARK, Math.min(1, Math.max(0, k - 0.45) * 1.8));
-    for (const [c, px, py] of letters) x.fillText(c, px + u, py + v);
-    // Now and then a layer shows its edge, as a strobe would
-    if (i % 17 === 0) {
-      x.strokeStyle = `rgba(255,255,255,${0.42 * (1 - k)})`;
-      for (const [c, px, py] of letters) x.strokeText(c, px + u, py + v);
+/**
+ * The ground: folds of light in the dark, each with one hot edge and falling off from it into grain, in the
+ * colours of the hours from top to bottom. Worked out dot by dot, so the light breaks up instead of fading.
+ */
+function folds(x, hours) {
+  const [w, h] = [W / 1.5, H / 1.5];
+  const c = Object.assign(document.createElement("canvas"), { width: w, height: h });
+  const y = c.getContext("2d");
+  const d = y.createImageData(w, h);
+  const rgb = (v) => [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));
+  const steps = 64;
+  // For each height: its own colour, the one at its side, and the one that burns at the edge
+  const inks = Array.from({ length: steps }, (_, i) => [0, 0.5, 1].map((u) => rgb(hue(hours, i / (steps - 1), u))));
+  const dark = rgb(DARK);
+  let n = 17;
+  let o = 0;
+  for (let py = 0; py < h; py++)
+    for (let px = 0; px < w; px++) {
+      const [u, v] = [px / w, py / h];
+      // Bent twice over, so the folds swing round the letters like cloth
+      const a = v * 2.1 + 0.34 * Math.sin(u * 3.1 + v * 1.7 + 0.4) + 0.16 * Math.sin(u * 5.3 - v * 4.2);
+      const b = u * 0.95 + 0.22 * Math.sin(a * 2.6);
+      const t = a * 1.62 + b * 1.5 + 0.28;
+      const f = t - Math.floor(t); // 0 at the hot edge, 1 just before the next
+      n = (n * 16807) % 2147483647;
+      const r = n / 2147483647 - 0.5;
+      const soft = Math.min(1, f / 0.02); // the edge itself, not stepped
+      const lit = Math.max(0, Math.min(1, (1 - f) ** 1.7 + r * 0.62 * (0.35 + f))) * soft + (1 - soft) * 0.02;
+      const at = Math.max(0, Math.min(steps - 1, Math.round((v * 1.08 + (u - 0.5) * 0.16 + r * 0.05) * (steps - 1))));
+      const [own, side, hot] = inks[at];
+      const heat = Math.max(0, 1 - f / 0.4);
+      for (let q = 0; q < 3; q++) {
+        const tone = heat > 0 ? side[q] + (hot[q] - side[q]) * heat : own[q] + (side[q] - own[q]) * Math.max(0, 1 - (f - 0.4) / 0.35);
+        d.data[o++] = dark[q] + (tone - dark[q]) * lit + heat ** 7 * 95;
+      }
+      d.data[o++] = 255;
     }
-  }
-  x.restore();
+  y.putImageData(d, 0, 0);
+  x.imageSmoothingQuality = "high";
+  x.drawImage(c, 0, 0, W, H);
 }
 
 let speck = null;

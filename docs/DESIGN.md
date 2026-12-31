@@ -206,8 +206,9 @@ logo, the line a trip runs along, the tracks across every scene, the foot of a m
 arcs and the year film.
 
 The picture that goes with a shared trip (js/share-card.js) is a poster of that trip and no other, light in the dark under
-coarse grain. Its colours are the sky at each hour from leaving to getting in; each code smears on through its own hours
-like a long exposure; the six tracks run from the one time to the other, with the train as far along as it is.
+coarse grain. Its colours are the sky at each hour from leaving to getting in, lying in folds with a
+hot edge that break up into the dark dot by dot; the six tracks are woven through the codes from the one time to the
+other, with the train as far along as it is. The codes stay plain white: no smears, and no Earth.
 
 Motion runs at the screen's full frame rate, always. It is never slowed or stopped to save work while any of it can be
 seen, behind a sheet included; only what is wholly out of sight rests.
