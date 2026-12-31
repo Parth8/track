@@ -2,8 +2,8 @@
 // large): a poster of this one trip, never the same twice.
 //
 //   - Its colours are the light of the way, at its loudest: the sky where and when it leaves, through each
-//     hour between, to the sky where and when it gets in, glowing in the dark under coarse grain.
-//   - That light lies in folds, each with a hot edge, breaking up into the dark dot by dot. The six tracks
+//     hour between, to the sky where and when it gets in, glowing under fine grain.
+//   - That light lies in folds, each with a bright edge, corner to corner, under a fine grain. The six tracks
 //     are woven through the two codes, one trail from the time it leaves to the time it gets in, with the
 //     train or plane as far along as it really is.
 //
@@ -75,7 +75,7 @@ export async function renderShareImage(s) {
   // The tracks: one trail of light from the time it leaves to the time it gets in
   const [a, b] = [[84, 1004], [W - 84, 1004]];
   const way = path([a, [40, 860], [58, y1 - cap * 0.6], [190, y0 - cap * 0.04], [480, y0 - cap * 0.62], [820, y0 - cap * 0.72], [1012, y0 + cap * 0.08], [1040, y1 - cap * 0.4], [1034, 890], b]);
-  const wide = (k) => 10 + 84 * Math.sin(Math.PI * Math.min(1, Math.max(0, k))) ** 1.3;
+  const wide = (k) => 34 + 66 * Math.sin(Math.PI * Math.min(1, Math.max(0, k))) ** 1.2;
   const letters = (list) => {
     x.save();
     x.font = F(size, 800);
@@ -97,10 +97,10 @@ export async function renderShareImage(s) {
   grain(x);
 
   // What's said, where the light has gone out
-  const veil = x.createLinearGradient(0, 900, 0, H);
-  [[0, 0], [0.3, 0.62], [0.55, 0.9], [1, 0.97]].forEach(([at, o]) => veil.addColorStop(at, `rgba(7,5,28,${o})`));
+  const veil = x.createLinearGradient(0, 985, 0, H);
+  [[0, 0], [0.24, 0.46], [0.55, 0.64], [1, 0.76]].forEach(([at, o]) => veil.addColorStop(at, `rgba(7,5,28,${o})`));
   x.fillStyle = veil;
-  x.fillRect(0, 900, W, H - 900);
+  x.fillRect(0, 985, W, H - 985);
   const top = x.createLinearGradient(0, 0, 0, 170);
   [[0, 0.42], [1, 0]].forEach(([at, o]) => top.addColorStop(at, `rgba(10,8,60,${o})`));
   x.fillStyle = top;
@@ -134,46 +134,48 @@ function loud(rgb) {
 }
 
 /**
- * The ground: folds of light in the dark, each with one hot edge and falling off from it into grain, in the
- * colours of the hours from top to bottom. Worked out dot by dot, so the light breaks up instead of fading.
+ * The ground: folds of light laid over each other like silk, corner to corner, in the colours of the hours
+ * from top to bottom. Each has one bright edge and deepens from there into its own colour, never to black.
  */
 function folds(x, hours) {
-  const [w, h] = [W / 1.5, H / 1.5];
-  const c = Object.assign(document.createElement("canvas"), { width: w, height: h });
+  const c = Object.assign(document.createElement("canvas"), { width: W, height: H });
   const y = c.getContext("2d");
-  const d = y.createImageData(w, h);
+  const d = y.createImageData(W, H);
   const rgb = (v) => [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));
-  const steps = 64;
-  // For each height: its own colour, the one at its side, and the one that burns at the edge
-  const inks = Array.from({ length: steps }, (_, i) => [0, 0.5, 1].map((u) => rgb(hue(hours, i / (steps - 1), u))));
-  const dark = rgb(DARK);
+  const steps = 256;
+  // For each height: the shade it deepens to, its own colour, the one beside it, and the one at the edge
+  const inks = Array.from({ length: steps }, (_, i) => {
+    const k = i / (steps - 1);
+    const own = hue(hours, k);
+    return [hex(mix(mixed(own, "#2a0fa8", 0.45), DARK, 0.34)), own, hue(hours, k, 0.5), hue(hours, k, 1)].map(rgb);
+  });
+  const smooth = (v) => ((v = Math.max(0, Math.min(1, v))), v * v * (3 - 2 * v));
   let n = 17;
   let o = 0;
-  for (let py = 0; py < h; py++)
-    for (let px = 0; px < w; px++) {
-      const [u, v] = [px / w, py / h];
-      // Bent twice over, so the folds swing round the letters like cloth
+  for (let py = 0; py < H; py++)
+    for (let px = 0; px < W; px++) {
+      const [u, v] = [px / W, py / H];
       const a = v * 2.1 + 0.34 * Math.sin(u * 3.1 + v * 1.7 + 0.4) + 0.16 * Math.sin(u * 5.3 - v * 4.2);
       const b = u * 0.95 + 0.22 * Math.sin(a * 2.6);
       const t = a * 1.62 + b * 1.5 + 0.28;
-      const f = t - Math.floor(t); // 0 at the hot edge, 1 just before the next
+      const f = t - Math.floor(t); // 0 at the bright edge, 1 just before the next
       n = (n * 16807) % 2147483647;
-      const r = n / 2147483647 - 0.5;
-      const soft = Math.min(1, f / 0.02); // the edge itself, not stepped
-      const lit = Math.max(0, Math.min(1, (1 - f) ** 1.7 + r * 0.62 * (0.35 + f))) * soft + (1 - soft) * 0.02;
-      const at = Math.max(0, Math.min(steps - 1, Math.round((v * 1.08 + (u - 0.5) * 0.16 + r * 0.05) * (steps - 1))));
-      const [own, side, hot] = inks[at];
-      const heat = Math.max(0, 1 - f / 0.4);
+      const at = Math.max(0, Math.min(steps - 1, Math.round((v * 1.05 + (u - 0.5) * 0.18 + (n / 2147483647 - 0.5) * 0.02) * (steps - 1))));
+      const [deep, own, side, hot] = inks[at];
+      const [k1, k2, k3] = [smooth(1 - f / 0.3), smooth(1 - (f - 0.16) / 0.5), smooth(1 - (f - 0.42) / 0.62)];
+      const edge = smooth(f / 0.016); // where one lies over the next, not stepped
       for (let q = 0; q < 3; q++) {
-        const tone = heat > 0 ? side[q] + (hot[q] - side[q]) * heat : own[q] + (side[q] - own[q]) * Math.max(0, 1 - (f - 0.4) / 0.35);
-        d.data[o++] = dark[q] + (tone - dark[q]) * lit + heat ** 7 * 95;
+        let tone = deep[q] + (own[q] - deep[q]) * k3;
+        tone += (side[q] - tone) * k2 * 0.85;
+        tone += (hot[q] - tone) * k1;
+        d.data[o++] = deep[q] + (tone - deep[q]) * edge;
       }
       d.data[o++] = 255;
     }
   y.putImageData(d, 0, 0);
-  x.imageSmoothingQuality = "high";
-  x.drawImage(c, 0, 0, W, H);
+  x.drawImage(c, 0, 0);
 }
+const mixed = (a, b, k) => hex(mix(a, b, k));
 
 let speck = null;
 /** Coarse grain, light and dark alike, over all of the picture but its words. */
@@ -192,6 +194,7 @@ function grain(x) {
   }
   x.save();
   x.globalCompositeOperation = "overlay";
+  x.globalAlpha = 0.42;
   x.fillStyle = x.createPattern(speck, "repeat");
   x.fillRect(0, 0, W, H);
   x.restore();

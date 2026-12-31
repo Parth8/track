@@ -205,9 +205,8 @@ the app. A tap skips it. The name is in `DAWN`, gold into rose, never white.
 logo, the line a trip runs along, the tracks across every scene, the foot of a main button, the globe's
 arcs and the year film.
 
-The picture that goes with a shared trip (js/share-card.js) is a poster of that trip and no other, light in the dark under
-coarse grain. Its colours are the sky at each hour from leaving to getting in, lying in folds with a
-hot edge that break up into the dark dot by dot; the six tracks are woven through the codes from the one time to the
+The picture that goes with a shared trip (js/share-card.js) is a poster of that trip and no other, full of colour. Its colours are the sky at each hour from leaving to getting in, lying in folds like silk
+from corner to corner (no black holes) under a fine grain; the six tracks are woven through the codes from the one time to the
 other, with the train as far along as it is. The codes stay plain white: no smears, and no Earth.
 
 Motion runs at the screen's full frame rate, always. It is never slowed or stopped to save work while any of it can be
