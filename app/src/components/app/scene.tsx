@@ -234,16 +234,10 @@ function watchOut(el: SVGSVGElement) {
     const { covered, resting } = document.documentElement.dataset;
     const on = near && covered == null && resting == null;
     el.toggleAttribute("data-away", !on);
-    clearInterval(turn);
-    if (on && el.querySelector("animateMotion")) turn = setInterval(step, 50);
+    on ? el.unpauseAnimations() : el.pauseAnimations(); // (at every frame: fewer looks jagged)
   };
-  // The little trains and planes are moved on 20 times a second, not at every frame: a page left open
-  // otherwise repaints itself all day
-  let turn: ReturnType<typeof setInterval> | undefined;
-  const step = () => document.hidden || el.setCurrentTime(el.getCurrentTime() + 0.05);
-  el.pauseAnimations();
   const eye = new IntersectionObserver(([e]) => ((near = e.isIntersecting), look()));
   eye.observe(el);
   document.addEventListener("covered", look);
-  return () => (clearInterval(turn), eye.disconnect(), document.removeEventListener("covered", look));
+  return () => (eye.disconnect(), document.removeEventListener("covered", look));
 }

@@ -875,14 +875,13 @@ const start = (
       [boxW, boxH] = [width, height];
     },
     frame: (time) => {
-      if (last && time - last < 30) return; // slow drifts: 30 a second is as smooth, for half the work
       const dt = Math.min(time - (last || time), 100) / 1000;
       last = time;
       clock += dt * (options.speed ?? 1);
       draw(dt);
       // Long frames, a second of them: render fewer pixels.
       frames += 1;
-      slow += dt > 0.048 ? 1 : 0;
+      slow += dt > 0.024 ? 1 : 0;
       if (frames >= 60) {
         if (slow > 45 && auto > 0.5) {
           auto = Math.max(0.5, auto * 0.75);
