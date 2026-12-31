@@ -211,9 +211,9 @@ function Profile({ v, bare }: { v: any; bare?: boolean }) {
 function Fold({ title, preview, children, open, onOpen, start }: { title: string; preview?: React.ReactNode; children: React.ReactNode; open?: boolean; onOpen?: (o: boolean) => void; start?: boolean }) {
   return (
     <Accordion type="single" collapsible defaultValue={start ? "x" : undefined} {...(onOpen ? { value: open ? "x" : "", onValueChange: (x: string) => onOpen(!!x) } : {})}>
-      <AccordionItem value="x" className="rounded-3xl border-0 bg-card px-5 shadow-[0_1px_2px_oklch(0.3_0.04_262/5%),0_8px_24px_oklch(0.3_0.04_262/5%)] dark:border dark:shadow-none">
-        <AccordionTrigger className="items-center py-4 hover:no-underline">
-          <span className="min-w-0"><span className="block text-base font-bold tracking-tight">{title}</span>{preview ? <span className="block text-[0.8125rem] font-normal text-muted-foreground">{preview}</span> : null}</span>
+      <AccordionItem value="x" className="rounded-3xl border-0 bg-card px-5 shadow-[0_1px_2px_oklch(0.3_0.04_262/6%),0_10px_28px_-6px_oklch(0.3_0.06_262/12%)] dark:shadow-none">
+        <AccordionTrigger className="items-center py-5 hover:no-underline">
+          <span className="min-w-0"><span className="block text-base font-semibold tracking-tight">{title}</span>{preview ? <span className="block text-[0.8125rem] font-normal text-muted-foreground">{preview}</span> : null}</span>
         </AccordionTrigger>
         <AccordionContent className="pb-5 text-[0.9375rem]">{children}</AccordionContent>
       </AccordionItem>

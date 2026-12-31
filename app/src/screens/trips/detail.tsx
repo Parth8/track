@@ -263,7 +263,7 @@ function Actions({ j, past, close }: { j: any; past: boolean; close: () => void 
     close();
     toast(`Deleted ${flightNo(j.no)} on ${shortDay(boardDay(j))}`, { label: "Undo", run: undo });
   };
-  const act = (I: any, text: string, run: () => void) => <Button variant="secondary" size="lg" className="bg-card" onClick={run}><I />{text}</Button>;
+  const act = (I: any, text: string, run: () => void) => <Button variant="secondary" size="lg" className="bg-card px-3! max-[23.5rem]:text-[0.9375rem]" onClick={run}><I />{text}</Button>;
   return (
     <div className="grid grid-cols-2 gap-2 pt-2">
       {act(ShareIcon, "Share trip", () => void shareTrip(j))}

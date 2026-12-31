@@ -171,9 +171,9 @@ export async function renderShareImage(s) {
   const nameY = ry + 84;
   ctx.fillStyle = "rgba(255,255,255,0.82)";
   ctx.font = F(32, 600);
-  ctx.fillText(fit(ctx, s.fromName || "", half + 40), px + 56, nameY);
+  ctx.fillText(fit(ctx, s.fromName || "", (pw - 112) / 2 - 16), px + 56, nameY);
   ctx.textAlign = "right";
-  ctx.fillText(fit(ctx, s.toName || "", half + 40), px + pw - 56, nameY);
+  ctx.fillText(fit(ctx, s.toName || "", (pw - 112) / 2 - 16), px + pw - 56, nameY);
   ctx.textAlign = "left";
   ctx.fillStyle = "#ffffff";
   timeText(ctx, s.fromTime, px + 56, nameY + 66, "left");

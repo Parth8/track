@@ -10,13 +10,14 @@ export const videoKind = () => typeof VideoEncoder === "function" || !!liveKind(
 
 export const [WIDE, HIGH, FPS] = [1080, 1920, 60];
 const RATE = 15e6; // the most it may use a second: moving grain and fine lines need it; still moments take far less
+const rateFor = (seconds) => Math.round(Math.min(RATE, 1e9 / seconds)); // about 125 MB at most: it is put together in the phone's memory
 
 /** The best H.264 this phone will make: High, else Main, else Baseline, at the level 1080p60 needs. Null when none. */
-async function best() {
+async function best(seconds) {
   if (typeof VideoEncoder !== "function") return null;
   for (const hardwareAcceleration of ["prefer-hardware", "no-preference"])
     for (const codec of ["avc1.64002A", "avc1.4D402A", "avc1.42E02A"]) {
-      const config = { codec, width: WIDE, height: HIGH, framerate: FPS, bitrate: RATE, bitrateMode: "variable", latencyMode: "quality", hardwareAcceleration, avc: { format: "avc" } };
+      const config = { codec, width: WIDE, height: HIGH, framerate: FPS, bitrate: rateFor(seconds), bitrateMode: "variable", latencyMode: "quality", hardwareAcceleration, avc: { format: "avc" } };
       const ok = await VideoEncoder.isConfigSupported(config).catch(() => null);
       if (ok?.supported) return config;
     }
@@ -30,7 +31,7 @@ const breath = () => new Promise((ok) => setTimeout(ok, 0));
  * its time over it. on(0..1): how far it has got. → the video, or null when signal stopped it.
  */
 export async function film(canvas, seconds, draw, { on, signal } = {}) {
-  const config = await best();
+  const config = await best(seconds);
   if (!config) return live(canvas, seconds, draw, { on, signal });
   const { ArrayBufferTarget, Muxer } = await import("mp4-muxer");
   const target = new ArrayBufferTarget();
@@ -71,7 +72,7 @@ async function live(canvas, seconds, draw, { on, signal }) {
   const type = liveKind();
   if (!type) throw new Error("no way to make a video");
   await draw(0);
-  const rec = new MediaRecorder(canvas.captureStream(FPS), { mimeType: type, videoBitsPerSecond: RATE });
+  const rec = new MediaRecorder(canvas.captureStream(FPS), { mimeType: type, videoBitsPerSecond: rateFor(seconds) });
   const parts = [];
   rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
   const ended = new Promise((ok, no) => ((rec.onstop = ok), (rec.onerror = no)));

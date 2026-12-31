@@ -15,7 +15,7 @@ export function Tiles({ list }: { list: Tile[] }) {
       {l.map(({ Icon, value, label, tone = "plain", big }, i) => (
         <li key={label} className={cn(big && "relative isolate col-span-2 overflow-hidden sm:col-span-3 lg:col-span-2", i === l.length - 1 && (l.length % 2 === 1) !== !!l[0].big && "max-sm:col-span-2", i === l.length - 1 && (l.length - (l[0].big ? 1 : 0)) % 3 === 2 && "sm:col-span-2", tone !== "plain" && i === l.length - 1 && ((l.length - (l[0].big ? 1 : 0)) % 2 ? "lg:col-span-2" : "lg:col-span-1"), "flex min-w-0 flex-col rounded-3xl", tone === "plain" ? "p-4" : big ? "min-h-44 p-5" : "min-h-36 p-5", TONE[tone], tone !== "plain" && !big && "hue-soft")}>
           {big ? <Ribbon className="opacity-90 inset-y-0 right-0 -z-10 h-full w-2/3" /> : null}{tone === "plain" ? <Icon aria-hidden className="size-5" /> : <span aria-hidden className={"sticker mb-auto size-10! rounded-xl! [&>svg]:size-5!"}><Icon /></span>}
-          <b className={cn("mt-2 block", tone === "plain" ? "tn text-2xl leading-tight font-bold tracking-tight" : "poster pt-1 text-[1.75rem] leading-tight", big && "text-7xl leading-none")}>{value}</b>
+          <b className={cn("mt-2 block", tone === "plain" ? "tn text-[min(1.5rem,5.6vw)] leading-tight font-bold tracking-tight" : "poster pt-1 text-[1.75rem] leading-tight", big && "text-7xl leading-none")}>{value}</b>
           <span className="block text-sm leading-snug font-medium">{label}</span>
         </li>
       ))}

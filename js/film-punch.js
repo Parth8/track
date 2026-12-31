@@ -119,7 +119,7 @@ export function arrive(x, e) {
     // The line above goes over them, and each jumps as it's passed
     const head = both(k) * 1000;
     return each(x, text, px, py, (i, at, w) => {
-      const since = (head - at - w / 2) / 420;
+      const since = (head - at - w / 2) / 420 + Math.max(0, t - e.takes);
       return since <= 0 ? { see: 0 } : { dy: -120 * Math.exp(-since * 3.4) * Math.abs(Math.cos(since * 6)), sy: 1 + 0.35 * Math.exp(-since * 5), see: since * 9 };
     });
   }
@@ -143,7 +143,7 @@ export function arrive(x, e) {
     x.beginPath();
     x.rect(0, py - 300, W, 400);
     x.clip();
-    for (let i = Math.max(0, Math.floor(pos) - 1); i <= Math.min(reel.length - 1, Math.ceil(pos) + 1); i++) {
+    for (let i = k < 1 ? Math.max(0, Math.floor(pos) - 1) : reel.length - 1; i <= Math.min(reel.length - 1, Math.ceil(pos) + 1); i++) {
       const mine = i === reel.length - 1;
       fit(x, reel[i], size, VOICE, 936);
       x.fillStyle = mine ? color : TRACKS[i % 6];
@@ -157,6 +157,7 @@ export function arrive(x, e) {
 /** Sparks out of a point, in the colours of the tracks. */
 export function burst(x, cx, cy, t, count, reach = 620) {
   if (t <= 0 || t > 1.5) return;
+  const was = x.globalAlpha; // (a card on its way out is fading as a whole)
   x.lineCap = "round";
   for (let i = 0; i < count; i++) {
     const a = (i / count) * TAU + rnd(i) * 0.5;
@@ -165,7 +166,7 @@ export function burst(x, cx, cy, t, count, reach = 620) {
     const k = out(t / life);
     const tail = out(Math.max(0, t - 0.09) / life);
     const fall = 260 * t * t;
-    x.globalAlpha = clamp((life - t) / 0.35);
+    x.globalAlpha = was * clamp((life - t) / 0.35);
     if (x.globalAlpha <= 0) continue;
     x.strokeStyle = TRACKS[i % 6];
     x.lineWidth = 8 + rnd(i + 20) * 12;
@@ -174,13 +175,14 @@ export function burst(x, cx, cy, t, count, reach = 620) {
     x.lineTo(cx + Math.cos(a) * far * k, cy + Math.sin(a) * far * k * 0.8 + fall);
     x.stroke();
   }
-  x.globalAlpha = 1;
+  x.globalAlpha = was;
 }
 
 /** Lines rushing past, at an angle, as fast as `speed` (0 to 1). */
 export function rush(x, H, bleed, t, angle, speed, ink = "#ffffff") {
   if (speed <= 0.01) return;
   const L = Math.hypot(W + 2 * bleed, H);
+  const was = x.globalAlpha;
   x.save();
   x.translate(W / 2, H / 2);
   x.rotate(angle);
@@ -190,7 +192,7 @@ export function rush(x, H, bleed, t, angle, speed, ink = "#ffffff") {
     const long = (120 + rnd(i) * 420) * speed;
     const fast = 1500 + rnd(i + 40) * 2600;
     const px = L / 2 - ((t * fast + rnd(i + 80) * L * 1.6) % (L * 1.6)) + L * 0.3;
-    x.globalAlpha = (0.12 + rnd(i + 11) * 0.3) * speed;
+    x.globalAlpha = was * (0.12 + rnd(i + 11) * 0.3) * speed;
     x.lineWidth = 3 + rnd(i + 31) * 7;
     x.beginPath();
     x.moveTo(px, (rnd(i + 7) - 0.5) * L);
@@ -202,6 +204,7 @@ export function rush(x, H, bleed, t, angle, speed, ink = "#ffffff") {
 
 /** One word again and again, rows sliding against each other: a wall to stand something in front of. */
 export function wall(x, text, H, bleed, t, ink, see, size = 250) {
+  const was = x.globalAlpha;
   fit(x, text, size, VOICE, 9999);
   const w = x.measureText(`${text}  `).width;
   x.textAlign = "left";
@@ -209,10 +212,10 @@ export function wall(x, text, H, bleed, t, ink, see, size = 250) {
   for (let r = 0; r * size * 0.98 < H + size; r++) {
     const way = r % 2 ? 1 : -1;
     const off = (((t * 90 * way + r * w * 0.37) % w) + w) % w;
-    x.globalAlpha = see * out((t - r * 0.05) / 0.4);
+    x.globalAlpha = was * see * out((t - r * 0.05) / 0.4);
     for (let px = -bleed - w + off; px < W + bleed; px += w) x.fillText(text, px, r * size * 0.98 + size * 0.6);
   }
-  x.globalAlpha = 1;
+  x.globalAlpha = was;
 }
 
 /** The sky at an hour, in a circle: the sun and the moon going round, day turning to night and back. */
@@ -221,6 +224,7 @@ export function skyAt(x, cx, cy, r, hour, t) {
   const day = clamp(0.5 - Math.cos((hour / 24) * TAU) * 0.75);
   const edge = clamp(1 - Math.abs(day - 0.5) * 2.2);
   const blend = (a, b, k) => `rgb(${[1, 3, 5].map((i) => Math.round(lerp(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), k))).join(",")})`;
+  const was = x.globalAlpha;
   x.save();
   x.beginPath();
   x.arc(cx, cy, r, 0, TAU);
@@ -237,10 +241,10 @@ export function skyAt(x, cx, cy, r, hour, t) {
   x.fillRect(cx - r, cy, 2 * r, r);
   x.fillStyle = "#fff";
   for (let i = 0; i < 40; i++) {
-    x.globalAlpha = (1 - day) * (0.4 + 0.5 * rnd(i + 3)) * (0.7 + 0.3 * Math.sin(t * 3 + i));
+    x.globalAlpha = was * (1 - day) * (0.4 + 0.5 * rnd(i + 3)) * (0.7 + 0.3 * Math.sin(t * 3 + i));
     x.fillRect(cx + (rnd(i) - 0.5) * 2 * r, cy + (rnd(i + 60) - 0.5) * 2 * r, 5, 5);
   }
-  x.globalAlpha = 1;
+  x.globalAlpha = was;
   for (const [a, size, ink, halo] of [[phi, 0.17, INK.sun, "rgba(255,210,63,.3)"], [phi + Math.PI, 0.13, "#f4f1ff", "rgba(244,241,255,.16)"]]) {
     const [u, v] = [cx + Math.sin(a) * r * 0.66, cy - Math.cos(a) * r * 0.66];
     for (const [s, c] of [[size * 1.7, halo], [size, ink]]) (x.beginPath(), x.arc(u, v, r * s, 0, TAU), (x.fillStyle = c), x.fill());

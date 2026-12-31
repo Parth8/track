@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowRightIcon, BookmarkIcon, InfoIcon, PlaneIcon, ScanLineIcon, TicketIcon, TrainFrontIcon } from "lucide-react";
+import { ArrowRightIcon, BookmarkIcon, ChevronRightIcon, InfoIcon, PlaneIcon, ScanLineIcon, TicketIcon, TrainFrontIcon } from "lucide-react";
 import { dayShift, duration, flightNo, IST } from "~/util.js";
 import { ApiError } from "~/api.js";
 import { addJourney, boardDay, isFlight, journeyById, savedAlready, updateJourney } from "~/journeys.js";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel, FieldSeparator } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -57,7 +58,7 @@ function Add({ train, o, close, title, touched }: { train: any; o: AddWith; clos
   };
   return (
     <div className="flex flex-col gap-5" onInput={() => (touched.current = true)}>
-      {chosen ? (
+      {chosen?.halts ? <RunDetails run={chosen} saved={saved} /> : chosen ? (
         <TrainDetails base={chosen} saved={saved} back={!train && !chosen.booking ? () => (setAgain({ from: chosen.from.code, to: chosen.to.code, date: boardDay(chosen) }), choose(null)) : undefined} />
       ) : (
         <>
@@ -140,7 +141,7 @@ function FindTrain({ pnr: given, pre, found }: { pnr?: string; pre: { from?: str
         {err ? <FieldError>{err}</FieldError> : null}
         <Button type="submit" size="lg" variant="secondary" disabled={got === "wait"}>{got === "wait" ? <Spinner /> : null}Find my train<ArrowRightIcon /></Button>
       </form>
-      <div ref={out} aria-live="polite" className="flex flex-col gap-3 empty:hidden">
+      <div ref={out} className="flex flex-col gap-3 empty:hidden">
         {got === "wait" ? <Wait /> : null}
         {got === "changed" ? <Fine>You changed the search. Tap Find my train again.</Fine> : null}
         {got?.fail ? <Fine>{got.fail}</Fine> : null}
@@ -148,7 +149,7 @@ function FindTrain({ pnr: given, pre, found }: { pnr?: string; pre: { from?: str
         {got?.trains?.length ? (
           <>
             {got.note ? <Fine>{got.note}</Fine> : null}
-            <h3 className="font-semibold">Which one is yours?</h3>
+            <h3 role="status" className="font-semibold">{got.trains.length === 1 ? "One train. Is it yours?" : `${got.trains.length} trains. Which one is yours?`}</h3>
             <ol className="flex flex-col gap-2">{got.trains.map((t: any) => <li key={`${t.number}${t.dep}`}><TrainPick t={t} from={from!} to={to!} onClick={() => found(tripFromTrain(t))} /></li>)}</ol>
           </>
         ) : null}
@@ -200,6 +201,29 @@ async function seatMayChange(j: any) {
   const was: any = savedAlready(j);
   const [a, b] = [was, j].map((x) => [x?.coach, x?.seat].filter(Boolean).join(" "));
   return !a || !b || a === b || ask({ title: "You already have this trip", body: `It's saved with seat ${a}. Change it to ${b}? For someone travelling with you, choose whose trip it is instead.`, action: `Change to ${b}` });
+}
+
+/** A train you were already looking at: only where you board and get off is left to say. */
+function RunDetails({ run, saved }: { run: any; saved: (j: any) => void }) {
+  const [a, setA] = React.useState(run.from);
+  const [b, setB] = React.useState(run.to);
+  const h: any[] = run.halts;
+  const at = (code: string) => h.findIndex((x) => x.code === code);
+  const [from, to] = [h[at(a)], h[at(b)]];
+  const pick = (id: string, label: string, value: string, set: (c: string) => void, list: any[]) => (
+    <Field><FieldLabel htmlFor={id}>{label}</FieldLabel><NativeSelect id={id} value={value} onChange={(e) => set(e.target.value)}>{list.map((x) => <NativeSelectOption key={x.code} value={x.code}>{x.name}</NativeSelectOption>)}</NativeSelect></Field>
+  );
+  const base = {
+    no: run.no, name: run.name, startDate: run.startDate, from: { code: from.code, name: from.name }, to: { code: to.code, name: to.name }, dep: from.dep, arr: to.arr,
+    schedMin: Math.round((Date.parse(to.arr) - Date.parse(from.dep)) / 60000), km: to.km - from.km || null,
+  };
+  return (
+    <div className="flex flex-col gap-5">
+      {pick("run-from", "Board at", a, (c) => (setA(c), at(c) >= at(b) && setB(h[at(c) + 1].code)), h.slice(0, -1))}
+      {pick("run-to", "Get off at", b, setB, h.slice(at(a) + 1))}
+      <TrainDetails base={base} saved={saved} />
+    </div>
+  );
 }
 
 function TrainDetails({ base: j, editing, saved, back }: { base: any; editing?: boolean; saved: (j: any) => void; back?: () => void }) {
@@ -274,10 +298,11 @@ function FindFlight({ saved, scan }: { saved: (j: any) => void; scan: () => void
   };
   return (
     <>
-      <Item asChild variant="muted" className="press rounded-2xl p-4">
+      <Item asChild className="press rounded-2xl border-0 bg-card p-4">
         <button type="button" onClick={scan} className="text-left">
           <ItemMedia variant="icon" className="size-11 rounded-2xl border-0 bg-flight-soft text-flight-foreground"><ScanLineIcon className="size-5" /></ItemMedia>
           <ItemContent><ItemTitle className="text-base">Add from a boarding pass</ItemTitle><ItemDescription>Scan it, or pick a PDF or photo. Old ones work too</ItemDescription></ItemContent>
+          <ChevronRightIcon aria-hidden className="size-5 text-muted-foreground" />
         </button>
       </Item>
       <FieldSeparator className="my-1 *:data-[slot=field-separator-content]:bg-background">or by flight number</FieldSeparator>

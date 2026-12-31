@@ -35,7 +35,7 @@ export function Globe({ past: all, year, pick }: { past: any[]; year: string; pi
   const kinds = new Set(got.routes.map((r) => r.kind));
   const trips = `${n} route${n === 1 ? "" : "s"}, on the earth as it's lit right now`;
   return (
-    <Card data-theme="dark" role="region" aria-label="Your travel globe" className="relative h-[clamp(26rem,118vw,34rem)] justify-between gap-0 overflow-hidden border-0 bg-[#04060d] p-5 text-white shadow-none ring-0">
+    <Card data-theme="dark" role="region" aria-label="Your travel globe" className="relative h-[clamp(26rem,118vw,34rem)] justify-between gap-0 overflow-hidden rounded-3xl border-0 bg-[#04060d] p-5 text-white shadow-none ring-0">
       <div ref={box} className="absolute inset-0 [&_canvas]:size-full [&_canvas]:cursor-grab [&_canvas]:touch-pan-y [&_canvas]:active:cursor-grabbing [&>div]:size-full" />
       <div className="pointer-events-none relative">
         <h2 className="poster text-3xl">Your travel globe</h2>
@@ -47,7 +47,7 @@ export function Globe({ past: all, year, pick }: { past: any[]; year: string; pi
           {kinds.size > 1 ? <p className="flex gap-4 font-medium"><span className="flex items-center gap-2"><i aria-hidden className="size-2.5 rounded-full bg-[var(--band-5)]" />Trains</span><span className="flex items-center gap-2"><i aria-hidden className="size-2.5 rounded-full bg-[var(--band-2)]" />Flights</span></p> : null}
           {got.missing ? <p className="mt-1 max-w-56 text-[0.8125rem] text-white/70">{got.missing} trip{got.missing === 1 ? " isn't" : "s aren't"} drawn. Track's map doesn't have {got.unknown.slice(0, 2).join(" or ")}{got.unknown.length > 2 ? `, and ${got.unknown.length - 2} more` : ""}.</p> : null}
         </div>
-        {n ? <Button size="lg" className="pointer-events-auto h-11 rounded-full border-0 bg-white/15 px-5 font-semibold text-white backdrop-blur-xl hover:bg-white/25" onClick={() => import("./earth").then((m) => m.openTravels(all, year), () => toast("The 3D globe needs a connection the first time."))}><ExpandIcon />See it in 3D</Button> : null}
+        {n ? <Button size="lg" className="pointer-events-auto h-11 rounded-full border-0 bg-white/15 bg-none px-5 font-semibold text-white backdrop-blur-xl hover:bg-white/25" onClick={() => import("./earth").then((m) => m.openTravels(all, year), () => toast("The 3D globe needs a connection the first time."))}><ExpandIcon />See it in 3D</Button> : null}
       </div>
     </Card>
   );

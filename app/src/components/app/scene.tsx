@@ -179,7 +179,7 @@ export function Scene({ of, part = "all", className }: { of: Place; part?: "all"
   React.useEffect(() => watchOut(svg.current!), []);
   return (
     <div aria-hidden data-scene={of} data-light={of === "hills" ? lightAt(+now) : undefined} className={cn("scene pointer-events-none overflow-hidden", part === "land" && "bg-none!", className)}>
-      <svg ref={svg} viewBox="0 0 1200 180" preserveAspectRatio="xMidYMax slice" className="absolute bottom-0 left-1/2 scene-land"><Part value={part}><Draw hour={now.getHours() + now.getMinutes() / 60} /></Part></svg>
+      <svg ref={svg} viewBox="0 0 1200 180" preserveAspectRatio="xMidYMax slice" className="absolute bottom-0 left-1/2 overflow-visible scene-land"><Part value={part}><Draw hour={now.getHours() + now.getMinutes() / 60} /></Part></svg>
     </div>
   );
 }

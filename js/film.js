@@ -30,7 +30,7 @@ const voice = (x, size) => (x.font = `700 ${size}px "Comfortaa Variable", "Geist
 export const VOICE = "voice"; // a weight for rise(), fit() : Comfortaa
 /** Words in the font set. Track's voice is drawn a little bolder than its boldest, as in the app (poster, index.css). */
 export const say = (x, text, px, py) => {
-  if (x.font.includes("Comfortaa")) {
+  if (x.font.includes("Comfortaa") && x.globalAlpha > 0.98) { // (half seen through, the outline would show inside the letters)
     x.strokeStyle = x.fillStyle;
     x.lineJoin = "round";
     x.lineWidth = parseFloat(/([\d.]+)px/.exec(x.font)[1]) * 0.05;
@@ -307,17 +307,18 @@ export function frame(x, { scene, prev, prevT = 60, t, H, C, mark = false, bleed
     ground(x, scene.bg, H, bleed, T, C);
     x.globalAlpha = 1;
   }
+  const said = Math.max(0, prevT - MORPH * 0.55); // as far as it had got: a card passed early doesn't give its answer away
   // A board that turns over keeps what it says until it does
   const stay = prev?.num && scene.enter === "flap";
-  if (stay && !s) words(x, prev, H, C, 60);
+  if (stay && !s) words(x, prev, H, C, said);
   if (prev && k < 0.5) {
     const gone = { ...was, t: Math.max(0, prevT - MORPH * 0.55), pts: line.pts };
     x.save();
     x.globalAlpha = 1 - both(k / 0.5);
-    if (!prev.keep) prev.under?.(x, gone); // (the next scene carries on with the same ball)
+    if (!prev.keep || !scene.under) prev.under?.(x, gone); // (the next scene carries on with the same ball)
     if (!into) prev.over?.(x, gone);
     x.translate(0, -90 * both(k / 0.5)); // its words lift away
-    if (!stay) words(x, prev, H, C, 60);
+    if (!stay) words(x, prev, H, C, said);
     x.restore();
   }
   const hit = hitOf(scene);
@@ -343,7 +344,8 @@ export function frame(x, { scene, prev, prevT = 60, t, H, C, mark = false, bleed
     stroke(x, line, 0, 1, width, null, tracks);
     x.globalAlpha = 1;
   } else {
-    const done = scene.fill ? lerp(prev ? (prev.fill ? prev.fill({ ...was, t: Math.max(0, prevT - MORPH * 0.55) }) : 1) : 0, scene.fill({ ...at, t: s }), both(k)) : 1;
+    const had = prev ? (prev.fill ? prev.fill({ ...was, t: said }) : 1) : 0;
+    const done = scene.fill ? lerp(had, scene.fill({ ...at, t: s }), both(k)) : prev ? lerp(had, 1, both(k)) : 1;
     if (done < 1 && scene.fill && scene.rest !== false) stroke(x, line, 0, 1, width, alpha(C[scene.ink || "mist"], 0.2 * k));
     stroke(x, line, 0, done, width, null, tracks);
     if (scene.rider) rider(x, line.pts, Math.max(0.01, done), scene.rider, C[scene.ink || "white"], C[scene.bg], (scene.ridden || 1.6) * (k < 1 && prev && !prev.rider ? k : 1));
@@ -504,10 +506,11 @@ export function scenes(S) {
           x.translate(p[0], p[1] - 46);
           x.scale(z, z);
           x.beginPath();
-          x.roundRect(-58, -30, 116, 58, 29);
+          font(x, 38, 800);
+          const wide = Math.max(116, x.measureText(code).width + 44);
+          x.roundRect(-wide / 2, -30, wide, 58, 29);
           x.fillStyle = a.C.white;
           x.fill();
-          font(x, 38, 800);
           x.fillStyle = a.C.night;
           x.textAlign = "center";
           x.fillText(code, 0, 13);
@@ -826,7 +829,9 @@ export function duel(D) {
           x.lineCap = "round";
           for (const [to, w, c] of [[980, 56, alpha(a.C[r.ink], 0.12)], [end, 56, col]]) ((x.strokeStyle = c), (x.lineWidth = w), x.beginPath(), x.moveTo(100, y), x.lineTo(to, y), x.stroke());
           rider(x, Array.from({ length: N }, (_, n) => [end - 10 - N + n, y]), 1, r.ride[i], a.C[r.ink], col, 1);
-          rise(x, name, 72, y - 64, 46, 700, a.C[r.ink], a.t - 0.2, { width: 480 });
+          font(x, 64, 800);
+          const room = 900 - x.measureText(text).width;
+          rise(x, name, 72, y - 64, fit(x, name, 46, 700, room), 700, a.C[r.ink], a.t - 0.2, { width: 2000 });
           font(x, 64, 800);
           rise(x, text, 1008 - x.measureText(text).width, y - 64, 64, 800, a.C[r.ink], a.t - 1.6, { width: 2000 });
         });

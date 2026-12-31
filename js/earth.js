@@ -99,6 +99,7 @@ export async function earth(size = "") {
   });
   return {
     draw({ w, h, cx, cy, r, lon, lat, sun }) {
+      if (gl.isContextLost()) return null;
       [w, h] = [Math.round(w), Math.round(h)];
       if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
       gl.viewport(0, 0, w, h);

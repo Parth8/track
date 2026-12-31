@@ -20,7 +20,7 @@ const badgeVariants = cva(
         late: "bg-warning-soft text-warning-foreground",
         bad: "bg-danger-soft text-danger-foreground",
         info: "bg-secondary text-secondary-foreground",
-        accent: "bg-primary/12 text-link",
+        accent: "bg-(--world-soft) text-link",
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         link: "text-link underline-offset-4 [a&]:hover:underline",
       },

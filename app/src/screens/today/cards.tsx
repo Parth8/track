@@ -38,7 +38,7 @@ export const Row = ({ Icon, title, sub, over, tint = "bg-accent text-accent-fore
 };
 
 export const FirstTrip = () => (
-  <Panel className="items-start gap-5 p-6" aria-labelledby="first-trip">
+  <Panel className="items-start gap-5" aria-labelledby="first-trip">
     <TrackMark className="size-20 shadow-lg" />
     <div>
       <h2 id="first-trip" className="poster text-3xl">Save your first trip</h2>

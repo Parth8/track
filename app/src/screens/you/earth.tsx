@@ -103,7 +103,7 @@ function Earth({ routes, title, legs = [], bar, close }: { routes: Route[]; titl
     api.on("select", turn);
     return () => void api.off("select", turn);
   }, [api, first]);
-  const glass = "rounded-full bg-black/45 text-white backdrop-blur-xl hover:bg-black/65 hover:text-white";
+  const glass = "rounded-full bg-black/45 bg-none text-white backdrop-blur-xl hover:bg-black/65 hover:text-white";
   const trips = routes.reduce((n, r) => n + r.trips, 0);
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden bg-[#02030a] text-white">

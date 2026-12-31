@@ -47,11 +47,11 @@ function AddPass({ trip, old, close, title }: { trip: any; old: boolean; close: 
     title(step.at === "camera" ? "Scan a boarding pass" : step.at === "review" ? (step.pass.parsed.legs.length > 1 ? `${step.pass.parsed.legs.length} flights on this pass` : "Is this right?") : step.at === "done" ? (added.current.length > 1 ? `${added.current.length} trips added` : "Trip added") : old ? "Add old boarding passes" : "Add a boarding pass");
   }, [step]);
 
-  const found = async (codes: any[]) => {
+  const found = async (codes: any[], typed = false) => {
     const pass = codes.find((c) => c.parsed);
     if (!pass) {
       go({ at: "start" });
-      return setErr(codes.length ? "That code isn't a boarding pass. Boarding pass codes start with the passenger's name." : "No boarding pass code found. Try the PDF from the airline's email, or a screenshot where the whole code shows.");
+      return setErr(typed ? "That isn't a boarding pass code. It starts with M1 or M2, then the passenger's name. Copy all of it." : codes.length ? "That code isn't a boarding pass. Boarding pass codes start with the passenger's name." : "No boarding pass code found. Try the PDF from the airline's email, or a screenshot where the whole code shows.");
     }
     setErr(null);
     go({ at: "reading", text: "Getting it ready…" });
@@ -76,7 +76,7 @@ function AddPass({ trip, old, close, title }: { trip: any; old: boolean; close: 
   return (
     <>
       <input ref={file} hidden type="file" accept="image/*,application/pdf,.pdf,.pkpass,application/vnd.apple.pkpass" onChange={(e) => (read(e.target.files?.[0]), (e.target.value = ""))} />
-      {step.at === "start" ? <Start old={old} err={err} pick={() => file.current?.click()} scan={() => (setErr(null), go({ at: "camera" }))} paste={(t) => found(readText(t))} /> : null}
+      {step.at === "start" ? <Start old={old} err={err} pick={() => file.current?.click()} scan={() => (setErr(null), go({ at: "camera" }))} paste={(t) => found(readText(t), true)} /> : null}
       {step.at === "reading" ? <p role="status" className="flex flex-col items-center gap-4 py-16 text-muted-foreground"><Spinner className="size-7 text-link" />{step.text}</p> : null}
       {step.at === "camera" ? <Camera found={(c) => ((last.current = "camera"), found([c]))} cancel={start} lost={() => (go({ at: "start" }), setErr("The camera isn't available. Allow it in your browser's settings, or choose a screenshot instead."))} /> : null}
       {step.at === "review" ? <Review key={step.pass.text} pass={step.pass} img={step.img} trip={trip} retry={start} close={close} done={(p, trips, unsaved) => (added.current.push(...trips), alive.current && go({ at: "done", p, trips, unsaved }))} /> : null}

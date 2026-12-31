@@ -295,12 +295,13 @@ async function ground(canvas, changed) {
 
 /* ---------- every trip, one after another ---------- */
 
-/** How long each leg gets, in seconds: longer the farther, all of them in about a minute however many there are. */
+/** How long each leg gets, in seconds: longer the farther, all of them in about a minute, a little more when there are hundreds. */
 export function paceOf(fars) {
   const want = fars.map((far) => 1.7 + Math.min(1.6, far) * 2.1);
   const all = want.reduce((a, b) => a + b, 0);
   const k = Math.min(1, 62 / all);
-  return want.map((s) => Math.max(0.55, s * k));
+  const least = Math.min(0.55, Math.max(0.2, 70 / fars.length));
+  return want.map((s) => Math.max(least, s * k));
 }
 const EARTH = 6371;
 const n0 = (n) => Math.round(n).toLocaleString("en-US");
@@ -906,6 +907,7 @@ export async function space(box, routes, inks, on) {
       try {
         return await filmed(c, mine.total - 0.05, async (t) => {
           if (tour !== mine) return;
+          if (earth.lost()) throw new Error("the phone took the picture's memory back"); // never a video of a frozen earth
           const dt = Math.max(0, t - mine.T) * 1000 || 1000 / FPS;
           born += dt;
           fly(dt);

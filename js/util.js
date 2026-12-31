@@ -247,7 +247,7 @@ const deg = (r) => (r * 180) / Math.PI;
 export function greatCircle(a, b, n = 64) {
   const [lon1, lat1, lon2, lat2] = [rad(a[0]), rad(a[1]), rad(b[0]), rad(b[1])];
   const d = 2 * Math.asin(Math.sqrt(Math.sin((lat2 - lat1) / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin((lon2 - lon1) / 2) ** 2));
-  if (d === 0) return [a, b];
+  if (d === 0) return Array.from({ length: n + 1 }, () => a); // (as many points as any other)
   const pts = [];
   for (let i = 0; i <= n; i++) {
     const f = i / n;

@@ -99,7 +99,16 @@ export function Presenter() {
 function Sheet({ it }: { it: Item }) {
   const onCloseAutoFocus = (e: Event) => {
     e.preventDefault();
-    if (!items.some((x) => x.open) && it.from?.isConnected) it.from.focus({ preventScroll: true });
+    // Back to what opened it; over another sheet, to that one
+    const under = items.some((x) => x.open) && [...document.querySelectorAll<HTMLElement>('[role="dialog"][data-state="open"]')].at(-1);
+    if (under) return void (under.contains(document.activeElement) || (under.querySelector<HTMLElement>("[data-title]") || under).focus({ preventScroll: true }));
+    if (it.from?.isConnected) it.from.focus({ preventScroll: true });
+  };
+  // The keyboard and the screen reader come along: to the title, unless a field in it has taken them already
+  const top = React.useRef<HTMLHeadingElement>(null);
+  const onOpenAutoFocus = (e: Event) => {
+    e.preventDefault();
+    if (!(e.target as HTMLElement)?.contains?.(document.activeElement)) top.current?.focus({ preventScroll: true });
   };
   const wide = useWide();
   const close = React.useCallback(() => dismiss(it.id), [it.id]);
@@ -156,8 +165,10 @@ function Sheet({ it }: { it: Item }) {
     );
   return (
     <Drawer open={it.open} onOpenChange={leave} repositionInputs={false}>
-      <DrawerContent onCloseAutoFocus={onCloseAutoFocus} className="max-h-[92dvh]! rounded-t-[1.75rem]! border-0!" {...(about ? {} : { "aria-describedby": undefined })}>
-        <DrawerTitle className={cn("px-6 pt-3 pb-3 text-left text-2xl font-bold tracking-tight", it.bare && "sr-only")}>{it.title}</DrawerTitle>
+      <DrawerContent onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} className="max-h-[92dvh]! rounded-t-[1.75rem]! border-0!" {...(about ? {} : { "aria-describedby": undefined })}>
+        <DrawerTitle ref={top} tabIndex={-1} data-title className={cn("outline-none px-6 pt-3 pb-3 text-left text-2xl font-bold tracking-tight", it.bare && "sr-only")}>{it.title}</DrawerTitle>
+        {/* No cross on a phone: you swipe. A screen reader, a switch or a keyboard finds this one */}
+        <button type="button" className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:right-4 focus:z-10 focus:rounded-full focus:bg-secondary focus:px-4 focus:py-2 focus:font-semibold" onClick={() => leave(false)}>Close</button>
         {about ? <DrawerDescription className="sr-only">{about}</DrawerDescription> : null}
         <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", it.bare ? "" : "px-5", !it.foot && "pb-[max(1.5rem,env(safe-area-inset-bottom))]")}>{body}</div>
         {foot}

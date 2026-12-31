@@ -52,11 +52,12 @@ export function LocalForm({ plan, pre: given, editing, close, touched }: { plan:
   const range: [string, string] = [addDays(todayIn(tz), -365), addDays(todayIn(tz), 400)];
   const near = [pre.near, from, to, ...legs.map((l) => l.to)].find((x) => x && Number.isFinite(x.lat));
 
+  const miss = (id: string, words: string) => (setErr(words), document.getElementById(id)?.focus());
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (!from?.name) return setErr(stay ? "Where are you staying?" : "Where does it start?");
-    if (!stay && !to?.name) return setErr("Where does it go?");
+    if (!from?.name) return miss("leg-from", stay ? "Where are you staying?" : "Where does it start?");
+    if (!stay && !to?.name) return miss("leg-to", "Where does it go?");
     setErr(null);
     setBusy(true); // (placing them can take a moment: a second tap mustn't add it twice)
     const place = async (p: any) => (Number.isFinite(p.lat) ? p : (await placeFromText(p.name))?.place || p);

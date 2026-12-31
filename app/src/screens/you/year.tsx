@@ -102,6 +102,7 @@ function Player({ list, label, acts, close, end }: { list: any[]; label: string;
     size.observe(canvas.current!);
     let [id, last] = [0, 0];
     const tick = (now: number) => {
+      id = requestAnimationFrame(tick); // first: one frame that can't be drawn doesn't stop the film
       const dt = Math.min(50, now - (last || now)) / 1000;
       last = now;
       const c = list[it.at];
@@ -112,7 +113,6 @@ function Player({ list, label, acts, close, end }: { list: any[]; label: string;
         if (bar.current) bar.current.style.width = c.last ? "100%" : `${Math.min(100, (it.t / c.dur) * 100)}%`;
         it.t >= c.dur ? go(it.at + 1) : draw();
       }
-      id = requestAnimationFrame(tick);
     };
     if (!still) id = requestAnimationFrame(tick);
     const key = (e: KeyboardEvent) => (e.key === "ArrowRight" || e.key === "ArrowLeft") && go(it.at + (e.key === "ArrowRight" ? 1 : -1));
@@ -126,13 +126,14 @@ function Player({ list, label, acts, close, end }: { list: any[]; label: string;
     onClick: () => ((!it.down || performance.now() - it.down < 350) && go(it.at + by), (it.down = 0)),
   });
   const ink = s.ink === "night" ? "text-[#0d1033]" : "text-white";
+  const turn = "absolute inset-y-0 outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-white/80";
   const round = cn("tap size-10 rounded-full bg-current/12 hover:bg-current/20 [&_svg]:size-5", ink, ink === "text-white" ? "hover:text-white" : "hover:text-[#0d1033]");
   return (
     <div className="relative min-h-0 flex-1 bg-[#0d1033] select-none">
       <canvas ref={canvas} role="img" aria-label={label} className="absolute inset-0 size-full" />
       <p role="status" className="sr-only">{s.say}</p>
-      <button type="button" aria-label="Previous card" disabled={!at} {...side(-1)} className="absolute inset-y-0 left-0 w-1/3 outline-none" />
-      <button type="button" aria-label="Next card" disabled={!!s.last} {...side(1)} className="absolute inset-y-0 right-0 w-2/3 outline-none" />
+      <button type="button" aria-label="Previous card" aria-disabled={!at} {...side(-1)} className={cn(turn, "left-0 w-1/3")} />
+      <button type="button" aria-label="Next card" aria-disabled={!!s.last} {...side(1)} className={cn(turn, "right-0 w-2/3")} />
       <div className={cn("pointer-events-none absolute inset-x-0 top-0 mx-auto flex max-w-xl flex-col gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]", ink)}>
         <div aria-hidden className="flex gap-1">{list.map((x, i) => <span key={x.id} className="h-1 flex-1 overflow-hidden rounded-full bg-current/25"><i ref={i === at ? bar : undefined} className="block h-full rounded-full bg-current" style={{ width: i < at || (i === at && (s.last || still)) ? "100%" : 0 }} /></span>)}</div>
         <div className="pointer-events-auto flex justify-end gap-2">

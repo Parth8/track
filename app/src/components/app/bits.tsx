@@ -66,7 +66,7 @@ export const SectionTitle = ({ children, id, className }: React.ComponentProps<"
 );
 
 /** The one card every screen is built of: 20px in, 24px round. */
-export const Panel = ({ className, ...p }: React.ComponentProps<typeof Card>) => <Card className={cn("gap-3 rounded-3xl border-transparent p-5 shadow-[0_1px_2px_oklch(0.3_0.04_262/6%),0_10px_28px_-6px_oklch(0.3_0.06_262/12%)] dark:shadow-none", className)} {...p} />;
+export const Panel = ({ className, ...p }: React.ComponentProps<typeof Card>) => <Card className={cn("gap-3 rounded-3xl border-0 p-5 shadow-[0_1px_2px_oklch(0.3_0.04_262/6%),0_10px_28px_-6px_oklch(0.3_0.06_262/12%)] dark:shadow-none", className)} {...p} />;
 
 /** Links inside words, opening beside Track. */
 export const Out = ({ href, children }: { href: string; children: React.ReactNode }) => (

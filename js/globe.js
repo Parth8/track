@@ -57,8 +57,10 @@ export function viewOf(lines) {
   const ends = lines.flatMap((l) => [l.pts[0], l.pts.at(-1)]);
   const mid = ends.reduce((s, p) => s.map((v, i) => v + p[i]), [0, 0, 0]);
   const len = Math.hypot(...mid) || 1;
-  const reach = Math.max(0.12, ...ends.map((p) => Math.acos(Math.max(-1, Math.min(1, p.reduce((s, v, i) => s + (v * mid[i]) / len, 0))))));
-  return { lon: Math.atan2(mid[0], mid[2]) / R, lat: Math.max(-50, Math.min(50, Math.asin(mid[1] / len) / R)), zoom: Math.max(1, Math.min(2.6, 0.8 / Math.sin(Math.min(Math.PI / 2, reach)))) };
+  const [lon, lat] = [Math.atan2(mid[0], mid[2]) / R, Math.max(-72, Math.min(72, Math.asin(mid[1] / len) / R))];
+  const eye = ball(lon, lat); // how far out they are from where it really looks
+  const reach = Math.max(0.12, ...ends.map((p) => Math.acos(Math.max(-1, Math.min(1, p.reduce((s, v, i) => s + v * eye[i], 0))))));
+  return { lon, lat, zoom: Math.max(1, Math.min(2.6, 0.8 / Math.sin(Math.min(Math.PI / 2, reach)))) };
 }
 
 /**
@@ -74,14 +76,16 @@ export function drawBall(x, { cx, cy, r, w, h: hgt, lon, lat, land, lines = [], 
     const b = p[2] * cl - p[0] * sl;
     return [cx + a * r * up, cy - (p[1] * ct - b * st) * r * up, p[1] * st + b * ct];
   };
-  if (real) x.drawImage(real.draw({ w: w * fine, h: hgt * fine, cx: cx * fine, cy: cy * fine, r: r * fine, lon, lat, sun }), 0, 0, w, hgt);
+  // (null: the phone took the painted earth's memory back, so the drawn one stands in)
+  const painted = real?.draw({ w: w * fine, h: hgt * fine, cx: cx * fine, cy: cy * fine, r: r * fine, lon, lat, sun });
+  if (painted) x.drawImage(painted, 0, 0, w, hgt);
   else {
     x.fillStyle = col.sea;
     x.beginPath();
     x.arc(cx, cy, r, 0, 7);
     x.fill();
   }
-  if (land && !real) {
+  if (land && !painted) {
     x.fillStyle = col.land;
     const size = Math.max(1.4 * scale, r * 0.0115);
     for (let i = 0; i < land.length; i += 3) {

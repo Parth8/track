@@ -194,7 +194,7 @@ function Window({ way, seen, close }: { way: Way; seen: Seen[]; close: () => voi
   };
   const x = cards[at];
   const share = async () => sendFile(await (globe.current?.picture({ title: x ? title(x, train) : `${from} to ${to}`, sub: x ? [when(x, way), where(x, null)].filter(Boolean).join(", ") : `${seen.length} things out of the window` }) ?? null), "out-of-the-window.png", "");
-  const glass = "rounded-full bg-black/45 text-white backdrop-blur-xl hover:bg-black/65 hover:text-white";
+  const glass = "rounded-full bg-black/45 bg-none text-white backdrop-blur-xl hover:bg-black/65 hover:text-white";
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden bg-[#02030a] text-white">
       <div ref={box} role="img" aria-label={x ? `${title(x, train)}, ${when(x, way)}` : `The way from ${from} to ${to}, from above`} className={cn("absolute inset-0 transition-opacity duration-700", state !== "ready" && "opacity-0")} />

@@ -108,6 +108,11 @@ function go(opts: { pop?: boolean; instant?: boolean; back?: boolean; keepScroll
     else if (to.screen === "results") tab = "search";
     if (!opts.pop && !opts.instant && from.screen !== to.screen) settleIn();
     flushSync(tell);
+    // What had the keyboard is gone with its screen: start at the new one's title, which also says where you are
+    if (from.screen !== to.screen && (!document.activeElement || document.activeElement === document.body)) {
+      const h1 = document.querySelector<HTMLElement>("h1");
+      if (h1) (h1.setAttribute("tabindex", "-1"), (h1.style.outline = "none"), h1.focus({ preventScroll: true }));
+    }
     if (!opts.keepScroll) window.scrollTo({ top: opts.pop ? scrolls.get(location.search) || 0 : 0, behavior: "instant" });
   };
   const same = from.screen === to.screen && from.no === to.no;

@@ -80,11 +80,15 @@ export function SharedTrip({ run, d }: { run: Run; d: any }) {
 /** A train looked up by number and not saved: one tap to save it, with where you board and get off. */
 export function SaveRun({ run, d }: { run: Run; d: any }) {
   if (run.mode !== "train" || d.status?.past || savedAs({ ...run, stop: null })) return null;
-  const halts = (d.stops || []).filter((x: any) => x.halts);
+  const halts = (d.stops || []).filter((x: any) => x.halts).map((x: any) => ({ code: x.code, name: x.name, km: x.km, dep: x.sched?.dep, arr: x.sched?.arr }));
+  const timed = halts.length > 1 && halts.every((x: any, i: number) => (i === halts.length - 1 || x.dep) && (!i || x.arr));
+  const has = (c?: string | null) => halts.some((x: any) => x.code === c);
+  const [from, to] = [has(run.board) ? run.board : halts[0]?.code, has(run.stop) && run.stop !== halts[0]?.code ? run.stop : halts.at(-1)?.code];
+  const save = () => (timed ? openAdd({ no: run.no, name: d.name || "", startDate: d.date || run.date, halts, from, to }) : openAdd(null, { kind: "train", pre: { from, to, date: run.date } }));
   return (
     <Item className="flex-nowrap rounded-3xl bg-card py-3 pr-3 pl-5">
       <ItemContent><ItemTitle className="text-[0.9375rem]">Travelling on this train?</ItemTitle></ItemContent>
-      <ItemActions><Button size="sm" onClick={() => openAdd(null, { kind: "train", pre: { from: run.board || halts[0]?.code, to: run.stop || halts.at(-1)?.code, date: run.date } })}><BookmarkIcon />Save trip</Button></ItemActions>
+      <ItemActions><Button size="sm" onClick={save}><BookmarkIcon />Save trip</Button></ItemActions>
     </Item>
   );
 }

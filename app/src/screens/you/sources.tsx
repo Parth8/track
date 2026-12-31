@@ -45,7 +45,6 @@ export const openSources = () =>
     title: "Sources and credits",
     body: (
       <div className="flex flex-col gap-4 text-[0.9375rem]">
-        <SectionTitle className="pt-0">Where the data comes from</SectionTitle>
         <Rows list={DATA} />
         <p className="px-1 text-sm text-muted-foreground">Airline logos belong to their airlines.</p>
         <SectionTitle>What it's made with</SectionTitle>

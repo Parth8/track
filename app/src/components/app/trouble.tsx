@@ -10,7 +10,7 @@ export function Trouble({ Icon, title, body, acts = [], children, alert = true }
   return (
     <Empty role={alert ? "alert" : undefined} className="rounded-3xl border-0 bg-card p-8">
       <EmptyHeader>
-        <EmptyMedia variant="icon" className="size-16 rounded-3xl bg-primary/10 text-link [&_svg:not([class*='size-'])]:size-8"><Icon /></EmptyMedia>
+        <EmptyMedia variant="icon" className="size-16 rounded-3xl bg-(--world-soft) text-link [&_svg:not([class*='size-'])]:size-8"><Icon /></EmptyMedia>
         <EmptyTitle className="text-xl font-bold text-balance">{title}</EmptyTitle>
         {body ? <EmptyDescription className="text-base">{body}</EmptyDescription> : null}
         {children}

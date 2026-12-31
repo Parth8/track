@@ -61,5 +61,5 @@ test("space: every trip gets its turn, a lifetime of them in about a minute", ()
   const sum = (l) => l.reduce((a, b) => a + b, 0);
   assert.ok(paceOf([0.02])[0] > 1.5 && paceOf([1.5])[0] > paceOf([0.1])[0]);
   assert.ok(sum(paceOf(Array(40).fill(0.4))) < 64);
-  assert.ok(paceOf(Array(300).fill(0.1)).every((s) => s >= 0.55));
+  assert.ok(paceOf(Array(300).fill(0.1)).every((s) => s >= 0.23));
 });

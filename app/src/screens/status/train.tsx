@@ -221,7 +221,7 @@ function Row({ r, pick, here, unfold, later }: { r: any; pick: (c: string) => vo
   const { s } = r;
   return (
     <motion.li ref={r.current ? here : undefined} {...grow} className="overflow-hidden">
-      <button type="button" aria-pressed={r.mine} aria-label={`${s.name}. ${r.mine ? "Your stop." : "Set as your stop."}`} onClick={() => pick(s.code)} className={cn(row, "min-h-16 py-2.5 transition-colors hover:bg-accent/60", r.mine && "bg-primary/8")}>
+      <button type="button" aria-pressed={r.mine} onClick={() => pick(s.code)} className={cn(row, "min-h-16 py-2.5 transition-colors hover:bg-accent/60", r.mine && "bg-(--world-soft)/60")}>
         <Rail up={r.up} down={r.down}>
           <i className={cn("block size-3 rounded-full border-[3px] border-border bg-card", s.passed && "border-train bg-train", r.current && "size-4 animate-pulse border-train bg-card", r.mine && "size-4 border-primary bg-card")} />
         </Rail>
@@ -238,6 +238,7 @@ function Row({ r, pick, here, unfold, later }: { r: any; pick: (c: string) => vo
         </span>
         </span>
         </span>
+        <span className="sr-only">{r.current ? "The train is here. " : ""}{r.mine ? "Your stop." : "Set as your stop."}</span>
       </button>
     </motion.li>
   );

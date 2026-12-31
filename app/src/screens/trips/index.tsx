@@ -176,7 +176,7 @@ function TripRow({ j }: { j: any }) {
           setTimeout(() => (moved.current = false), 50);
         }}
         onClick={() => (moved.current ? void (moved.current = false) : open ? settle(0) : openDetail(j.id))}
-        onKeyDown={(e) => (e.key === "Delete" || e.key === "Backspace") && (e.preventDefault(), remove(j))}
+        onKeyDown={(e) => e.key === "Delete" && !document.querySelector('[role="dialog"]') && (e.preventDefault(), remove(j))}
         aria-label={spoken}
         className="group relative flex w-full touch-pan-y items-stretch text-left outline-none"
       >
