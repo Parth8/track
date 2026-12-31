@@ -125,7 +125,7 @@ function Earth({ routes, title, legs = [], bar, close }: { routes: Route[]; titl
         {!r && legs.length > 1 && state === "ready" ? (
           <div className="mb-3 flex justify-center gap-2 px-4">
             {prefersReducedMotion() ? null : <Button size="lg" className="h-12 rounded-full bg-white px-6 font-semibold text-[#0d1033] shadow-xl hover:bg-white/90" onClick={() => void play()}><PlayIcon className="fill-current" />Play every trip</Button>}
-            {videoKind() ? <Video make={play} name="track-every-trip" text="" hold={() => {}} className={cn(glass, "h-12 rounded-full px-5 font-semibold")} /> : null}
+            {videoKind() ? <Video id={`${title}|${JSON.stringify(legs.map((l) => l.at))}`} make={play} name="track-every-trip" text="" hold={() => {}} className={cn(glass, "h-12 rounded-full px-5 font-semibold")} /> : null}
           </div>
         ) : null}
         {r && !prefersReducedMotion() ? (

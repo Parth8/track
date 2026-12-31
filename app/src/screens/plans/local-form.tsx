@@ -74,7 +74,7 @@ export function LocalForm({ plan, pre: given, editing, close, touched }: { plan:
     else if (!stay && t0 && t1) {
       // Past midnight, or as many days on as it was: counted on the calendar, so a clock change can't shift it
       const on = (n: number) => isoIn(addDays(day, n), arr, zone);
-      t1 = on(Math.max(0, days0));
+      t1 = on(days0 >= 2 || (days0 > 0 && !sameZone(zone, tz)) ? days0 : 0); // (one day on is only ever "past midnight": worked out again)
       if (Date.parse(t1!) <= Date.parse(t0)) t1 = on(Math.max(0, days0) + 1);
     }
     const fields = { mode, line: mode === "walk" ? null : line.trim() || null, from: a, to: b, dep: t0, arr: t1, tz, arrTz: zone, ...(was?.run && typed !== opened ? { run: null } : {}), ...(stay ? { depDay, arrDay } : {}) };

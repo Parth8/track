@@ -2,17 +2,24 @@ import * as React from "react";
 import { ApiError } from "~/api.js";
 import { flightCadence } from "~/cadence.js";
 import { recordFlight, recordRun } from "~/journeys.js";
-import { forgetErrors, peek, watch } from "~/live.js";
+import { forgetErrors, peek, stampOf, watch } from "~/live.js";
 import { fetchRun, nextCheck } from "~/session.js";
 import { trainCadence } from "~/train-view.js";
 import type { Mode } from "@/lib/router";
+
+/** What this phone already holds of it, from today, with its own time, until something newer comes. */
+function started(mode: Mode, no: string, date: string) {
+  const held: any = peek(mode, no, date);
+  const at = held ? stampOf(held) || 0 : 0;
+  return { data: held && !held.status?.planned && Date.now() - at < 24 * 3600000 ? held : null, err: null, busy: true, at };
+}
 
 /**
  * One run, kept fresh: loaded, checked again at the agreed pace, on return to the app and when the
  * connection comes back. The newest answer wins; a failed refresh keeps what's on screen.
  */
 export function useSession(mode: Mode, no: string, date: string, stop?: string) {
-  const [s, set] = React.useState<{ data: any; err: any; busy: boolean; at: number }>(() => ({ data: null, err: null, busy: true, at: 0 }));
+  const [s, set] = React.useState<{ data: any; err: any; busy: boolean; at: number }>(() => started(mode, no, date));
   const seq = React.useRef(0);
   const timer = React.useRef<any>(0);
   const okOld = React.useRef(false);
@@ -50,7 +57,7 @@ export function useSession(mode: Mode, no: string, date: string, stop?: string) 
   );
 
   React.useEffect(() => {
-    set({ data: null, err: null, busy: true, at: 0 });
+    set(started(mode, no, date));
     load();
     // A copy another screen fetched, or something you told Track about this run
     const off = watch(mode, no, date, (d: any) => cur.current.data && !d?.status?.planned && !cur.current.data.status?.past && !cur.current.data.status?.planned && set((x) => ({ ...x, data: d }))) as () => void;

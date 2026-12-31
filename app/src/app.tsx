@@ -1,4 +1,5 @@
 import * as React from "react";
+import { idle } from "@/lib/keeper";
 import { InfoIcon } from "lucide-react";
 import { MotionConfig } from "motion/react";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -54,11 +55,27 @@ function Screen({ r }: { r: Route }) {
 
 const WORLD: Partial<Record<Route["screen"], string>> = { home: "hills", journeys: "coast", plans: "road", search: "city", profile: "peaks", ask: "peaks" };
 
+/** What the app can do without for now is left out if it breaks. */
+class Quiet extends React.Component<{ children: React.ReactNode }, { broke: boolean }> {
+  state = { broke: false };
+  static getDerivedStateFromError = () => ({ broke: true });
+  render() {
+    return this.state.broke ? null : this.props.children;
+  }
+}
+
 /** If a screen breaks, only that screen: it says so, and the tabs still work. */
 class Guard extends React.Component<{ at: Route; children: React.ReactNode }, { broke: Route | null }> {
   state = { broke: null as Route | null };
   static getDerivedStateFromError() {
     return { broke: {} as Route };
+  }
+  componentDidCatch() {
+    // A Track left open while newer ones went live: its older files may be gone. Start again on the new one, once
+    const at = Number(sessionStorage.getItem("reloaded-at") || 0);
+    if (Date.now() - at < 60000 || !navigator.onLine || !idle()) return;
+    sessionStorage.setItem("reloaded-at", String(Date.now()));
+    location.reload();
   }
   componentDidUpdate(was: { at: Route }) {
     if (this.state.broke && was.at !== this.props.at) this.setState({ broke: null });
@@ -88,7 +105,7 @@ export function App() {
     <MotionConfig reducedMotion="user">
       <TooltipProvider>
         <div className="lg:pl-24"><Guard at={r}><React.Suspense fallback={<Page title="">{null}</Page>}><Screen r={r} /></React.Suspense></Guard></div>
-        <Island />
+        <Quiet><Island /></Quiet>
         <TabBar />
         <Presenter />
         <Toaster position="bottom-center" offset="calc(var(--tabbar) + 1.25rem + env(safe-area-inset-bottom))" mobileOffset={{ bottom: "calc(var(--tabbar) + 1.25rem + env(safe-area-inset-bottom))" }} />

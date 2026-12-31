@@ -39,7 +39,7 @@ export function readRoute(loc: { search: string; hash: string } = location) {
     by: p.get("by") === "route" ? ("route" as const) : ("number" as const),
     from: code("from"),
     to: code("to"),
-    time: /^(\d{2}:\d{2}|now)$/.test(p.get("t") || "") ? p.get("t")! : "",
+    time: /^(([01]\d|2[0-3]):[0-5]\d|now)$/.test(p.get("t") || "") ? p.get("t")! : "",
     reg: m === "flight" && isReg(p.get("reg") || "") ? p.get("reg")!.toUpperCase() : "",
     // Journeys: the list, one of yours (id), or one someone shared (a short id, or all of it after #)
     id: /^[a-z0-9]{4,24}$/i.test(p.get("id") || "") ? p.get("id") : null,

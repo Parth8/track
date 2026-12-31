@@ -37,7 +37,7 @@ export function openAdd(train: any = null, o: AddWith = {}) {
 }
 export function openEdit(id: string) {
   const j: any = journeyById(id);
-  if (!j) return;
+  if (!j) return toast("This trip was deleted on this phone.");
   const touched = { current: false };
   const done = (close: () => void) => () => (close(), toast("Trip updated"));
   present({ title: isFlight(j) ? "Edit flight" : "Edit trip", dirty: () => touched.current, body: (close) => <div onInput={() => (touched.current = true)} onClickCapture={(e) => (e.target as Element).closest("[role=radio]") && (touched.current = true)}>{isFlight(j) ? <FlightDetails base={j} editing saved={done(close)} /> : <TrainDetails base={j} editing saved={done(close)} />}</div> });
@@ -191,6 +191,8 @@ function Summary({ j, children }: { j: any; children?: React.ReactNode }) {
 }
 
 const Row2 = ({ children }: { children: React.ReactNode }) => <div className="grid grid-cols-2 gap-3">{children}</div>;
+const whose = (who: string | null) => (who === null ? null : tidy(who));
+const NAME_THEM = "Say whose trip it is, or choose Mine.";
 const caps = (s: string) => s.toUpperCase();
 function failed(editing: boolean | undefined, id: string) {
   return editing && !journeyById(id) ? "This trip was deleted on this phone." : "Couldn't save on this device. Storage may be full or blocked.";
@@ -235,8 +237,9 @@ function TrainDetails({ base: j, editing, saved, back }: { base: any; editing?: 
   const put = (p: Partial<typeof v>) => setV((x) => ({ ...x, ...p }));
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (who !== null && !tidy(who)) return setErr(NAME_THEM);
     if (v.pnr && v.pnr.length !== 10) return setErr("A PNR has 10 digits. Leave it empty if you don't have it yet.");
-    const details: any = { cls: v.cls || null, coach: caps(v.coach.trim()), seat: caps(v.seat.trim()), pnr: v.pnr, notes: v.notes.trim(), for: who === null ? null : tidy(who) };
+    const details: any = { cls: v.cls || null, coach: caps(v.coach.trim()), seat: caps(v.seat.trim()), pnr: v.pnr, notes: v.notes.trim(), for: whose(who) };
     if (v.pnr !== (j.pnr || "")) Object.assign(details, { booking: null, pnrLinked: false }); // another PNR is another booking
     if (!editing && !(await seatMayChange({ ...j, ...details }))) return;
     const ok = editing ? updateJourney(j.id, onlyNew(j, details)) && journeyById(j.id) : addJourney({ ...j, ...details });
@@ -332,9 +335,10 @@ function FlightDetails({ base: j, editing, saved }: { base: any; editing?: boole
   const clean = (s: string) => caps(s).replace(/[^A-Z0-9]/g, "");
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (who !== null && !tidy(who)) return setErr(NAME_THEM);
     if (v.code && !/^[A-Z0-9]{5,8}$/.test(v.code)) return setErr("Booking codes have 5 to 8 letters and numbers.");
     if (v.seat && !/^\d{1,2}[A-K]$/.test(v.seat)) return setErr("Seats look like 14C.");
-    const fields = { bookingCode: v.code || null, seat: v.seat || null, notes: v.notes.trim() || null, for: who === null ? null : tidy(who) };
+    const fields = { bookingCode: v.code || null, seat: v.seat || null, notes: v.notes.trim() || null, for: whose(who) };
     if (!editing && !(await seatMayChange({ ...j, ...fields }))) return;
     const ok = editing ? updateJourney(j.id, onlyNew(j, fields)) && journeyById(j.id) : addJourney({ ...j, ...fields });
     ok ? saved(ok) : setErr(failed(editing, j.id));

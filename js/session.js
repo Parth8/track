@@ -5,7 +5,7 @@ import { ApiError } from "./api.js";
 import { get } from "./live.js";
 import { planAhead, flightFromRecord } from "./plan-day.js";
 import { pastFlight } from "./catch-up.js";
-import { dayKind } from "./dates.js";
+import { dayKind, TRAIN_DAYS } from "./dates.js";
 
 const none = (e) => (e instanceof ApiError && (e.code === "not_found" || e.status === 404) ? null : Promise.reject(e));
 
@@ -27,7 +27,7 @@ export async function fetchRun(mode, no, date, { fresh = false, timetableOk = fa
   const today = todayIn(IST);
   const train = mode === "train";
   const ahead = train ? date > today : date > addDays(today, 2);
-  const before = date < addDays(today, train ? -4 : -2);
+  const before = date < addDays(today, train ? -TRAIN_DAYS : -2);
   if (!ahead && !before) {
     const run = await get(mode, no, date, { fresh, maxAgeMs: 15000 });
     const days = train && otherDays(run);
@@ -50,7 +50,7 @@ async function dayRecord(no, date) {
 /**
  * A day older than the live sources keep. Flights: today's flight carries about two weeks of
  * records (when it really left and arrived); up to a year back, one lookup has that day. Older, and
- * for trains past 3 days, the timetable for that day, marked as such.
+ * for trains past 4 days, the timetable for that day, marked as such.
  */
 async function pastDay(mode, no, date, today, timetableOk) {
   // Too old to fetch: say so plainly (the error screen offers the usual timetable instead)

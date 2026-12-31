@@ -79,7 +79,7 @@ export function RecentRuns({ no, date, stop, name }: { no: string; date: string;
   return (
     <Insight
       kicker="Recent runs"
-      title={rows.length === 1 ? `Last run: ${lateText(usual)} at ${rows[0].where}` : `Usually ${lateText(usual)} at ${at}`}
+      title={rows.length === 1 ? `Last run: ${lateText(usual)} at ${rows[0].where}` : rows.every((x: any) => x.mine !== false) ? `Usually ${lateText(usual)} at ${at}` : new Set(rows.map((x: any) => x.where)).size === 1 ? `Usually ${lateText(usual)} at ${rows[0].where}` : `Usually ${lateText(usual)} where last reported`}
       sub={
         own
           ? `${rows.length} runs Track has read on this phone since ${day(rows[0].date, { day: "numeric", month: "short" })}`

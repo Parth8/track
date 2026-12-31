@@ -23,19 +23,20 @@ import { openFriendsYear } from "./open-year";
 const n0 = (n: number) => new Intl.NumberFormat("en-US").format(n);
 
 /** A distance, or just how many when no distance was ever recorded: never "0 km". */
-const far = (km: number, n: number, how: string, one: string) => (km ? { value: `${n0(km)} km`, label: `${how}, ${n} ${one}${n === 1 ? "" : "s"}` } : { value: n0(n), label: one === "trip" ? `trip${n === 1 ? "" : "s"} by train` : `flight${n === 1 ? "" : "s"}` });
+const far = (km: number, n: number, how: string, one: string, known = n) => (km ? { value: `${n0(km)} km`, label: `${how}, ${known < n ? `${known} of ` : ""}${n} ${one}${n === 1 ? "" : "s"}` } : { value: n0(n), label: one === "trip" ? `trip${n === 1 ? "" : "s"} by train` : `flight${n === 1 ? "" : "s"}` });
 
 /** You: who you are here, what your trips add up to, the people you follow, and your data. */
 export function You() {
   // Your travel only: trips you follow for someone else don't count as yours
   const all = useTrips("all");
   const mine = React.useMemo(() => all.filter((j: any) => !j.for), [all]);
-  const past = useTrips("past").filter((j: any) => !j.for && !calledOff(j));
+  const over = useTrips("past");
+  const past = React.useMemo(() => over.filter((j: any) => !j.for && !calledOff(j)), [over]);
   // One choice of year for the totals, the film, the globe and the passport
   const years = yearsOf(past) as string[];
   const [picked, pick] = React.useState<string>(LIFETIME);
   const year = years.length < 2 ? years[0] || LIFETIME : years.includes(picked) ? picked : LIFETIME;
-  const shown = React.useMemo(() => inYear(past, year), [past.map((j: any) => j.id).join(), year]);
+  const shown = React.useMemo(() => inYear(past, year), [past, year]);
   const soon = inYear(useTrips("upcoming").filter((j: any) => !j.for), years.length < 2 ? LIFETIME : year).length;
   // A friend's year, from their link
   React.useEffect(() => {
@@ -78,8 +79,8 @@ function Totals({ soon, keep }: { soon: number; keep: (j: any) => boolean }) {
       <Tiles list={[
         { Icon: TicketCheckIcon, value: n0(st.count), label: st.count === 1 ? "trip taken" : "trips taken", tone: "track", big: true },
         soon || !st.count ? { Icon: CalendarClockIcon, value: n0(soon), label: "coming up", tone: "journey" } : null,
-        trains ? { Icon: TrainFrontIcon, tone: "train", ...far(st.km, trains, "by train", "trip") } : null,
-        st.flights ? { Icon: PlaneIcon, tone: "flight", ...far(st.kmAir, st.flights, "flown", "flight") } : null,
+        trains ? { Icon: TrainFrontIcon, tone: "train", ...far(st.km, trains, "by train", "trip", st.kmTrips) } : null,
+        st.flights ? { Icon: PlaneIcon, tone: "flight", ...far(st.kmAir, st.flights, "flown", "flight", st.kmAirTrips) } : null,
         st.minutes > 0 ? { Icon: ArmchairIcon, value: duration(st.minutes * 60000), label: "on board", tone: "you" } : null,
         st.recorded ? { Icon: ClockCheckIcon, value: `${st.onTime} of ${st.recorded}`, label: "arrived no more than 15 min late", tone: "good" } : null,
       ]} />

@@ -5,11 +5,14 @@ import { Button } from "@/components/ui/button";
 import { sendFile } from "@/lib/share";
 import { cn } from "@/lib/utils";
 
+// The last one made is kept while the app is open: a tap elsewhere and back doesn't cost it
+let last: { id: string; blob: Blob } | null = null;
+
 /** Makes a video, says how far it has got, then waits for the tap that shares it. */
-export function Video({ make, name, text, hold, className }: { make: (o: { on: (k: number) => void; signal: AbortSignal }) => Promise<Blob | null>; name: string; text: string; hold: (v: boolean) => void; className?: string }) {
-  const [say, set] = React.useState("Make a video");
+export function Video({ make, name, text, hold, className, id = name }: { make: (o: { on: (k: number) => void; signal: AbortSignal }) => Promise<Blob | null>; name: string; text: string; hold: (v: boolean) => void; className?: string; /** What it shows, so another isn't taken for it */ id?: string }) {
+  const [say, set] = React.useState(last?.id === id ? "Share the video" : "Make a video");
   const [busy, setBusy] = React.useState(false);
-  const made = React.useRef<Blob | null>(null);
+  const made = React.useRef<Blob | null>(last?.id === id ? last.blob : null);
   const failed = React.useRef(0);
   const stop = React.useRef(new AbortController());
   React.useEffect(() => () => stop.current.abort(), []);
@@ -21,6 +24,7 @@ export function Video({ make, name, text, hold, className }: { make: (o: { on: (
     const sleep = stayAwake(); // a phone that locks part-way stops the video
     try {
       made.current = await make({ on: (k) => set(`Making your video, ${Math.round(k * 100)}%`), signal: stop.current.signal });
+      if (made.current) last = { id, blob: made.current };
       set(made.current ? "Share the video" : "Make a video");
       setBusy(false);
     } catch {

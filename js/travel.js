@@ -1,7 +1,7 @@
 // What past trips add up to beyond the totals: every place stamped, and the planes, trains and records.
 // From saved facts only. No drawing here.
 
-import { duration, flightNo } from "./util.js";
+import { duration, flightNo, IST } from "./util.js";
 import { stopOf } from "./journeys.js";
 import { runRecord } from "./trip-record.js";
 
@@ -9,12 +9,12 @@ import { runRecord } from "./trip-record.js";
 export function placesBeen(trips) {
   const seen = new Map();
   for (const j of [...trips].sort((a, b) => Date.parse(a.dep) - Date.parse(b.dep)))
-    for (const [p, at] of [[j.from, j.dep], [stopOf(j), j.arr || j.dep]]) {
+    for (const [p, at, tz] of [[j.from, j.dep, j.depTz], [stopOf(j), j.arr || j.dep, j.arrTz]]) {
       if (!p?.code || !Number.isFinite(Date.parse(at))) continue;
       const kind = j.kind === "flight" ? "flight" : "train";
       const key = `${kind}|${p.code}`; // (HYD the airport isn't HYB the station, nor any code they share)
       const was = seen.get(key);
-      was ? was.n++ : seen.set(key, { code: p.code, name: p.name || p.code, kind, at, n: 1 });
+      was ? was.n++ : seen.set(key, { code: p.code, name: p.name || p.code, kind, at, tz: tz || IST, n: 1 });
     }
   return [...seen.values()];
 }
@@ -55,7 +55,8 @@ export function travelFacts(trips) {
   if (airlines.length > 1) pts.push({ tone: "info", icon: "globe", text: `Airlines: ${airlines.slice(0, 3).map(([a, n]) => `${a} ${times(n)}`).join(", ")}.` });
   const ride = count(trains, (j) => `${j.no} ${j.name || ""}`.trim())[0];
   if (ride && ride[1] > 1) pts.push({ tone: "info", icon: "trainFront", text: `The train you take most: ${ride[0]}, ${times(ride[1])}.` });
-  const longest = trips.filter((j) => j.result?.travelMin > 0).sort((a, b) => b.result.travelMin - a.result.travelMin)[0];
-  if (longest) pts.push({ tone: "info", icon: "timer", text: `Longest time on board: ${duration(longest.result.travelMin * 60000)}, ${longest.from.name} to ${stopOf(longest).name}.` });
+  const onBoard = (j) => (j.result?.travelMin > 0 ? j.result.travelMin : j.schedMin > 0 && !j.stopOverride ? j.schedMin : 0); // as the total counts it
+  const longest = trips.filter(onBoard).sort((a, b) => onBoard(b) - onBoard(a))[0];
+  if (longest) pts.push({ tone: "info", icon: "timer", text: `Longest time on board: ${duration(onBoard(longest) * 60000)}, ${longest.from.name} to ${stopOf(longest).name}.` });
   return pts;
 }

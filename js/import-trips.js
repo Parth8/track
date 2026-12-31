@@ -8,7 +8,7 @@ import { airportByCode, loadAirports, resolveAirport } from "./airports.js";
 import { addJourney, flownOn, loadJourneys, passJourney, together, tripKey } from "./journeys.js";
 import { airportGeo } from "./places.js";
 import { km as kmBetween, loadStationGeo, stationGeo } from "./plans.js";
-import { loadStations, stationByCode, resolveStation } from "./stations.js";
+import { loadStations, mainStation, severalStations, stationByCode } from "./stations.js";
 import { keepPlanes } from "./trip-record.js";
 import { dtf, IST } from "./util.js";
 import { offsetMin } from "./zones.js";
@@ -207,8 +207,9 @@ export async function readTrips(text, { order } = {}) {
   };
   const stop = (v) => {
     const s = String(v || "").trim();
-    const code = /\(\s*([A-Z]{1,5})\s*\)/.exec(s)?.[1] || s.toUpperCase();
-    const found = stationByCode(code) || (s.length > 3 ? resolveStation(s) : null);
+    // A code is written as one: "GOA" is Gohad Road, "Goa" is not
+    const code = /\(\s*([A-Z]{1,5})\s*\)/.exec(s)?.[1] || (/^[A-Z]{1,5}$/.test(s) ? s : "");
+    const found = stationByCode(code) || (s.length > 3 ? mainStation(s) : null);
     return found ? { kind: "train", code: found.code, name: found.name } : null;
   };
   const carrier = (v) => {
@@ -242,6 +243,7 @@ export async function readTrips(text, { order } = {}) {
     if (!f && !t && !raw) return;
     const day = readDay(cell(r, "date"), use) || readDay(cell(r, "depPlan"), use) || readDay(cell(r, "depReal"), use);
     if (!day) return skip("no day it could read");
+    if (rail && (!from || !to) && severalStations(!from ? f : t)) return skip(`${!from ? f : t} has several stations: write which one, by its name or code`);
     if (!from || !to) return skip(`no place called ${!from ? f || "(empty)" : t || "(empty)"}`);
     if (from.code === to.code) return skip("starts and ends in one place");
     let no = raw;

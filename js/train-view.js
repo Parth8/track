@@ -103,7 +103,7 @@ export function trainView(run, ctx = {}) {
     now.text = [who ? `${who} got in at ` : "You got in at ", b(mine.name), " at ", b(clockDay(end.at)), `. The train carries on to ${dest.name}.`];
   } else if (past) {
     now.lead = "A past day";
-    now.text = ["Live records go back 3 days. These are the timetable's times: left ", b(origin.name), " at ", b(clock(bestDep(origin))), "."];
+    now.text = ["Live records go back 4 days. These are the timetable's times: left ", b(origin.name), " at ", b(clock(bestDep(origin))), "."];
   } else if (phase === "not_started") {
     now.lead = "Not started yet";
     now.text = ["Leaves ", b(origin.name), " at ", b(clock(bestDep(origin))), "."];

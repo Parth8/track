@@ -2,10 +2,11 @@
 // what order, and what each one is flagged with. No drawing here.
 
 import { addDays, clock, delayChip, dtf, hm, IST, LATE_FROM, phoneToday, todayIn } from "./util.js";
+import { TRAIN_DAYS } from "./dates.js";
 import { makerOf } from "./plane-facts.js";
 
 const today = () => todayIn(IST);
-export const trainRange = () => [addDays(today(), -4), addDays(today(), 120)];
+export const trainRange = () => [addDays(today(), -TRAIN_DAYS), addDays(today(), 120)];
 export const flightRange = () => [addDays(phoneToday(), -1), addDays(phoneToday(), 7)]; // what flight tracking can show
 
 export const minutesOf = (hhmm) => (/^\d{2}:\d{2}$/.test(hhmm || "") ? +hhmm.slice(0, 2) * 60 + +hhmm.slice(3) : null);
@@ -25,7 +26,7 @@ export function runsText(days = []) {
 const PREMIUM = /(Vande Bharat|Rajdhani|Shatabdi|Duronto|Tejas|Humsafar|Garib Rath|Amrit Bharat|Gatimaan|Antyodaya|Sampark Kranti|Double Decker|Uday)/i;
 export const premiumOf = (name) => (String(name).match(PREMIUM) || [])[1] || null;
 /** The live tracker covers runs from the last five days. */
-export const trackable = (startDate) => startDate >= addDays(today(), -4) && startDate <= today();
+export const trackable = (startDate) => startDate >= addDays(today(), -TRAIN_DAYS) && startDate <= today();
 export const nightsLater = (dep, arr) => (dep && arr ? Math.max(0, Math.round((Date.parse(`${arr.slice(0, 10)}T00:00:00Z`) - Date.parse(`${dep.slice(0, 10)}T00:00:00Z`)) / 86400000)) : 0);
 
 /** The one that takes the least time, when there are enough to compare and none ties with it. */

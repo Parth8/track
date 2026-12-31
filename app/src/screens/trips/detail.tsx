@@ -2,8 +2,8 @@ import * as React from "react";
 import { ArmchairIcon, CalendarPlusIcon, ChevronRightIcon, ClockIcon, CopyIcon, ExternalLinkIcon, GlobeIcon, PencilIcon, PlaneIcon, ShareIcon, TicketIcon, TrainFrontIcon, Trash2Icon } from "lucide-react";
 import { ago, clock, dateKey, dayShift, duration, flightNo, fmtMin, LATE_FROM, delayChip, delayTone, tzOffset } from "~/util.js";
 import { catchUpFlight } from "~/catch-up.js";
-import { boardDay, bookingDue, isFlight, isLiveNow, isPast, isTrackable, journeyById, journeyIcs, removeJourney, stopOf, tripStage } from "~/journeys.js";
-import { describeChange } from "~/know.js";
+import { boardDay, bookingDue, calledOff, isFlight, isLiveNow, isPast, isTrackable, journeyById, journeyIcs, removeJourney, stopOf, tripStage } from "~/journeys.js";
+import { describeChange, heldStatus } from "~/know.js";
 import { passesFor } from "~/passes.js";
 import { checkBooking, CLASS_NAMES, daysToGo, endOf, planArr, latest, realChanges, recordOf, resultChip, shortDay, timesNote, tripMin, tripNumber, tripTitle, tzFrom, tzTo, withYear } from "~/trips.js";
 import { zoneLong, zoneName } from "~/zones.js";
@@ -53,7 +53,9 @@ function Detail({ id, close }: { id: string; close: () => void }) {
     checkBooking(j).then((news: any) => news && toast(news)).catch(() => {}).finally(() => checking.delete(id));
   }, [id]);
   const d = daysToGo(j);
-  const result: any = past ? resultChip(j.result) : null;
+  const held: any = past ? null : heldStatus(j)?.chip;
+  const gone = calledOff(j) || held?.text === "Cancelled";
+  const result: any = gone ? { cls: "bad", text: "Cancelled" } : past ? resultChip(j.result) : null;
   const when = [withYear(boardDay(j)), past || d <= 0 ? null : d === 1 ? "tomorrow" : `in ${d} days`].filter(Boolean).join(", ");
   const changes: any[] = realChanges(j).reverse().slice(0, 8);
   return (
@@ -93,7 +95,7 @@ function LiveFold({ j }: { j: any }) {
   const fl = isFlight(j);
   const onway = tripStage(j) === "onway";
   const whose = j.for ? `${j.for}'s` : onway ? "your" : "Your";
-  const sub = fl ? (daysToGo(j) > 2 ? "Schedule only for now. Gates and delays show from two days before." : onway ? "On its way now · gate, delays and your plane" : "Gate, delays and your plane") : `${onway ? "On its way now · " : ""}${whose} stop: ${stopOf(j).name}`;
+  const sub = calledOff(j) ? "What the live page says about it now" : fl ? (daysToGo(j) > 2 ? "Schedule only for now. Gates and delays show from two days before." : onway ? "On its way now · gate, delays and your plane" : "Gate, delays and your plane") : `${onway ? "On its way now · " : ""}${whose} stop: ${stopOf(j).name}`;
   const I = fl ? PlaneIcon : TrainFrontIcon;
   return (
     <Collapsible open={on} onOpenChange={(o) => (set(o), o ? open.add(j.id) : open.delete(j.id))}>

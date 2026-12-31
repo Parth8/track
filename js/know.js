@@ -11,7 +11,7 @@
 // Flights more than two days off are read from today's run of the same number: that comes
 // from the free FlightAware page and never spends the paid flight-data quota.
 
-import { atLocal, clock, dtf, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip, cancelNotice, otherDays, dayShift, landingUnreported, skyLabel } from "./util.js";
+import { atLocal, tzOffset, clock, dtf, todayIn, addDays, IST, duration, LATE_FROM, flightArrival, flightDeparture, delayChip, cancelNotice, otherDays, dayShift, landingUnreported, skyLabel } from "./util.js";
 import { weatherAt } from "./api.js";
 import { sunOnTrip } from "./sun.js";
 import { stopOf, isFlight, recordFlight, recordRun, isPast, rightLeg } from "./journeys.js";
@@ -55,12 +55,7 @@ function partOfDay(iso, tz) {
   const hr = Number(dtf("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date(iso)));
   return hr < 5 ? "Night" : hr < 8 ? "Early morning" : hr < 12 ? "Morning" : hr < 17 ? "Afternoon" : hr < 20 ? "Evening" : "Night";
 }
-function offsetMin(iso, tz) {
-  const d = new Date(iso);
-  const local = new Date(d.toLocaleString("en-US", { timeZone: tz }));
-  const utc = new Date(d.toLocaleString("en-US", { timeZone: "UTC" }));
-  return Math.round((local - utc) / 60000);
-}
+const offsetMin = (iso, tz) => tzOffset(tz, new Date(iso));
 
 export function tripNuggets(j) {
   const fl = isFlight(j);
@@ -181,8 +176,8 @@ export async function recentRuns({ no, date, stopCode, stopName }) {
     const out = [];
     for (const n of [1, 2, 3]) {
       const d = addDays(date, -n);
-      // The live source keeps 3 days: an older day can only fail, so it isn't asked for
-      if (d < addDays(todayIn(IST), -3)) continue;
+      // The live source keeps 4 days: an older day can only fail, so it isn't asked for
+      if (d < addDays(todayIn(IST), -4)) continue;
       const run = await sharedRun("train", no, d);
       logRun(no, d, run);
       const x = run && run.status?.phase !== "not_started" ? delayOnRun(run, stopCode) : null;

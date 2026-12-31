@@ -15,7 +15,8 @@ const hello = (h: number) => (h < 5 ? "Hello, night owl" : h < 12 ? "Good mornin
 export function Today() {
   const now = useNow(60000);
   const all = useTrips("all");
-  const soon = useTrips("upcoming");
+  const next = useTrips("upcoming");
+  const soon = next.filter((x: any) => !isPast(x, now)); // (left open for hours: what ended since isn't next)
   const first: any = nextJourney(30);
   const deck = first ? [first, ...soon.filter((x: any) => x.id !== first.id && Date.parse(x.dep) - now < 30 * 86400000)].slice(0, 6) : [];
   return (

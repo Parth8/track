@@ -36,7 +36,7 @@ export function usePass(j: any, front: boolean) {
   const end = (code: string, name: string, plan: string | null, real: string | null, soft: boolean, tz?: string | null) => {
     const moved = !!(real && plan && Math.abs(Date.parse(real) - Date.parse(plan)) >= 60000);
     const iso = moved ? real : plan;
-    return { code, name: shortName(name), iso, tz: tz || IST, soft: moved && soft, plan: moved ? clock(plan!, tz || IST) : null, shift: iso ? Math.max(0, dayShift(iso, boardDay(j), tz || IST)) : 0 };
+    return { code, name: shortName(name), iso, tz: tz || IST, soft: moved && soft, plan: moved ? clock(plan!, tz || IST) : null, shift: iso ? dayShift(iso, boardDay(j), tz || IST) : 0 };
   };
   const landed = st?.stage === "Landed";
   const from = departsFrom(j);

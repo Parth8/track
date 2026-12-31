@@ -157,8 +157,10 @@ function Window({ way, seen, close }: { way: Way; seen: Seen[]; close: () => voi
     api.on("select", turn);
     // On your way already: open on what comes next
     const n = seen.findIndex((x) => x.t > Date.now());
-    if (n > 0 && way.path[0].t < Date.now()) setTimeout(() => api.scrollTo(n + 1), 2600);
-    return () => void api.off("select", turn);
+    const go = n > 0 && way.path[0].t < Date.now() ? setTimeout(() => api.scrollTo(n + 1), 2600) : 0;
+    const stay = () => clearTimeout(go); // you're looking at one already
+    api.on("pointerDown", stay).on("select", stay);
+    return () => (stay(), void api.off("select", turn).off("pointerDown", stay).off("select", stay));
   }, [api]);
 
   /** GPS works with no signal, in the air too. It stays on this phone. */

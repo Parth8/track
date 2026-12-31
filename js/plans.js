@@ -189,6 +189,7 @@ export function legFromTrip(j, geo = () => null) {
   return {
     mode: fl ? "flight" : "train",
     tripId: j.id,
+    ...(fl ? {} : { run: j.startDate }), // the day its run began: boarding past midnight is the day after
     no: j.no,
     line: j.name || null,
     from: at(j.from),
@@ -224,6 +225,7 @@ export function legStates(legs, now = Date.now()) {
     // A leg with no arrival is counted as an hour long, a walk or ride with no times as unknown
     const arr = Number.isFinite(planned) ? planned : Number.isFinite(dep) ? dep + 60 * 60000 : NaN;
     if (Number.isFinite(arr) && arr <= now) return "done";
+    if (l.cancelled) return "later"; // it isn't what's next
     if (Number.isFinite(dep) && dep <= now) return "now";
     if (!next) {
       next = true;

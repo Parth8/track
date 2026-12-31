@@ -174,6 +174,24 @@ export function resolveStation(text) {
   return exactName.length === 1 ? exactName[0] : null;
 }
 
+// Two names a town's main station goes by here: "Bhopal" is Bhopal Jn. Not when it has another as big
+const flatName = (s) => squash(s.name || "");
+const OTHERS = /^(jn|nr|ner|central|terminus|main|city|cantt|cantonment)$/;
+/** The station a town's name means, when there's only one it can. */
+export function mainStation(text) {
+  const exact = resolveStation(text);
+  if (exact || !all) return exact;
+  const q = squash(text);
+  const own = all.filter((s) => flatName(s).startsWith(q) && OTHERS.test(flatName(s).slice(q.length)));
+  const big = own.filter((s) => !/^(city|cantt|cantonment)$/.test(flatName(s).slice(q.length)));
+  return big.length === 1 ? big[0] : null;
+}
+/** A town with stations here, none of them the one its name alone means. */
+export const severalStations = (text) => {
+  const q = squash(text);
+  return !!all && q.length > 2 && all.filter((s) => squash(s.name || "").includes(q)).length > 1;
+};
+
 /** Everything the From/To fields need to search stations. */
 export const stationSource = {
   kind: "train",

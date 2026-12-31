@@ -2844,7 +2844,7 @@ async function betweenRoute(url, ctx) {
     throw new ApiError(400, "invalid_station", "Station codes are 1 to 5 letters, like MYS or KCG.");
   if (from === to) throw new ApiError(400, "same_station", "From and To are the same station.");
   const today = istToday();
-  const date = validDate(url.searchParams.get("date") || today, addDays(today, -3), addDays(today, 120));
+  const date = validDate(url.searchParams.get("date") || today, addDays(today, -RUN_BACK), addDays(today, 120));
 
   // Timetables change rarely, so one lookup per route and date serves everyone for hours.
   return cached(ctx, `between/${from}/${to}/${date}`, TTL.between, async () => {

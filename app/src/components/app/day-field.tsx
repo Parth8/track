@@ -3,6 +3,7 @@ import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-reac
 import { addDays, dtf, todayIn } from "~/util.js";
 import { dayHint, pickRange } from "~/dates.js";
 import { deviceZone } from "~/zones.js";
+import { useNow } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -28,7 +29,14 @@ const DOT: Record<string, string> = { live: "bg-success", ahead: "bg-primary", o
 
 /** One date picker for the whole app: the day, the week around it a tap away, any other day in the calendar. */
 export function DayField({ mode, value, onChange, label, adding, range }: { range?: [string, string];  mode: "train" | "flight"; value: string; onChange: (iso: string) => void; label: string; adding?: boolean }) {
+  useNow(60000);
   const today = todayFor(mode);
+  // Left open past midnight: a day that was only ever "today" moves on with it
+  const was = React.useRef(today);
+  React.useEffect(() => {
+    if (was.current !== today && value === was.current) onChange(today);
+    was.current = today;
+  }, [today]);
   const [lo, hi] = range || pickRange(today);
   const [open, setOpen] = React.useState(false);
   const [week, setWeek] = React.useState(() => monday(value));

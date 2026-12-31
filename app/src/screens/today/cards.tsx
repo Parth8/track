@@ -120,7 +120,7 @@ export function Arrived() {
           <b className="mt-0.5 block text-xl leading-snug font-bold tracking-tight text-balance">Welcome to {shortName(to.name)}</b>
           <span className="tn mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">You got in at {clock(j.result.arrActual, j.arrTz || IST)}{chip ? <Badge variant={chip.cls}>{chip.text}</Badge> : null}</span>
         </span>
-        <Postmark code={to.code} kind={kindOf(j)} at={j.result.arrActual} press={!!press} />
+        <Postmark code={to.code} kind={kindOf(j)} at={j.result.arrActual} tz={isFlight(j) ? j.arrTz : null} press={!!press} />
       </button>
       <div className="flex flex-wrap gap-2">
         {replayOf(j) ? <Button size="sm" onClick={() => openReplay(j)}><PlayIcon />Replay the trip</Button> : null}

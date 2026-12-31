@@ -209,7 +209,10 @@ export const tilesFor = ({ lon, lat }, { cols, rows }) => [
 async function ground(canvas, changed) {
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "default" });
   if (!gl) return null;
-  const pictures = await Promise.all([picture("/earth/day.webp"), picture("/earth/night.webp")]);
+  const pictures = await Promise.all([picture("/earth/day.webp"), picture("/earth/night.webp")]).catch((e) => {
+    gl.getExtension("WEBGL_lose_context")?.loseContext(); // its memory back: it will be tried again
+    throw e;
+  });
   if (gl.isContextLost()) return null;
   const prog = gl.createProgram();
   for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {

@@ -23,12 +23,14 @@ export const linkToTrip = (j: any) => {
 };
 
 /** "in 10h 38m", "in 3 days", "Due to leave": whether it has left is for live data to say. */
-export function untilText(iso: string, now = Date.now()) {
+export function untilText(iso: string, now = Date.now(), tz: string = IST) {
   const m = Math.round((Date.parse(iso) - now) / 60000);
   if (m <= 0) return "Due to leave";
   if (m < 60) return `In ${m}m`;
   if (m < 48 * 60) return `In ${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
-  return `In ${Math.round(m / 1440)} days`;
+  // Days on the calendar where it leaves, as Trips counts them
+  const day = (t: number) => Date.parse(dtf("en-CA", { timeZone: tz }).format(new Date(t)));
+  return `In ${Math.max(2, Math.round((day(Date.parse(iso)) - day(now)) / 86400000))} days`;
 }
 export const stageText = (j: any, now: number) => ({ onway: "On its way", arrived: isFlight(j) ? "Landed" : "Arrived", unreported: "Not reported" } as Record<string, string>)[tripStage(j, now)];
 export const dayText = (iso: string, tz?: string | null, o: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }) => dtf("en-GB", { ...o, timeZone: tz || IST }).format(new Date(iso));

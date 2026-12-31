@@ -84,7 +84,7 @@ export function Journey({ plan, legs, sharedId }: { plan: any; legs: any[]; shar
           {drawn.length ? (
             <Panel className="relative h-80 overflow-hidden p-0 md:h-[28rem]">
               <Lost><React.Suspense fallback={<Skeleton className="size-full rounded-none" />}><JourneyMap legs={drawn.map((l) => ({ ...l, state: states[legs.indexOf(l)] }))} me={me} follow={follow} /></React.Suspense></Lost>
-              <Button variant="secondary" size="sm" aria-pressed={follow} onClick={locate} className="glass absolute top-3 left-3 z-10 rounded-full text-foreground">{follow ? <LocateFixedIcon className="text-link" /> : <LocateIcon />}{follow ? "Following you" : "Show me on the map"}</Button>
+              <Button variant="secondary" size="sm" aria-pressed={follow} onClick={locate} className="glass absolute top-3 left-3 z-10 rounded-full text-foreground">{follow ? <LocateFixedIcon className="text-link" /> : <LocateIcon />}{follow ? "Following you" : <>Show me<span className="max-[19rem]:hidden"> on the map</span></>}</Button>
               {far.length ? <Button size="sm" variant="secondary" aria-label="See it on the 3D earth" className="glass tap absolute top-3 right-3 z-10 rounded-full text-foreground" onClick={inSpace}><ExpandIcon />3D</Button> : null}
             </Panel>
           ) : null}

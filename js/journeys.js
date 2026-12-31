@@ -546,6 +546,9 @@ export function pastStats(keep = () => true) {
   return {
     count: past.length,
     km: Math.round(km),
+    // How many of them have a distance: an imported or cut-short train trip may not
+    kmTrips: past.filter((j) => !isFlight(j) && kmOf(j) > 0).length,
+    kmAirTrips: past.filter((j) => isFlight(j) && kmOf(j) > 0).length,
     kmAir: Math.round(kmAir),
     flights: past.filter(isFlight).length,
     recorded: delays.length,
@@ -846,7 +849,7 @@ const placeWords = (name) => new Set(String(name || "").toLowerCase().replace(/\
  * → { minutes, place, kinds } or null
  */
 export function connection(a, b) {
-  if (!a?.arr || !b?.dep) return null;
+  if (!a?.arr || !b?.dep || calledOff(a) || calledOff(b)) return null;
   const gap = Math.round((Date.parse(b.dep) - Date.parse(a.arr)) / 60000);
   if (gap < 0 || gap > 12 * 60) return null;
   const end = stopOf(a);

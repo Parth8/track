@@ -127,7 +127,7 @@ export function film(f, routes, world, legs = []) {
     // The opening: the year itself, or how many trips there have been
     written: all ? String(f.list.length) : f.year,
     openText: all ? (f.list.length === 1 ? "trip" : "trips") : plural(f.list.length, "trip"),
-    openSub: `${all ? `Since ${new Date(first.dep).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}: ` : ""}${[f.trains ? plural(f.trains, "train") : null, f.flights ? plural(f.flights, "flight") : null].filter(Boolean).join(" and ")}`,
+    openSub: `${all ? `Since ${dtf("en-GB", { month: "long", year: "numeric", timeZone: first.depTz || IST }).format(new Date(first.dep))}: ` : ""}${[f.trains ? plural(f.trains, "train") : null, f.flights ? plural(f.flights, "flight") : null].filter(Boolean).join(" and ")}`,
     owner: all ? "Your travel life" : "Your year in travel",
     thatWas: all ? "That's you so far" : `That was ${f.year}`,
     endTitle: all ? "Lifetime" : f.year,
@@ -150,7 +150,7 @@ export function film(f, routes, world, legs = []) {
     fromTo: f.list.length > 1 ? `${at(first.from)} first, ${at(stopOf(end))} last` : `${at(first.from)} to ${at(stopOf(first))}`,
     codes: routes.map((r) => (r.ends || []).map((e) => e.code)),
     kinds: ["Night mover", "Route regular", "Long hauler", "Sky person", "Rail loyal", "Place collector", "Rail and sky", "First-light leaver"],
-    places: f.places.map((p) => ({ code: p.code, kind: p.kind, ...stampLook(p), month: new Date(p.at).toLocaleDateString("en-US", { month: "short" }), tilt: (parseFloat(stampTilt(p.code)) * Math.PI) / 180 })),
+    places: f.places.map((p) => ({ code: p.code, kind: p.kind, ...stampLook(p), month: dtf("en-US", { month: "short", timeZone: p.tz }).format(new Date(p.at)), tilt: (parseFloat(stampTilt(p.code)) * Math.PI) / 180 })),
     placesText: plural(f.places.length, "place"),
     minutes: f.minutes,
     minutesText: duration(f.minutes * 60000),

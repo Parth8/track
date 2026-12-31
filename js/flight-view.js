@@ -118,9 +118,9 @@ function banner(v) {
             ? "Your plane is already here."
             : `Your plane ${where} and reaches the gate ${gate}.`;
     // Past its time and nobody has said it left: say exactly that, not a countdown at zero
-    if (until <= -10 * MIN && !f.status.leftGate) subs.push(`It's past ${at} and there's no report of it leaving the gate yet.`);
+    if (until <= -10 * MIN && !f.status.leftGate && !f.status.past) subs.push(`It's past ${at} and there's no report of it leaving the gate yet.`);
     if (dep.delays?.minutes >= 15) subs.push(`Delays at ${dep.code}: about ${fmtMin(dep.delays.minutes)}${dep.delays.reasons[0] ? `, ${dep.delays.reasons[0].toLowerCase()}` : ""}.`);
-    return { tone: turn?.verdict === "after" && tone(depDelay) !== "bad" ? "late" : tone(depDelay), lead: until > 0 ? "Departs in" : "Departure", big: until > 0 ? { until: depTime, fmt: "countdown" } : time(depTime, depTz), subs, context };
+    return { tone: turn?.verdict === "after" && tone(depDelay) !== "bad" ? "late" : tone(depDelay), lead: until > 0 ? "Departs in" : "Departure", big: !depTime ? { text: "Time not reported" } : until > 0 ? { until: depTime, fmt: "countdown" } : time(depTime, depTz), subs, context };
   }
   if (phase === "air") {
     const dc = delayChip(arrDelay);
@@ -227,7 +227,7 @@ function end(v, isDep) {
   let note;
   if (phase === "cancelled") note = isDep ? "Was due to leave" : "Was due";
   else if (isDep) {
-    if (phase === "pre") note = !v.known ? "Scheduled, no update yet" : known ? `Leaves the gate${off}` : "Scheduled";
+    if (phase === "pre") note = f.status.past ? "Scheduled" : !v.known ? "Scheduled, no update yet" : known ? `Leaves the gate${off}` : "Scheduled";
     else if (f.status.inferred) note = "It's flying. The airline hasn't reported when it left";
     else note = `Left the gate${off}${m.runway ? ` · took off ${say(m.runway)}` : ""}`;
   } else if (phase === "landed") note = v.unreported ? "Due, landing not reported" : `${v.atGate ? (v.dueIn ? "Due at the gate" : "Reached the gate") : "Landed"}${off}${v.atGate && v.lands ? ` · landed ${say(v.lands)}` : ""}`;
@@ -236,7 +236,7 @@ function end(v, isDep) {
   else note = !v.known ? (m.predicted ? `Scheduled. A model estimates ${say(m.predicted)}` : "Scheduled") : known ? `Due at the gate${off}` : "Scheduled";
   const chips = [];
   if (m.gate) chips.push({ kind: "gate", value: m.gate, label: "Gate" });
-  else if (isDep && phase !== "cancelled")
+  else if (isDep && phase !== "cancelled" && !f.status.past)
     waiting.push(["departure gate", phase === "pre" ? `The departure gate isn't announced yet. It shows here as soon as ${f.airline.name} or the airport posts it.` : `${f.airline.name} and the airport didn't publish this flight's departure gate.`]);
   else if (!isDep && ["pre", "air", "landed"].includes(phase)) waiting.push(["arrival gate", "Airports usually assign the arrival gate shortly before landing."]);
   if (m.terminal) chips.push({ kind: "terminal", value: m.terminal, label: "Terminal" });

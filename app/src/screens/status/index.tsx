@@ -43,11 +43,14 @@ function useStatus({ mode, no, date, stop, board, inside, shared, onStop }: { bo
   const d = s.data;
   const top = () => inside || window.scrollTo({ top: 0, behavior: "smooth" });
   const pick = (code: string) => {
-    const name = d.stops.find((x: any) => x.code === code)?.name;
+    const at = (c?: string) => d.stops.findIndex((x: any) => x.code === c);
+    const name = d.stops[at(code)]?.name;
+    if (trip && at(trip.from?.code) >= 0 && at(code) <= at(trip.from.code)) return void toast(`You board at ${trip.from.name}, so your stop comes after it.`);
+    const was = trip ? stopOf(trip).code : stop;
     // A run you've saved: the pick is kept on that trip too, so it's there next time
     if (trip) updateJourney(trip.id, { stopOverride: code === trip.to.code ? null : { code, name: name || code } });
     onStop?.(code);
-    toast(name ? `${name} is now your stop` : "Your stop is updated");
+    toast(name ? `${name} is now your stop` : "Your stop is updated", was && was !== code ? { label: "Undo", run: () => pick(was) } : null);
     top();
   };
   const retold = (msg: string) => {
@@ -107,7 +110,7 @@ export function Status() {
   const mode = r.mode!;
   const no = r.no;
   const train = mode === "train";
-  const { s, d, view, here, head, trip, run, now } = useStatus({ mode, no, date: r.date || today(), stop: r.stop, board: r.board, shared: r.shared, onStop: (code) => navigate({ m: mode, no, d: r.date, s: code, b: r.board || null }, { replace: true, keepScroll: true }) });
+  const { s, d, view, here, head, trip, run, now } = useStatus({ mode, no, date: r.date || today(), stop: r.stop, board: r.board, shared: r.shared, onStop: (code) => navigate({ m: mode, no, d: r.date, s: code, b: r.board || null, shared: r.shared ? "1" : null }, { replace: true, keepScroll: true }) });
   const jump = useAway(here, !!d);
   React.useEffect(() => {
     document.title = d ? `${(train ? `${no} ${d.name || ""}` : `${d.number} ${d.departure?.code}-${d.arrival?.code}`).trim()} · Track` : "Track";

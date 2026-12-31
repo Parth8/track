@@ -96,6 +96,22 @@ export function Presenter() {
   );
 }
 
+/** If something in a sheet breaks, or its file can't be fetched, only the sheet says so: the app behind it stands. */
+class Safe extends React.Component<{ close: () => void; children: React.ReactNode }, { broke: boolean }> {
+  state = { broke: false };
+  static getDerivedStateFromError = () => ({ broke: true });
+  render() {
+    if (!this.state.broke) return this.props.children;
+    return (
+      <div role="alert" className="m-auto flex max-w-sm flex-col items-center gap-4 p-8 text-center">
+        <p className="text-lg font-semibold text-balance">{navigator.onLine === false ? "This needs a connection the first time." : "This couldn't open just now."}</p>
+        <p className="text-muted-foreground">Your trips are safe on this phone.</p>
+        <Button size="lg" onClick={this.props.close}>Close</Button>
+      </div>
+    );
+  }
+}
+
 function Sheet({ it }: { it: Item }) {
   const onCloseAutoFocus = (e: Event) => {
     e.preventDefault();
@@ -110,7 +126,7 @@ function Sheet({ it }: { it: Item }) {
     e.preventDefault();
     if (!(e.target as HTMLElement)?.contains?.(document.activeElement)) top.current?.focus({ preventScroll: true });
   };
-  const wide = useWide();
+  const [wide] = React.useState(useWide()); // as it opened: turning the phone would start the form in it again
   const close = React.useCallback(() => dismiss(it.id), [it.id]);
   const [stays, stay] = React.useReducer((n: number) => n + 1, 0);
   const latest = React.useRef(() => {});
@@ -135,7 +151,7 @@ function Sheet({ it }: { it: Item }) {
   };
   latest.current = () => void leave(false);
   const change = React.useCallback((patch: Partial<Spec>) => set(items.map((x) => (x.id === it.id ? { ...x, ...patch } : x))), [it.id]);
-  const body = typeof it.body === "function" ? it.body(close, change) : it.body;
+  const body = <Safe close={close}>{typeof it.body === "function" ? it.body(close, change) : it.body}</Safe>;
   const foot = it.foot ? <div className="border-t bg-background/80 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl">{it.foot}</div> : null;
   const about = it.about || "";
   if (it.full)

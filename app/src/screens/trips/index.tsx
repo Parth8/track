@@ -2,7 +2,7 @@ import * as React from "react";
 import { FileSpreadsheetIcon, ArmchairIcon, LinkIcon, PlaneIcon, PlusIcon, ScanLineIcon, TrainFrontIcon, Trash2Icon } from "lucide-react";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
 import { clock, dayShift, dtf, duration, longDate } from "~/util.js";
-import { bookingChip, boardDay, calledOff, connection, isFlight, isPast, pastStats, removeJourney, sortedJourneys, tripStage } from "~/journeys.js";
+import { bookingChip, boardDay, calledOff, connection, isFlight, isPast, pastStats, removeJourney, tripStage } from "~/journeys.js";
 import { checkDueBookings, endOf, latest, recordOf, resultChip, seatText, shortDay, planArr, tripMin, tripNumber, tripTitle, tzFrom, tzTo, whenChip } from "~/trips.js";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ import { Row } from "../today/cards";
 import { chooseTrips } from "./bring";
 
 type Filter = "upcoming" | "past" | "all";
-let was: { filter: Filter; whose: string } = { filter: "upcoming", whose: "*" }; // as you left it, for this visit
+let was: { filter: Filter; whose: string; most?: number } = { filter: "upcoming", whose: "*" }; // as you left it, for this visit
 
 const NONE: Record<Filter, [string, string]> = {
   upcoming: ["No upcoming trips", "Add your next train or flight to keep its date, seat and booking in one place, a tap away from live status."],
@@ -32,21 +32,38 @@ export const badge = (cls?: string) => (({ quiet: "info", "accent live": "accent
 export function Trips() {
   const [filter, setFilter] = React.useState<Filter>(was.filter);
   const [whose, setWhose] = React.useState(was.whose); // "*" everyone, "" yours, or a name
-  was = { filter, whose };
+  Object.assign(was, { filter, whose });
   const all: any[] = useTrips("all");
   lives.use(); // a new copy of a trip's run, wherever it was asked for: the list says the same at once
-  useNow(60000);
+  const now = useNow(60000);
   React.useEffect(() => void checkDueBookings(toast), []);
 
   const names = [...new Map(all.filter((j) => j.for).map((j) => [j.for.toLowerCase(), j.for as string])).values()];
   const who = whose === "*" || whose === "" || names.some((n) => n.toLowerCase() === whose.toLowerCase()) ? whose : "*";
   const theirs = (j: any) => who === "*" || (who === "" ? !j.for : (j.for || "").toLowerCase() === who.toLowerCase());
-  const list: any[] = sortedJourneys(filter).filter(theirs);
-  const count = (f: Filter) => sortedJourneys(f).filter(theirs).length;
+  // Read and sorted once for the three lists, not once for each number on the page
+  const by = React.useMemo(() => {
+    const [upcoming, past] = [[] as any[], [] as any[]];
+    for (const j of all) if (theirs(j)) (isPast(j, now) ? past : upcoming).push(j);
+    return { upcoming: upcoming.reverse(), past, all: all.filter(theirs) };
+  }, [all, who, now]);
+  const list: any[] = by[filter];
+  const count = (f: Filter) => by[f].length;
+  // A long diary is drawn as you scroll down it
+  const [most, more] = React.useReducer((n: number) => n + 60, was.most || 60);
+  was.most = most;
+  const end = React.useRef<HTMLDivElement>(null);
+  const cut = list.length > most;
+  React.useEffect(() => {
+    if (!cut || !end.current) return;
+    const o = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && more(), { rootMargin: "1200px" });
+    o.observe(end.current);
+    return () => o.disconnect();
+  }, [cut, most, filter]);
 
   // By month, the way a diary reads
   const months = new Map<string, any[]>();
-  for (const j of list) {
+  for (const j of list.slice(0, most)) {
     const k = dtf("en-GB", { month: "long", year: "numeric", timeZone: tzFrom(j) }).format(new Date(j.dep));
     months.set(k, [...(months.get(k) || []), j]);
   }
@@ -82,6 +99,7 @@ export function Trips() {
           </ol>
         </section>
       ))}
+      {cut ? <div ref={end} className="h-10" /> : null}
       {filter === "past" && count("past") ? <Sums title={who === "*" ? (names.length ? "Everyone's past trips" : "Your past trips") : who === "" ? "Your past trips" : `${who}'s past trips`} keep={theirs} /> : null}
       {filter === "past" && (who === "*" || who === "") ? <Row Icon={ScanLineIcon} title="Add old boarding passes" sub="Scan a card and it becomes a trip" onClick={() => openAddPass({ old: true })} /> : null}
       {filter === "past" && (who === "*" || who === "") ? <Row Icon={FileSpreadsheetIcon} title="Bring trips from another app" sub="Flighty, myFlightradar24 or your own spreadsheet: any CSV" onClick={chooseTrips} /> : null}

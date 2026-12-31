@@ -70,6 +70,7 @@ export async function earth(size = "") {
   const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true });
   if (!gl) return null;
   const pictures = await Promise.all([picture(`day${size}`), picture("night")]).catch(() => null);
+  if (!pictures) gl.getExtension("WEBGL_lose_context")?.loseContext(); // its memory back
   if (!pictures || gl.isContextLost()) return null;
   const prog = gl.createProgram();
   for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {

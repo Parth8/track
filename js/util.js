@@ -51,8 +51,8 @@ export function dtf(locale, opts) {
   return formatters.get(key);
 }
 
-export function todayIn(tz = IST) {
-  return dtf("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+export function todayIn(tz = IST, at = new Date()) {
+  return dtf("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 }
 
 /**

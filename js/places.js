@@ -7,11 +7,13 @@ import { boardDay, stopOf } from "./journeys.js";
 import { runRecord } from "./trip-record.js";
 
 let load = null;
-/** Every airport's [lat, lon] by code. */
+/** Every airport's [lat, lon] by code. Empty when the list couldn't be fetched: asked for again next time. */
 export const airportGeo = () =>
   (load ||= fetch(new URL("../data/airport-geo.json", import.meta.url))
-    .then((r) => (r.ok ? r.json() : ((load = null), {})))
+    .then((r) => (r.ok ? r.json() : Promise.reject()))
     .catch(() => ((load = null), {})));
+/** Whether the airports' places are missing because their list is, not because Track doesn't know them. */
+export const noList = async (trips) => trips.some((j) => j.kind === "flight") && !Object.keys(await airportGeo()).length;
 
 /** [lon, lat] of each end of a trip, or null for one that isn't known. */
 export async function tripEnds(j) {
@@ -56,7 +58,7 @@ export async function tripLegs(trips, plans = [], year = null) {
     legs.push({ kind: fl ? "flight" : "train", from, to, from_: bare(j.from), to_: bare(stopOf(j)), at: Date.parse(j.dep), date: day(j.dep, j.depTz || IST), title: `${bare(j.from)} to ${bare(stopOf(j))}`, sub: [fl ? flightNo(j.no) : j.no, j.name || j.airline].filter(Boolean).join(" ") });
   }
   for (const l of plans.flatMap((p) => p.legs)) {
-    if (l.tripId || !year || !["bus", "car", "metro", "ferry"].includes(l.mode) || !l.dep || (year !== LIFETIME && String(l.dep).slice(0, 4) !== year) || !(Date.parse(l.arr || l.dep) < Date.now())) continue;
+    if (l.tripId || !year || !["bus", "car", "metro", "ferry"].includes(l.mode) || !l.dep || (year !== LIFETIME && dtf("en-CA", { timeZone: l.tz || IST }).format(new Date(l.dep)).slice(0, 4) !== year) || !(Date.parse(l.arr || l.dep) < Date.now())) continue;
     if (![l.from?.lat, l.from?.lon, l.to?.lat, l.to?.lon].every(Number.isFinite)) continue;
     legs.push({ kind: l.mode, from_: bare(l.from), to_: bare(l.to), from: [l.from.lon, l.from.lat], to: [l.to.lon, l.to.lat], at: Date.parse(l.dep), date: day(l.dep, l.tz), title: `${bare(l.from)} to ${bare(l.to)}`, sub: legTitle(l) });
   }

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { inYear, tripRoutes } from "~/places.js";
+import { inYear, noList, tripRoutes } from "~/places.js";
 import { ExpandIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,16 +8,21 @@ import { toast } from "@/components/app/toast";
 
 /** Every past trip as an arc between its two real places. Drawn again only when the places change. */
 export function Globe({ past: all, year, pick }: { past: any[]; year: string; pick: (y: string) => void }) {
-  const past = React.useMemo(() => inYear(all, year), [all.map((j) => j.id).join(), year]);
-  const [got, set] = React.useState<{ routes: any[]; missing: number; unknown: string[] } | null>(null);
+  const past = React.useMemo(() => inYear(all, year), [all, year]);
+  const [got, set] = React.useState<{ routes: any[]; missing: number; unknown: string[]; lost?: boolean } | null>(null);
+  const [tries, again] = React.useReducer((n: number) => n + 1, 0);
   const box = React.useRef<HTMLDivElement>(null);
   const key = got ? JSON.stringify(got.routes) : "";
-  const ids = past.map((j) => j.id).join();
   React.useEffect(() => {
     let on = true;
-    tripRoutes(past).then((r: any) => on && set(r));
+    Promise.all([tripRoutes(past), noList(past)]).then(([r, lost]: any[]) => on && set({ ...r, lost }));
     return () => void (on = false);
-  }, [ids]);
+  }, [past, tries]);
+  React.useEffect(() => {
+    if (!got?.lost) return;
+    addEventListener("online", again);
+    return () => removeEventListener("online", again);
+  }, [got?.lost]);
   React.useEffect(() => {
     if (!got?.routes.length || !box.current) return;
     const n = got.routes.length;
@@ -45,7 +50,7 @@ export function Globe({ past: all, year, pick }: { past: any[]; year: string; pi
       <div className="pointer-events-none relative flex flex-wrap items-end justify-between gap-3">
         <div className="text-sm text-white/85">
           {kinds.size > 1 ? <p className="flex gap-4 font-medium"><span className="flex items-center gap-2"><i aria-hidden className="size-2.5 rounded-full bg-[var(--band-5)]" />Trains</span><span className="flex items-center gap-2"><i aria-hidden className="size-2.5 rounded-full bg-[var(--band-2)]" />Flights</span></p> : null}
-          {got.missing ? <p className="mt-1 max-w-56 text-[0.8125rem] text-white/70">{got.missing} trip{got.missing === 1 ? " isn't" : "s aren't"} drawn. Track's map doesn't have {got.unknown.slice(0, 2).join(" or ")}{got.unknown.length > 2 ? `, and ${got.unknown.length - 2} more` : ""}.</p> : null}
+          {got.lost ? <p className="mt-1 max-w-56 text-[0.8125rem] text-white/70">Your flights need a connection to be drawn the first time.</p> : got.missing ? <p className="mt-1 max-w-56 text-[0.8125rem] text-white/70">{got.missing} trip{got.missing === 1 ? " isn't" : "s aren't"} drawn. Track's map doesn't have {got.unknown.slice(0, 2).join(" or ")}{got.unknown.length > 2 ? `, and ${got.unknown.length - 2} more` : ""}.</p> : null}
         </div>
         {n ? <Button size="lg" className="pointer-events-auto h-11 rounded-full border-0 bg-white/15 bg-none px-5 font-semibold text-white backdrop-blur-xl hover:bg-white/25" onClick={() => import("./earth").then((m) => m.openTravels(all, year), () => toast("The 3D globe needs a connection the first time."))}><ExpandIcon />See it in 3D</Button> : null}
       </div>

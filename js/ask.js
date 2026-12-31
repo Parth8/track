@@ -12,7 +12,7 @@
 //     about    what this answer was about, kept for the next question
 
 import { flightInsights, lateText, travelInsights } from "./insights.js";
-import { cancelNotice, clock, median, flightArrival, flightDeparture, isOnTime, flightNo } from "./util.js";
+import { cancelNotice, clock, median, flightArrival, flightDeparture, isOnTime, flightNo, LATE_FROM } from "./util.js";
 import { projectRun } from "./projection.js";
 import { runEnd } from "./run-end.js";
 import { stopOf } from "./journeys.js";
@@ -20,13 +20,18 @@ import { stopOf } from "./journeys.js";
 const IST = "Asia/Kolkata";
 const clockIn = (iso, tz = IST) => clock(iso, tz).replace(/\u202f|\u00a0/g, " "); // in the clock you chose, like every screen
 const dayIn = (iso, tz = IST) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "long", day: "numeric", month: "long" }).format(new Date(iso));
+/** Days on the calendar from now to then, as Trips counts them. */
+const daysOn = (iso, now, tz = IST) => {
+  const day = (t) => Date.parse(new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(t)));
+  return Math.round((day(iso) - day(now)) / 86400000);
+};
 function untilWords(iso, now) {
   const m = Math.round((Date.parse(iso) - now) / 60000);
   if (m <= 0) return "now";
   const n = (x, unit) => `${x} ${unit}${x === 1 ? "" : "s"}`;
   if (m < 60) return `in ${n(m, "minute")}`;
   if (m < 36 * 60) return `in ${n(Math.floor(m / 60), "hour")}${m % 60 ? ` ${n(m % 60, "minute")}` : ""}`;
-  return `in ${Math.round(m / 1440)} days`;
+  return `in ${Math.max(2, daysOn(iso, now))} days`;
 }
 const fmtFlight = flightNo;
 // "When does Mum's train arrive / get in / land": the question is about the end of the trip
@@ -228,7 +233,7 @@ export async function answer(question, deps) {
 
   // Is it usually late? (a flight's recent days)
   if (subject?.kind === "flight" && has(w, /\b(usual|usually|normally|often|reliable|history|track record|punctual|always)\b/) && !has(w, /\b(now|today|right now|currently)\b/)) {
-    const f = await deps.flight(subject.no, subject.date || deps.today);
+    const f = await deps.flight(subject.no, subject.date);
     const ins = flightInsights(f);
     if (!ins) return { text: `I don't have enough recent days of ${fmtFlight(subject.no)} to say.`, about: subject };
     return {
@@ -256,7 +261,7 @@ export async function answer(question, deps) {
   const live = (get) => get().then((x) => ({ x }), (e) => ({ e }));
   if (subject) {
     if (subject.kind === "flight") {
-      const got = await live(() => deps.flight(subject.no, subject.date || deps.today));
+      const got = await live(() => deps.flight(subject.no, subject.date));
       if (got.e) {
         if (subject.journey?.arr) return fromSaved(subject.journey, got.e);
         throw got.e;

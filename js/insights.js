@@ -1,4 +1,4 @@
-import { delayTone, isOnTime, ON_TIME_STAT } from "./util.js";
+import { delayTone, isOnTime, IST, ON_TIME_STAT, todayIn } from "./util.js";
 import { boardDay, calledOff, isPast, stopOf, tripKm } from "./journeys.js";
 // What the numbers say, in plain words. Rules stated here, no model, nothing leaves the phone.
 // Every insight names the data it rests on ("the last 12 days"), so it can be checked.
@@ -168,8 +168,9 @@ export function trainInsights(stops, stopCode = null, live = null) {
  */
 export function travelInsights(trips, now = new Date()) {
   const months = [];
+  const [y, m] = todayIn(IST, now).split("-").map(Number); // (it's the 1st in India before it is in UTC)
   for (let k = 11; k >= 0; k--) {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - k, 1));
+    const d = new Date(Date.UTC(y, m - 1 - k, 1));
     months.push({ key: d.toISOString().slice(0, 7), label: d.toLocaleString("en-GB", { month: "narrow", timeZone: "UTC" }), train: 0, flight: 0 });
   }
   // "Your last 12 months" means exactly that: every total below counts trips in those months only

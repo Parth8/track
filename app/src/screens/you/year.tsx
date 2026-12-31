@@ -39,16 +39,17 @@ async function sendYear(text: string, packed: string) {
   }
 }
 
-export async function playYear(trips: any[], year: string) {
+export async function playYear(trips: any[], year: string, still = () => true) {
   const f: any = yearFacts(trips, year);
   const [{ routes }, legs, world, real]: any[] = await Promise.all([tripRoutes(f.list), tripLegs(f.list, loadPlans(), year), worldLines(), earth("-large").catch(() => null), fonts(), loadAirports().catch(() => null)]);
+  if (!still()) return real?.end(); // you went somewhere else meanwhile
   const list: any[] = scenes({ ...film(f, routes, world, legs), real });
   const text = yearText(f);
   const all = year === LIFETIME;
   const file = all ? "my-travel-life" : `my-${year}-in-travel`;
   show(list, all ? "Your travel life" : `Your ${year} in travel`, (hold) => (
     <>
-      {videoKind() ? <Video make={(o) => record(list, INK, o)} name={file} text={text} hold={hold} /> : null}
+      {videoKind() ? <Video make={(o) => record(list, INK, o)} id={`${file}|${text}|${JSON.stringify(f.seen)}`} name={file} text={text} hold={hold} /> : null}
       <Button size="lg" variant="secondary" className="bg-white/15 text-white hover:bg-white/25" onClick={async () => sendFile(await picture(list.at(-1)), `${file}.png`, text)}><ShareIcon />Share the picture</Button>
       {all ? null : <Button size="lg" variant="ghost" className="text-white hover:bg-white/15 hover:text-white" onClick={() => sendYear(`${text} Put yours beside it:`, packYear(f, myName()))}><UsersIcon />Compare with a friend</Button>}
     </>
@@ -92,7 +93,7 @@ function Player({ list, label, acts, close, end }: { list: any[]; label: string;
     frame(x, { scene: list[it.at], prev: it.from == null ? null : list[it.from], prevT: it.fromT, t: still ? Infinity : it.t, H: h / k, C: INK, bleed: left / k + 1 } as any);
   }, []);
   const go = React.useCallback((n: number) => {
-    if (n < 0 || n >= list.length || n === it.at) return;
+    if (n < 0 || n >= list.length || n === it.at || it.busy) return; // (a video being made isn't dropped by a tap)
     Object.assign(it, { from: still ? null : it.at, fromT: it.t, at: n, t: 0 });
     setAt(n);
     draw();

@@ -49,14 +49,16 @@ export const Words = ({ parts }: { parts: (string | { b: string })[] }) => (
   <>{parts.map((p, i) => (typeof p === "string" ? p : <b key={i} className="tn font-semibold text-foreground">{p.b}</b>))}</>
 );
 
+let me: { n: number; photo: any; name: string } = { n: -1, photo: null, name: "" }; // read once for a page of faces
 /** Whoever a trip is for: their photo, else their initials. Yours by default. */
 export function Face({ name = null, className }: { name?: string | null; className?: string }) {
-  looks.use();
-  const src = name ? personPhoto(name) : myPhoto();
+  const n = looks.use();
+  if (n !== me.n) me = { n, photo: myPhoto(), name: myName() };
+  const src = name ? personPhoto(name) : me.photo;
   return (
     <Avatar className={cn("size-9", className)}>
       {src ? <AvatarImage src={src} alt="" /> : null}
-      <AvatarFallback className="bg-[color-mix(in_oklab,var(--world)_30%,var(--card))] text-[0.8em] font-bold text-link">{initials(name || myName() || "You")}</AvatarFallback>
+      <AvatarFallback className="bg-[color-mix(in_oklab,var(--world)_30%,var(--card))] text-[0.8em] font-bold text-link">{initials(name || me.name || "You")}</AvatarFallback>
     </Avatar>
   );
 }

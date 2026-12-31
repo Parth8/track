@@ -25,7 +25,7 @@ function tell(err: any, mode: Mode, no: string, date: string, again: () => void,
   const next = addDays(date, 1);
   switch (err?.code) {
     case "too_old":
-      return { Icon: CalendarXIcon, title: `${when}${date.slice(0, 4) !== today().slice(0, 4) ? ` ${date.slice(0, 4)}` : ""} is too old to fetch`, body: train ? "Trains are kept for 3 days after they run, so how this one ran isn't available any more." : "Flights are kept for about a year, so how this one went isn't available any more.", acts: [{ label: train ? "Show its usual timetable" : "Show its usual schedule", run: timetable }, edit] };
+      return { Icon: CalendarXIcon, title: `${when}${date.slice(0, 4) !== today().slice(0, 4) ? ` ${date.slice(0, 4)}` : ""} is too old to fetch`, body: train ? "Trains are kept for 4 days after they run, so how this one ran isn't available any more." : "Flights are kept for about a year, so how this one went isn't available any more.", acts: [{ label: train ? "Show its usual timetable" : "Show its usual schedule", run: timetable }, edit] };
     case "offline":
       return { Icon: WifiOffIcon, title: "No connection on this phone", body: `This page loads by itself the moment you're back online.${saved}`, acts: [now] };
     case "not_found":
