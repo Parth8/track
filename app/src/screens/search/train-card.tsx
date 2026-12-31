@@ -53,7 +53,7 @@ export function TrainCard({ t, q, next, fastest, open, onSeats, off, onOff }: { 
           {open ? <Seats key={open} t={t} date={q.date} cls={open} onOff={onOff} /> : null}
         </div>
       ) : null}
-      <div className="flex min-h-9 items-center justify-between gap-3 border-t pt-3 text-sm">
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-3 text-sm">
         {past ? <span /> : <Button variant={saved ? "secondary" : "ghost"} size="sm" className={cn("relative", !saved && "-ml-3")} aria-label={saved ? `${t.number} is in My trips. Open it` : `Save ${t.number} to My trips`} onClick={() => (saved ? openDetail(saved.id) : openAdd({ no: t.number, name: t.name, startDate: t.startDate, from: t.from, to: t.to, dep: t.dep, arr: t.arr, schedMin: t.durationMin, km: t.distanceKm ?? null, classes: t.classes || [] }))}>{saved ? <BookmarkCheckIcon /> : <BookmarkIcon />}{saved ? "Saved" : "Save"}</Button>}
         {live ? <span aria-hidden className="flex items-center gap-1.5 text-muted-foreground">{left ? <><i className="live-dot" />Left at <Time iso={t.dep} /></> : null}<ChevronRightIcon className="size-5" /></span> : <span className="flex items-center gap-1.5 text-muted-foreground"><ClockIcon className="size-4" />{later}</span>}
       </div>
