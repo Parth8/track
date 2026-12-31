@@ -5,6 +5,7 @@ import { deleteLinks, linksMade } from "~/links.js";
 import { resetLive } from "~/live.js";
 import { clearPasses, restorePasses } from "~/passes.js";
 import { clearRecords } from "~/trip-record.js";
+import { dtf } from "~/util.js";
 import { VERSION } from "~/version.js";
 import { readBackup, writeBackup } from "~/backup.js";
 import { installPlace, installWay, onInstallChange } from "~/install.js";
@@ -46,17 +47,28 @@ function Line({ Icon, title, sub, danger, tint = "bg-accent text-link", ...to }:
 const Group = ({ children }: { children: React.ReactNode }) => <Panel className="gap-0 overflow-hidden p-0 [&>*+*]:border-t [&>*+*]:border-border">{children}</Panel>;
 const everything = () => [trips, plans, passes, looks].forEach((s) => s.bump());
 
+/** The day of the last copy you made, so you can tell when it's getting old. */
+const EXPORTED = "exported-on";
+const exported = () => (keep.set(EXPORTED, today()), looks.bump());
+const lastExport = () => {
+  const day = keep.get(EXPORTED);
+  return /^\d{4}-\d\d-\d\d$/.test(day || "") ? `Last exported ${dtf("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(day!))}.` : "Never exported on this phone.";
+};
 async function exportAll() {
   const name = `track-trips-${today()}.json`;
   const { text, passesLeft } = await writeBackup();
   if (passesLeft) toast("Your boarding passes couldn't be read just now, so they aren't in this file. Try again to include them.");
   const file = new File([text], name, { type: "application/json" });
   try {
-    if (navigator.canShare?.({ files: [file] })) return void (await navigator.share({ files: [file], title: "Track trips" }));
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: "Track trips" });
+      return exported();
+    }
   } catch (e) {
     if ((e as Error).name === "AbortError") return; // you closed the share sheet
   }
   saveFile(file, name);
+  exported();
   if (!passesLeft) toast("Exported your trips");
 }
 async function importAll([f]: File[]) {
@@ -126,7 +138,7 @@ export function Settings() {
       </Panel>
       <SectionTitle>Your data</SectionTitle>
       <Group>
-        <Line Icon={ShareIcon} title="Export your data" sub="Trips, boarding passes, journeys, people and settings, in one file to keep or move to another phone" onClick={exportAll} />
+        <Line Icon={ShareIcon} title="Export your data" sub={`Everything here, in one file to keep or move to another phone. ${lastExport()}`} onClick={exportAll} />
         <Line Icon={DownloadIcon} title="Import from a file" sub="A Track export, or a CSV from any other app. What's already on this phone is kept." onFiles={importAll} />
         {links ? <Line danger Icon={Link2OffIcon} title="Delete shared links" sub={`${links} journey link${links === 1 ? "" : "s"} made on this phone. ${links === 1 ? "It stops" : "They stop"} opening for everyone.`} onClick={unlink} /> : null}
         <Line danger Icon={Trash2Icon} title="Delete all trips" sub="From this phone. There's no copy anywhere else." onClick={clearTrips} />

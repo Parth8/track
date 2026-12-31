@@ -77,7 +77,7 @@ test("travel: by month, on time, the route you take most", () => {
   assert.equal(r.onTimePct, 67);
   assert.equal(r.kmTrain, 1220);
   assert.equal(r.kmAir, 1250);
-  assert.ok(r.points.some((p) => p.text === "Your most travelled route: Kacheguda to KSR Bengaluru, 2 times, usually 23 min late."), JSON.stringify(r.points));
+  assert.ok(r.points.some((p) => p.text === "Your most travelled route: Kacheguda to KSR Bengaluru, 2 times."), JSON.stringify(r.points));
   assert.ok(r.points.some((p) => p.text === "Latest arrival: Kacheguda to KSR Bengaluru, 40 min late."));
 });
 

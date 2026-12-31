@@ -521,10 +521,13 @@ export function recordFlight(f) {
   }
 }
 
+/** How far a trip went: as it ran, else its booked length (not when you got off early: that far isn't known). */
+export const tripKm = (j) => j.result?.km ?? (j.stopOverride ? 0 : j.km) ?? 0;
+
 /** A few totals for the Past tab. */
 export function pastStats(keep = () => true) {
   const past = sortedJourneys("past").filter((j) => !calledOff(j)).filter(keep);
-  const kmOf = (j) => j.result?.km ?? j.km ?? 0;
+  const kmOf = tripKm;
   const km = past.filter((j) => !isFlight(j)).reduce((n, j) => n + kmOf(j), 0);
   const kmAir = past.filter(isFlight).reduce((n, j) => n + kmOf(j), 0);
   const delays = past.map((j) => reportedArrDelay(j.result)).filter((d) => Number.isFinite(d));

@@ -2,7 +2,7 @@
 // a friend can put beside theirs. No drawing here (js/film.js draws it).
 
 import { dtf, duration, fmtMin, IST } from "./util.js";
-import { boardDay, calledOff, stopOf } from "./journeys.js";
+import { boardDay, calledOff, stopOf, tripKm as kmOf } from "./journeys.js";
 import { placesBeen, stampTilt } from "./travel.js";
 import { inYear, LIFETIME, yearOf, yearsOf } from "./places.js";
 import { countryOf, flagOf, inkOf } from "./countries.js";
@@ -10,7 +10,6 @@ import { arcs, coastOf, landDots, viewOf } from "./globe.js";
 
 const EARTH_KM = 40075; // round the equator
 const n0 = (n) => Math.round(n).toLocaleString("en-US");
-const kmOf = (j) => j.result?.km ?? j.km ?? 0;
 const minOf = (j) => (j.result?.travelMin > 0 ? j.result.travelMin : j.schedMin > 0 ? j.schedMin : 0);
 const plural = (n, w) => `${n0(n)} ${w}${n === 1 ? "" : "s"}`;
 

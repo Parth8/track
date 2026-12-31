@@ -1,13 +1,14 @@
 import * as React from "react";
-import { BedDoubleIcon, BookmarkIcon, CalendarPlusIcon, ExpandIcon, LocateFixedIcon, LocateIcon, MapPinIcon, PencilIcon, PlusIcon, ShareIcon, Trash2Icon } from "lucide-react";
-import { duration, fmtMin, IST, LATE_FROM } from "~/util.js";
+import { BedDoubleIcon, BookmarkIcon, CalendarPlusIcon, ExpandIcon, LocateFixedIcon, LocateIcon, MapPinIcon, PencilIcon, PlusIcon, RadioIcon, ShareIcon, Trash2Icon } from "lucide-react";
+import { dtf, duration, fmtMin, IST, LATE_FROM } from "~/util.js";
 import { calendar } from "~/ics.js";
-import { isFlight, isLiveNow, tripStage } from "~/journeys.js";
+import { stayAwake } from "~/awake.js";
+import { addJourney, isFlight, isLiveNow, tripStage } from "~/journeys.js";
 import { haversine } from "~/flight-view.js";
 import { knockOns } from "~/knock-on.js";
 import { shortLink } from "~/links.js";
 import { get } from "~/live.js";
-import { between, countLegs, createPlan, isStay, legNow, legStates, legTitle, LINK_LEGS, planSummary, rememberStations, removePlan, shareable, updatePlan } from "~/plans.js";
+import { between, countLegs, createPlan, isStay, legNow, legStates, legTitle, LINK_LEGS, planById, planSummary, rememberStations, removePlan, shareable, updatePlan } from "~/plans.js";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Panel, type Tone } from "@/components/app/bits";
 import { hueOf } from "@/components/app/scene";
 import { Knock } from "@/components/app/knock";
-import { ask } from "@/components/app/present";
+import { ask, present } from "@/components/app/present";
 import { Pushed } from "@/components/app/screen";
 import { toast } from "@/components/app/toast";
 import { navigate, useRoute } from "@/lib/router";
@@ -24,6 +25,7 @@ import { saveFile } from "@/lib/share";
 import { keep, lives, useNow } from "@/lib/store";
 import { openTrip } from "@/lib/trip";
 import { cn } from "@/lib/utils";
+import { tidy, Whose } from "@/screens/trips/who";
 import { openAddLeg, openLeg, openLocal } from "./leg";
 import { dayShort, dayTo, ends, foreign, mapsTo, modeOf, nights, NO_ROOM, placeName, sameZone, spanOf, stayTimes, timeIn, tripAction, wayOf, zoneWord } from "./words";
 
@@ -97,6 +99,7 @@ export function Journey({ plan, legs, sharedId }: { plan: any; legs: any[]; shar
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             {mine ? <Button size="lg" onClick={() => openAddLeg(plan.id)}><PlusIcon />{legs.length ? "Add a leg" : "Add the first leg"}</Button> : <Button size="lg" onClick={() => saveShared(plan, sharedId!)}><BookmarkIcon />Save to my journeys</Button>}
             {legs.length ? <Button size="lg" variant="secondary" onClick={() => share(plan, legs)}><ShareIcon />Share journey</Button> : null}
+            {mine && unfollowed(legs).length ? <Button size="lg" variant="secondary" onClick={() => followLegs(plan, legs)}><RadioIcon />Follow live</Button> : null}
             {mine && legs.some((l) => l.dep) ? <Button size="lg" variant="secondary" onClick={() => toCalendar(plan, legs)}><CalendarPlusIcon />Add to calendar</Button> : null}
             {mine ? <Button size="lg" variant="ghost" className="text-danger-foreground hover:bg-danger-soft hover:text-danger-foreground" onClick={() => deletePlan(plan)}><Trash2Icon />Delete journey</Button> : null}
           </div>
@@ -271,7 +274,8 @@ function useFollow(): [any, boolean, () => void] {
       },
       { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 }
     );
-    return () => navigator.geolocation.clearWatch(id);
+    const sleep = stayAwake();
+    return () => (navigator.geolocation.clearWatch(id), sleep());
   }, [on]);
   const press = async () => {
     if (on) return setOn(false);
@@ -314,11 +318,46 @@ function toCalendar(plan: any, legs: any[]) {
     isStay(l)
       ? // A stay is all-day by its days, with the times (when given) in the notes: a calendar isn't blocked out for two days
         { id: `${plan.id}-${l.id}`, start: l.dep, end: l.arr, days: l.tz || IST, title: legTitle(l), place: l.from.name, lines: stayTimes(l) }
-      : { id: `${plan.id}-${l.id}`, start: l.dep, end: l.arr, title: `${l.trip?.for ? `For ${l.trip.for}: ` : ""}${legTitle(l)}: ${ends(l.from, l.to)}`, place: l.from.name, lines: [plan.name].filter(Boolean) }
+      : { id: `${plan.id}-${l.id}`, start: l.dep, end: l.arr, title: `${l.trip?.for ? `For ${l.trip.for}: ` : ""}${legTitle(l)}: ${ends(l.from, l.to)}`, place: l.from.name, lines: [plan.name].filter(Boolean), ...(["train", "flight"].includes(l.mode) ? { remind: { hours: 3, text: `${legTitle(l)} from ${l.from.name} in 3 hours` } } : {}) }
   );
   saveFile(new Blob([(calendar as any)(events)], { type: "text/calendar" }), "journey.ics");
   const none = legs.length - timed.length;
   toast(`${events.length} calendar event${events.length === 1 ? "" : "s"} ready.${none ? ` ${none} leg${none === 1 ? " has" : "s have"} no time set.` : ""}`);
+}
+
+/** Trains and flights still ahead or under way that no saved trip stands behind: their times are only what the link said. */
+const unfollowed = (legs: any[]) => legs.filter((l) => !l.trip && ["train", "flight"].includes(l.mode) && l.no && l.from.code && l.to.code && l.dep && Date.parse(l.arr || l.dep) > Date.now() - 6 * 3600000);
+
+/** Saves them as trips, yours or theirs, so the journey has their live times. */
+function followLegs(plan: any, legs: any[]) {
+  present({ title: "Follow live", body: (close) => <FollowLegs plan={plan} list={unfollowed(legs)} close={close} /> });
+}
+function FollowLegs({ plan, list, close }: { plan: any; list: any[]; close: () => void }) {
+  const [who, setWho] = React.useState<string | null>("");
+  const save = () => {
+    const made = new Map<string, string>();
+    for (const l of list) {
+      const fl = l.mode === "flight";
+      const tz = l.tz || IST;
+      const j: any = addJourney({
+        ...(fl ? { kind: "flight" } : {}), no: String(l.no).replace(/\s+/g, ""), name: l.line || "", startDate: dtf("en-CA", { timeZone: tz }).format(new Date(l.dep)),
+        from: { code: l.from.code, name: l.from.name }, to: { code: l.to.code, name: l.to.name }, dep: l.dep, arr: l.arr || null, depTz: tz, arrTz: l.arrTz || tz,
+        schedMin: l.arr ? Math.round((Date.parse(l.arr) - Date.parse(l.dep)) / 60000) : null, for: who === null ? null : tidy(who) || "Someone else",
+      } as any);
+      if (j) made.set(l.id, j.id);
+    }
+    if (!made.size) return toast(NO_ROOM);
+    updatePlan(plan.id, { legs: (planById(plan.id) as any).legs.map((l: any) => (made.has(l.id) ? { ...l, tripId: made.get(l.id) } : l)) });
+    close();
+    toast(`Following ${made.size} trip${made.size === 1 ? "" : "s"}`);
+  };
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="text-muted-foreground">Saves {list.map((l) => l.no).join(", ")} to Trips, so this journey shows how {list.length === 1 ? "it's" : "they're"} running.</p>
+      <Whose value={who} onChange={setWho} />
+      <Button size="lg" onClick={save}><RadioIcon />Follow {list.length === 1 ? "it" : `all ${list.length}`} live</Button>
+    </div>
+  );
 }
 
 function saveShared(plan: any, sharedId: string) {

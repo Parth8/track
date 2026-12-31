@@ -8,6 +8,7 @@
 //
 // The location itself never leaves the phone, and nothing runs unless you say you're on board.
 
+import { stayAwake } from "./awake.js";
 import { peek, put } from "./live.js";
 import { journeyById, updateJourney, stopOf } from "./journeys.js";
 import { tellArrival, withTravellerReports } from "./run-end.js";
@@ -83,6 +84,7 @@ export function noteSeen(told, list) {
 const KEY = "onboard";
 let trip = null; // { id, no, date }
 let watchId = null;
+let letSleep = null; // lets the screen go dark again: a phone that sleeps stops finding itself
 let last = null; // { km, at } of the newest good fix
 let state = null; // what the card says
 let said = null; // what just happened with the family link (the page redraws under the card)
@@ -104,7 +106,8 @@ const keep = (t) => {
 
 export function stopOnboard() {
   if (watchId != null) navigator.geolocation.clearWatch(watchId);
-  watchId = last = trip = null;
+  letSleep?.();
+  letSleep = watchId = last = trip = null;
   keep(null);
   say(null);
 }
@@ -116,6 +119,7 @@ export function startOnboard(j) {
   last = null;
   keep(trip);
   say({ finding: true });
+  letSleep = stayAwake();
   watchId = navigator.geolocation.watchPosition(onFix, onFail, { enableHighAccuracy: true, timeout: 30000, maximumAge: 5000 });
 }
 

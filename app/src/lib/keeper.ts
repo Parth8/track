@@ -147,6 +147,8 @@ export function start() {
   takeRide();
   onRoute(takeRide);
   resumeOnboard();
+  // Your trips are the only copy: the browser is asked not to clear them when the phone runs low on room
+  if (sortedJourneys("all").length) navigator.storage?.persist?.().catch(() => {});
   keepPin();
   setInterval(lookForRides, 5 * 60000);
   document.addEventListener("visibilitychange", () => {

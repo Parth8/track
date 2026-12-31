@@ -1,5 +1,5 @@
 import { delayTone, isOnTime, ON_TIME_STAT } from "./util.js";
-import { boardDay, calledOff, isPast, stopOf } from "./journeys.js";
+import { boardDay, calledOff, isPast, stopOf, tripKm } from "./journeys.js";
 // What the numbers say, in plain words. Rules stated here, no model, nothing leaves the phone.
 // Every insight names the data it rests on ("the last 12 days"), so it can be checked.
 //
@@ -189,7 +189,7 @@ export function travelInsights(trips, now = new Date()) {
     if (Number.isFinite(j.result?.arrDelay)) routes[k].delays.push(j.result.arrDelay);
   }
   const top = Object.values(routes).sort((a, b) => b.n - a.n)[0] || null;
-  const km = (j) => j.result?.km ?? j.km ?? 0;
+  const km = tripKm;
   const longest = past.reduce((a, j) => (km(j) > km(a || {}) ? j : a), null);
   const busiest = months.reduce((a, m) => (m.train + m.flight > a.train + a.flight ? m : a), months[0]);
   const points = [];

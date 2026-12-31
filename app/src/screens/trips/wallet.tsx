@@ -1,4 +1,5 @@
 import * as React from "react";
+import { stayAwake } from "~/awake.js";
 import { PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import { clock, dayLabel, flightNo, IST, todayIn } from "~/util.js";
 import { departsFrom } from "~/journeys.js";
@@ -20,24 +21,8 @@ export async function openWallet({ flight, date, startId }: { flight: string; da
   if (list.length) present({ title: `Boarding passes for ${flightNo(flight)}`, full: "dark", body: (close) => <Wallet list={list} flight={flight} date={date} startId={startId} close={close} /> });
 }
 
-/** The screen stays on while a pass is up, also after the app has been away. */
-function useAwake() {
-  React.useEffect(() => {
-    let lock: any = null;
-    let on = true;
-    const hold = async () => {
-      if (!on || document.hidden || !("wakeLock" in navigator)) return;
-      lock = await (navigator as any).wakeLock.request("screen").catch(() => null);
-      if (!on) lock?.release();
-    };
-    hold();
-    document.addEventListener("visibilitychange", hold);
-    return () => ((on = false), document.removeEventListener("visibilitychange", hold), lock?.release().catch(() => {}));
-  }, []);
-}
-
 function Wallet({ list, flight, date, startId, close }: { list: any[]; flight: string; date: string; startId?: string; close: () => void }) {
-  useAwake();
+  React.useEffect(() => stayAwake(), []);
   const trip: any = React.useMemo(() => tripFor(flight, date), [flight, date]);
   const [api, setApi] = React.useState<CarouselApi>();
   const [at, setAt] = React.useState(Math.max(0, list.findIndex((p) => p.id === startId)));
