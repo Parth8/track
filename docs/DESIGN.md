@@ -205,6 +205,9 @@ the app. A tap skips it. The name is in `DAWN`, gold into rose, never white.
 logo, the line a trip runs along, the tracks across every scene, the foot of a main button, the globe's
 arcs and the year film.
 
+Motion runs at the screen's full frame rate, always. It is never slowed or stopped to save work while any of it can be
+seen, behind a sheet included; only what is wholly out of sight rests.
+
 **The year film** (`js/film.js`) is the same place at its loudest. Every card stands on a ground: at night the
 sky with a slow aurora and stars, by day one of four meshes (sun, mint, coral, cobalt): clouds of neighbouring
 hues melting into each other under the grain of film. It is one shot, never a run of slides:

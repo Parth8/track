@@ -210,7 +210,7 @@ export function globe(routes, { label, ink }) {
   const ease = (k) => 1 - (1 - k) ** 3;
   function tick(now) {
     frame = 0;
-    if (gone || !seen || document.hidden || document.documentElement.dataset.covered != null || document.documentElement.dataset.resting != null || !(real || land)) return;
+    if (gone || !seen || document.hidden || document.documentElement.dataset.covered != null || !(real || land)) return;
     const dt = Math.min(50, now - (last || now));
     last = now;
     if (!still) {

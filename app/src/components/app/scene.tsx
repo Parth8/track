@@ -231,8 +231,7 @@ function Land() {
 function watchOut(el: SVGSVGElement) {
   let near = false;
   const look = () => {
-    const { covered, resting } = document.documentElement.dataset;
-    const on = near && covered == null && resting == null;
+    const on = near && !("covered" in document.documentElement.dataset);
     el.toggleAttribute("data-away", !on);
     on ? el.unpauseAnimations() : el.pauseAnimations(); // (at every frame: fewer looks jagged)
   };

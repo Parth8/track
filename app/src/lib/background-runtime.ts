@@ -525,7 +525,7 @@ const start = (
     !reduced() &&
     !document.hidden &&
     instance.inView &&
-    !((document.documentElement.dataset.covered !== undefined || document.documentElement.dataset.resting !== undefined) && root.closest("#root"));
+    !(document.documentElement.dataset.covered !== undefined && root.closest("#root"));
 
   const now = () => {
     if (options.time !== undefined) {
