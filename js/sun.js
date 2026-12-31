@@ -72,3 +72,14 @@ export function sunOnTrip(path, { step = 60000, flying = false } = {}) {
   }
   return out;
 }
+
+/** What light it is there: "dawn" | "day" | "golden" | "dusk" | "night". */
+export function lightAt(ms, lat, lon) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+    const h = new Date(ms).getHours(); // no place to go by: the phone's own clock
+    return h < 5 || h >= 20 ? "night" : h < 8 ? "dawn" : h < 16 ? "day" : h < 19 ? "golden" : "dusk";
+  }
+  const alt = sunAt(ms, lat, lon).alt;
+  const rising = sunAt(ms + 600000, lat, lon).alt > alt;
+  return alt < -8 ? "night" : alt < 0 ? (rising ? "dawn" : "dusk") : alt < 14 ? (rising ? "dawn" : "golden") : "day";
+}

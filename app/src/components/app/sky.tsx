@@ -1,5 +1,6 @@
 import * as React from "react";
-import { sunAt } from "~/sun.js";
+import { lightAt as light_ } from "~/sun.js";
+const lightAt = light_ as (ms: number, lat?: number | null, lon?: number | null) => Light;
 import { MeshGradient } from "@/components/ui/mesh-gradient";
 import { Starfield } from "@/components/ui/starfield";
 import { cn } from "@/lib/utils";
@@ -17,15 +18,7 @@ const SKIES: Record<Light, { colors: string[]; ink: "light" | "dark" }> = {
   night: { colors: ["#0a1a44", "#123069", "#1b4a86", "#081230"], ink: "dark" },
 };
 
-export function lightAt(ms: number, lat?: number | null, lon?: number | null): Light {
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-    const h = new Date(ms).getHours(); // no place to go by: the phone's own clock
-    return h < 5 || h >= 20 ? "night" : h < 8 ? "dawn" : h < 16 ? "day" : h < 19 ? "golden" : "dusk";
-  }
-  const alt = sunAt(ms, lat!, lon!).alt;
-  const rising = sunAt(ms + 600000, lat!, lon!).alt > alt;
-  return alt < -8 ? "night" : alt < 0 ? (rising ? "dawn" : "dusk") : alt < 14 ? (rising ? "dawn" : "golden") : "day";
-}
+export { lightAt };
 
 /** `still`: painted, not moving; for a pass mid-flip or a small tile. */
 export function Sky({ at, lat, lon, still, className, children, ...rest }: { at: number; lat?: number | null; lon?: number | null; still?: boolean } & React.ComponentProps<"section">) {

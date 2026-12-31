@@ -222,6 +222,8 @@ export function tripPass(j) {
     fromCode: j.from.code,
     fromName: shortPlace(j.from.name),
     fromTime: j.noTimes ? "\u00a0" : clock(j.dep, tzFrom(j)),
+    leaves: j.result?.depActual || j.dep,
+    gets: j.result?.arrActual || planArr(j) || j.dep,
     toCode: stop.code,
     toName: shortPlace(stop.name),
     toTime: j.noTimes ? "\u00a0" : stop === j.to && j.arr ? clock(j.arr, tzTo(j)) : "",

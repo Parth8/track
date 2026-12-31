@@ -171,6 +171,8 @@ export function trainView(run, ctx = {}) {
     fromCode: origin.code,
     fromName: origin.name,
     fromTime: clock(bestDep(origin)),
+    leaves: bestDep(origin),
+    gets: mineTime,
     toCode: mine.code,
     toName: mine.name,
     toTime: clock(mineTime),

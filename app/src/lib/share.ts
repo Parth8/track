@@ -12,7 +12,7 @@ export async function send({ picture, name, title, text, url, copied }: { pictur
   let file: File | null = null;
   try {
     const blob = await picture?.();
-    if (blob) file = new File([blob], `${name || "track"}.png`, { type: "image/png" });
+    if (blob) file = new File([blob], `${name || "track"}.${blob.type === "image/png" ? "png" : "jpg"}`, { type: blob.type });
   } catch {
     /* the words and link still go */
   }

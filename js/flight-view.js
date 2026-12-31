@@ -473,7 +473,7 @@ export function flightShare(v) {
   return {
     mode: "flight", kicker: f.number, subtitle: `${f.airline.name}, ${day}`, fraction: v.fraction, day,
     now: b.subs[0],
-    fromCode: dep.code, toCode: arr.code, fromName: v.depCity, toName: v.arrCity, fromTime: clock(depTime, depTz), toTime: clock(arrTime, arrTz),
+    fromCode: dep.code, toCode: arr.code, fromName: v.depCity, toName: v.arrCity, fromTime: clock(depTime, depTz), toTime: clock(arrTime, arrTz), leaves: depTime, gets: arrTime,
     status: phase === "cancelled" ? { cls: "bad", text: "Cancelled" } : v.unreported ? { cls: "info", text: "Landing not reported" } : phase === "landed" ? landedChip(v.arrDelay) : phase === "air" ? ((v.arrDelay ?? 0) >= LATE_FROM ? delayChip(v.arrDelay) : { cls: "ok", text: "In the air" }) : delayChip(v.depDelay) || { cls: "info", text: "Scheduled" },
     fields: [phase !== "landed" && { label: "Gate", value: dep.gate || null }, ...tiles.filter((x) => x.label !== "Gate")].filter(Boolean),
     updated: `Updated ${clock(new Date(v.now).toISOString(), depTz)}`,

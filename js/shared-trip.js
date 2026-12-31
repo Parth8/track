@@ -44,6 +44,6 @@ export function withTrip(sh, { mode, no, date }, trip = null) {
   const seat = mine && j.seat ? { label: mode === "flight" || SEATED.has(j.cls) ? "Seat" : "Berth", value: j.seat } : null;
   const own = (sh.fields || []).filter((x) => x?.value);
   if (mode === "flight") return { ...sh, ...extra, fields: [...own, seat].filter(Boolean) };
-  const board = j.from?.code && j.from.code !== sh.fromCode ? { fromCode: j.from.code, fromName: j.from.name.replace(/\s*\(.*\)$/, ""), fromTime: clock(j.dep) } : {};
+  const board = j.from?.code && j.from.code !== sh.fromCode ? { fromCode: j.from.code, fromName: j.from.name.replace(/\s*\(.*\)$/, ""), fromTime: clock(j.dep), leaves: j.dep } : {};
   return { ...sh, ...extra, ...board, fields: [mine && j.coach ? { label: "Coach", value: j.coach } : null, seat, ...own].filter(Boolean) };
 }
