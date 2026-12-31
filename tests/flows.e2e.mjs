@@ -288,10 +288,43 @@ const flows = {
     await p.goto(`${site.url}?m=train&no=12785&d=${run.date}`);
     await button(p, /^(Pin|Unpin)/).click();
     const stop = p.getByRole("button", { name: /Set as your stop/ }).last();
-    const name = (await stop.getAttribute("aria-label")).split(".")[0];
     await stop.click();
     await p.waitForURL(/[?&]s=/);
-    await p.getByRole("button", { name: `${name}. Your stop.` }).waitFor();
+    await p.waitForFunction(() => document.querySelectorAll('main li button[aria-pressed="true"]').length === 1);
+    await p.getByRole("button", { name: /Arr.*Your stop\./ }).waitFor(); // said with its times
+  },
+  async "a train you're looking at is saved from there, with its stops to confirm"(p) {
+    await p.clock.setSystemTime(new Date(Date.parse(run.status.lastUpdated || run.status.checkedAt) + 120000));
+    await p.goto(site.url);
+    await p.evaluate(() => (localStorage.journeys = "[]"));
+    await p.goto(`${site.url}?m=train&no=12785&d=${run.date}`);
+    await button(p, "Save trip").click();
+    const sheet = p.getByRole("dialog");
+    await sheet.getByLabel("Get off at").selectOption({ index: 1 });
+    await sheet.getByRole("button", { name: "Save trip" }).click();
+    await p.waitForFunction(() => JSON.parse(localStorage.journeys).length === 1);
+    const [j] = await saved(p);
+    assert.ok(j.no === "12785" && !j.halts && Date.parse(j.arr) > Date.parse(j.dep) && j.km > 0, JSON.stringify(j));
+  },
+  async "a sheet: the keyboard goes into it, turning the phone keeps what's typed, and one that breaks says so"(p) {
+    await p.goto(`${site.url}?m=train&v=journeys`);
+    await p.getByRole("button", { name: /^12785 / }).focus();
+    await p.keyboard.press("Enter");
+    await p.waitForFunction(() => document.querySelector("[role=dialog]")?.contains(document.activeElement));
+    await p.keyboard.press("Delete");
+    await p.waitForTimeout(300);
+    assert.ok((await saved(p)).some((x) => x.no === "12785"), "Delete does nothing under an open sheet");
+    await p.getByRole("dialog").getByRole("button", { name: /^Edit/ }).click();
+    await p.getByLabel("Seat or berth").fill("77");
+    await p.setViewportSize({ width: 844, height: 390 });
+    await p.waitForTimeout(400);
+    assert.equal(await p.getByLabel("Seat or berth").inputValue(), "77");
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.route("**/assets/year-*.js", (r) => r.abort());
+    await p.goto(`${site.url}?v=profile`);
+    await button(p, /^Play your/).click();
+    await said(p, "needs a connection");
+    await p.getByRole("navigation").first().waitFor();
   },
   async "the 3D earth: opens, a route, a ride along it, all of them, close; and again"(p) {
     await p.goto(`${site.url}?v=profile`);

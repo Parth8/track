@@ -471,8 +471,8 @@ export function flightShare(v) {
           ? `${f.number} from ${v.depCity} to ${v.arrCity} is cancelled. The details:`
           : `${f.number}, ${v.depCity} to ${v.arrCity}: leaves at ${clock(depTime, depTz)}${v.depDelay >= LATE_FROM ? `, ${fmtMin(v.depDelay)} late` : ""}. Follow it live:`;
   return {
-    mode: "flight", kicker: f.number, subtitle: `${f.airline.name}, ${day}`, from: dep.code, to: arr.code, fromCity: v.depCity, toCity: v.arrCity, fraction: v.fraction, tone: b.tone, tiles, day,
-    lead: b.lead, big: b.big.text || (b.big.time ? clock(b.big.time, b.big.tz) : ticking(b.big, v.now)), sub: b.subs[0], now: b.subs[0],
+    mode: "flight", kicker: f.number, subtitle: `${f.airline.name}, ${day}`, fraction: v.fraction, day,
+    now: b.subs[0],
     fromCode: dep.code, toCode: arr.code, fromName: v.depCity, toName: v.arrCity, fromTime: clock(depTime, depTz), toTime: clock(arrTime, arrTz),
     status: phase === "cancelled" ? { cls: "bad", text: "Cancelled" } : v.unreported ? { cls: "info", text: "Landing not reported" } : phase === "landed" ? landedChip(v.arrDelay) : phase === "air" ? ((v.arrDelay ?? 0) >= LATE_FROM ? delayChip(v.arrDelay) : { cls: "ok", text: "In the air" }) : delayChip(v.depDelay) || { cls: "info", text: "Scheduled" },
     fields: [phase !== "landed" && { label: "Gate", value: dep.gate || null }, ...tiles.filter((x) => x.label !== "Gate")].filter(Boolean),

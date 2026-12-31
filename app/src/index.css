@@ -46,9 +46,6 @@
   --warning-foreground: oklch(0.47 0.105 62);
   --danger-soft: oklch(0.953 0.03 13);
   --danger-foreground: oklch(0.49 0.185 16);
-  --info: var(--link);
-  --info-foreground: var(--link);
-  --destructive-foreground: var(--danger-foreground);
   --train: oklch(0.69 0.19 42);
   --train-soft: oklch(0.95 0.04 60);
   --train-foreground: oklch(0.48 0.14 38);
@@ -63,9 +60,6 @@
 
   --chart-1: oklch(0.7 0.18 42);
   --chart-2: oklch(0.66 0.155 240);
-  --chart-3: oklch(0.75 0.14 168);
-  --chart-4: oklch(0.85 0.16 88);
-  --chart-5: oklch(0.68 0.19 12);
 
   /* The tracks: six bands from midnight blue to coral, the sky from noon to sunset. The logo, the
      line a trip runs along and the year film are all drawn with them. */
@@ -79,20 +73,10 @@
   --glass: oklch(1 0 0 / 82%);
   --glass-border: oklch(1 0 0 / 60%);
   --tabbar: 4.25rem;
-  --sidebar: var(--card);
-  --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--accent-foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
 }
 
 [data-theme="dark"] {
   --link: var(--world-ink); /* said again: a dark card on a light page takes its own, not the page's */
-  --info: var(--link);
-  --info-foreground: var(--link);
   color-scheme: dark;
   --background: oklch(0.16 0.028 264);
   --foreground: oklch(0.97 0.005 255);
@@ -170,9 +154,6 @@
   --color-train: var(--train);
   --color-train-soft: var(--train-soft);
   --color-train-foreground: var(--train-foreground);
-  --color-info: var(--info);
-  --color-info-foreground: var(--info-foreground);
-  --color-destructive-foreground: var(--destructive-foreground);
   --color-journey: var(--journey);
   --color-journey-soft: var(--journey-soft);
   --color-journey-foreground: var(--journey-foreground);
@@ -181,21 +162,9 @@
   --color-flight-foreground: var(--flight-foreground);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
   --color-glass: var(--glass);
-  --color-glass-border: var(--glass-border);
   /* Apple's sheet curve, for anything that travels */
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
 }
 
 @layer base {

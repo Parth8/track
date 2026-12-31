@@ -1,4 +1,5 @@
 import * as React from "react";
+import { TRACKS as BANDS } from "~/mark.js";
 import { type LucideIcon, PlaneIcon, PlayIcon, ShareIcon, SquareIcon, SunMoonIcon, TrainFrontIcon, XIcon } from "lucide-react";
 import { fromMap, space } from "~/space.js";
 import { inYear, LIFETIME, tripLegs, tripRoutes } from "~/places.js";
@@ -17,7 +18,6 @@ import { cn } from "@/lib/utils";
 
 type Route = { from: [number, number]; to: [number, number]; kind: "train" | "flight"; ends: { code: string; name: string }[]; trips: number; /** What its card says, when that isn't how often */ note?: string; Icon?: LucideIcon; line?: [number, number][]; at?: number };
 
-const BANDS = ["#2f5dff", "#4fc3ff", "#3fdca4", "#ffd23f", "#ff8a35", "#ff4d6d"];
 
 /** Your travel from space (js/space.js draws it), a card for each route at its foot. `title`: what its picture is called. */
 export const openEarth = (routes: Route[], title = "My travels") => present({ title: `${title} in 3D`, full: "dark", body: (close) => <Earth title={title} routes={routes.map(tidy)} close={close} /> });

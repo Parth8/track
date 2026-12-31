@@ -2106,6 +2106,13 @@ test("a finished train keeps the time it really got in, which the feed gives out
     assert.equal(end.actual.arr, "2026-12-28T05:52:00+05:30");
     assert.equal(end.delay.arr, 12);
     assert.equal(end.passed, true);
+    const sbc = body.stops[1];
+    assert.equal(sbc.delay.dep, 1, "how late it left, not how late it got in");
+    // Late in, and "left" is only the timetable's time again: not a whole day later
+    lts.train_number = "12787";
+    lts.previous_stations = [{ station_code: "SBC", eta: "19:51", etd: "18:00", arrival_delay: 126, a_day: 0 }];
+    const again = (await get("/api/train?no=12787&date=2026-12-27")).body.stops[1];
+    assert.deepEqual([again.actual.arr, again.actual.dep], ["2026-12-27T19:51:00+05:30", null]);
   } finally {
     globalThis.Date = RealDate;
   }

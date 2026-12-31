@@ -20,7 +20,7 @@ NAMES = {"6E": "IndiGo", "AI": "Air India", "IX": "Air India Express", "UK": "Vi
 
 names = {**json.load(open(f"{SRC}/ok.json")), **NAMES}
 names = {c: n for c, n in sorted(names.items()) if c not in {"1A", "1L", "1R", "1S", "1U", "A1", "X1"}}
-out = f"{ROOT}/icons/airlines"
+out = f"{ROOT}/app/public/icons/airlines"
 os.makedirs(out, exist_ok=True)
 have = []
 for c in names:

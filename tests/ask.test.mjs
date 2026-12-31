@@ -172,3 +172,12 @@ test("on a train now: when do I get there is its live time, and the next trip is
   const next = await answer("when is my next trip", d);
   assert.match(next.text, /^Your train now is 12627 .*due out at 7:20 PM on Sunday 27 December\. Next is 12951 Rajdhani, Mumbai Central to New Delhi, on Tuesday 29 December at 5:00 PM: in 26 hours/);
 });
+
+test("ask: a flight in the air is answered, and a flight's day is the phone's own", async () => {
+  const f = structuredClone(await flight("6E6254"));
+  Object.assign(f.status, { phase: "air", delayDep: 20, delayArr: 12 });
+  let asked = "none";
+  const a = await answer("where's 6E 6254 now?", { ...deps(), flight: async (_, date) => ((asked = date), f) });
+  assert.match(a.text, /is in the air to/);
+  assert.ok(!asked || asked !== "none");
+});

@@ -50,8 +50,9 @@ Track is built on one idea: **show what matters to the traveller right now, and 
 - A stay is a leg too: a hotel or a home, with check-in and check-out days (times optional). It sits after whatever brings you there, and its details never go into a shared link or a calendar file
 - Every leg's times are in its own place's zone, and say which when the journey crosses zones
 - Add to calendar makes one event for each leg and stay
-- A map drawn by the app that works offline: land and borders are bundled (`data/world.json`, 103 KB, 37 KB sent, Natural Earth via world-atlas), airports come from `data/airport-geo.json`, stations from `data/station-geo.json` (8,236 of 8,677), and any other station from the train runs Track has read. Pills mark each leg; pan and pinch work inside the map only
+- A street map (MapLibre, with OpenFreeMap's tiles). Airports come from `data/airport-geo.json`, stations from `data/station-geo.json` (8,244 of 8,677), and any other station from the train runs Track has read. Pills mark each leg; pan and pinch work inside the map only
 - Show me on the map follows you while the screen is open, after saying that your location stays on the phone
+- Someone shared one with you? Save it and tap Follow live: its trains and flights are saved as trips, yours or theirs, and the journey shows how they're running
 - Share a whole journey as a `trackapp.dev/j/…` short link (or, when short links are off, a link that carries the journey itself). It holds places, times, and train and flight numbers only: never a PNR, booking code, seat, notes or whose trip it is. Whoever opens it sees it and can save it
 - Today shows the journey you're on, or one starting within a day and a half, with its next leg
 - Journeys are stored on the phone (`localStorage` "plans"), go into the backup file and come back on import
@@ -113,7 +114,7 @@ The frontend never talks to a data provider directly and never learns which one 
 
 How Track looks, moves and speaks, from first principles: tokens, type, colour, spacing, radius,
 components, motion, words and flows. See [docs/DESIGN.md](docs/DESIGN.md). New screens follow it;
-where the code doesn't yet, its last section lists the gaps.
+where the code doesn't yet, its last section is the check before a release.
 
 ## Project structure
 
@@ -136,20 +137,20 @@ worker/worker.js      The data service (journey-api)
 tools/                Scripts that build the data lists, icons and preview pictures
 tests/                Unit tests, and two browser runs: every screen, and what people do
 index.html, 404.html, sw.js   The old address (parth8.github.io/track): moves people and their trips to trackapp.dev
-docs/                 Design guide, and pictures from building Track (sample data; not published)
+docs/                 Design guide
 ```
 
 ---
 
 ## Worker API contract
 
-All routes are `GET`, except `POST /api/short`. Responses are JSON. Errors look like `{ "error": "code", "message": "Human sentence." }`.
+All routes are `GET`, except `/api/short` and `/api/ride`, which also take `POST`. Responses are JSON. Errors look like `{ "error": "code", "message": "Human sentence." }`.
 
 ### `GET /api/train?no=12786&date=2026-09-29`
 | Param | Rule |
 |---|---|
 | `no` | 5 digits |
-| `date` | `YYYY-MM-DD`, today back to 3 days ago (IST). Defaults to today. |
+| `date` | `YYYY-MM-DD`, today back to 4 days ago (IST). Defaults to today. |
 
 Response shape (abridged):
 ```json
@@ -199,7 +200,7 @@ Response shape (abridged):
 | Param | Rule |
 |---|---|
 | `from`, `to` | Station codes, 1 to 5 letters, different from each other |
-| `date` | The day you board at `from`, `YYYY-MM-DD`, 3 days back to 120 days ahead (IST) |
+| `date` | The day you board at `from`, `YYYY-MM-DD`, 4 days back to 120 days ahead (IST) |
 
 Response shape (abridged):
 ```json
@@ -277,7 +278,7 @@ Places by name for a journey's legs (a street, a landmark, a metro station, a ho
 ```
 
 ### `POST /api/short` and `GET /api/short?id=<id>` (short links for journeys and trips)
-Makes `https://trackapp.dev/j/<id>` links. `POST` (the one non-`GET` route) needs an allowed `Origin`, and `OPTIONS` preflight answers `GET, POST, OPTIONS` with `Content-Type` allowed for allowed origins only. Needs the `QUOTA` KV binding.
+Makes `https://trackapp.dev/j/<id>` links. `POST` needs an allowed `Origin`, and `OPTIONS` preflight answers `GET, POST, OPTIONS` with `Content-Type` allowed for allowed origins only. Needs the `QUOTA` KV binding.
 
 `POST` body (JSON, at most 8 KB): `{ "kind": "journey" | "trip", "data": { ... } }`. The Worker refuses, and never silently strips:
 - more than 20 items in any array, a string over 300 characters, nesting deeper than 6 levels, over 50 keys in an object: `400 bad_request`

@@ -121,7 +121,7 @@ export interface MapViewProps extends ComponentProps<"div"> {
   options?: MapEngineOptions;
   /** `mercator` (flat) or `globe`. @default "mercator" */
   projection?: MapProjection;
-  /** The basemap for each theme, a style URL or object. CARTO Positron and Dark Matter by default. */
+  /** The basemap for each theme, a style URL or object. OpenFreeMap by default. */
   styles?: MapStyles;
   /** The basemap's theme; followed from the page when not given. */
   theme?: MapTheme;

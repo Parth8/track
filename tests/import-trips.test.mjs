@@ -135,3 +135,11 @@ test("import: planes from old flights never push out a kept path; a full phone i
   assert.equal(kept.full, true);
   assert.equal(kept.added, loadJourneys().length);
 });
+
+test("import: a town's name is its main station when there's one; Goa isn't Gohad Road; two big ones are asked about", async () => {
+  const r = await readTrips("Date,Train,From,To,Departure\n2026-02-05,12002,New Delhi,Bhopal,06:00\n2026-02-06,12627,Goa,New Delhi,06:00\n2026-02-07,12621,Chennai,New Delhi,22:00");
+  assert.equal(r.trips.length, 1);
+  assert.equal(r.trips[0].j.to.code, "BPL");
+  assert.match(r.left[0].why, /Goa/);
+  assert.match(r.left[1].why, /^Chennai has several stations/);
+});

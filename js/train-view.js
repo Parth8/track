@@ -167,19 +167,6 @@ export function trainView(run, ctx = {}) {
     mode: "train",
     kicker: `Train ${j.number}`,
     subtitle: j.name,
-    eyebrow: mineIsOrigin ? "Starting from" : mine.passed ? "Arrived at" : "Arriving at",
-    place: mine.name,
-    time: clock(mineTime),
-    whenTop: dayLabel(mineTime),
-    whenBottom: when,
-    chip: lastChip,
-    progress: {
-      fraction: kmDone / kmTotal,
-      left: origin.code,
-      right: dest.code,
-      middle: `${kmDone} of ${kmTotal} km`,
-      dots: halts.map((s, i) => (s === mine ? "m" : i === lastPassed && phase === "running" ? "c" : s.passed ? "p" : "")),
-    },
     // The pass in the picture: from the start to your stop
     fromCode: origin.code,
     fromName: origin.name,
@@ -191,7 +178,6 @@ export function trainView(run, ctx = {}) {
     status: past ? { cls: "info", text: "Timetable" } : phase === "arrived" ? { cls: "ok", text: "Arrived" } : lastChip || { cls: "info", text: when },
     fields: [{ label: mine.platformUsual ? "Usual platform" : "Platform", value: !past ? mine.platform : null }],
     day: dayLabel(bestDep(origin)),
-    nowLead: now.lead,
     now: plain(now.text),
     updated: `Updated ${clock(new Date().toISOString())} IST`,
     text: mine.passed
@@ -398,7 +384,7 @@ function weatherNotes({ mine }, w, target) {
  *   your stop over 2 hours away: every 30 min · 1 to 2 hours: every 10 min · the last hour: every 8 min
  *   arrived, or past your stop: no more checks
  *   arrival not reported 30 min after it was expected: every 10 min for an hour, then none
- *   (Track keeps asking you how it ended: see run-end.js and tell.js)
+ *   (Track keeps asking you how it ended: see run-end.js and screens/status/tell.tsx)
  * A wait never runs past the start of the next stage. A future day shows the timetable, unchecked.
  */
 export function trainCadence(run, stopCode, now = Date.now()) {

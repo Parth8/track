@@ -6,39 +6,6 @@
     animation: none;
   }
 }
-@keyframes expand {
-  from {
-    height: var(--collapsed-height, 0);
-  }
-  to {
-    height: var(--height);
-  }
-}
-@property --persona-asleep {
-  inherits: true;
-  initial-value: 0;
-  syntax: '<number>';
-}
-@property --persona-listening {
-  inherits: true;
-  initial-value: 0;
-  syntax: '<number>';
-}
-@property --persona-speaking {
-  inherits: true;
-  initial-value: 0;
-  syntax: '<number>';
-}
-@property --persona-t {
-  inherits: true;
-  initial-value: 0;
-  syntax: '<number>';
-}
-@property --persona-thinking {
-  inherits: true;
-  initial-value: 0;
-  syntax: '<number>';
-}
 /* Something happening right now */
 @utility live-dot {
   position: relative; display: inline-block; flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--success);

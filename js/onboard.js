@@ -87,7 +87,6 @@ let watchId = null;
 let letSleep = null; // lets the screen go dark again: a phone that sleeps stops finding itself
 let last = null; // { km, at } of the newest good fix
 let state = null; // what the card says
-let said = null; // what just happened with the family link (the page redraws under the card)
 const hears = new Set();
 /** What it knows now, for a screen: { state, trip }; and hearing every change. */
 export const onboardNow = () => ({ state, trip });
@@ -113,7 +112,6 @@ export function stopOnboard() {
 }
 
 export function startOnboard(j) {
-  said = null;
   if (watchId != null) stopOnboard();
   trip = { id: j.id, no: j.no, date: j.startDate };
   last = null;

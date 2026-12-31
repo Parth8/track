@@ -355,7 +355,7 @@ function FollowLegs({ plan, list, close }: { plan: any; list: any[]; close: () =
     <div className="flex flex-col gap-5">
       <p className="text-muted-foreground">Saves {list.map((l) => l.no).join(", ")} to Trips, so this journey shows how {list.length === 1 ? "it's" : "they're"} running.</p>
       <Whose value={who} onChange={setWho} />
-      <Button size="lg" onClick={save}><RadioIcon />Follow {list.length === 1 ? "it" : `all ${list.length}`} live</Button>
+      <Button size="lg" onClick={save}><RadioIcon />Follow {list.length === 1 ? "it" : list.length === 2 ? "both" : `all ${list.length}`} live</Button>
     </div>
   );
 }

@@ -65,7 +65,7 @@ export async function tripLegs(trips, plans = [], year = null) {
   return legs.sort((a, b) => a.at - b.at);
 }
 
-/* ---------------- a trip as it ran (played back by replay.js) ---------------- */
+/* ---------------- a trip as it ran (played back by screens/trips/replay.tsx) ---------------- */
 
 /** → { kind, pts: [{ lon, lat, t, name?, d?, ft?, kmh? }], stops: [names and places] } or null */
 export function replayOf(j) {

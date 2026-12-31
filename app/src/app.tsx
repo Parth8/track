@@ -2,7 +2,6 @@ import * as React from "react";
 import { idle } from "@/lib/keeper";
 import { InfoIcon } from "lucide-react";
 import { MotionConfig } from "motion/react";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { Presenter } from "@/components/app/present";
 import { Island } from "@/components/app/island";
@@ -103,13 +102,11 @@ export function App() {
   React.useEffect(() => void (r.badDate && toast("That link's date didn't look right, so this is today.")), [r.badDate, r.no]);
   return (
     <MotionConfig reducedMotion="user">
-      <TooltipProvider>
         <div className="lg:pl-24"><Guard at={r}><React.Suspense fallback={<Page title="">{null}</Page>}><Screen r={r} /></React.Suspense></Guard></div>
         <Quiet><Island /></Quiet>
         <TabBar />
         <Presenter />
         <Toaster position="bottom-center" offset="calc(var(--tabbar) + 1.25rem + env(safe-area-inset-bottom))" mobileOffset={{ bottom: "calc(var(--tabbar) + 1.25rem + env(safe-area-inset-bottom))" }} />
-      </TooltipProvider>
     </MotionConfig>
   );
 }

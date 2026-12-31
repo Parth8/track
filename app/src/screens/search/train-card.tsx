@@ -49,7 +49,7 @@ export function TrainCard({ t, q, next, fastest, open, onSeats, off, onOff }: { 
         <p className="relative flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground"><span><span className="sr-only">Classes: </span>{t.classes.join(" · ")}</span><Out href={IRCTC}>Seats on IRCTC</Out></p>
       ) : (
         <div className="relative flex flex-col gap-3">
-          <Pills label={`Seats on ${t.number}, by class`} value={open || ""} onChange={(v) => onSeats(v || null)} options={t.classes.map((c: string) => ({ value: c, label: <span title={CLASS_NAMES[c as keyof typeof CLASS_NAMES]}>{c}<span className="sr-only">, {CLASS_NAMES[c as keyof typeof CLASS_NAMES]}</span></span> }))} />
+          <Pills label={`Seats on ${t.number}, by class`} value={open || ""} onChange={(v) => onSeats(v || null)} options={t.classes.map((c: string) => ({ value: c, label: <span className="relative" title={CLASS_NAMES[c as keyof typeof CLASS_NAMES]}>{c}<span className="sr-only">, {CLASS_NAMES[c as keyof typeof CLASS_NAMES]}</span></span> }))} />
           {open ? <Seats key={open} t={t} date={q.date} cls={open} onOff={onOff} /> : null}
         </div>
       ) : null}

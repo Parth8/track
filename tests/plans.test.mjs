@@ -97,3 +97,11 @@ test("a backup brings journeys back, links to trips kept, junk and ones you have
   assert.equal(P.importPlans(file), 0, "already here");
   assert.equal(P.loadPlans()[0].id, p.id);
 });
+
+test("sharing: where the phone was is a name, never a point; and a 10-digit number stays behind", () => {
+  const here = { name: "Where I was", lat: 12.9716, lon: 77.5946, here: true };
+  const out = P.shareable({ name: "Goa 1234567890", legs: [{ mode: "car", from: here, to: { ...BLR }, dep: "2026-12-11T00:15:00Z" }, { mode: "car", from: { ...here, name: "Home", here: true }, to: BLR }] });
+  assert.equal(out.name, "Goa");
+  assert.deepEqual(out.legs.map((l) => [l.from.name, "lat" in l.from]), [["Where I was", false], ["Home", false]]);
+  assert.ok("lat" in out.legs[0].to);
+});

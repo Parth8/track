@@ -1,4 +1,4 @@
-// The site at trackapp.dev. Cloudflare serves the files in this folder as they are; this script
+// The site at trackapp.dev. Cloudflare serves the files of dist/ as they are; this script
 // runs first for share links, and last for what isn't there (see wrangler.jsonc), so that:
 //   - link previews (WhatsApp, iMessage, Slack) get a page with the trip's own title and live
 //     status, from the API's /s/ route, or a journey's name for /j/ links;

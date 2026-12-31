@@ -11,7 +11,7 @@
 // fortieths of a degree, the first point as is and every later one as the step from the one before:
 //   [lon0, lat0, dLon1, dLat1, dLon2, dLat2, ...]     (divide by 40 for degrees)
 // Rings are open (the last point joins the first). Tiny islands, Antarctica and border stubs shorter
-// than the map can show are left out. js/plan-map.js decodes this (decodeWorld).
+// than the map can show are left out. js/world.js decodes this (decodeWorld).
 
 import { createRequire } from "node:module";
 import { readFileSync, writeFileSync } from "node:fs";
